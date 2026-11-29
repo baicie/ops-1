@@ -22,6 +22,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -258,7 +259,10 @@ function selftest() {
   process.exit(bad === 0 ? 0 : 1);
 }
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+// From this branch: `realpathSync` rather than a string compare, so a symlinked
+// invocation still runs the checker. The version merged to main compares paths as
+// strings and goes inert through a symlink.
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 /** Regenerate the frozen baseline. Deliberately a flag, not the default: a checker
  *  that rewrites its own baseline on every run asserts nothing. */
 const WRITE_BASELINE = process.argv.includes('--write-unpinned-baseline');

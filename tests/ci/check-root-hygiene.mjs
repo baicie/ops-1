@@ -25,6 +25,7 @@
  * Usage: node tests/ci/check-root-hygiene.mjs [--json]
  */
 import { execFileSync } from 'node:child_process';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const ROOT = process.cwd();
 
@@ -155,7 +156,7 @@ export function inspectRoot(tracked) {
 
 // ---------------------------------------------------------------------------
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 if (RUN_AS_PROGRAM) {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' })
     .split('\n').filter(Boolean);

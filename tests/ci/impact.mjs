@@ -35,6 +35,7 @@
  */
 
 import { readSync } from 'node:fs';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 /**
  * The suites this repository can run. These names are the vocabulary the
@@ -421,7 +422,7 @@ function main(argv) {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntryPoint(import.meta.url)) {
   // NOT `process.exit(main(...))`.
   //
   // `process.exit` discards anything still buffered on stdout when stdout is a

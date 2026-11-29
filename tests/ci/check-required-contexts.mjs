@@ -40,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from './lib/workflow-yaml.mjs';
 import { CANDIDATE_TEN_CONTEXTS } from './check-ruleset-payload.mjs';
 import { JOB_TO_SUITE, DELEGATED_CHECK_OWNERS } from './ci-gate.mjs';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const WF_DIR = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
 
@@ -175,7 +176,7 @@ export function inspectProducerHealth({ contexts, producerOf, workflows }) {
 
 // ---------------------------------------------------------------------------
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 if (RUN_AS_PROGRAM) {
   const workflows = new Map();
   for (const name of readdirSync(WF_DIR).filter((n) => n.endsWith('.yml')).sort()) {

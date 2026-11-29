@@ -54,6 +54,7 @@ import { fileURLToPath } from 'node:url';
 import { analyse, SUITES } from './impact.mjs';
 import { attributeChecks, cancellationReason, checkState, UNFINISHED_STATUS } from './check-run-ledger.mjs';
 import { awaitDelegated, DEFAULT_BUDGET_MS } from './await-delegated.mjs';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 /**
  * Suites that every pull request must run, whatever it changed.
@@ -1854,7 +1855,7 @@ async function main(argv) {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntryPoint(import.meta.url)) {
   // `main` is async because the delegated wait is: the gate now blocks on a
   // bounded poll rather than reading whatever happened to exist at start.
   //

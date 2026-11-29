@@ -61,6 +61,7 @@ import {
   UNFILTERED_ON_PR,
 } from './ci-gate.mjs';
 import { SUITE_WORKFLOW_MAP } from './check-impact-consistency.mjs';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const WF_DIR = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
 
@@ -291,7 +292,7 @@ export function inspectContract(ctx) {
 
 // ---------------------------------------------------------------------------
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 if (RUN_AS_PROGRAM) {
   const workflows = readWorkflows();
   const ciYml = workflows.get('ci.yml') ?? { unparsed: 'ci.yml is missing' };
