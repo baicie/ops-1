@@ -140,62 +140,68 @@ for mode in ok empty fail unparseable; do
   [ "$rc" -eq 0 ] && ok "mode=$mode exits 0" || bad "mode=$mode exited $rc - this would fail a successful deploy"
 done
 
-echo "== 6. the remote command reaches capacity through the API, not a container name"
-# THIS CASE USED TO ASSERT THE OPPOSITE SHAPE, and the shape it asserted was the
-# defect. It required the remote side to find the kernel container by compose label
-# and `docker exec` into it to run `opsctl capacity`. Measured on run 46219220213,
-# that path produced:
+echo "== 6. it LOGS IN before it asks, and keeps the occupant enumeration"
+# THE FIRST FIX HERE WAS WRONG AND THIS CASE RECORDS WHY.
 #
-#     {"error": "capacity-unavailable",
-#      "detail": "API 401 Unauthorized ... Session is invalid or expired"}
+# The artifact for run 46219220213 said `capacity-unavailable / 401`. The first
+# response was to replace `opsctl capacity` with a direct `/api/v1/capacity/preflight`
+# call. That is worse than the bug: `opsctl capacity` is the only thing that joins
+# the scheduler's preflight verdict to WHO occupies the slots and since when
+# (`/api/v1/plugins/{id}/deployments`) - the preflight carries counts, not names.
+# Replacing it would answer "4/4" and drop the occupants, which is the question
+# TASK-37 exists to answer.
 #
-# `opsctl capacity` needs a session written by `opsctl login`, and nothing in this
-# deployment creates one — so the diagnostic only worked on a host somebody had
-# logged into by hand, and reported a CREDENTIAL problem as though it were a
-# capacity fact.
-#
-# The kernel exposes the same answer on its authorised API, authenticated with the
-# admin credential already in kernel.env. What must hold now:
-#   - the endpoint is the one the scheduler itself uses
-#   - the password never reaches an argument list
-#   - no hard-coded container name is relied on at all
-grep -q '/api/v1/capacity/preflight' "$SCRIPT" \
-  && ok "capacity comes from the endpoint the scheduler computes with" \
-  || bad "the capacity query does not name /api/v1/capacity/preflight"
-grep -q 'docker exec' "$SCRIPT" \
-  && bad "still shells into a container; that is the path that needed a session" \
-  || ok "no docker exec into the kernel container"
-# THE PASSWORD VARIABLE MUST APPEAR IN EXACTLY ONE PLACE: the JSON body that goes
-# to curl on stdin. Any OTHER appearance is, by construction, an argument or a log
-# line — there is no third way for a shell variable to reach a program.
-#
-# The first version of this check grepped for `-u`/`--password` shapes and a
-# counterfactual adding `-u "$email:$password"` stayed GREEN, because the pattern
-# did not match it. Counting occurrences is not a pattern to get wrong.
-# ALLOWED USES, NAMED INDIVIDUALLY. Each is a transformation of the value in this
-# shell, never a hand-off to another program:
-#   - stripping the surrounding quotes kernel.env may carry
-#   - testing that it is non-empty before trying to log in
-#   - building the JSON body curl reads on stdin
-# Anything else is, by construction, an argument list or a log line.
-PW_LINES="$(grep -nE '\$password' "$SCRIPT" | grep -v '^[0-9]*: *#' || true)"
-PW_COUNT="$(printf '%s\n' "$PW_LINES" | grep -c . || true)"
-PW_OFFENDERS="$(printf '%s\n' "$PW_LINES" \
-  | grep -vF 'json_str "$password"' \
-  | grep -vF 'sed -e '"'"'s/^"\(.*\)"$/\1/'"'"'' \
-  | grep -vF '[ -n "$email" ] && [ -n "$password" ]' || true)"
-[ "$PW_COUNT" -ge 1 ] \
-  && ok "the password variable is used (in $PW_COUNT place(s))" \
-  || bad "the password is read but never used; the login cannot work"
-[ -z "$PW_OFFENDERS" ] \
-  && ok "and every use is a local transform or the JSON body, never an argument" \
-  || bad "the password reaches something else: $PW_OFFENDERS"
+# So what must hold:
+#   - `opsctl login` runs first, because that is the only thing that writes the
+#     session `opsctl capacity` needs
+#   - `opsctl capacity` is still the thing that answers
+#   - the credential comes from the file the deploy already depends on
+# THE LOGIN MUST PRECEDE THE CAPACITY CALL. A grep for "opsctl login" anywhere
+# passes even when the line was deleted by an edit that left the string in a
+# COMMENT — the same shape as the earlier "module is shipped" match on prose. Line
+# numbers are what make the ordering checkable.
+LOGIN_LINE="$(grep -n 'opsctl login' "$SCRIPT" | grep -vE '^[0-9]+: *#' | head -1 | cut -d: -f1)"
+CAP_LINE="$(grep -n 'opsctl capacity' "$SCRIPT" | grep -vE '^[0-9]+: *#' | head -1 | cut -d: -f1)"
+if [ -n "$LOGIN_LINE" ] && [ -n "$CAP_LINE" ] && [ "$LOGIN_LINE" -lt "$CAP_LINE" ]; then
+  ok "it logs in (line $LOGIN_LINE) before asking (line $CAP_LINE)"
+else
+  bad "no executable login before the capacity call (login=$LOGIN_LINE capacity=$CAP_LINE)"
+fi
+grep -q 'opsctl capacity' "$SCRIPT" \
+  && ok "it keeps opsctl capacity, which is the only thing that names the occupants" \
+  || bad "the occupant enumeration was replaced by a bare preflight"
 grep -q 'kernel.env' "$SCRIPT" \
   && ok "the credential is read from the file the deploy already depends on" \
   || bad "the credential source is not named"
+grep -q 'com.docker.compose.service=kernel' "$SCRIPT" \
+  && ok "the container is selected by compose label, not a hard-coded name" \
+  || bad "the container name is hard-coded"
 grep -q 'printf .%q' "$SCRIPT" \
   && bad "the remote script is quoted with a bash-only builtin" \
   || ok "no bash-only quoting is used for the remote side"
+
+echo "== 6b. the admin password is never an argument on the HOST, never in a log"
+# ALLOWED APPEARANCES, NAMED INDIVIDUALLY. Each is either a local transform in this
+# shell or the one documented argv exception:
+#   - stripping the surrounding quotes kernel.env may carry
+#   - testing that it is non-empty before trying to log in
+#   - `opsctl login --password`, which is the only form that command accepts
+#     (apps/opsctl/src/main.rs:43-47) and which reaches the CONTAINER's argv, not
+#     the host's. The operator already trusts that container with the same
+#     credential through kernel.env.
+# Anything else is, by construction, a log line or a host argument list.
+PW_LINES="$(grep -nE '\$password' "$SCRIPT" | grep -vE '^[0-9]+: *#' || true)"
+PW_COUNT="$(printf '%s\n' "$PW_LINES" | grep -c . || true)"
+PW_OFFENDERS="$(printf '%s\n' "$PW_LINES" \
+  | grep -vF 'sed -e ' \
+  | grep -vF '[ -n "$email" ] && [ -n "$password" ]' \
+  | grep -vF 'opsctl login --email "$email" --password "$password"' || true)"
+[ "$PW_COUNT" -ge 1 ] \
+  && ok "the password variable is used ($PW_COUNT place(s))" \
+  || bad "the password is read but never used; the login cannot work"
+[ -z "$PW_OFFENDERS" ] \
+  && ok "and every use is a local transform or the documented opsctl login argv" \
+  || bad "the password reaches something else: $PW_OFFENDERS"
 
 echo "== 7. it writes nothing to staging"
 # The brief forbids unapproved mutations. This command is documented as read-only;
