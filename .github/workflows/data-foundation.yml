@@ -247,6 +247,13 @@ jobs:
         run: bash scripts/ci/verify-dependency-manifest.sh
       - name: The manifest check fails on a stale manifest
         run: bash tests/ci/verify-dependency-manifest.test.sh
+      # TASK-52: the BUILD closure, which is a different artifact from the runtime
+      # manifest. The runtime one has 34 coordinates and zero build plugins; a cold
+      # machine restored from it cannot run `mvn package`.
+      - name: The build dependency closure is complete
+        run: bash scripts/ci/verify-build-closure.sh
+      - name: The closure check fails on an incomplete manifest
+        run: bash tests/ci/verify-build-closure.test.sh
 
       - name: 0.0.1 E2E
         env:
