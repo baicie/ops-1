@@ -1127,8 +1127,17 @@ jobs:
         run: bash tests/ci/check-ruleset-preflight.test.sh
       # Is the gate actually enforceable? ADVISORY and PARTIAL exit 0 - they are
       # facts for a migration to decide about. Only BROKEN fails.
-      - name: The gate's enforcement
+      #
+      # THE LIVE HALF CANNOT RUN HERE. It reads the ruleset, which a workflow token
+      # has no permission for, so running it would fail on credentials rather than
+      # on the fact it is asking about. `--report-unavailable` prints that the live
+      # ruleset was NOT evaluated and exits 0 - the alternative, which this step
+      # did until 2026-11-29, was a green step named "The gate's enforcement" that
+      # only exercised a fixture comparison.
+      - name: The gate's enforcement (comparison only - see the next step)
         run: node tests/ci/check-gate-enforcement.mjs --selftest
+      - name: The live ruleset was NOT evaluated in this job, and says so
+        run: node tests/ci/check-gate-enforcement.mjs --report-unavailable "a workflow GITHUB_TOKEN has no ruleset read"
 
       # --- evidence ----------------------------------------------------------
       # ONE sanitization boundary, and the proof that no output surface escapes
