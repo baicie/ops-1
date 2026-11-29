@@ -24,8 +24,23 @@
  *
  * MODES
  *
- *   (default)  compare the live ruleset to what the workflows produce
- *   --selftest check the comparison itself
+ *   (default)                        compare the live ruleset to what the workflows produce
+ *   --selftest                       check the comparison itself
+ *   --report-unavailable <why>       the comparison could not be run; SAY SO
+ *
+ * WHY THE THIRD MODE EXISTS
+ *
+ * The CI step ran `--selftest` and nothing else, under a name - "The gate's
+ * enforcement" - that reads as though the enforcement was checked. It was not: the
+ * selftest exercises `compare()` against fixtures, and the live half needs a
+ * ruleset read that a workflow `GITHUB_TOKEN` does not have. A green step that
+ * answers a different question than its name says is the defect
+ * `docs/ci/phase10a-adversarial-audit.md` records.
+ *
+ * `--report-unavailable` makes the gap explicit and exits 0, because "CI cannot
+ * read the ruleset" is a fact about credentials, not a failure of the code. The
+ * live half still runs where it can - a human with `gh`, and the preflight's
+ * committed snapshot.
  *
  * Requires `gh` with read access. Exits 1 when the sets disagree, which is the
  * state a migration must consciously choose rather than drift into.
@@ -33,6 +48,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const WF = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
 
@@ -162,10 +178,23 @@ function selftest() {
 // `import`, so the selftest's own `compare()` calls triggered a live ruleset read
 // and every assertion saw the real repository instead of its fixture - which is
 // why all five cases reported FAIL while the checker itself was working.
-const RUN_AS_PROGRAM = process.argv[1]
-  && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 
 if (RUN_AS_PROGRAM && process.argv[2] === '--selftest') process.exit(selftest() ? 0 : 1);
+if (RUN_AS_PROGRAM && process.argv[2] === '--report-unavailable') {
+  // NO GREEN IMPLICATION. The word "unavailable" is in the output so a reader of the
+  // log cannot mistake this for a pass, and `live` is named as the part that did not
+  // run rather than left to inference.
+  const why = process.argv.slice(3).join(' ') || 'no reason supplied';
+  process.stdout.write(`gate enforcement: live ruleset NOT EVALUATED here (${why})\n`);
+  process.stdout.write('gate enforcement: the comparison itself passed --selftest earlier in this job\n');
+  process.stdout.write('gate enforcement: the live half needs a ruleset read this token does not have\n');
+  // STOP HERE. Without this the module fell through to the live read and printed
+  // `required: (none)` - which on a machine WITH ruleset access is a real answer and
+  // in CI is the thing this mode exists to say it cannot get.
+  process.exitCode = 0;
+  // `process.exit` after a write truncates on a pipe; see check-stdout-drain.test.mjs.
+} else {
 
 if (RUN_AS_PROGRAM) main();
 
@@ -191,5 +220,6 @@ process.stdout.write(`gate enforcement: ${result.verdict}\n`);
 // ADVISORY and PARTIAL are not failures of the CODE - they are facts about the
 // repository that a migration has to decide about. Only BROKEN exits non-zero,
 // because that one blocks every merge without anyone choosing it.
-process.exit(result.verdict === 'BROKEN' ? 1 : 0);
+  process.exit(result.verdict === 'BROKEN' ? 1 : 0);
+}
 }

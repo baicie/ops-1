@@ -46,6 +46,7 @@
  */
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 /**
  * Files that may legitimately assert nothing, with the reason.
@@ -400,6 +401,6 @@ function main(argv) {
   return bad === 0 ? 0 : 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntryPoint(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
