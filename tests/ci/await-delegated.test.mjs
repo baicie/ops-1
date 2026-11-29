@@ -14,7 +14,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitDelegated, whatToAwait, DEFAULT_BUDGET_MS, MAX_POLL_MS } from './await-delegated.mjs';
+import { awaitDelegated, whatToAwait, latestAttemptIn, DEFAULT_BUDGET_MS, MAX_POLL_MS } from './await-delegated.mjs';
 import { attributeChecks } from './check-run-ledger.mjs';
 
 const check = (name, status, conclusion, suiteId) => ({
@@ -263,6 +263,74 @@ test('an API error is not an empty commit', async () => {
     }),
     /TLS handshake timeout/,
   );
+});
+
+/**
+ * TASK-47 - a settled check from an EARLIER attempt is not the answer while a
+ * later attempt is running.
+ *
+ * GitHub's re-run creates a new attempt and leaves attempt 1's check runs
+ * `completed/success` untouched for the whole of attempt 2. `checkState` handles
+ * the case where BOTH attempts have check runs, by ordering them on start time.
+ * The gap is the window before attempt 2 creates its check run: the ledger holds
+ * only attempt 1 and looks settled.
+ *
+ * Measured against the real function before the fix:
+ *
+ *   attempt 1 SUCCESS + attempt 2 IN_PROGRESS -> settled [{state: "success"}]
+ */
+const attemptRun = (path, attempt, status) => ({ path, status, run_attempt: attempt });
+const ledgerWithAttempt = (name, workflow, attempt, state = 'success') => ({
+  byName: { [name]: [{ state, workflow, attempt }] },
+});
+
+test('TASK-47: a success from attempt 1 does not settle while attempt 2 is running', () => {
+  const wanted = [{ name: 'acceptance', workflow: 'g12-acceptance.yml' }];
+  const { waiting, settled } = whatToAwait(
+    ledgerWithAttempt('acceptance', 'g12-acceptance.yml', 1),
+    [attemptRun('.github/workflows/g12-acceptance.yml', 2, 'in_progress')],
+    wanted,
+  );
+  assert.equal(settled.length, 0, 'the earlier attempt must not settle it');
+  assert.match(waiting.join(' '), /attempt 2/, 'the wait names the attempt it is waiting for');
+});
+
+test('TASK-47: a QUEUED attempt 2 also blocks - the gap is not only "in progress"', () => {
+  const wanted = [{ name: 'acceptance', workflow: 'g12-acceptance.yml' }];
+  const { settled } = whatToAwait(
+    ledgerWithAttempt('acceptance', 'g12-acceptance.yml', 1),
+    [attemptRun('.github/workflows/g12-acceptance.yml', 2, 'queued')],
+    wanted,
+  );
+  assert.equal(settled.length, 0);
+});
+
+test('TASK-47: once attempt 2 has its own check, the earlier one no longer blocks', () => {
+  const wanted = [{ name: 'acceptance', workflow: 'g12-acceptance.yml' }];
+  const { waiting, settled } = whatToAwait(
+    ledgerWithAttempt('acceptance', 'g12-acceptance.yml', 2),
+    [attemptRun('.github/workflows/g12-acceptance.yml', 2, 'completed')],
+    wanted,
+  );
+  assert.equal(waiting.length, 0, 'attempt 2 finished; there is nothing left to wait for');
+  assert.equal(settled[0].state, 'success');
+});
+
+test('TASK-47: a first attempt is not treated as superseded', () => {
+  // `latestAttemptIn` defaults to 1; defaulting to 0 would make every ordinary run
+  // look like it had a later attempt.
+  assert.equal(latestAttemptIn({ acceptance: [{ workflow: 'g12-acceptance.yml' }] }, 'acceptance', 'g12-acceptance.yml'), 1);
+  assert.equal(latestAttemptIn({}, 'acceptance', 'g12-acceptance.yml'), 1);
+});
+
+test('TASK-47: a normal single-attempt run settles as before', () => {
+  const wanted = [{ name: 'acceptance', workflow: 'g12-acceptance.yml' }];
+  const { waiting } = whatToAwait(
+    ledgerWithAttempt('acceptance', 'g12-acceptance.yml', 1),
+    [attemptRun('.github/workflows/g12-acceptance.yml', 1, 'completed')],
+    wanted,
+  );
+  assert.equal(waiting.length, 0);
 });
 
 test('whatToAwait names the reason, so the wait log is readable', () => {
