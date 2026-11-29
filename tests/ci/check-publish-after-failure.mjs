@@ -78,10 +78,15 @@ const FILE = fileURLToPath(new URL('../../.github/workflows/staging-preview.yml'
  */
 export const MUST_RUN_AFTER_FAILURE = [
   {
-    name: 'Publish the data plugin bundles',
+    // TASK-55 split the old single step. The BUILD is observation: it produces a
+    // file in the runner and touches no host, so it must run even when the platform
+    // deploy failed - that is what makes the failure diagnosable. The INSTALL is
+    // mutation and is deliberately gated on the deploy outcome; it is checked
+    // separately below rather than listed here.
+    name: 'Build the data plugin bundles',
     why:
-      'it builds the plugin images on the host and deploys them to the host kernel, ' +
-      'which is already running; nothing it needs comes from the SSH image transfer',
+      'it builds the plugin web assets and the bundle archive in the runner and ' +
+      'installs nothing; a failed platform deploy must still produce this evidence',
   },
   {
     name: 'Install workspace dependencies for the plugin web bundles',
@@ -186,6 +191,29 @@ export function inspect(text) {
           `carries always() or !cancelled(); this has kept it from ever running.`,
       );
     }
+    // TASK-55: the INSTALL step is the opposite assertion - it MUST be gated on the
+    // platform deploy having succeeded, because installing a plugin against a kernel
+    // that is not this release is the boundary this task draws.
+    if (name === 'Build the data plugin bundles') {
+      const installKey = [...blocks.keys()].find((k) => k.slice(k.indexOf(':') + 1) === 'Install the data plugin bundles');
+      if (!installKey) {
+        problems.push(
+          'step "Install the data plugin bundles" not found; TASK-55 split the publish into ' +
+            'build (observation) and install (mutation), and the install gate is what keeps a ' +
+            'plugin off a kernel that is not this release',
+        );
+      } else {
+        const installCondition = stepCondition(blocks.get(installKey));
+        if (!/steps\.deploy\.outcome\s*==\s*'success'/.test(installCondition ?? '')) {
+          problems.push(
+            `Install the data plugin bundles: condition ${JSON.stringify(installCondition)} does not ` +
+              `require steps.deploy.outcome == 'success'; without it a plugin is installed and ` +
+              `activated against whatever kernel happened to be running`,
+          );
+        }
+      }
+    }
+
     // Independent of the failure question: a publish that waits for the deploy
     // to have succeeded is the same defect wearing an `if:`.
     if (/needs\.deploy\.result\s*==\s*'success'|steps\.deploy\.outcome\s*==\s*'success'/.test(condition ?? '')) {
@@ -220,8 +248,11 @@ jobs:
       - name: Install workspace dependencies for the plugin web bundles
         if: \${{ always() && inputs.verify_only != true }}
         run: echo
-      - name: Publish the data plugin bundles
+      - name: Build the data plugin bundles
         if: \${{ always() && inputs.verify_only != true }}
+        run: echo
+      - name: Install the data plugin bundles
+        if: \${{ always() && inputs.verify_only != true && steps.deploy.outcome == 'success' }}
         run: echo
 `;
 
@@ -231,10 +262,10 @@ function selftest() {
     [
       'the measured defect - a bare inputs.verify_only condition - fails',
       GOOD.replace(
-        "      - name: Publish the data plugin bundles\n        if: ${{ always() && inputs.verify_only != true }}",
-        '      - name: Publish the data plugin bundles\n        if: ${{ inputs.verify_only != true }}',
+        "      - name: Build the data plugin bundles\n        if: ${{ always() && inputs.verify_only != true }}",
+        '      - name: Build the data plugin bundles\n        if: ${{ inputs.verify_only != true }}',
       ),
-      ['Publish the data plugin bundles: condition "inputs.verify_only != true" skips the step'],
+      ['Build the data plugin bundles: condition "inputs.verify_only != true" skips the step'],
     ],
     [
       'a publish gated on the deploy having succeeded fails',
@@ -242,15 +273,15 @@ function selftest() {
       // `always() &&` line, which belongs to the install step - the fixture would
       // then test a different step than its label says.
       GOOD.replace(
-        "      - name: Publish the data plugin bundles\n        if: ${{ always() && inputs.verify_only != true }}",
-        "      - name: Publish the data plugin bundles\n        if: ${{ needs.deploy.result == 'success' }}",
+        "      - name: Build the data plugin bundles\n        if: ${{ always() && inputs.verify_only != true }}",
+        "      - name: Build the data plugin bundles\n        if: ${{ needs.deploy.result == 'success' }}",
       ),
-      ['Publish the data plugin bundles', 'requires the deployment to have succeeded'],
+      ['Build the data plugin bundles', 'requires the deployment to have succeeded'],
     ],
     [
       'a deleted publish step fails rather than passing silently',
-      GOOD.replace(/      - name: Publish the data plugin bundles\n.*\n/, ''),
-      ['step "Publish the data plugin bundles" not found'],
+      GOOD.replace(/      - name: Build the data plugin bundles\n.*\n/, ''),
+      ['step "Build the data plugin bundles" not found'],
     ],
     [
       'the pnpm setup without always() fails',
