@@ -1097,6 +1097,9 @@ jobs:
       # summary and fell back to `{}`, turning a FAIL into "no verdict".
       - name: The gate's printed JSON is extracted, not guessed at
         run: node --test tests/ci/gate-output.test.mjs
+      # TASK-48: the shared filter matcher. A test file nothing runs is not a gate.
+      - name: The GitHub filter matcher
+        run: node --test tests/ci/github-filter.test.mjs
 
       # --- the contract the gate enforces ------------------------------------
       - name: The gate contract
