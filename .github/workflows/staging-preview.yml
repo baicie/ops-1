@@ -775,7 +775,20 @@ jobs:
       # a single-quoted remote command broke it twice with
       # "unexpected EOF while looking for matching `)`". A file can be checked
       # with `bash -n` before it is sent, and its errors name lines in it.
-      - name: Publish the data plugin bundles
+      # TASK-55: OBSERVATION AND MUTATION ARE NOW SEPARATE STEPS.
+      #
+      # `always()` on the publish (TASK-37) made the failure visible, and that was
+      # right. It also made the publish UNCONDITIONAL, which is a different thing: on
+      # a failed platform deploy the step still ran `publish-data-plugins.sh`, and
+      # that script ends in `opsctl deploy --activate` - installing and ACTIVATING a
+      # plugin against whatever kernel happened to be running, which on that path is
+      # the PREVIOUS release.
+      #
+      # The brief's rule: a failed platform deployment may collect read-only
+      # diagnostics and build artifacts locally; it may not install, deploy or
+      # activate anything. Building the bundle is observation - it produces a file in
+      # the runner and touches no host. Installing is mutation.
+      - name: Build the data plugin bundles
         if: ${{ always() && inputs.verify_only != true }}
         run: |
           set -euo pipefail
@@ -792,6 +805,29 @@ jobs:
             --exclude=node_modules \
             plugins/data-catalog plugins/data-integration \
             scripts/assemble_plugin.py scripts/publish-data-plugins.sh
+          echo "bundle built: $(wc -c < /tmp/opsweave-data-plugins.tgz) bytes; nothing was installed"
+
+      - name: Install the data plugin bundles
+        # MUTATION, and it needs the platform identity to be the one this release is
+        # about.
+        #
+        # `steps.deploy.outcome`, NOT `steps.deploy.outputs.result`. The deploy step
+        # carries `continue-on-error: true`, so `outcome` is what it actually did,
+        # while `outputs.result` is written only on the success path - and the SSH
+        # fallback below sets its own. `outcome` is the field that answers "did the
+        # platform come up for this sha", and it is the one the workflow already uses
+        # for the fallback's own gate.
+        #
+        # When it is not `success`, this step is SKIPPED, not failed. A red step would
+        # claim the plugin installation is broken; the truth is that it was not
+        # attempted because the platform under it is not this release.
+        if: ${{ always() && inputs.verify_only != true && steps.deploy.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          [ -f /tmp/opsweave-data-plugins.tgz ] || {
+            echo "::error::the bundle step did not produce /tmp/opsweave-data-plugins.tgz; refusing to install"
+            exit 1
+          }
           scp -F "$SSH_CONFIG_FILE" -o BatchMode=yes \
             /tmp/opsweave-data-plugins.tgz "$SSH_HOST_ALIAS:/tmp/"
           ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" 'set -eu
