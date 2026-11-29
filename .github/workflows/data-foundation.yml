@@ -223,6 +223,24 @@ jobs:
           ./target/debug/opsctl keygen --out-dir keys >/dev/null
           make web
           OPSWEAVE_REGISTRY=localhost:5002 scripts/build-plugins.sh
+
+      # TASK-33: after the build above has warmed `~/.m2`, prove the dependency set
+      # resolves with NO network. See `scripts/ci/verify-offline-maven.sh` for why
+      # this cannot be a flag on the build itself: `-U` is what makes the 429 retry
+      # a retry (`build-plugins.sh:357-366` measured Maven memoising the failure),
+      # and `-U` is also what requires Central. The two properties need two commands.
+      #
+      # Measured before writing this: `mvn -o` succeeds against a warm repository
+      # (1.489 s, BUILD SUCCESS) and fails against an empty one with
+      # "Non-resolvable parent POM ... spring-boot-starter-parent:pom:3.3.5
+      # (absent)". The script's own counterfactual is that second case.
+      - name: The Maven dependency set resolves offline
+        run: bash scripts/ci/verify-offline-maven.sh
+      # The verifier's own counterfactual: an incomplete cache must fail it. A stub
+      # `mvn` on PATH drives both directions with no network and no real Maven.
+      - name: The offline verifier fails on an incomplete cache
+        run: bash tests/scripts/verify-offline-maven.test.sh
+
       - name: 0.0.1 E2E
         env:
           PGHOST: 127.0.0.1
