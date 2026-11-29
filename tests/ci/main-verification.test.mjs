@@ -211,6 +211,61 @@ test('F3: run ids are compared as numbers, so a one-digit id cannot beat a two-d
   assert.equal(newerRun({ runId: 'abc', attempt: 1 }, { runId: 'abd', attempt: 1 }).runId, 'abd');
 });
 
+/**
+ * TASK-48 - the trigger matcher, against the four cases the audit recorded.
+ *
+ * Each of these was measured against the OLD `globToRegExp` and produced the wrong
+ * applicability; the numbers are in `lib/github-filter.mjs`.
+ */
+test('TASK-48: an ordered ! excludes, and a later positive re-includes', () => {
+  // The audit's example: a push touching only the vendor path was reported
+  // REQUIRED, so the observer waited for a run GitHub would never create.
+  assert.equal(
+    applicabilityOfPush({ paths: ['apps/**', '!apps/vendor/**'] }, ['apps/vendor/x.rs']).applicability,
+    APPLICABILITY.NOT_APPLICABLE,
+  );
+  assert.equal(
+    applicabilityOfPush({ paths: ['apps/**', '!apps/vendor/**'] }, ['apps/core/x.rs']).applicability,
+    APPLICABILITY.REQUIRED,
+  );
+  assert.equal(
+    applicabilityOfPush({ paths: ['apps/**', '!apps/vendor/**', 'apps/vendor/keep/**'] }, ['apps/vendor/keep/x.rs']).applicability,
+    APPLICABILITY.REQUIRED,
+    'a later positive pattern re-includes what an earlier ! excluded',
+  );
+});
+
+test('TASK-48: ? is zero-or-one of the preceding character', () => {
+  // The old translation made `?` a one-character wildcard, so `docs/a?b.md` did
+  // not match `docs/ab.md` and the workflow looked not-applicable.
+  // `a?` is zero-or-one `a`, so the pattern matches `b.md` and `ab.md` - and NOT
+  // `axb.md`, which a one-character wildcard would have matched. Both directions
+  // matter: the old code got the first wrong, and a naive fix would get the second
+  // one wrong.
+  assert.equal(applicabilityOfPush({ paths: ['docs/a?b.md'] }, ['docs/ab.md']).applicability, APPLICABILITY.REQUIRED);
+  assert.equal(applicabilityOfPush({ paths: ['docs/a?b.md'] }, ['docs/b.md']).applicability, APPLICABILITY.REQUIRED);
+  assert.equal(applicabilityOfPush({ paths: ['docs/a?b.md'] }, ['docs/axb.md']).applicability, APPLICABILITY.NOT_APPLICABLE);
+  assert.equal(applicabilityOfPush({ paths: ['docs/a?b.md'] }, ['docs/aab.md']).applicability, APPLICABILITY.NOT_APPLICABLE);
+});
+
+test('TASK-48: an unparseable pattern is UNKNOWN, never NOT_APPLICABLE', () => {
+  // NOT_APPLICABLE is a decision the observer acts on by not waiting. UNKNOWN is
+  // the absence of a decision and must not be acted on at all.
+  assert.equal(applicabilityOfPush({ paths: ['[bad'] }, ['x']).applicability, APPLICABILITY.UNKNOWN);
+  assert.equal(applicabilityOfPush({ branches: ['[bad'] }, ['x']).applicability, APPLICABILITY.UNKNOWN);
+});
+
+test('TASK-48: paths-ignore fires unless EVERY file is ignored', () => {
+  assert.equal(
+    applicabilityOfPush({ 'paths-ignore': ['docs/**'] }, ['docs/a.md']).applicability,
+    APPLICABILITY.NOT_APPLICABLE,
+  );
+  assert.equal(
+    applicabilityOfPush({ 'paths-ignore': ['docs/**'] }, ['docs/a.md', 'src/b.rs']).applicability,
+    APPLICABILITY.REQUIRED,
+  );
+});
+
 test('G: a workflow_dispatch on the same SHA does not stand in for the push result', () => {
   // The API query filters `event=push` server-side; this asserts the classifier
   // does not accept a non-push run when one is handed to it with the wrong event.

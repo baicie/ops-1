@@ -36,6 +36,7 @@
 
 import { readSync } from 'node:fs';
 import { isEntryPoint } from './lib/is-entry-point.mjs';
+import { compileFilterPattern } from './lib/github-filter.mjs';
 
 /**
  * The suites this repository can run. These names are the vocabulary the
@@ -252,19 +253,29 @@ const IGNORED = [
   /^\.claude\//,
 ];
 
-function globToRegExp(glob) {
-  // Escape regexp metacharacters, then re-open the two wildcards we support.
-  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-  const withStars = escaped
-    .replace(/\*\*\//g, '\u0000SLASHSTAR\u0000')
-    .replace(/\*\*/g, '\u0000STARSTAR\u0000')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\u0000SLASHSTAR\u0000/g, '(?:.*/)?')
-    .replace(/\u0000STARSTAR\u0000/g, '.*');
-  return new RegExp(`^${withStars}$`);
-}
-
-const COMPILED = RULES.map((rule) => ({ ...rule, re: globToRegExp(rule.glob) }));
+/**
+ * ONE MATCHER FOR EVERY FILTER IN THIS REPOSITORY (TASK-48).
+ *
+ * This file had its own glob-to-regexp translation, and so did
+ * `main-verification/expected-workflows.mjs`, and they disagreed with GitHub and
+ * with each other - which is how three files came to describe one contract. The
+ * rules below use only `*` and `**`, so the shared compiler reproduces them
+ * exactly; `impact.test.mjs` pins that.
+ *
+ * The rules are NOT GitHub `paths:` filters (they are this repository's
+ * change-to-suite map), but they are the same PATTERN LANGUAGE, and one
+ * implementation of a pattern language is the whole point of TASK-48.
+ */
+const COMPILED = RULES.map((rule) => {
+  const re = compileFilterPattern(rule.glob);
+  if (re === null) {
+    // A rule this repository wrote and its own compiler cannot read is a defect
+    // here, not an UNKNOWN to be handled downstream: the impact table is not
+    // user-supplied.
+    throw new Error(`impact rule has a pattern the shared matcher cannot compile: ${rule.glob}`);
+  }
+  return { ...rule, re };
+});
 
 /**
  * @param {string[]} files repository-relative paths
