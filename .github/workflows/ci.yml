@@ -1069,6 +1069,11 @@ jobs:
       # the production function; none re-implements it.
       - name: Post-merge verification
         run: node --test tests/ci/main-verification.test.mjs
+      # `process.exit()` does not drain stdout on a pipe, so `ci-gate --json` could
+      # lose its tail silently. Drives a real child process through a real pipe,
+      # because the bug does not exist when stdout is a file.
+      - name: The gate's JSON document reaches its reader
+        run: node --test tests/ci/check-stdout-drain.test.mjs
 
       # --- the contract the gate enforces ------------------------------------
       - name: The gate contract

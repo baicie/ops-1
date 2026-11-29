@@ -1857,5 +1857,15 @@ async function main(argv) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   // `main` is async because the delegated wait is: the gate now blocks on a
   // bounded poll rather than reading whatever happened to exist at start.
-  process.exit(await main(process.argv.slice(2)));
+  //
+  // `process.exitCode`, NOT `process.exit()`. On a pipe, `process.exit()` does not
+  // wait for stdout to drain, so everything past the pipe buffer is lost. Measured
+  // on this Node (22.12.0): a 200 KiB `process.stdout.write` followed by
+  // `process.exit(0)` delivers **131072 bytes** to the reader - 35 % of the payload
+  // silently dropped. `--json` is exactly that shape, and a consumer parsing a
+  // truncated verdict document would either throw (visible) or, with a lenient
+  // parser, read a partial `failed` list as complete (not visible).
+  //
+  // Setting `exitCode` lets the process end naturally, which drains stdout first.
+  process.exitCode = await main(process.argv.slice(2));
 }
