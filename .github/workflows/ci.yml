@@ -483,6 +483,13 @@ jobs:
       # deletion. Both selftests run in a throwaway repository.
       - name: The workspace-safety removal guard
         run: bash scripts/ci/workspace-safety.sh check-remove --selftest
+      # TASK-49: every job is either named by ci-gate or excused in writing. A new
+      # job that nobody adds to `needs:` fails a merge in silence - this is the
+      # check for the direction `check-gate-contract` cannot see.
+      - name: Every ci.yml job reaches the gate or is excused
+        run: node tests/ci/check-gate-dag.mjs --selftest
+      - name: Every ci.yml job reaches the gate (real workflow)
+        run: node tests/ci/check-gate-dag.mjs
       - name: The change-scope checker
         run: node tests/ci/check-change-scope.mjs --selftest
       # The standards moved to docs/standards/. This asserts the three things
