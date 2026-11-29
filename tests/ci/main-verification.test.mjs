@@ -194,6 +194,23 @@ test('F2: the attempt comparison is on attempt, not on id', () => {
   assert.equal(newerRun(older, newer), older);
 });
 
+test('F3: run ids are compared as numbers, so a one-digit id cannot beat a two-digit one', () => {
+  // THE CASE F2 MISSES. F2 compares 10 against 99 - both two digits - so a string
+  // comparison agrees with a numeric one and the defect is invisible. `'9' > '10'`
+  // is true, so before the fix the OLDER run won this tie and the classifier could
+  // read a superseded status. Reproduced against the real function before changing
+  // it: `newerRun({runId:'9'},{runId:'10'}).runId === '9'`.
+  const older = { workflow: 'ci.yml', attempt: 1, runId: '9' };
+  const newer = { workflow: 'ci.yml', attempt: 1, runId: '10' };
+  assert.equal(newerRun(older, newer).runId, '10', 'the larger id is the later run');
+  assert.equal(newerRun(newer, older).runId, '10', 'and the order of arguments does not matter');
+  // A three-digit boundary, for the same reason.
+  assert.equal(newerRun({ runId: '99', attempt: 1 }, { runId: '100', attempt: 1 }).runId, '100');
+  // An unparseable id must not become NaN: every comparison against NaN is false, so
+  // a numeric coercion at any cost would silently resolve the tie the wrong way.
+  assert.equal(newerRun({ runId: 'abc', attempt: 1 }, { runId: 'abd', attempt: 1 }).runId, 'abd');
+});
+
 test('G: a workflow_dispatch on the same SHA does not stand in for the push result', () => {
   // The API query filters `event=push` server-side; this asserts the classifier
   // does not accept a non-push run when one is handed to it with the wrong event.

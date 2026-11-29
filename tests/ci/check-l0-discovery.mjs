@@ -19,7 +19,7 @@
  * This checks that THOSE runs would see a newly added file, which is a different
  * question and the one nothing was asking.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -140,10 +140,60 @@ export function inspect({ ciYml, workflows, scripts }) {
       );
     }
   }
-  // NOT a problem, a report. 126 actions are on mutable tags today; making that
-  // fatal would fail every build and teach people to bypass the checker. What
-  // matters now is that a NEW one is visible - counts change in the output.
   return problems;
+}
+
+/**
+ * The unpinned actions, against a frozen baseline.
+ *
+ * THE COMMENT ABOVE USED TO SAY "counts change in the output" AND NOTHING PRINTED
+ * THE COUNT. `unpinnedActions` existed, was exported, had three selftests - and the
+ * production path never called it. Measured before this change: it finds 130
+ * mutable-tag `uses:` entries across the workflows, and the check reported 0
+ * problems. A checker that owns a question and never asks it is the same family as
+ * the six defects in `docs/ci/phase10a-adversarial-audit.md`.
+ *
+ * Making all 130 fatal would fail every build on the day it landed and teach people
+ * to bypass the checker - the reason the original comment gave. So the existing set
+ * is frozen in `l0-unpinned-baseline.json` and only a NEW one fails:
+ *
+ *   - every current entry is recorded, so the count is visible rather than assumed;
+ *   - an entry not in the baseline is a NEW mutable dependency and fails;
+ *   - a baseline entry that is gone is reported so the file cannot rot (a pin fixed
+ *     in one workflow and the baseline left behind is how a baseline becomes a lie).
+ *
+ * `key` is file+ref WITHOUT the line number: adding a step shifts every line below
+ * it, and a baseline keyed on lines would report the whole file as new.
+ */
+export function compareUnpinned(actions, baseline) {
+  const key = (a) => `${a.file}\u0000${a.ref}`;
+  // COUNTED, NOT SET-MATCHED. The set version of this function reported "130 on
+  // mutable tags, 59 in the baseline" on a baseline of 130, because `ci.yml` uses
+  // `actions/checkout@v4` twenty times and a Set collapses them. Under set
+  // matching, adding a 21st checkout to an existing file is not "new" - so the
+  // one case the baseline exists to catch is the one it would miss.
+  const counts = (list) => {
+    const m = new Map();
+    for (const a of list) m.set(key(a), (m.get(key(a)) ?? 0) + 1);
+    return m;
+  };
+  const frozen = counts(baseline);
+  // Occurrences beyond the allowance are the new ones: `ci.yml` may hold twenty
+  // `checkout@v4` entries; the twenty-first is what this must catch.
+  const seenPerKey = new Map();
+  const addedCounted = [];
+  for (const a of actions) {
+    const k = key(a);
+    const n = (seenPerKey.get(k) ?? 0) + 1;
+    seenPerKey.set(k, n);
+    if (n > (frozen.get(k) ?? 0)) addedCounted.push(a);
+  }
+  const fixed = [];
+  for (const b of baseline) {
+    const k = key(b);
+    if ((seenPerKey.get(k) ?? 0) < (frozen.get(k) ?? 0)) fixed.push(b);
+  }
+  return { added: addedCounted, fixed, total: actions.length, known: baseline.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +226,28 @@ function selftest() {
       unpinnedActions({ 'ci.yml': '      - uses: raven-actions/actionlint@0123456789abcdef0123456789abcdef01234567' }).length === 0],
     ['a local action needs no pin',
       unpinnedActions({ 'ci.yml': '      - uses: ./.github/actions/x' }).length === 0],
+    // THE BASELINE COMPARISON. Each of these is a way the production path could
+    // report zero while a new mutable dependency landed.
+    ['a frozen baseline reports nothing new',
+      compareUnpinned(
+        unpinnedActions({ 'ci.yml': '      - uses: a/b@v1' }),
+        [{ file: 'ci.yml', ref: 'a/b@v1' }],
+      ).added.length === 0],
+    ['a NEW unpinned action is added, not absorbed by the baseline',
+      compareUnpinned(
+        unpinnedActions({ 'ci.yml': '      - uses: a/b@v1\n      - uses: c/d@v2' }),
+        [{ file: 'ci.yml', ref: 'a/b@v1' }],
+      ).added.length === 1],
+    ['a duplicate of an ALREADY-frozen action is still new - counted, not set-matched',
+      compareUnpinned(
+        unpinnedActions({ 'ci.yml': '      - uses: a/b@v1\n      - uses: a/b@v1' }),
+        [{ file: 'ci.yml', ref: 'a/b@v1' }],
+      ).added.length === 1],
+    ['pinning one that the baseline froze is reported, so the file cannot rot',
+      compareUnpinned(
+        unpinnedActions({ 'ci.yml': '      - uses: a/b@0123456789abcdef0123456789abcdef01234567' }),
+        [{ file: 'ci.yml', ref: 'a/b@v1' }],
+      ).fixed.length === 1],
   ];
   let bad = 0;
   for (const [label, ok] of cases) {
@@ -187,6 +259,11 @@ function selftest() {
 }
 
 const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+/** Regenerate the frozen baseline. Deliberately a flag, not the default: a checker
+ *  that rewrites its own baseline on every run asserts nothing. */
+const WRITE_BASELINE = process.argv.includes('--write-unpinned-baseline');
+const BASELINE_PATH = join(ROOT, 'tests/ci/l0-unpinned-baseline.json');
+
 if (RUN_AS_PROGRAM) {
   if (process.argv[2] === '--selftest') selftest();
   const workflows = {};
@@ -198,6 +275,48 @@ if (RUN_AS_PROGRAM) {
     workflows,
     scripts: shellScriptsUnder(ROOT),
   });
+
+  // THE QUESTION THIS CHECKER OWNS AND DID NOT ASK ON THE PRODUCTION PATH.
+  const unpinned = unpinnedActions(workflows);
+
+  if (WRITE_BASELINE) {
+    const rows = unpinned
+      .map((a) => ({ file: a.file, ref: a.ref }))
+      .sort((x, y) => (x.file + x.ref).localeCompare(y.file + y.ref));
+    writeFileSync(BASELINE_PATH, `${JSON.stringify({ why: 'Frozen 2026-11-29. Every entry is a mutable-tag action that existed when the production path started asking. Remove an entry when you pin it; do not add one.', actions: rows }, null, 2)}\n`);
+    process.stdout.write(`wrote ${rows.length} baseline entries to tests/ci/l0-unpinned-baseline.json\n`);
+    process.exit(problems.length === 0 ? 0 : 1);
+  }
+
+  let baseline = [];
+  try {
+    baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).actions ?? [];
+  } catch (error) {
+    problems.push(
+      `cannot read tests/ci/l0-unpinned-baseline.json (${error.message}); without it a NEW unpinned ` +
+      'action cannot be told from an old one, and reporting zero would be a guess',
+    );
+  }
+  const cmp = compareUnpinned(unpinned, baseline);
+  // VISIBLE, NOT FAILING: the frozen set. This is the count the old comment promised
+  // in the output and nothing printed.
+  process.stdout.write(
+    `L0 unpinned actions: ${cmp.total} on mutable tags, ${cmp.known} in the baseline` +
+    `${cmp.fixed.length > 0 ? `, ${cmp.fixed.length} pinned since the baseline` : ''}\n`,
+  );
+  for (const a of cmp.added) {
+    problems.push(
+      `${a.file}:${a.line} adds a mutable dependency (${a.ref}); pin it to a 40-hex SHA or add it ` +
+      'to tests/ci/l0-unpinned-baseline.json deliberately',
+    );
+  }
+  for (const b of cmp.fixed) {
+    problems.push(
+      `${b.file} ${b.ref} is pinned now but still in tests/ci/l0-unpinned-baseline.json; remove the ` +
+      'entry so the baseline does not claim a dependency is mutable when it is not',
+    );
+  }
+
   for (const p of problems) process.stdout.write(`ERROR ${p}\n`);
   process.stdout.write(`L0 discovery: ${problems.length} problem(s)\n`);
   process.exit(problems.length === 0 ? 0 : 1);

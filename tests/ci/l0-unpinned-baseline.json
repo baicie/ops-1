@@ -1,0 +1,525 @@
+{
+  "why": "Frozen 2026-11-29. Every entry is a mutable-tag action that existed when the production path started asking. Remove an entry when you pin it; do not add one.",
+  "actions": [
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/setup-python@v5"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "raven-actions/actionlint@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "ci.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/setup-go@v5"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/setup-java@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "data-foundation.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "g12-acceptance.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "main-verification.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "main-verification.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "main-verification.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "platform-linux-acceptance.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "platform-linux-acceptance.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "actions/setup-go@v5"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "actions/setup-java@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "plugin-lifecycle.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "release-certification.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "release-certification.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "release-certification.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "reliability.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "reliability.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "reliability.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "actions/setup-go@v5"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "actions/setup-java@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "runtime-conformance.yml",
+      "ref": "Swatinem/rust-cache@v2"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/download-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/setup-node@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "actions/upload-artifact@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "docker/build-push-action@v6"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "docker/login-action@v3"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "docker/setup-buildx-action@v3"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "dtolnay/rust-toolchain@stable"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "staging-preview.yml",
+      "ref": "pnpm/action-setup@v4"
+    },
+    {
+      "file": "typed-pipeline-contracts.yml",
+      "ref": "actions/checkout@v4"
+    },
+    {
+      "file": "typed-pipeline-contracts.yml",
+      "ref": "actions/setup-python@v5"
+    }
+  ]
+}

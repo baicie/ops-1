@@ -40,7 +40,7 @@
  * Usage:
  *   node tests/ci/check-test-substance.mjs tests/ci/foo.test.mjs ...
  *   node tests/ci/check-test-substance.mjs --selftest
- *   node tests/ci/check-test-substance.mjs --all      # every *.test.mjs we gate
+ *   node tests/ci/check-test-substance.mjs --all      # every *.test.mjs and *.test.sh we gate
  *
  * Exit: 0 all files have substance, 1 one does not, 2 bad usage.
  */
@@ -238,7 +238,46 @@ function selftest() {
     if (!ok) bad += 1;
     process.stdout.write(`${ok ? 'ok  ' : 'FAIL'} ${c.name}: want ok=${c.want}, got ok=${got.ok} (${got.problems.join('; ') || 'no problems'})\n`);
   }
-  const total = SELFTEST.length;
+  // THE SHELL SIDE. Each case is a suite shape a reader would call "a test" and
+  // that must still be caught when it asserts nothing.
+  const SHELL_SELFTEST = [
+    {
+      name: 'a shell suite that only exits 0 has no substance',
+      source: '#!/bin/sh\nexit 0\n',
+      want: false,
+      because: /no non-zero exit/,
+    },
+    {
+      name: 'a shell suite that prints a banner and exits 0 has no substance',
+      source: '#!/bin/sh\necho "all good"\n',
+      want: false,
+      because: /no failure counter/,
+    },
+    {
+      name: 'the explicit-verdict idiom has substance',
+      source:
+        '#!/bin/sh\nPASS=0; FAIL=0\nok(){ PASS=$((PASS+1)); }\nbad(){ FAIL=$((FAIL+1)); }\n' +
+        '[ 1 = 2 ] && ok x || bad y\n[ "$FAIL" -eq 0 ] && { echo "$PASS passed"; exit 0; }\n' +
+        'echo "$PASS passed, $FAIL failed"; exit 1\n',
+      want: true,
+    },
+    {
+      name: 'the implicit-verdict idiom (last command is the comparison) has substance',
+      source:
+        '#!/bin/sh\nPASS=0; FAIL=0\nok(){ PASS=$((PASS+1)); }\nbad(){ FAIL=$((FAIL+1)); }\n' +
+        '[ 1 = 2 ] && ok x || bad y\necho "$PASS passed, $FAIL failed"\n[ "$FAIL" = 0 ]\n',
+      want: true,
+    },
+  ];
+  for (const c of SHELL_SELFTEST) {
+    const got = inspectShell(c.source, 'x.test.sh');
+    let ok = got.ok === c.want;
+    if (ok && c.because) ok = c.because.test(got.problems.join('; '));
+    if (!ok) bad += 1;
+    process.stdout.write(`${ok ? 'ok  ' : 'FAIL'} ${c.name}: want ok=${c.want}, got ok=${got.ok} (${got.problems.join('; ') || 'no problems'})\n`);
+  }
+
+  const total = SELFTEST.length + SHELL_SELFTEST.length;
   process.stdout.write(bad === 0 ? `test-substance selftest: ${total}/${total} pass\n` : `test-substance selftest: ${bad} of ${total} FAILED\n`);
   return bad === 0 ? 0 : 1;
 }
@@ -256,9 +295,71 @@ export function gatedTestFiles(root = process.cwd()) {
   for (const name of readdirSync(wfDir)) {
     if (!name.endsWith('.yml')) continue;
     const text = readFileSync(`${wfDir}/${name}`, 'utf8');
-    for (const m of text.matchAll(/((?:tests|scripts)\/[A-Za-z0-9_./-]+\.test\.mjs)/g)) found.add(m[1]);
+    // BOTH EXTENSIONS. This matched only `*.test.mjs` until 2026-11-29, so the
+    // fourteen `*.test.sh` suites that `ci-governance` runs were never checked by
+    // the very tool whose job is to notice a test that asserts nothing. Measured:
+    // 14 shell suites gated by a workflow, 0 examined.
+    for (const m of text.matchAll(/((?:tests|scripts)\/[A-Za-z0-9_./-]+\.test\.(?:mjs|sh))/g)) found.add(m[1]);
   }
   return [...found].sort();
+}
+
+/**
+ * The shell-suite equivalent of `inspect`, for `*.test.sh`.
+ *
+ * IT CANNOT USE THE JS INSPECTOR. `inspect` parses `test(...)` calls and `assert`
+ * functions; a shell suite has neither, and running the JS rules over it would
+ * report every file as "no test defined".
+ *
+ * What a shell suite must have, established by reading all fourteen in this
+ * repository - they share one shape:
+ *
+ *   [ "$FAIL" -eq 0 ] && { echo "$PASS passed, 0 failed"; exit 0; }
+ *   echo "$PASS passed, $FAIL failed"; exit 1
+ *
+ *   1. a way to FAIL: a non-zero exit. A suite that can only exit 0 cannot report
+ *      anything, and that is the shell form of "asserts nothing".
+ *   2. a way to COUNT: a failure counter, so a case that fails is distinguishable
+ *      from a case that never ran.
+ *   3. at least one comparison or command whose status is checked, so the counter
+ *      has something to count.
+ *
+ * This is a floor, like the JS one. It catches "the body was emptied and the file
+ * left with `exit 0`", which is the failure mode that reads as green.
+ */
+export function inspectShell(source, file) {
+  const problems = [];
+  const lines = source.split('\n');
+  const code = lines.filter((l) => !/^\s*#/.test(l)).join('\n');
+
+  // TWO LEGITIMATE IDIOMS, both present in this repository:
+  //   a) explicit: `[ "$FAIL" -eq 0 ] && { ...; exit 0; }` then `...; exit 1`
+  //   b) implicit: the file ENDS with `[ "$FAIL" = 0 ]`, whose status is the script's
+  //      status because it is the last command.
+  // The first version of this check only accepted (a) and reported four healthy
+  // suites as assertion-free - a checker stricter than the thing it checks produces
+  // red on correct code, which is how a gate gets disabled.
+  const tail = code.trimEnd().split('\n').slice(-6).join('\n');
+  const implicitVerdict = /\]\s*$/.test(code.trimEnd()) || /\btest\s+[^\n]*\s*$/.test(code.trimEnd());
+  const hasNonZeroExit = /\bexit\s+[1-9]/.test(code) || /\bexit\s+"?\$/.test(code) || implicitVerdict;
+  if (!hasNonZeroExit) problems.push('no non-zero exit: the suite cannot report a failure');
+  const hasZeroExit = /\bexit\s+0\b/.test(code) || implicitVerdict;
+  if (!hasZeroExit) problems.push('no zero exit: the suite cannot report success');
+
+  const counter = /\b(FAIL|FAILED|FAILURES|fails?)\b\s*(=|\+\+|\+=)/.test(code)
+    || /\$\(\(\s*\w*[Ff]ail/.test(code);
+  if (!counter) problems.push('no failure counter: a failing case cannot be told from one that never ran');
+
+  // A comparison whose result can feed the counter. Not a proof of assertion, but
+  // it distinguishes a suite from a script that prints a banner and exits.
+  // A comparison ANYWHERE, including inside `check(...)`/`ok(...)` helper calls that
+  // the suites define themselves. Anchoring on line start missed helpers whose body
+  // uses `[ ... ]` on an indented line - evidence-index.test.sh was reported as
+  // performing no comparison while defining four.
+  const compares = /(^|\s)(if\s+\[|\[\[?\s|test\s+-)/m.test(code) || /\|\s*grep\s+-q/.test(code);
+  if (!compares) problems.push('no comparison is performed');
+
+  return { tests: (code.match(/^\s*(?:run_case|check|assert_case|case_)\w*/gm) ?? []).length || 1, skipped: 0, assertions: (code.match(/^\s*(?:if\s+\[|\[\[|test\s+)/gm) ?? []).length, problems, ok: problems.length === 0 };
 }
 
 function main(argv) {
@@ -289,7 +390,7 @@ function main(argv) {
     }
     const source = readFileSync(file, 'utf8');
     const allowed = ALLOWED_WITHOUT_ASSERTIONS[file];
-    const got = inspect(source, file);
+    const got = file.endsWith('.sh') ? inspectShell(source, file) : inspect(source, file);
     const ok = got.ok || Boolean(allowed);
     if (!ok) bad += 1;
     const detail = allowed ? `allowed: ${allowed}` : (got.problems.join('; ') || 'ok');
