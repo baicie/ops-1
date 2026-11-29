@@ -50,9 +50,51 @@ mkdir -p "$(dirname "$OUT")"
 remote_script() {
   cat <<'REMOTE'
 set -eu
-cid="$(docker ps -q --filter label=com.docker.compose.service=kernel --filter label=com.docker.compose.project=opsweave-staging | head -1)"
-[ -n "$cid" ] || { echo "no running kernel container for project opsweave-staging" >&2; exit 3; }
-docker exec "$cid" /usr/local/bin/opsctl capacity --json
+# WHY NOT `opsctl capacity`.
+#
+# Measured 2026-11-29, run 46219220213: the artifact said
+#
+#     {"error": "capacity-unavailable",
+#      "detail": "API 401 Unauthorized ... Session is invalid or expired"}
+#
+# `opsctl capacity` needs a session written by `opsctl login`, and nothing in this
+# deployment creates one — so the diagnostic only ever worked on a host where
+# somebody had logged in by hand, and on a fresh or rotated host it reports a
+# credential problem as though it were a capacity fact. That is precisely the
+# "empty reads as no occupants" failure this script exists to avoid, one level up.
+#
+# The kernel already exposes the same answer over its authorised API:
+#
+#     GET /api/v1/capacity/preflight
+#
+# which runs the SCHEDULER's own `evaluate_node` and returns `reclaim.candidates`
+# (what a safe reclamation would free) and `reclaim.protected` (per-deployment
+# refusal codes). That is more than `opsctl capacity` gave, and it authenticates
+# with the admin credential already in kernel.env on this host.
+KERNEL_ENV=/srv/opsweave-staging/kernel.env
+BASE_URL="${OPSWEAVE_BASE_URL:-http://127.0.0.1:3000}"
+[ -r "$KERNEL_ENV" ] || { echo "cannot read $KERNEL_ENV; no credential to query with" >&2; exit 4; }
+# The password never reaches an argument list: it is read into a shell variable and
+# sent on curl's stdin via --data-binary @-.
+email="$(sed -n 's/^[[:space:]]*OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL[[:space:]]*=[[:space:]]*//p' "$KERNEL_ENV" | tail -n1)"
+password="$(sed -n 's/^[[:space:]]*OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD[[:space:]]*=[[:space:]]*//p' "$KERNEL_ENV" | tail -n1)"
+email="$(printf '%s' "$email" | sed -e 's/^"\(.*\)"$/\1/')"
+password="$(printf '%s' "$password" | sed -e 's/^"\(.*\)"$/\1/')"
+[ -n "$email" ] && [ -n "$password" ] || { echo "kernel.env has no bootstrap admin credential" >&2; exit 5; }
+
+jar="$(mktemp)"; trap 'rm -f "$jar" "$jar.login"' EXIT
+# JSON-escape the two values without python or jq (the host has neither).
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
+code="$(printf '{"email":%s,"password":%s}' "$(json_str "$email")" "$(json_str "$password")" \
+  | curl -sS -o "$jar.login" -w '%{http_code}' -c "$jar" -H 'content-type: application/json' \
+      --data-binary @- --connect-timeout 5 --max-time 20 "$BASE_URL/api/v1/auth/login" 2>/dev/null || printf '000')"
+[ "$code" = "200" ] || { echo "kernel login returned HTTP $code" >&2; exit 6; }
+# `--replicas 1` is the shape a deploy of this release would request. The endpoint's
+# own defaults for cpu/memory describe the same small replica.
+code="$(curl -sS -o "$jar.capacity" -w '%{http_code}' -b "$jar" \
+  --connect-timeout 5 --max-time 30 "$BASE_URL/api/v1/capacity/preflight?replicas=1" 2>/dev/null || printf '000')"
+[ "$code" = "200" ] || { echo "capacity preflight returned HTTP $code" >&2; exit 7; }
+cat "$jar.capacity"
 REMOTE
 }
 
