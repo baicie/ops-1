@@ -80,13 +80,56 @@ export const MAX_POLL_MS = 60_000;
  * @param {Array<{name: string, workflow?: string|null}>} wanted suites to resolve
  * @returns {{waiting: string[], settled: Array<{name: string, state: string}>}}
  */
+/**
+ * The highest attempt this ledger actually holds a check run for.
+ *
+ * Returns 1 when the ledger carries no attempt information at all: `1` is the
+ * baseline attempt, and defaulting to `0` would make every first-attempt run look
+ * like it had been superseded.
+ */
+export function latestAttemptIn(byName, name, workflow) {
+  const runs = (byName[name] ?? []).filter((r) => !workflow || r.workflow === workflow);
+  let best = 1;
+  for (const r of runs) {
+    const n = Number(r.attempt ?? 1);
+    if (Number.isFinite(n) && n > best) best = n;
+  }
+  return best;
+}
+
 export function whatToAwait(ledger, workflowRuns, wanted) {
   const runningWorkflows = new Set();
+  /**
+   * The HIGHEST attempt number seen per workflow, finished or not.
+   *
+   * A re-run creates a new attempt and does NOT rewrite the old check runs: they
+   * stay `completed/success` from attempt 1 for the whole of attempt 2. During
+   * that window a check-run-only reader sees a settled answer that the re-run was
+   * called to revisit.
+   *
+   * `checkState` already refuses this when BOTH attempts have check runs - it
+   * orders them by start time. The gap it cannot see is the one measured here:
+   * attempt 2 has started but has not yet created its check run, so the ledger
+   * holds only attempt 1 and looks settled. That is the first few minutes of every
+   * re-run, which is exactly when a gate is most likely to read it.
+   *
+   * Measured before this change, against the real function:
+   *
+   *   attempt 1 SUCCESS + attempt 2 IN_PROGRESS, no attempt-2 check
+   *     -> settled: [{name: "acceptance", state: "success"}]
+   *
+   * The suite was reported as answered while its re-run was running.
+   */
+  const newestAttempt = new Map();
   for (const wf of workflowRuns ?? []) {
+    const path = String(wf?.path ?? '').replace(/^\.github\/workflows\//, '');
+    if (!path) continue;
+    const attempt = Number(wf?.run_attempt ?? wf?.attempt ?? 1);
+    if (!Number.isFinite(attempt)) continue;
+    const seen = newestAttempt.get(path) ?? 0;
+    if (attempt > seen) newestAttempt.set(path, attempt);
     const status = String(wf?.status ?? '');
-    if (!UNFINISHED_STATUS.has(status)) continue;
-    const path = String(wf.path ?? '').replace(/^\.github\/workflows\//, '');
-    if (path) runningWorkflows.add(path);
+    if (UNFINISHED_STATUS.has(status)) runningWorkflows.add(path);
   }
   // A run that finished but produced no check for the suite we want is not worth
   // waiting for either.
@@ -101,6 +144,27 @@ export function whatToAwait(ledger, workflowRuns, wanted) {
     const wantWorkflow = want.workflow ? String(want.workflow).replace(/^\.github\/workflows\//, '') : null;
     const st = checkState(ledger.byName, want.name, { workflow: wantWorkflow });
     if (st.state === 'pending') { waiting.push(`${want.name} (check unfinished)`); continue; }
+    // A LATER ATTEMPT OUTRANKS AN EARLIER CHECK RUN.
+    //
+    // The ledger answers "what does the check-run API say", and during a re-run it
+    // says what attempt 1 said. That is not the answer to "is this suite settled".
+    // Waiting here is the conservative direction: an extra poll, never a merge on
+    // a superseded result.
+    //
+    // ONLY WHEN THE LATEST ATTEMPT IS UNFINISHED. Once attempt 2 completes, its own
+    // check run exists and `checkState` orders the two correctly - blocking there
+    // would wait for something that already happened.
+    if (
+      wantWorkflow &&
+      runningWorkflows.has(wantWorkflow) &&
+      (newestAttempt.get(wantWorkflow) ?? 1) > latestAttemptIn(ledger.byName, want.name, wantWorkflow)
+    ) {
+      waiting.push(
+        `${want.name} (${wantWorkflow} is running attempt ${newestAttempt.get(wantWorkflow)}; ` +
+          `the settled check is from attempt ${latestAttemptIn(ledger.byName, want.name, wantWorkflow)})`,
+      );
+      continue;
+    }
     if (st.state === 'absent' && wantWorkflow && runningWorkflows.has(wantWorkflow)) {
       // The workflow is running but has not created its check yet. This happens
       // for real: a job's check run is created when the job starts, so a queued
