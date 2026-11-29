@@ -144,8 +144,15 @@ The retry has **zero margin**: run `45931039517` hit 429 on attempt 1, 429 again
 attempt 2, and succeeded on attempt 3. Backoff is `attempt * 15`, so the whole
 window is 45 s and it was exactly enough.
 
-**`cache: maven`'s effect is unmeasured.** It landed 2026-11-28; both observed Maven
-failures are from 2026-11-26; the sample contains no post-cache 429 either way.
+**`cache: maven`'s effect is no longer unmeasured — see TASK-32.**
+`docs/ci/phase10b-task-32-cache-measured.md` records it against a run on a commit that
+is an ancestor of the cache commit: Maven's dependency resolution went from **14.621 s
+with 400 `Downloading from central` lines** to **2.285 s with zero**, and a second
+post-cache sample agrees to 0.1 s. What remains unmeasured is the **cold-key** path: no
+post-cache run in the sample had a miss, so the cost of losing the cache is still the
+pre-cache number by inference rather than by observation. This document's statement was
+about the 429 — the cache removes Central from the warm path, it does not fix the cold
+one, and the two are now recorded separately.
 
 ## The migration decision
 
@@ -165,7 +172,7 @@ Measured cost, honestly bounded: 7 of 12 recent PRs never fell behind `main`; me
 | enforcement observations 1–7 | needs the write, then a deliberate-failure PR | not started |
 | staging capacity (TASK-37) | registry credential + SSH + runtime mutation | **BLOCKED_AUTH** |
 | release identity (TASK-38) | needs registry access and a real deployment | blocked on 37 |
-| TASK-33/34 offline proof | the warm path's effect is unmeasured | gated on TASK-32 |
+| TASK-33/34 offline proof | **unblocked** — TASK-32 measured the warm path, TASK-33 (#268) adds the `-o` proof | in review |
 | TASK-40–45 | product acceptance | not started |
 
 ## What would move the verdict
