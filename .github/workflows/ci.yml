@@ -477,6 +477,14 @@ jobs:
       # directory puts the new thing somewhere worse.
       - run: node --test tests/ci/check-root-hygiene.test.mjs
       - run: node tests/ci/check-root-hygiene.mjs
+      # TASK-46: the two workspace-safety guards. `check-remove` is what refuses
+      # `rm -rf artifacts` (450 tracked files, 385 cited screenshots); the change
+      # scope checker is what would have caught `git add -A` committing the
+      # deletion. Both selftests run in a throwaway repository.
+      - name: The workspace-safety removal guard
+        run: bash scripts/ci/workspace-safety.sh check-remove --selftest
+      - name: The change-scope checker
+        run: node tests/ci/check-change-scope.mjs --selftest
       # The standards moved to docs/standards/. This asserts the three things
       # path integrity cannot see: every rule is indexed, the two entry
       # documents name the new location, and no stale rules/ copy was left
