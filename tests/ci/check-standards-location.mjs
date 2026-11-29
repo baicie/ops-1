@@ -21,6 +21,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 /**
  * @param {string} root repository root
@@ -74,7 +75,7 @@ export function inspectStandards(root) {
 
 // ---------------------------------------------------------------------------
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 if (RUN_AS_PROGRAM) {
   const root = process.cwd();
   const problems = inspectStandards(root);

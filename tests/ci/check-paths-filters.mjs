@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const ROOT = process.cwd();
 
@@ -102,7 +103,7 @@ export function pathsEntries(text) {
 
 // ---------------------------------------------------------------------------
 
-const RUN_AS_PROGRAM = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 if (RUN_AS_PROGRAM) {
   const problems = [];
   let checked = 0;

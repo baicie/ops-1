@@ -1074,6 +1074,10 @@ jobs:
       # because the bug does not exist when stdout is a file.
       - name: The gate's JSON document reaches its reader
         run: node --test tests/ci/check-stdout-drain.test.mjs
+      # `import.meta.url === `file://${process.argv[1]}`` is false through a symlink,
+      # which makes every checker in tests/ci exit 0 having asserted nothing.
+      - name: A checker invoked through a symlink still runs
+        run: node --test tests/ci/is-entry-point.test.mjs
 
       # --- the contract the gate enforces ------------------------------------
       - name: The gate contract

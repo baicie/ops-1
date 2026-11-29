@@ -33,6 +33,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 const WF = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
 
@@ -162,8 +163,7 @@ function selftest() {
 // `import`, so the selftest's own `compare()` calls triggered a live ruleset read
 // and every assertion saw the real repository instead of its fixture - which is
 // why all five cases reported FAIL while the checker itself was working.
-const RUN_AS_PROGRAM = process.argv[1]
-  && import.meta.url === `file://${process.argv[1]}`;
+const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 
 if (RUN_AS_PROGRAM && process.argv[2] === '--selftest') process.exit(selftest() ? 0 : 1);
 
