@@ -140,6 +140,11 @@ jobs:
       # a cache miss on a later run.
       - name: The dependency manifest matches the POM
         run: bash scripts/ci/verify-dependency-manifest.sh
+      # TASK-54: offline first, online as the explicit fallback. The same policy as
+      # data-foundation - three workflows build this POM and all three must not
+      # re-depend on Central when the repository is already complete.
+      - name: The Maven build is offline-first
+        run: bash scripts/ci/maven-build-offline-first.sh
 
       - name: Install workspace
         run: pnpm install --frozen-lockfile
