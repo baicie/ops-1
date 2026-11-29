@@ -172,7 +172,7 @@ Measured cost, honestly bounded: 7 of 12 recent PRs never fell behind `main`; me
 | enforcement observations 1–7 | needs the write, then a deliberate-failure PR | not started |
 | staging capacity (TASK-37) | registry credential + SSH + runtime mutation | **BLOCKED_AUTH** |
 | release identity (TASK-38) | needs registry access and a real deployment | blocked on 37 |
-| TASK-33/34 offline proof | **unblocked** — TASK-32 measured the warm path, TASK-33 (#268) adds the `-o` proof | in review |
+| TASK-33/34 offline proof | **done for `data-foundation`** — `-o` build asserted after the online build; verified on run `46231624917` (`offline build succeeded (maven 0.937 s)`). The other two Java workflows are unchanged. | `docs/ci/phase10b-task-33-offline-proof.md` |
 | TASK-40–45 | product acceptance | not started |
 
 ## What would move the verdict

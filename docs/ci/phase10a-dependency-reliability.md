@@ -118,7 +118,19 @@ quantified.
 
 ## Successor
 
-TASK-32 (cache effectiveness) is unblocked and has its measurement plan. TASK-33/34
-(the offline dependency proof) remain gated on it: an offline build proves nothing
-until the warm path is shown to work, and the brief is explicit that a network-warmed
-test is not that proof.
+Both are now done, and the gating order was right.
+
+**TASK-32** (`docs/ci/phase10b-task-32-cache-measured.md`): the cache removes Central
+from the warm path — 14.621 s with 400 `Downloading from central` lines became 2.285 s
+with zero, on a run against an ancestor of the cache commit, with a second sample
+agreeing to 0.1 s.
+
+**TASK-33** (`docs/ci/phase10b-task-33-offline-proof.md`): the warm path is now
+asserted, not just measured. `scripts/ci/verify-offline-maven.sh` runs `mvn -o` after
+the online build in `data-foundation.yml`, and a stub-`mvn` selftest proves it fails on
+an incomplete cache. Verified on run `46231624917`: `offline build succeeded (maven
+0.937 s); the warm path is proven`.
+
+The order mattered exactly as this document said it would: `-o` proves nothing until
+the cache is shown to fill, and a network-warmed test is still not an offline proof —
+which is why **TASK-34** (a genuinely air-gapped build from a cold cache) remains open.
