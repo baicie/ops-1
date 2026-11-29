@@ -210,6 +210,36 @@ will most likely be `RefuseFailed` again (the version is `FAILED`) or
 is printed, instead of a `skipped` step with no annotation. The cycle still needs a
 free slot and an operator.
 
+## Verified on the real host
+
+Run **`46230116161`** on `c78baa08` — the first `staging-preview` run after this fix
+merged. The deploy job's steps, before and after:
+
+| # | step | run `46226426372` (before) | run `46230116161` (after) |
+|---|---|---|---|
+| 8 | `Deploy the release and verify health` | success | success |
+| 9 | `Hand the image over SSH ...` | failure | failure |
+| 10 | `Run pnpm/action-setup@v4` | **skipped** | **success** |
+| 11 | `Run actions/setup-node@v4` | **skipped** | **success** |
+| 12 | `Install workspace dependencies ...` | **skipped** | **success** |
+| 13 | `Publish the data plugin bundles` | **skipped** | **failure — it ran** |
+
+Step 13's failure is the one predicted, from the job log:
+
+```
+opsweave.data-catalog@0.0.65450 already installed; re-checking its deployment
+Error: opsweave.data-catalog@0.0.65450 is FAILED with no READY replica;
+       a publish will not retry it unattended
+```
+
+Capacity is unchanged in the same run's artifact: `CAPACITY_BLOCKED`, `freeSlots: 0`,
+`instancesTotal: 4`, `instancesReady: 3`, `reclaim.protected: [{data-catalog@0.0.3590,
+NO_SUCCeSSOR}]`.
+
+**So the fix does exactly what it claimed and nothing more**: the step that was
+invisible now runs and states its reason. The deadlock is intact, which is correct —
+it is not this fix's job to break it.
+
 ## What this document does not claim
 
 - **It does not claim a reclaim is possible.** With the facts above, no occupant of
