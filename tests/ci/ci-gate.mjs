@@ -56,6 +56,9 @@ import { attributeChecks, cancellationReason, checkState, UNFINISHED_STATUS } fr
 import { awaitDelegated, DEFAULT_BUDGET_MS } from './await-delegated.mjs';
 import { isEntryPoint } from './lib/is-entry-point.mjs';
 
+/** Bumped only when the JSON document's shape changes incompatibly. */
+export const GATE_SCHEMA_VERSION = 1;
+
 /**
  * Suites that every pull request must run, whatever it changed.
  *
@@ -1659,6 +1662,9 @@ async function main(argv) {
     else if (argv[i] === '--workflow-runs-json') { workflowRunsJson = argv[++i]; }
     else if (argv[i] === '--fetch') { fetchMode = true; }
     else if (argv[i] === '--no-wait') { noWait = true; }
+    // TASK-50: stdout carries one JSON document and nothing else; human lines go
+    // to stderr. Default remains mixed for the consumer that parses it today.
+    else if (argv[i] === '--json-only') { /* read by the output section */ }
     else if (argv[i] === '--budget-ms') {
       // Validated at the point of parsing, so a bad value is a CONFIGURATION_ERROR
       // with an exit code the workflow can distinguish from a suite result. The
@@ -1820,38 +1826,59 @@ async function main(argv) {
     if (delegatedOutcomeVerdict(del, { waited: !noWait }) === 'FAIL') verdict = 'FAIL';
   }
 
+  // TASK-50: MACHINE OUTPUT AND HUMAN DIAGNOSTICS GO TO DIFFERENT STREAMS.
+  //
+  // Until this, both went to stdout: one JSON document, then a summary, then rows
+  // of `failed:` / `note:` lines. A consumer had to find where the JSON ended - and
+  // `lastIndexOf("\n}")` was exactly that guess, which turned a FAIL into `{}` once
+  // the summary happened to contain a brace.
+  //
+  // With `--json-only`, stdout carries ONE versioned document and nothing else;
+  // every human line goes to stderr. The default is unchanged, because the
+  // `Evidence index` step in ci.yml parses the mixed stream today and changing the
+  // default under it would be a second, unasked-for change.
+  const jsonOnly = process.argv.includes('--json-only');
+  const diag = jsonOnly ? process.stderr : process.stdout;
+
   const out = { ...result, verdict };
   if (del) out.delegatedResults = del;
   if (timedOut.length) out.timedOut = timedOut;
+  // `schemaVersion` is what makes "the consumer can rely on this shape" checkable
+  // rather than a comment. A bump is a deliberate act.
+  out.schemaVersion = GATE_SCHEMA_VERSION;
+  // The commit this verdict is about. `HEAD_SHA` is what ci.yml already exports to
+  // this step; when absent the field is null rather than empty, so a consumer can
+  // tell "no subject" from "the empty string".
+  out.subjectSha = process.env.HEAD_SHA || process.env.GITHUB_SHA || null;
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
-  process.stdout.write(`\nverdict: ${verdict}\n`);
+  diag.write(`\nverdict: ${verdict}\n`);
   if (del) {
-    for (const v of del.verified) process.stdout.write(`  delegated-verified: ${v}\n`);
-    for (const f of del.failed) process.stdout.write(`  delegated-failed: ${f}\n`);
-    for (const s of del.skipped) process.stdout.write(`  delegated-skipped: ${s}\n`);
-    for (const i of del.impostor) process.stdout.write(`  delegated-impostor: ${i}\n`);
-    for (const a of del.ambiguous) process.stdout.write(`  delegated-ambiguous: ${a}\n`);
-    for (const a of del.absent) process.stdout.write(`  delegated-absent: ${a}\n`);
-    for (const u of del.unverifiable) process.stdout.write(`  delegated-unverifiable: ${u}\n`);
+    for (const v of del.verified) diag.write(`  delegated-verified: ${v}\n`);
+    for (const f of del.failed) diag.write(`  delegated-failed: ${f}\n`);
+    for (const s of del.skipped) diag.write(`  delegated-skipped: ${s}\n`);
+    for (const i of del.impostor) diag.write(`  delegated-impostor: ${i}\n`);
+    for (const a of del.ambiguous) diag.write(`  delegated-ambiguous: ${a}\n`);
+    for (const a of del.absent) diag.write(`  delegated-absent: ${a}\n`);
+    for (const u of del.unverifiable) diag.write(`  delegated-unverifiable: ${u}\n`);
     if (del.pending.length) {
-      for (const p of del.pending) process.stdout.write(`  delegated-pending: ${p}\n`);
+      for (const p of del.pending) diag.write(`  delegated-pending: ${p}\n`);
       if (noWait) {
-        process.stdout.write('  WARNING: --no-wait was set. The suites above had no result when this gate ran.\n');
-        process.stdout.write('  WARNING: this is NOT a pass for them. The CLI returned PASS only because it was told not to wait.\n');
+        diag.write('  WARNING: --no-wait was set. The suites above had no result when this gate ran.\n');
+        diag.write('  WARNING: this is NOT a pass for them. The CLI returned PASS only because it was told not to wait.\n');
       } else {
-        process.stdout.write(`  delegated-timeout: ${del.pending.length} suite(s) still running after ${Math.round(budgetMs / 1000)}s\n`);
+        diag.write(`  delegated-timeout: ${del.pending.length} suite(s) still running after ${Math.round(budgetMs / 1000)}s\n`);
       }
     }
   }
   if (verdict === 'FAIL') {
-    for (const f of result.failed) process.stdout.write(`  failed: ${f}\n`);
-    for (const s of result.skippedRequired) process.stdout.write(`  skipped: ${s}\n`);
-    for (const n of result.notWired) process.stdout.write(`  not wired: ${n}\n`);
-    for (const d of result.delegated) process.stdout.write(`  out of scope: ${d}\n`);
+    for (const f of result.failed) diag.write(`  failed: ${f}\n`);
+    for (const s of result.skippedRequired) diag.write(`  skipped: ${s}\n`);
+    for (const n of result.notWired) diag.write(`  not wired: ${n}\n`);
+    for (const d of result.delegated) diag.write(`  out of scope: ${d}\n`);
     return 1;
   }
-  for (const d of result.delegated) process.stdout.write(`  delegated: ${d}\n`);
-  for (const n of result.notes) process.stdout.write(`  note: ${n}\n`);
+  for (const d of result.delegated) diag.write(`  delegated: ${d}\n`);
+  for (const n of result.notes) diag.write(`  note: ${n}\n`);
   return 0;
 }
 
