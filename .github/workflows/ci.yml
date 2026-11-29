@@ -1077,6 +1077,16 @@ jobs:
         run: node tests/ci/check-concurrency-supersede.mjs --selftest
       - name: The concurrency matrix against the real workflows
         run: node tests/ci/check-concurrency-supersede.mjs
+      # A step that must run AFTER a failure must say `always()`. GitHub's rule
+      # that a step runs only if every previous step succeeded is invisible in the
+      # file, so "Publish the data plugin bundles" was skipped in every one of the
+      # last 40 staging runs without a single annotation saying why - and that
+      # publish is the only thing that creates the successor ADR-030 E1 requires
+      # before a full node can free a slot.
+      - name: Steps that must survive a failure say so
+        run: node tests/ci/check-publish-after-failure.mjs --selftest
+      - name: Steps that must survive a failure say so (real workflow)
+        run: node tests/ci/check-publish-after-failure.mjs
       # A test file that asserts nothing is not a passing test file. `node
       # --test` exits 0 for an empty file, a comment-only file, and a file whose
       # only test is `{skip: true}` - all three measured on Node 22.12.0.

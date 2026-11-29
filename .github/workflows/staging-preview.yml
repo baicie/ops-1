@@ -708,15 +708,54 @@ jobs:
           echo "result=success" >> "$GITHUB_OUTPUT"
 
       # The web bundles are built on the runner; the host has Docker but no node.
+      #
+      # `always()` ON ALL FOUR, AND IT IS NOT DEFENSIVE PADDING.
+      #
+      # GitHub runs a step only if every previous step in the job succeeded. The
+      # step above (`Hand the image over SSH ...`) exits non-zero whenever the host
+      # cannot obtain the image - which it now does *correctly* for a permission
+      # failure. Without `always()`, that correct refusal silently skipped this
+      # whole block, and it did so invisibly: the skipped steps appear as `skipped`
+      # with no annotation saying what caused it.
+      #
+      # MEASURED, run 46226426372 on main `4236ceca`:
+      #
+      #     9  Hand the image over SSH ...          => failure
+      #     10 .. 13 (pnpm, node, install, publish) => skipped
+      #
+      # Before 11-27 it DID run - nine times on 2026-11-26, all failing on
+      # `opsctl`'s `RefuseFailed` ("a publish will not retry it unattended").
+      # From 2026-11-27, when a `schedule` run first picked up this newer workflow
+      # file, the fallback step above started failing instead of being skipped,
+      # and every run since has `skipped` this step - 20 in a row.
+      #
+      # WHY THAT IS A CYCLE AND NOT AN INCONVENIENCE: the publish is the only thing
+      # that creates a newer `data-catalog` deployment, ADR-030 E1 (`NO_SUCCeSSOR`)
+      # requires one before the `DEGRADED` row may be reclaimed, and the node is at
+      # 4/4. Publish needs a slot; a slot needs a successor; a successor needs the
+      # publish.
+      #
+      # THE DEPENDENCY IS ON THE HOST, NOT ON THE DEPLOYMENT. The publish builds the
+      # plugin images on the host, pushes them to the host's own registry and talks
+      # to the kernel already running there. It reads nothing the image transfer
+      # produces. A failed kernel deploy does not make the data plugins unbuildable.
+      #
+      # `inputs.verify_only != true` is kept: a certification run must not mutate
+      # the host it is certifying.
+      #
+      # THE COST, STATED: on a full node this now runs and fails, after
+      # `opsctl deploy --wait` spends its 300 s timeout. That is the honest outcome
+      # (the node IS full) and it replaces a step that never ran at all. It is
+      # checked by `tests/ci/check-publish-after-failure.mjs`.
       - uses: pnpm/action-setup@v4
-        if: ${{ inputs.verify_only != true }}
+        if: ${{ always() && inputs.verify_only != true }}
       - uses: actions/setup-node@v4
-        if: ${{ inputs.verify_only != true }}
+        if: ${{ always() && inputs.verify_only != true }}
         with:
           node-version: 22
           cache: pnpm
       - name: Install workspace dependencies for the plugin web bundles
-        if: ${{ inputs.verify_only != true }}
+        if: ${{ always() && inputs.verify_only != true }}
         run: pnpm install --frozen-lockfile
 
       # Build, sign and install the Data Foundation plugin bundles.
@@ -737,7 +776,7 @@ jobs:
       # "unexpected EOF while looking for matching `)`". A file can be checked
       # with `bash -n` before it is sent, and its errors name lines in it.
       - name: Publish the data plugin bundles
-        if: ${{ inputs.verify_only != true }}
+        if: ${{ always() && inputs.verify_only != true }}
         run: |
           set -euo pipefail
           # The web bundles are built HERE: the host has Docker but no node or
