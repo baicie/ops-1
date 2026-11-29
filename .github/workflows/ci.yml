@@ -1078,6 +1078,10 @@ jobs:
       # which makes every checker in tests/ci exit 0 having asserted nothing.
       - name: A checker invoked through a symlink still runs
         run: node --test tests/ci/is-entry-point.test.mjs
+      # The gate writes JSON then a summary; `lastIndexOf("\n}")` sliced inside the
+      # summary and fell back to `{}`, turning a FAIL into "no verdict".
+      - name: The gate's printed JSON is extracted, not guessed at
+        run: node --test tests/ci/gate-output.test.mjs
 
       # --- the contract the gate enforces ------------------------------------
       - name: The gate contract
@@ -2100,29 +2104,64 @@ jobs:
           set -uo pipefail
           mkdir -p artifacts/evidence-index
           rc=0
-          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" > artifacts/evidence-index/artifacts.json 2>artifacts/evidence-index/artifacts.err || rc=$?
+          # AN UNREADABLE LIST IS NOT AN EMPTY ONE.
+          #
+          # This wrote `{"total_count":0,"artifacts":[]}` when the API call failed,
+          # so a rate limit, an expired token or a network fault became "this run
+          # produced no artifacts" - the exact sentence a reader would take as
+          # "everything passed with no evidence" rather than "nobody asked".
+          #
+          # `evidence-index.mjs` already distinguishes them: with no `--artifacts`
+          # it records `evidence-UNKNOWN` and says why ("no artifact list was
+          # supplied, so every check is indexed as evidence-UNKNOWN rather than
+          # assumed to have none"). The fabrication overrode that. Leaving the file
+          # absent and dropping the flag is the fix.
+          # `rc=$?` OUTSIDE the `if`, because `$?` inside an `if ! cmd` branch is the
+          # status of the NEGATION (always 0), not of the command. Measured while
+          # writing this: the first version would have printed "rc=0" for every
+          # failure.
+          rc=0
+          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" \
+            > artifacts/evidence-index/artifacts.json 2>artifacts/evidence-index/artifacts.err || rc=$?
           if [ "$rc" -ne 0 ]; then
-            echo "::warning::the artifact list could not be read (rc=$rc); the index will report every check as PARTIAL"
-            printf '{"total_count":0,"artifacts":[]}' > artifacts/evidence-index/artifacts.json
+            echo "::warning::the artifact list could not be read (rc=$rc); the index will report every check as evidence-UNKNOWN"
+            rm -f artifacts/evidence-index/artifacts.json
           fi
           # The gate's own verdict, as the check picture. `/tmp/gate.txt` is the
           # gate's stdout from the step above, which `tee`s JSON followed by a
           # human summary - so take the JSON document and nothing after it.
           if [ -s /tmp/gate.txt ]; then
+            # THE PARSER IS A MODULE, NOT AN INLINE -e.
+            #
+            # It was 30 lines of JavaScript inside a YAML block inside shell single
+            # quotes, which is three escaping layers. Writing it that way cost four
+            # failed attempts in one sitting - `c === '"'` arrived as `c === """` - and
+            # the last one was only found by extracting the block and running
+            # `node --check` on it. A file has no quoting to get wrong, and it can be
+            # tested directly: tests/ci/gate-output.test.mjs.
             node -e '
               const fs = require("fs");
-              const raw = fs.readFileSync("/tmp/gate.txt", "utf8");
-              const end = raw.lastIndexOf("\n}");
-              const json = end >= 0 ? raw.slice(0, end + 2) : "{}";
-              let parsed = {};
-              try { parsed = JSON.parse(json); } catch { parsed = {}; }
-              fs.writeFileSync("artifacts/evidence-index/gate.json", JSON.stringify(parsed, null, 2));
-            ' || echo "::warning::the gate output could not be parsed as JSON"
+              import("./tests/ci/lib/gate-output.mjs").then((m) => {
+                const out = m.parseGateOutput(fs.readFileSync("/tmp/gate.txt", "utf8"));
+                if (!out.ok) {
+                  console.error("gate output is not JSON: " + out.why);
+                  process.exit(1);
+                }
+                fs.writeFileSync(
+                  "artifacts/evidence-index/gate.json",
+                  JSON.stringify(out.value, null, 2),
+                );
+              });
+            ' || echo "::warning::the gate output could not be parsed as JSON; gate.json is absent and the index will say so"
           fi
           IDX_RC=0
+          # The flag is passed only when the file exists, so an unreadable list
+          # reaches the index as "unknown" rather than as "none".
+          ART_FLAG=()
+          [ -f artifacts/evidence-index/artifacts.json ] && ART_FLAG=(--artifacts artifacts/evidence-index/artifacts.json)
           node tests/ci/evidence-index.mjs \
             --gate-json artifacts/evidence-index/gate.json \
-            --artifacts artifacts/evidence-index/artifacts.json \
+            "${ART_FLAG[@]}" \
             --out artifacts/evidence-index/index.json >> "$GITHUB_STEP_SUMMARY" 2>&1 || IDX_RC=$?
           # The index prints to stdout as well; keep it out of the summary twice.
           if [ "$IDX_RC" -ne 0 ]; then

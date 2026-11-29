@@ -240,6 +240,13 @@ jobs:
       # `mvn` on PATH drives both directions with no network and no real Maven.
       - name: The offline verifier fails on an incomplete cache
         run: bash tests/scripts/verify-offline-maven.test.sh
+      # TASK-34: the dependency SET is recorded, not inferred from a cache.
+      # TASK-33's `-o` proves the warm path; this pins what "the set" means, so a
+      # POM change shows up as a diff in review instead of as a cache miss.
+      - name: The dependency manifest matches the POM
+        run: bash scripts/ci/verify-dependency-manifest.sh
+      - name: The manifest check fails on a stale manifest
+        run: bash tests/ci/verify-dependency-manifest.test.sh
 
       - name: 0.0.1 E2E
         env:
