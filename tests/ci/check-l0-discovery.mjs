@@ -259,6 +259,9 @@ function selftest() {
   process.exit(bad === 0 ? 0 : 1);
 }
 
+// From this branch: `realpathSync` rather than a string compare, so a symlinked
+// invocation still runs the checker. The version merged to main compares paths as
+// strings and goes inert through a symlink.
 const RUN_AS_PROGRAM = isEntryPoint(import.meta.url);
 /** Regenerate the frozen baseline. Deliberately a flag, not the default: a checker
  *  that rewrites its own baseline on every run asserts nothing. */
