@@ -250,6 +250,12 @@ jobs:
       - name: Install Maven
         run: sudo apt-get update && sudo apt-get install -y maven
 
+      # TASK-34: the dependency set is recorded in ONE file for all three Java
+      # workflows, so a POM change shows up as a reviewable diff here rather than as
+      # a cache miss on a later run.
+      - name: The dependency manifest matches the POM
+        run: bash scripts/ci/verify-dependency-manifest.sh
+
       - name: Install workspace
         run: pnpm install --frozen-lockfile
 
