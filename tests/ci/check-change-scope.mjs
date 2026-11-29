@@ -40,6 +40,7 @@
  * Exit: 0 nothing notable, 1 findings, 2 bad usage.
  */
 import { execFileSync } from 'node:child_process';
+import { isEntryPoint } from './lib/is-entry-point.mjs';
 
 /** A deletion count above this is almost never one task's intended change. */
 export const MASS_DELETE_THRESHOLD = 25;
@@ -198,7 +199,12 @@ function selftest() {
   return bad === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+// `isEntryPoint`, not a raw string comparison of the module URL against argv[1].
+// That comparison is false through a symlink, so the checker would exit 0 having
+// asserted nothing. #273 removed the pattern from twelve files; this one
+// reintroduced it and the structural test in is-entry-point.test.mjs caught it -
+// which is the test doing exactly what it was written for.
+if (isEntryPoint(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
 
