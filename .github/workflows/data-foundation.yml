@@ -262,6 +262,13 @@ jobs:
         run: bash scripts/ci/maven-build-offline-first.sh
       - name: The offline-first order holds
         run: bash tests/ci/maven-build-offline-first.test.sh
+      # TASK-53: the cold-bootstrap INPUT contract. This runs the refusal cases only
+      # - a missing snapshot, a `..` entry, an absolute path, an empty archive - and
+      # needs no 51 MiB fixture. The full cold build is a manual step for now: it
+      # needs a snapshot that no workflow yet publishes, and a decision about where
+      # that snapshot lives is what TASK-53 leaves open.
+      - name: A cold-bootstrap input is refused unless it is whole
+        run: bash tests/ci/cold-bootstrap.test.sh
 
       - name: 0.0.1 E2E
         env:
