@@ -332,6 +332,25 @@ export function newerRun(a, b) {
   if (attemptA !== attemptB) return attemptA > attemptB ? a : b;
   const idA = String(a.runId ?? a.databaseId ?? '');
   const idB = String(b.runId ?? b.databaseId ?? '');
-  if (idA !== idB) return idA > idB ? a : b;
+  // AS NUMBERS, NOT AS STRINGS. A run id is an integer and ids are not fixed-width,
+  // so lexicographic order is not numeric order: `'9' > '10'` is true, which made
+  // the OLDER run win a tie and let the classifier read a superseded status.
+  //
+  // The test that guarded this before compared 10 against 99 - both two digits, so
+  // the string comparison happened to agree with the numeric one and the defect
+  // survived a green suite. This is the same shape as the six in
+  // `docs/ci/phase10a-adversarial-audit.md`: the assertion existed, and it did not
+  // exercise the case it was written to protect.
+  //
+  // `Number.isFinite` rather than a bare `Number()`: an id that is missing or
+  // unparseable must not become NaN, because every comparison against NaN is false
+  // and the tie would silently resolve to `b`.
+  const nA = Number(idA);
+  const nB = Number(idB);
+  if (Number.isFinite(nA) && Number.isFinite(nB)) {
+    if (nA !== nB) return nA > nB ? a : b;
+  } else if (idA !== idB) {
+    return idA > idB ? a : b;
+  }
   return b;
 }
