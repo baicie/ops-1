@@ -1,0 +1,5380 @@
+{
+ "jobs@390": {
+  "url": "/admin/jobs",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 375,
+  "docClientW": 390,
+  "header": {
+   "height": 122,
+   "title": "Jobs",
+   "titleCentre": 80,
+   "actionCentre": 168,
+   "eyebrow": false,
+   "descriptionLines": 2,
+   "metaRows": 0
+  },
+  "firstBlockY": 214,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "Jobs"
+   ],
+   "clipped": false,
+   "width": 56
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 260,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Jobs",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 56,
+   "navClientW": 56,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Platform"
+    },
+    {
+     "text": "Jobs",
+     "clientW": 26,
+     "scrollW": 26,
+     "title": "Jobs"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "jobs@1440": {
+  "url": "/admin/jobs",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Jobs",
+   "titleCentre": 85.5,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nJobs"
+   ],
+   "clipped": false,
+   "width": 90
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Jobs",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 90,
+   "navClientW": 90,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Jobs",
+     "clientW": 37,
+     "scrollW": 37,
+     "title": "Jobs"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "nodes@390": {
+  "url": "/admin/nodes",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 375,
+  "docClientW": 390,
+  "header": {
+   "height": 80,
+   "title": "Nodes",
+   "titleCentre": 80,
+   "actionCentre": 126,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 172,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "Nodes"
+   ],
+   "clipped": false,
+   "width": 56
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 260,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Nodes",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 56,
+   "navClientW": 56,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Platform"
+    },
+    {
+     "text": "Nodes",
+     "clientW": 34,
+     "scrollW": 34,
+     "title": "Nodes"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "nodes@1440": {
+  "url": "/admin/nodes",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Nodes",
+   "titleCentre": 96,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nNodes"
+   ],
+   "clipped": false,
+   "width": 98
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Nodes",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 98,
+   "navClientW": 98,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Nodes",
+     "clientW": 46,
+     "scrollW": 46,
+     "title": "Nodes"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "plugins@390": {
+  "url": "/admin/plugins",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 375,
+  "docClientW": 390,
+  "header": {
+   "height": 80,
+   "title": "Plugins",
+   "titleCentre": 80,
+   "actionCentre": 126,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 172,
+  "rows": 1,
+  "rowHeights": {
+   "p50": 103.4,
+   "p95": 103.4,
+   "max": 103.4
+  },
+  "rowProbe": [
+   {
+    "height": 103.4,
+    "row": {
+     "top": 589,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 609,
+     "right": 221,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 645,
+     "right": 165,
+     "height": 19.7
+    },
+    "cellBox": {
+     "left": 0,
+     "right": 0
+    },
+    "identBoxOverlap": {
+     "w": -100.7,
+     "h": 15.6
+    },
+    "qualifierBoxOverlap": {
+     "w": -156.8,
+     "h": -6
+    },
+    "menu": {
+     "left": 322,
+     "right": 354,
+     "top": 595,
+     "height": 44
+    },
+    "qualifierText": "SYSTEM opsweave",
+    "qualifierChars": 14,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 14,
+    "qualifierOverlap": {
+     "w": -156.8,
+     "h": -6
+    },
+    "identText": "Ops Center",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": -206.4,
+     "h": 16
+    },
+    "qualifierFont": "12px",
+    "qualifierChildFont": [
+     "12px",
+     "11px",
+     "12px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 1,
+    "pills": 0
+   }
+  ],
+  "columnLabels": [
+   [
+    "",
+    "Plugin",
+    "Version",
+    "Deployment",
+    "READY replicas",
+    "Digest / trust"
+   ]
+  ],
+  "headerCells": [
+   6
+  ],
+  "bodyCells": [
+   7
+  ],
+  "identityKeys": [
+   "Ops Center"
+  ],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "Plugins"
+   ],
+   "clipped": false,
+   "width": 56
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 260,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [
+   {
+    "heading": null,
+    "headHeight": 0,
+    "firstRowHeight": 103,
+    "squeeze": -589,
+    "scrollerHeight": 103,
+    "tableWidth": 349,
+    "scrollerScrollW": 349,
+    "scrollerClientW": 349,
+    "panelHeight": 155
+   }
+  ],
+  "duplicateHits": {
+   "h1": "Plugins",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 56,
+   "navClientW": 56,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Platform"
+    },
+    {
+     "text": "Plugins",
+     "clientW": 39,
+     "scrollW": 39,
+     "title": "Plugins"
+    }
+   ]
+  },
+  "tagCount": 1,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 1,
+   "platformIsReady": 0
+  }
+ },
+ "plugins@1440": {
+  "url": "/admin/plugins",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Plugins",
+   "titleCentre": 96,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 1,
+  "rowHeights": {
+   "p50": 40,
+   "p95": 40,
+   "max": 40
+  },
+  "rowProbe": [
+   {
+    "height": 40,
+    "row": {
+     "top": 395,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 400,
+     "right": 605,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 416,
+     "right": 605,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 309,
+     "right": 617
+    },
+    "identBoxOverlap": {
+     "w": -749.8,
+     "h": 15.6
+    },
+    "qualifierBoxOverlap": {
+     "w": -749.8,
+     "h": 15.4
+    },
+    "menu": {
+     "left": 1355,
+     "right": 1387,
+     "top": 400,
+     "height": 32
+    },
+    "qualifierText": "SYSTEM opsweave",
+    "qualifierChars": 14,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 14,
+    "qualifierOverlap": {
+     "w": -894,
+     "h": 13.1
+    },
+    "identText": "Ops Center",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": -962.4,
+     "h": 15.5
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 1,
+    "pills": 0
+   }
+  ],
+  "columnLabels": [
+   [
+    "",
+    "Plugin",
+    "Version",
+    "Deployment",
+    "READY replicas",
+    "Digest / trust"
+   ]
+  ],
+  "headerCells": [
+   6
+  ],
+  "bodyCells": [
+   7
+  ],
+  "identityKeys": [
+   "Ops Center"
+  ],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nPlugins"
+   ],
+   "clipped": false,
+   "width": 103
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [
+   {
+    "heading": null,
+    "headHeight": 32,
+    "firstRowHeight": 40,
+    "squeeze": 0,
+    "scrollerHeight": 74,
+    "tableWidth": 1135,
+    "scrollerScrollW": 1135,
+    "scrollerClientW": 1135,
+    "panelHeight": 92
+   }
+  ],
+  "duplicateHits": {
+   "h1": "Plugins",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 103,
+   "navClientW": 103,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Plugins",
+     "clientW": 51,
+     "scrollW": 51,
+     "title": "Plugins"
+    }
+   ]
+  },
+  "tagCount": 1,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 1,
+   "platformIsReady": 0
+  }
+ },
+ "activity@390": {
+  "url": "/admin/activity",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 375,
+  "docClientW": 390,
+  "header": {
+   "height": 122,
+   "title": "Activity",
+   "titleCentre": 80,
+   "actionCentre": 168,
+   "eyebrow": false,
+   "descriptionLines": 2,
+   "metaRows": 0
+  },
+  "firstBlockY": 214,
+  "rows": 22,
+  "rowHeights": {
+   "p50": 141.8,
+   "p95": 157.2,
+   "max": 157.2
+  },
+  "rowProbe": [
+   {
+    "height": 141.8,
+    "row": {
+     "top": 425,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 438,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 468,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · d136",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 567,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 580,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 609,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-guard-viewer-xssgd3@example.invalid",
+    "qualifierChars": 56,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 56,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 8722",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 724,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 737,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 767,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 43dd72b3verdict INCONCLUSIVE",
+    "qualifierChars": 31,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 31,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · a22c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 866,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 879,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 908,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 43dd72b3severity WARNING",
+    "qualifierChars": 27,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 27,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · a22c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 1007,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1020,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1050,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MINOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 2e7e",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 1149,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1162,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1192,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bevidenceId 616e44b3-6c53-49f3-8a5a-b2c5dc705dc1",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 1306,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1319,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1349,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bverdict CONFIRMED",
+    "qualifierChars": 28,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 28,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 1448,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1461,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1491,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bevidenceId 801a25c7-86d3-4f16-9672-a6a3dc88714e",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 1605,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1618,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1648,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 1747,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1760,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1790,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-viewer-xsooat@example.invalid",
+    "qualifierChars": 50,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 50,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · c46c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 1904,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 1917,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1947,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-operator-xsooat@example.invalid",
+    "qualifierChars": 52,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 52,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 43dd",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 2061,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2074,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2104,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 4962",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 2203,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2216,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2246,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-guard-viewer-xsfux3@example.invalid",
+    "qualifierChars": 56,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 56,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · f9ce",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 2360,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2373,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2403,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 0af643aaverdict INCONCLUSIVE",
+    "qualifierChars": 31,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 31,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · 9513",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 2502,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2515,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2545,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 0af643aaseverity WARNING",
+    "qualifierChars": 27,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 27,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 9513",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 2644,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2657,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2686,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MINOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 8994",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 2786,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2799,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2828,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bevidenceId 8fd12d4f-8af3-4e1c-9934-18934f5df00d",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 2943,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 2956,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 2985,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bverdict CONFIRMED",
+    "qualifierChars": 28,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 28,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 3085,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 3098,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 3127,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bevidenceId 173202d2-2a85-4239-9eb9-e6b97b3b2f00",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 141.8,
+    "row": {
+     "top": 3242,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 3255,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 3284,
+     "right": 319,
+     "height": 18.2
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bseverity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 157.2,
+    "row": {
+     "top": 3383,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 3396,
+     "right": 319,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 3426,
+     "right": 319,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 20,
+     "right": 355
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-viewer-xsa2v5@example.invalid",
+    "qualifierChars": 50,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 50,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · e92a",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 153.2,
+    "row": {
+     "top": 3541,
+     "left": 13,
+     "right": 362
+    },
+    "identBox": {
+     "top": 3551,
+     "right": 322,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 3580,
+     "right": 322,
+     "height": 33.6
+    },
+    "cellBox": {
+     "left": 17,
+     "right": 358
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3bemail g11-operator-xsa2v5@example.invalid",
+    "qualifierChars": 52,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 52,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 0af6",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   }
+  ],
+  "columnLabels": [
+   [
+    "Event",
+    "Outcome",
+    "Occurred"
+   ]
+  ],
+  "headerCells": [
+   3
+  ],
+  "bodyCells": [
+   4
+  ],
+  "identityKeys": [
+   "INCIDENT_CREATED · d136 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:20:03",
+   "user.created · 8722 · USER 24479a3b · email=g11-guard-viewer-xssgd3@example.invalid · 2026-11-01T12:20:03",
+   "INCIDENT_VERDICT_RECORDED · a22c · USER 43dd72b3 · verdict=INCONCLUSIVE · 2026-11-01T12:17:18",
+   "INCIDENT_CREATED · a22c · USER 43dd72b3 · severity=WARNING · 2026-11-01T12:17:18",
+   "INCIDENT_CREATED · 2e7e · USER 24479a3b · severity=MINOR · 2026-11-01T12:17:13",
+   "INCIDENT_EVIDENCE_ADDED · 3380 · USER 24479a3b · evidenceId=616e44b3-6c53-49f3-8a5a-b2c5dc705dc1 · 2026-11-01T12:17:12",
+   "INCIDENT_VERDICT_RECORDED · 3380 · USER 24479a3b · verdict=CONFIRMED · 2026-11-01T12:17:12",
+   "INCIDENT_EVIDENCE_ADDED · 3380 · USER 24479a3b · evidenceId=801a25c7-86d3-4f16-9672-a6a3dc88714e · 2026-11-01T12:17:11",
+   "INCIDENT_CREATED · 3380 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:17:10",
+   "user.created · c46c · USER 24479a3b · email=g11-viewer-xsooat@example.invalid · 2026-11-01T12:17:10",
+   "user.created · 43dd · USER 24479a3b · email=g11-operator-xsooat@example.invalid · 2026-11-01T12:17:09",
+   "INCIDENT_CREATED · 4962 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:10:22",
+   "user.created · f9ce · USER 24479a3b · email=g11-guard-viewer-xsfux3@example.invalid · 2026-11-01T12:10:22",
+   "INCIDENT_VERDICT_RECORDED · 9513 · USER 0af643aa · verdict=INCONCLUSIVE · 2026-11-01T12:06:52",
+   "INCIDENT_CREATED · 9513 · USER 0af643aa · severity=WARNING · 2026-11-01T12:06:51",
+   "INCIDENT_CREATED · 8994 · USER 24479a3b · severity=MINOR · 2026-11-01T12:06:30",
+   "INCIDENT_EVIDENCE_ADDED · d8db · USER 24479a3b · evidenceId=8fd12d4f-8af3-4e1c-9934-18934f5df00d · 2026-11-01T12:06:27",
+   "INCIDENT_VERDICT_RECORDED · d8db · USER 24479a3b · verdict=CONFIRMED · 2026-11-01T12:06:25",
+   "INCIDENT_EVIDENCE_ADDED · d8db · USER 24479a3b · evidenceId=173202d2-2a85-4239-9eb9-e6b97b3b2f00 · 2026-11-01T12:06:17",
+   "INCIDENT_CREATED · d8db · USER 24479a3b · severity=MAJOR · 2026-11-01T12:06:15",
+   "user.created · e92a · USER 24479a3b · email=g11-viewer-xsa2v5@example.invalid · 2026-11-01T12:06:13",
+   "user.created · 0af6 · USER 24479a3b · email=g11-operator-xsa2v5@example.invalid · 2026-11-01T12:06:07"
+  ],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "Activity"
+   ],
+   "clipped": false,
+   "width": 56
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 260,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [
+   {
+    "heading": null,
+    "headHeight": 0,
+    "firstRowHeight": 142,
+    "squeeze": -425,
+    "scrollerHeight": 3269,
+    "tableWidth": 349,
+    "scrollerScrollW": 349,
+    "scrollerClientW": 349,
+    "panelHeight": 3271
+   }
+  ],
+  "duplicateHits": {
+   "h1": "Activity",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 56,
+   "navClientW": 56,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Platform"
+    },
+    {
+     "text": "Activity",
+     "clientW": 41,
+     "scrollW": 41,
+     "title": "Activity"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "activity@1440": {
+  "url": "/admin/activity",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Activity",
+   "titleCentre": 85.5,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 22,
+  "rowHeights": {
+   "p50": 42,
+   "p95": 42,
+   "max": 42
+  },
+  "rowProbe": [
+   {
+    "height": 42,
+    "row": {
+     "top": 259,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 264,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 280,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · d136",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 301,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 306,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 322,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-guard-viewer-xssgd3@example.invalid",
+    "qualifierChars": 56,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 56,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 8722",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 343,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 348,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 364,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 43dd72b3 verdict INCONCLUSIVE",
+    "qualifierChars": 31,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 31,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · a22c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 385,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 390,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 406,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 43dd72b3 severity WARNING",
+    "qualifierChars": 27,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 27,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · a22c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 427,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 432,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 448,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MINOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 2e7e",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 469,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 474,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 490,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b evidenceId 616e44b3-6c53-49f3-8a5a-b2c5dc705dc1",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 511,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 516,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 532,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b verdict CONFIRMED",
+    "qualifierChars": 28,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 28,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 553,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 558,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 574,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b evidenceId 801a25c7-86d3-4f16-9672-a6a3dc88714e",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 595,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 600,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 616,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 3380",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 637,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 642,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 658,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-viewer-xsooat@example.invalid",
+    "qualifierChars": 50,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 50,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · c46c",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 679,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 684,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 700,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-operator-xsooat@example.invalid",
+    "qualifierChars": 52,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 52,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 43dd",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 721,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 726,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 742,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 4962",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 763,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 768,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 784,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-guard-viewer-xsfux3@example.invalid",
+    "qualifierChars": 56,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 56,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · f9ce",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 805,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 810,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 826,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 0af643aa verdict INCONCLUSIVE",
+    "qualifierChars": 31,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 31,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · 9513",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 847,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 852,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 868,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 0af643aa severity WARNING",
+    "qualifierChars": 27,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 27,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 9513",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 889,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 894,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 910,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MINOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · 8994",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 931,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 936,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 952,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b evidenceId 8fd12d4f-8af3-4e1c-9934-18934f5df00d",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 973,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 978,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 994,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b verdict CONFIRMED",
+    "qualifierChars": 28,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 28,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_VERDICT_RECORDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 1015,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 1020,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1036,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b evidenceId 173202d2-2a85-4239-9eb9-e6b97b3b2f00",
+    "qualifierChars": 58,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 58,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_EVIDENCE_ADDED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 1057,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 1062,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1078,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b severity MAJOR",
+    "qualifierChars": 25,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 25,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "INCIDENT_CREATED · d8db",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 41,
+    "row": {
+     "top": 1099,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 1104,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1120,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-viewer-xsa2v5@example.invalid",
+    "qualifierChars": 50,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 50,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · e92a",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 40,
+    "row": {
+     "top": 1140,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 1144,
+     "right": 918,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1160,
+     "right": 918,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 932
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "USER 24479a3b email g11-operator-xsa2v5@example.invalid",
+    "qualifierChars": 52,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 52,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "user.created · 0af6",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px",
+     "11px"
+    ],
+    "tailColor": {
+     "tail": "rgb(75, 85, 99)",
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   }
+  ],
+  "columnLabels": [
+   [
+    "Event",
+    "Outcome",
+    "Occurred"
+   ]
+  ],
+  "headerCells": [
+   3
+  ],
+  "bodyCells": [
+   4
+  ],
+  "identityKeys": [
+   "INCIDENT_CREATED · d136 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:20:03",
+   "user.created · 8722 · USER 24479a3b · email=g11-guard-viewer-xssgd3@example.invalid · 2026-11-01T12:20:03",
+   "INCIDENT_VERDICT_RECORDED · a22c · USER 43dd72b3 · verdict=INCONCLUSIVE · 2026-11-01T12:17:18",
+   "INCIDENT_CREATED · a22c · USER 43dd72b3 · severity=WARNING · 2026-11-01T12:17:18",
+   "INCIDENT_CREATED · 2e7e · USER 24479a3b · severity=MINOR · 2026-11-01T12:17:13",
+   "INCIDENT_EVIDENCE_ADDED · 3380 · USER 24479a3b · evidenceId=616e44b3-6c53-49f3-8a5a-b2c5dc705dc1 · 2026-11-01T12:17:12",
+   "INCIDENT_VERDICT_RECORDED · 3380 · USER 24479a3b · verdict=CONFIRMED · 2026-11-01T12:17:12",
+   "INCIDENT_EVIDENCE_ADDED · 3380 · USER 24479a3b · evidenceId=801a25c7-86d3-4f16-9672-a6a3dc88714e · 2026-11-01T12:17:11",
+   "INCIDENT_CREATED · 3380 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:17:10",
+   "user.created · c46c · USER 24479a3b · email=g11-viewer-xsooat@example.invalid · 2026-11-01T12:17:10",
+   "user.created · 43dd · USER 24479a3b · email=g11-operator-xsooat@example.invalid · 2026-11-01T12:17:09",
+   "INCIDENT_CREATED · 4962 · USER 24479a3b · severity=MAJOR · 2026-11-01T12:10:22",
+   "user.created · f9ce · USER 24479a3b · email=g11-guard-viewer-xsfux3@example.invalid · 2026-11-01T12:10:22",
+   "INCIDENT_VERDICT_RECORDED · 9513 · USER 0af643aa · verdict=INCONCLUSIVE · 2026-11-01T12:06:52",
+   "INCIDENT_CREATED · 9513 · USER 0af643aa · severity=WARNING · 2026-11-01T12:06:51",
+   "INCIDENT_CREATED · 8994 · USER 24479a3b · severity=MINOR · 2026-11-01T12:06:30",
+   "INCIDENT_EVIDENCE_ADDED · d8db · USER 24479a3b · evidenceId=8fd12d4f-8af3-4e1c-9934-18934f5df00d · 2026-11-01T12:06:27",
+   "INCIDENT_VERDICT_RECORDED · d8db · USER 24479a3b · verdict=CONFIRMED · 2026-11-01T12:06:25",
+   "INCIDENT_EVIDENCE_ADDED · d8db · USER 24479a3b · evidenceId=173202d2-2a85-4239-9eb9-e6b97b3b2f00 · 2026-11-01T12:06:17",
+   "INCIDENT_CREATED · d8db · USER 24479a3b · severity=MAJOR · 2026-11-01T12:06:15",
+   "user.created · e92a · USER 24479a3b · email=g11-viewer-xsa2v5@example.invalid · 2026-11-01T12:06:13",
+   "user.created · 0af6 · USER 24479a3b · email=g11-operator-xsa2v5@example.invalid · 2026-11-01T12:06:07"
+  ],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nActivity"
+   ],
+   "clipped": false,
+   "width": 104
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [
+   {
+    "heading": null,
+    "headHeight": 32,
+    "firstRowHeight": 42,
+    "squeeze": 0,
+    "scrollerHeight": 955,
+    "tableWidth": 1135,
+    "scrollerScrollW": 1135,
+    "scrollerClientW": 1135,
+    "panelHeight": 957
+   }
+  ],
+  "duplicateHits": {
+   "h1": "Activity",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 104,
+   "navClientW": 104,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Activity",
+     "clientW": 52,
+     "scrollW": 52,
+     "title": "Activity"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "access@1440": {
+  "url": "/admin/access",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Access & trust",
+   "titleCentre": 85.5,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 8,
+  "rowHeights": {
+   "p50": 42,
+   "p95": 42,
+   "max": 42
+  },
+  "rowProbe": [
+   {
+    "height": 42,
+    "row": {
+     "top": 607,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 612,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 628,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "admin@opsweave.local",
+    "qualifierChars": 20,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 20,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "Platform Admin",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 649,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 654,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 670,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-operator-xsa2v5@example.invalid",
+    "qualifierChars": 35,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 35,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 operator xsa2v5",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 691,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 696,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 712,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-viewer-xsa2v5@example.invalid",
+    "qualifierChars": 33,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 33,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 viewer xsa2v5",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 733,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 738,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 754,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-guard-viewer-xsfux3@example.invalid",
+    "qualifierChars": 39,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 39,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 guard viewer xsfux3",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 42,
+    "row": {
+     "top": 775,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 780,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 796,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-operator-xsooat@example.invalid",
+    "qualifierChars": 35,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 35,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 operator xsooat",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 41,
+    "row": {
+     "top": 817,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 822,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 838,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-viewer-xsooat@example.invalid",
+    "qualifierChars": 33,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 33,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 viewer xsooat",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 40,
+    "row": {
+     "top": 858,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 862,
+     "right": 793,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 878,
+     "right": 793,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 807
+    },
+    "identBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierBoxOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "menu": null,
+    "qualifierText": "g11-guard-viewer-xssgd3@example.invalid",
+    "qualifierChars": 39,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 39,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "G11 guard viewer xssgd3",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [
+     "11px"
+    ],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   },
+   {
+    "height": 40,
+    "row": {
+     "top": 1028,
+     "left": 267,
+     "right": 1399
+    },
+    "identBox": {
+     "top": 1033,
+     "right": 403,
+     "height": 15.6
+    },
+    "qualifierBox": {
+     "top": 1048,
+     "right": 403,
+     "height": 15.4
+    },
+    "cellBox": {
+     "left": 267,
+     "right": 417
+    },
+    "identBoxOverlap": {
+     "w": -949.6,
+     "h": 15.6
+    },
+    "qualifierBoxOverlap": {
+     "w": -949.6,
+     "h": 15.4
+    },
+    "menu": {
+     "left": 1353,
+     "right": 1385,
+     "top": 1032,
+     "height": 32
+    },
+    "qualifierText": "",
+    "qualifierChars": 0,
+    "qualifierUnderMenu": 0,
+    "qualifierClear": 0,
+    "qualifierOverlap": {
+     "w": 0,
+     "h": 0
+    },
+    "identText": "trusted-team",
+    "identUnderMenu": 0,
+    "identOverlap": {
+     "w": -988,
+     "h": 15.5
+    },
+    "qualifierFont": "11px",
+    "qualifierChildFont": [],
+    "tailColor": {
+     "tail": null,
+     "name": "rgb(22, 26, 32)"
+    },
+    "tags": 0,
+    "pills": 0
+   }
+  ],
+  "columnLabels": [
+   [
+    "User",
+    "Role",
+    "Status",
+    "Actions"
+   ],
+   [
+    "Publisher",
+    "Fingerprint",
+    "Trust",
+    "Note"
+   ]
+  ],
+  "headerCells": [
+   4,
+   4
+  ],
+  "bodyCells": [
+   4,
+   5
+  ],
+  "identityKeys": [
+   "Platform Admin",
+   "G11 operator xsa2v5",
+   "G11 viewer xsa2v5",
+   "G11 guard viewer xsfux3",
+   "G11 operator xsooat",
+   "G11 viewer xsooat",
+   "G11 guard viewer xssgd3",
+   "trusted-team"
+  ],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nAccess"
+   ],
+   "clipped": false,
+   "width": 102
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [
+   {
+    "heading": "Workspace users",
+    "headHeight": 32,
+    "firstRowHeight": 42,
+    "squeeze": 0,
+    "scrollerHeight": 325,
+    "tableWidth": 1135,
+    "scrollerScrollW": 1135,
+    "scrollerClientW": 1135,
+    "panelHeight": 398
+   },
+   {
+    "heading": "Trusted publishers",
+    "headHeight": 32,
+    "firstRowHeight": 40,
+    "squeeze": 0,
+    "scrollerHeight": 74,
+    "tableWidth": 1135,
+    "scrollerScrollW": 1135,
+    "scrollerClientW": 1135,
+    "panelHeight": 147
+   }
+  ],
+  "duplicateHits": {
+   "h1": "Access & trust",
+   "countOnPage": 1,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 102,
+   "navClientW": 102,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Access",
+     "clientW": 50,
+     "scrollW": 50,
+     "title": "Access"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "governance@1440": {
+  "url": "/admin/governance",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Governance",
+   "titleCentre": 85.5,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nGovernance"
+   ],
+   "clipped": false,
+   "width": 128
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusUnavailable",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 73
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Governance",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 128,
+   "navClientW": 128,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Governance",
+     "clientW": 76,
+     "scrollW": 76,
+     "title": "Governance"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "overview@1440": {
+  "url": "/admin/overview",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Overview",
+   "titleCentre": 96,
+   "actionCentre": 96,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nOverview"
+   ],
+   "clipped": false,
+   "width": 114
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Overview",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 114,
+   "navClientW": 114,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Overview",
+     "clientW": 61,
+     "scrollW": 61,
+     "title": "Overview"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 1,
+   "platformIsReady": 0
+  }
+ },
+ "job-detail@390": {
+  "url": "/admin/jobs/e273620e-0580-449f-b7ee-e23e3f065b9e",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 375,
+  "docClientW": 390,
+  "header": {
+   "height": 114.5,
+   "title": "Job detail",
+   "titleCentre": 100.5,
+   "actionCentre": 162.5,
+   "eyebrow": true,
+   "descriptionLines": 2,
+   "metaRows": 0
+  },
+  "firstBlockY": 206.5,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/Jobs",
+    "Job detail"
+   ],
+   "clipped": false,
+   "width": 56
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 260,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusUnavailable",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 73
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Job detail",
+   "countOnPage": 2,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 56,
+   "navClientW": 56,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Platform"
+    },
+    {
+     "text": "/Jobs",
+     "clientW": 0,
+     "scrollW": 0,
+     "title": "Jobs"
+    },
+    {
+     "text": "Job detail",
+     "clientW": 53,
+     "scrollW": 53,
+     "title": "Job detail"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "job-detail@1440": {
+  "url": "/admin/jobs/e273620e-0580-449f-b7ee-e23e3f065b9e",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Job detail",
+   "titleCentre": 97.3,
+   "actionCentre": 96,
+   "eyebrow": true,
+   "descriptionLines": 2,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nJobs",
+    "/\nJob detail"
+   ],
+   "clipped": false,
+   "width": 161
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusUnavailable",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 73
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Job detail",
+   "countOnPage": 2,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 161,
+   "navClientW": 161,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Jobs",
+     "clientW": 37,
+     "scrollW": 37,
+     "title": "Jobs"
+    },
+    {
+     "text": "/ Job detail",
+     "clientW": 64,
+     "scrollW": 64,
+     "title": "Job detail"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "plugin-detail@1440": {
+  "url": "/admin/plugins/dev.opsweave.hello",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Plugin",
+   "titleCentre": 96,
+   "actionCentre": null,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 136,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nPlugins",
+    "/\ndev.opsweave.hello"
+   ],
+   "clipped": false,
+   "width": 226
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Plugin",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 226,
+   "navClientW": 226,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Plugins",
+     "clientW": 50,
+     "scrollW": 50,
+     "title": "Plugins"
+    },
+    {
+     "text": "/ dev.opsweave.hello",
+     "clientW": 116,
+     "scrollW": 116,
+     "title": "dev.opsweave.hello"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "node-detail@1440": {
+  "url": "/admin/nodes/9b426dab-27c4-45ce-9773-b51a3db4f246",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "Node",
+   "titleCentre": 96,
+   "actionCentre": null,
+   "eyebrow": false,
+   "descriptionLines": 0,
+   "metaRows": 0
+  },
+  "firstBlockY": 136,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nNodes",
+    "/\n9b426dab-2…b4f246"
+   ],
+   "clipped": false,
+   "width": 234
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 240,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": false,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "Node",
+   "countOnPage": 3,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 234,
+   "navClientW": 234,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Nodes",
+     "clientW": 45,
+     "scrollW": 45,
+     "title": "Nodes"
+    },
+    {
+     "text": "/ 9b426dab-2…b4f246",
+     "clientW": 128,
+     "scrollW": 128,
+     "title": "9b426dab-2…b4f246"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "studio@1280": {
+  "url": "/admin/pipelines/host-metrics-pipeline/editor",
+  "viewport": {
+   "w": 1280,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1265,
+  "docClientW": 1280,
+  "header": {
+   "height": 80,
+   "title": "host-metrics-pipeline",
+   "titleCentre": 107.8,
+   "actionCentre": null,
+   "eyebrow": true,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 160,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nPipelines",
+    "/\nPipeline detail",
+    "/\nPipeline Studio"
+   ],
+   "clipped": false,
+   "width": 304
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 64,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "host-metrics-pipeline",
+   "countOnPage": 1,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 304,
+   "navClientW": 304,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Pipelines",
+     "clientW": 59,
+     "scrollW": 59,
+     "title": "Pipelines"
+    },
+    {
+     "text": "/ Pipeline detail",
+     "clientW": 85,
+     "scrollW": 85,
+     "title": "Pipeline detail"
+    },
+    {
+     "text": "/ Pipeline Studio",
+     "clientW": 92,
+     "scrollW": 92,
+     "title": "Pipeline Studio"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ },
+ "studio@1440": {
+  "url": "/admin/pipelines/host-metrics-pipeline/editor",
+  "viewport": {
+   "w": 1440,
+   "h": 900
+  },
+  "lang": "en",
+  "storedLocale": "en",
+  "overflow": -15,
+  "docScrollW": 1425,
+  "docClientW": 1440,
+  "header": {
+   "height": 80,
+   "title": "host-metrics-pipeline",
+   "titleCentre": 111.8,
+   "actionCentre": null,
+   "eyebrow": true,
+   "descriptionLines": 1,
+   "metaRows": 0
+  },
+  "firstBlockY": 164,
+  "rows": 0,
+  "rowHeights": {
+   "p50": null,
+   "p95": null,
+   "max": null
+  },
+  "rowProbe": [],
+  "columnLabels": [],
+  "headerCells": [],
+  "bodyCells": [],
+  "identityKeys": [],
+  "breadcrumb": {
+   "texts": [
+    "Platform",
+    "/\nPipelines",
+    "/\nPipeline detail",
+    "/\nPipeline Studio"
+   ],
+   "clipped": false,
+   "width": 304
+  },
+  "chart": {
+   "count": 0,
+   "text": [],
+   "labels": []
+  },
+  "metricCards": [],
+  "sidebar": {
+   "width": 64,
+   "hasMetaBlock": true,
+   "blockVisible": true,
+   "fields": [
+    {
+     "field": "environment",
+     "text": "EnvironmentUNKNOWN",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 64
+    },
+    {
+     "field": "commit",
+     "text": "Commitd031762",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 46
+    },
+    {
+     "field": "status",
+     "text": "StatusAttention",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 61
+    },
+    {
+     "field": "deployedAt",
+     "text": "Deployed At2026-11-01 12:10 UTC",
+     "clipped": false,
+     "clippedByRail": true,
+     "valueWidth": 132
+    }
+   ]
+  },
+  "drafts": {
+   "count": 0,
+   "sectionHeight": null,
+   "sectionTop": null,
+   "inFirstScreen": false,
+   "texts": [],
+   "widths": [],
+   "versionAligned": false
+  },
+  "charts": [],
+  "tableStack": [],
+  "duplicateHits": {
+   "h1": "host-metrics-pipeline",
+   "countOnPage": 1,
+   "cards": []
+  },
+  "crumbClip": {
+   "navScrollW": 304,
+   "navClientW": 304,
+   "items": [
+    {
+     "text": "Platform",
+     "clientW": 44,
+     "scrollW": 44,
+     "title": "Platform"
+    },
+    {
+     "text": "/ Pipelines",
+     "clientW": 59,
+     "scrollW": 59,
+     "title": "Pipelines"
+    },
+    {
+     "text": "/ Pipeline detail",
+     "clientW": 85,
+     "scrollW": 85,
+     "title": "Pipeline detail"
+    },
+    {
+     "text": "/ Pipeline Studio",
+     "clientW": 92,
+     "scrollW": 92,
+     "title": "Pipeline Studio"
+    }
+   ]
+  },
+  "tagCount": 0,
+  "pillCount": 0,
+  "repeats": {
+   "platformReady": 0,
+   "ready": 0,
+   "platformIsReady": 0
+  }
+ }
+}
