@@ -59,6 +59,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/workflow-yaml.mjs';
+import { compileFilterPattern, matchFilter, FILTER_RESULT } from '../lib/github-filter.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WORKFLOWS_DIR = join(HERE, '../../../.github/workflows');
@@ -148,13 +149,24 @@ export function applicabilityOfPush(trigger, files) {
       reason: 'push trigger filters on tags only, and this is a branch push',
     };
   }
-  if (branches.length && !branches.some((b) => globToRegExp(b).test('main'))) {
+  // A BRANCH PATTERN THAT CANNOT BE COMPILED IS UNKNOWN, NOT A NON-MATCH. Saying
+  // NOT_APPLICABLE here would tell the observer not to wait for a workflow GitHub
+  // may well have run.
+  const branchRes = branches.map((b) => compileFilterPattern(b));
+  if (branchRes.some((r) => r === null)) {
+    return { applicability: APPLICABILITY.UNKNOWN, reason: `a branches pattern could not be parsed (${branches.join(', ')})` };
+  }
+  if (branches.length && !branchRes.some((re) => re.test('main'))) {
     return {
       applicability: APPLICABILITY.NOT_APPLICABLE,
       reason: `push trigger limits branches to ${branches.join(', ')}, which does not include main`,
     };
   }
-  if (branchesIgnore.some((b) => globToRegExp(b).test('main'))) {
+  const ignoreRes = branchesIgnore.map((b) => compileFilterPattern(b));
+  if (ignoreRes.some((r) => r === null)) {
+    return { applicability: APPLICABILITY.UNKNOWN, reason: `a branches-ignore pattern could not be parsed (${branchesIgnore.join(', ')})` };
+  }
+  if (ignoreRes.some((re) => re.test('main'))) {
     return {
       applicability: APPLICABILITY.NOT_APPLICABLE,
       reason: `push trigger excludes main via branches-ignore (${branchesIgnore.join(', ')})`,
@@ -177,14 +189,27 @@ export function applicabilityOfPush(trigger, files) {
   }
 
   if (paths.length) {
-    const hit = paths.find((p) => {
-      const negated = p.startsWith('!');
-      const pattern = negated ? p.slice(1) : p;
-      const re = globToRegExp(pattern);
-      const matched = files.some((f) => re.test(f));
-      return negated ? false : matched;
-    });
-    if (hit) return { applicability: APPLICABILITY.REQUIRED, reason: `push touched a path matching ${hit}` };
+    // ORDERED, WITH NEGATION APPLIED IN DOCUMENT ORDER.
+    //
+    // The version this replaces did `paths.find(...)` and returned false for any
+    // `!` entry, so negations were discarded entirely: a push touching only
+    // `apps/vendor/x.rs` against `['apps/**', '!apps/vendor/**']` was reported
+    // REQUIRED and the observer waited for a run GitHub would never create.
+    //
+    // REQUIRED as soon as any changed file matches the ordered evaluation. A
+    // pattern the matcher cannot compile makes the whole answer UNKNOWN - it must
+    // not become "nothing matched".
+    let sawUnknown = false;
+    for (const f of files) {
+      const r = matchFilter(paths, f);
+      if (r === FILTER_RESULT.MATCH) {
+        return { applicability: APPLICABILITY.REQUIRED, reason: `push touched ${f}, which the trigger's paths filter includes` };
+      }
+      if (r === FILTER_RESULT.UNKNOWN) sawUnknown = true;
+    }
+    if (sawUnknown) {
+      return { applicability: APPLICABILITY.UNKNOWN, reason: `a paths pattern could not be parsed (${paths.join(', ')})` };
+    }
     return {
       applicability: APPLICABILITY.NOT_APPLICABLE,
       reason: `none of this push's ${files.length} changed file(s) match the trigger's paths filter`,
@@ -196,7 +221,17 @@ export function applicabilityOfPush(trigger, files) {
   if (files.length === 0) {
     return { applicability: APPLICABILITY.UNKNOWN, reason: 'the push has no changed files recorded, so paths-ignore cannot be evaluated' };
   }
-  const allIgnored = files.every((f) => pathsIgnore.some((p) => globToRegExp(p).test(f)));
+  let unknownIgnore = false;
+  const allIgnored = files.every((f) => {
+    // `paths-ignore` is a plain list of patterns; a leading `!` is not meaningful
+    // there, but passing it through matchFilter keeps ONE matcher doing the work.
+    const r = matchFilter(pathsIgnore, f);
+    if (r === FILTER_RESULT.UNKNOWN) { unknownIgnore = true; return false; }
+    return r === FILTER_RESULT.MATCH;
+  });
+  if (unknownIgnore) {
+    return { applicability: APPLICABILITY.UNKNOWN, reason: `a paths-ignore pattern could not be parsed (${pathsIgnore.join(', ')})` };
+  }
   return allIgnored
     ? { applicability: APPLICABILITY.NOT_APPLICABLE, reason: 'every changed file matches the trigger\'s paths-ignore filter' }
     : { applicability: APPLICABILITY.REQUIRED, reason: 'at least one changed file is not covered by paths-ignore' };
