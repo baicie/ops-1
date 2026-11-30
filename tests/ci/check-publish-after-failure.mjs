@@ -93,12 +93,18 @@ export const MUST_RUN_AFTER_FAILURE = [
     why: 'it only feeds the publish step, and inherits its independence',
   },
   {
-    name: 'Run pnpm/action-setup@v4',
+    // ADDRESSED BY ACTION, NOT BY `Run <action>@<ref>`. GitHub labels a bare `uses:`
+    // step `Run <action>@<version>`, and a SHA-pinned action makes that label change -
+    // which broke this checker the moment TASK-43C pinned the file. Matching on the
+    // action repository is stable across pinning.
+    name: 'pnpm/action-setup',
     why: 'setup for the publish step only',
+    isAction: true,
   },
   {
-    name: 'Run actions/setup-node@v4',
+    name: 'actions/setup-node',
     why: 'setup for the publish step only',
+    isAction: true,
   },
 ];
 
@@ -173,9 +179,14 @@ export function survivesEarlierFailure(condition) {
 export function inspect(text) {
   const blocks = stepBlocks(text);
   const problems = [];
-  for (const { name, why } of MUST_RUN_AFTER_FAILURE) {
+  for (const { name, why, isAction } of MUST_RUN_AFTER_FAILURE) {
     // The block key is `<indent>:<name>`; find it by name to survive reindenting.
-    const key = [...blocks.keys()].find((k) => k.slice(k.indexOf(':') + 1) === name);
+    // For an action, the label is `Run <action>@<ref>` and the ref changes when the
+    // action is pinned, so match the action prefix instead of the whole label.
+    const label = (k) => k.slice(k.indexOf(':') + 1);
+    const key = [...blocks.keys()].find((k) =>
+      isAction ? label(k).startsWith(`Run ${name}@`) : label(k) === name,
+    );
     if (!key) {
       problems.push(
         `step "${name}" not found; it is listed as one that must run after a failure, so either ` +
@@ -286,7 +297,7 @@ function selftest() {
     [
       'the pnpm setup without always() fails',
       GOOD.replace('      - uses: pnpm/action-setup@v4\n        if: ${{ always() && inputs.verify_only != true }}', '      - uses: pnpm/action-setup@v4\n        if: ${{ inputs.verify_only != true }}'),
-      ['Run pnpm/action-setup@v4: condition'],
+      ['pnpm/action-setup: condition'],
     ],
   ];
   let bad = 0;
