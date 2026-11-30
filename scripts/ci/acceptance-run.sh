@@ -190,6 +190,18 @@ cmd_begin() {
     printf 'host=%s\n' "$(hostname 2>/dev/null || echo unknown)"
   } > "$platform_dir/run.env"
 
+  # WHAT THIS CANNOT SCOPE, SAID HERE RATHER THAN DISCOVERED LATER.
+  #
+  # `scripts/platform_up.sh` hardcodes its database name: `postgres.env` is written with
+  # `POSTGRES_DB=opsweave` (platform_up.sh:394-398) and there is no `OPSWEAVE_DB` hook in
+  # it or in deployments/platform/compose.yaml. OPSWEAVE_DB below is honoured by
+  # demo_up.sh / opsweave.sh / e2e_platform.sh, and NOT by platform_up.sh - two
+  # platform_up.sh installs with different OPSWEAVE_PROJECT values still share one
+  # database. Recorded as gap 8.1 in docs/ci/phase10b-task-41a-harness-audit.md.
+  if [ "${OPSWEAVE_ACCEPTANCE_TARGET:-demo}" = "platform" ]; then
+    say "acceptance-run: WARNING OPSWEAVE_DB is NOT honoured by platform_up.sh (hardcoded 'opsweave'); this run is only isolated at the compose-project level"
+  fi
+
   printf 'OPSWEAVE_ACCEPTANCE_RUN_ID=%q\n' "$run_id"
   printf 'OPSWEAVE_ACCEPTANCE_COMMIT=%q\n' "$sha"
   printf 'OPSWEAVE_ACCEPTANCE_DIR=%q\n' "$platform_dir"

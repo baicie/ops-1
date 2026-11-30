@@ -69,6 +69,36 @@ same is true of containers.
 break one service deliberately"* (`:70-71`). That is the fault-injection hook TASK-41's
 negative cases need, already present.
 
+### The exception, and it is the dangerous one
+
+**The database name is not namespaced at all.** `platform_up.sh:394-398` writes
+`postgres.env` with literal values:
+
+```
+POSTGRES_DB=opsweave
+POSTGRES_USER=opsweave
+DATABASE_URL=postgres://opsweave:<pw>@__DB_HOST__:<port>/opsweave
+```
+
+There is no `OPSWEAVE_DB` hook in `platform_up.sh` and none in
+`deployments/platform/compose.yaml`. Worse, `platform_up.sh restore` (`:1177-1178`) then
+runs, against whatever compose project it was pointed at:
+
+```sql
+DROP DATABASE IF EXISTS opsweave WITH (FORCE);
+CREATE DATABASE opsweave OWNER opsweave;
+```
+
+`OPSWEAVE_RESTORE_FORCE=1` guards it (`:1095-1097`), so it is not accidental. But it
+means **two `platform_up.sh install`s with different `OPSWEAVE_PROJECT` values share one
+database name** — the compose project isolates containers and volumes and *not* the
+database. On one daemon with one PostgreSQL that is a real collision, and on a host
+where `opsweave` already holds something, `restore` is destructive by design.
+
+This is why the audit's §8 gap list puts the database first. Any acceptance identity has
+to be enforced **at the point the database is named**, and today that point is a
+heredoc, not a variable.
+
 **What it does not have:** there is **no `acceptanceRunId`**. Resource names derive from
 `OPSWEAVE_PROJECT` alone, so two concurrent runs that both accept the default collide.
 The brief asks for a run identifier; today it has to be supplied by *setting*
@@ -155,21 +185,50 @@ coverage that has existed for many phases.
 
 ## 8. What TASK-41 actually has to add — the gaps, stated as gaps
 
-1. **A run identity.** `OPSWEAVE_PROJECT` is the only lever and defaults collide. An
-   acceptance entry point must *require* an explicit run-scoped project name and derive
-   platform dir, ports and database name from it, rather than defaulting.
-2. **Ownership on the database half.** `demo_up.sh`'s `dropdb --force … || true` is
-   sound in CI and unsafe on a shared host. A local acceptance run needs a database
-   whose creation it recorded.
-3. **A recorded commit SHA.** Nothing in the harness stamps which commit a run
-   exercised; `OPSWEAVE_BUILD_SHA` exists in the compose file
-   (`deployments/platform/compose.yaml:124`) but no acceptance entry point sets it.
-4. **A cleanup that names what it will remove before removing it.** The container half
-   already refuses to guess; the acceptance entry point must extend the same discipline
-   to volumes, the platform dir and the database.
+Before listing them: **`tests/ci/p001c_up.sh` + `p001c_teardown.sh` are already a
+complete isolation mechanism**, and any new work must extend them rather than duplicate
+them. They derive a run id (`:43-53`), validate it against the three places it is
+interpolated into (`:58-67`), derive ports from it (`:72-75`), refuse a run id whose
+database name would exceed PostgreSQL's 63-byte identifier limit (`:80-84`), create the
+database (`:208`), and **record `database` + `runId` in `run.json` before anything uses
+them** (`:407-417`). Teardown refuses to act without that record and a matching `runId`
+(`p001c_teardown.sh:46-55`), uses the installation id as the ownership predicate
+(`:107-161`), and snapshots every container before and after to prove no foreign one
+disappeared (`:237-273`).
 
-None of these requires a second harness. Each is a guard around the harness that is
-already running on every pull request.
+That is the shape the brief asks for. The gaps are where it does **not** reach:
+
+1. **`platform_up.sh` cannot be scoped to a run at all.** `p001c_up.sh` starts the
+   Kernel and Node as host processes against a host PostgreSQL; it does not drive the
+   containerised install. `platform_up.sh` has `OPSWEAVE_PROJECT` and nothing else, and
+   its database name is a literal (§2). An acceptance run of the *installed platform*
+   therefore cannot be isolated today without editing a heredoc.
+2. **The database half has no ownership proof in two places.** `scripts/demo_up.sh:62`
+   (`dropdb --force … || true`) and `tests/ci/g12_acceptance_ci.sh:57-59`
+   (`DROP DATABASE IF EXISTS "opsweave_g12"`, no guard at all) both destroy a
+   fixed-name database. In CI both are correct — the database belongs to a disposable
+   job. On a shared host neither is, and `demo_up.sh`'s `|| true` hides even a refusal.
+3. **A commit SHA is never stamped by an install.** `OPSWEAVE_BUILD_SHA` exists in
+   `deployments/platform/compose.yaml:124` but `platform_up.sh` never sets it; it only
+   passes an unset variable through.
+
+None of these requires a second harness. (1) is a variable where a heredoc is; (2) is
+the ownership discipline `p001c_teardown.sh` already implements, extended to the two
+sites that skip it; (3) is one assignment.
+
+## 9. What this audit did not do, and what it cannot conclude
+
+- It did not run `platform_up.sh install`, `upgrade`, `rollback`, `backup` or `restore`.
+  Those are exercised on every PR by `platform-linux-acceptance.yml` (job
+  `linux-runtime`, compose project `opsweave-p001b2`), which is where the evidence for
+  them lives — not in this document.
+- It did not run any browser suite. `tests/ui/playwright.config.ts` has **no
+  `webServer` directive**, so every browser suite needs a Kernel started by the caller;
+  `g12_acceptance_ci.sh` and `g13a1_gateway_e2e.sh` do that themselves.
+- The claim "the golden path is already gated" is about **trigger wiring**, not about a
+  green run. `data-foundation.yml`'s `legacy-regression` job is path-filtered
+  (`:49-68`), so a docs-only PR does not exercise it — that is why a docs-only PR can
+  merge without it, and the required-context list handles that case separately.
 
 ## What this document does not claim
 
