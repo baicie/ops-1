@@ -471,6 +471,15 @@ jobs:
           fi
           echo "advisory: $(grep -c '^CHANGED' /tmp/surface.txt || true) difference(s) reported"
       - run: node --test tests/ci/workflow-snapshot.test.mjs
+      # TASK-58: the release receipt had 41 passing tests and ran in NO workflow.
+      # A certification tool that is only exercised when someone remembers to run it
+      # is not a gate - and this phase has already recorded that pattern twice
+      # ("written but not connected"). Its own unit tests plus its selftest are cheap
+      # and pin the three-level distinction the receipt exists to make.
+      - name: The release receipt refuses an unproven certification
+        run: node --test scripts/release-receipt.test.mjs
+      - name: The release receipt selftest
+        run: node scripts/release-receipt.mjs --selftest
       # Root hygiene: the top level stays legible, build output stays out of the
       # index, and one ecosystem keeps one lockfile. An unapproved directory is
       # reported WITH how to approve it - a project that cannot add a top-level
