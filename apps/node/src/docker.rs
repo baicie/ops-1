@@ -964,38 +964,38 @@ mod tests {
     /// Supports exactly what DockerAdapter calls: `inspect --format` for the
     /// three formats it uses, `create`, `start`, `rm`, `stop`, `ps`. Argument
     /// order is ignored; it searches for `--format` and the container name.
-    /// Write a shell script and make it executable, WITHOUT the ETXTBSY race.
+    /// Write a shell script and make it executable. Three helpers used to duplicate
+    /// this write-then-chmod tail; one place is easier to reason about.
     ///
-    /// THE DEFECT THIS FIXES, MEASURED
+    /// WHAT THIS DOES *NOT* FIX, STATED BECAUSE I FIRST CLAIMED IT DID
     ///
-    /// CI run 46427467352, job 141878043180, 2026-11-30: `cargo test --workspace` failed
-    /// on `docker::run_tests::a_matching_digest_is_accepted` with
+    /// `cargo test --workspace` fails intermittently on
+    /// `docker::run_tests::a_matching_digest_is_accepted` with
     ///
     ///     Text file busy (os error 26)
     ///
-    /// Linux returns `ETXTBSY` when a binary is executed while any process still holds
-    /// a descriptor open for writing on it. `std::fs::write` closes its handle before
-    /// returning, so the window is narrow - but `tempfile::TempDir` is shared with the
-    /// concurrent tokio tests in this module, and under load the close can land after
-    /// the child's `execve`. It is a race, which is why `rust` had been green in every
-    /// previous run and failed exactly once.
+    /// `ETXTBSY` is raised when `execve` targets a file some process holds open for
+    /// writing. My first theory was that `std::fs::write` left a handle open; it does
+    /// not - `fs::write` closes before returning. My second theory was that `sync_all`
+    /// plus an explicit drop would close the window; it cannot, because the writer's
+    /// handle is already gone by the time this function returns.
     ///
-    /// The module already had `retry_exec_busy` for this, applied at ten call sites -
-    /// but not at the three that `verify_digest` uses. Retrying at each of those would
-    /// have fixed the symptom in three places and left the cause in every helper. The
-    /// cause is here: write through a handle that is explicitly synced and dropped, so
-    /// the file is whole and closed before the path escapes this function.
+    /// So this consolidation is a readability change, not a fix, and the comment says
+    /// so rather than repeating a claim the code cannot support.
+    ///
+    /// The actual defect is one level up and is a real bug, not a race to be papered
+    /// over: six tests in `run_tests` wrote `let _lock = serial_docker_test();` without
+    /// `.await`. `serial_docker_test` is an `async fn`, so that expression builds a
+    /// future and drops it - the mutex was never taken, and those tests ran
+    /// concurrently against a shared `docker` path the whole time. They now await it.
     pub(super) fn write_executable_script(dir: &std::path::Path, name: &str, body: &str) -> String {
         use std::io::Write as _;
         let script = dir.join(name);
         {
             let mut file = std::fs::File::create(&script).unwrap();
             file.write_all(body.as_bytes()).unwrap();
-            // `sync_all` is not strictly needed for a same-filesystem exec, but it
-            // pairs with the explicit drop below to make the ordering obvious to a
-            // reader: content is on the file and the handle is gone before exec.
             file.sync_all().unwrap();
-        } // handle dropped here, before anything can execute the path
+        } // handle dropped here; `fs::write` would do the same, this is for clarity
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
@@ -1534,7 +1534,7 @@ esac
     /// than the manifest signed, and the platform starts it.
     #[tokio::test]
     async fn a_mismatched_digest_is_refused() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         // The local image carries a DIFFERENT digest than the one requested.
         let binary = fake_docker_repo_digests(
@@ -1562,7 +1562,7 @@ esac
     /// refuses everything.
     #[tokio::test]
     async fn a_matching_digest_is_accepted() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         let digest = "sha256:3333333333333333333333333333333333333333333333333333333333333333";
         let binary =
@@ -1579,7 +1579,7 @@ esac
     /// inspecting a local image and reporting success.
     #[tokio::test]
     async fn a_tag_only_reference_is_refused_before_any_inspection() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         // The fake answers with digests that WOULD match a pinned reference, so a
         // function that fell through to the comparison could still succeed.
@@ -1629,7 +1629,7 @@ esac
     /// instance that holds a slot forever.
     #[tokio::test]
     async fn a_failed_pull_is_an_error_that_names_the_image_and_the_reason() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         let binary = fake_docker_failing_pull(
             dir.path(),
@@ -1659,7 +1659,7 @@ esac
     /// Without this the test above passes against a function that fails every pull.
     #[tokio::test]
     async fn a_successful_pull_is_not_an_error() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         let script = dir.path().join("docker");
         std::fs::write(&script, "#!/bin/sh\nexit 0\n").unwrap();
@@ -1687,7 +1687,7 @@ esac
     /// break if someone replaced `timeout` with a bare `await`.
     #[tokio::test]
     async fn a_command_that_outlives_its_bound_is_abandoned_with_a_named_error() {
-        let _lock = serial_docker_test();
+        let _lock = serial_docker_test().await;
         let dir = tempfile::tempdir().unwrap();
         let script = dir.path().join("docker");
         std::fs::write(&script, "#!/bin/sh\nsleep 30\n").unwrap();
