@@ -262,6 +262,12 @@ jobs:
         run: bash scripts/ci/maven-build-offline-first.sh
       - name: The offline-first order holds
         run: bash tests/ci/maven-build-offline-first.test.sh
+      # Measured 2026-11-30 on run 46358810761: `mvn dependency:list` - the one step
+      # in this job that must reach the network - sat for over 50 minutes when Central
+      # rate-limited us. The job's own limit is 45 minutes, so it would have been
+      # killed as a TIMEOUT that names no cause and discards the E2E behind it.
+      - name: A network Maven step has a deadline
+        run: bash tests/ci/maven-deadline.test.sh
       # TASK-53: the cold-bootstrap INPUT contract. This runs the refusal cases only
       # - a missing snapshot, a `..` entry, an absolute path, an empty archive - and
       # needs no 51 MiB fixture. The full cold build is a manual step for now: it
