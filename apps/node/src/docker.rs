@@ -985,11 +985,7 @@ mod tests {
     /// have fixed the symptom in three places and left the cause in every helper. The
     /// cause is here: write through a handle that is explicitly synced and dropped, so
     /// the file is whole and closed before the path escapes this function.
-    pub(super) fn write_executable_script(
-        dir: &std::path::Path,
-        name: &str,
-        body: &str,
-    ) -> String {
+    pub(super) fn write_executable_script(dir: &std::path::Path, name: &str, body: &str) -> String {
         use std::io::Write as _;
         let script = dir.join(name);
         {
