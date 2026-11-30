@@ -123,11 +123,25 @@ check "D: control - with the guard intact timeout IS invoked" 77 "$(cat "$STUB_T
 # It already had Aether per-request timeouts, which a wagon stalling BETWEEN requests
 # does not trip. This pins the process-level one.
 rm -f "$STUB_TIMEOUT_ARG"
+# TASK-43B made the online fallback CONDITIONAL: the offline failure is classified
+# first, and only DEPENDENCY_MISSING falls back. A stub that just exits 1 is UNKNOWN,
+# which deliberately does not retry - so this stub must say what a cold repository
+# actually says, or there is no online attempt to put a deadline around.
+# The reason goes to STDOUT, which the script captures into its offline log; the call
+# trace goes to STUB_MVN_CALLS. Writing the reason into the trace file put it nowhere
+# the classifier could see it, and an empty log is correctly UNKNOWN - so there was no
+# fallback to time. The same trap is recorded in TASK-43B's own harness.
 cat > "$TMP/bin/mvn" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$STUB_MVN_CALLS"
+# `-o` is the FIRST argument when no repo override is passed, so the pattern must
+# allow the start of the string. Matching only " -o " made the offline attempt look
+# like the online one and the assertion measured nothing.
 case "$*" in
-  *" -o "*) exit 1 ;;   # offline misses, so the online path runs
+  "-o "*|*" -o "*)
+    echo "[ERROR] Cannot access central (https://repo.maven.apache.org/maven2)"
+    echo "[ERROR] Could not resolve dependencies for project dev.opsweave:hello-java"
+    exit 1 ;;
   *) exit 1 ;;
 esac
 STUB
