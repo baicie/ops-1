@@ -765,6 +765,16 @@ container_scratch() {
 
 login_probe() {
   local email="$1" password="$2" dir code cid work payload
+  # RESOLVE THE TRANSPORT FIRST. This function reads $API_CONTEXT and $API_URL to
+  # decide where to send the request, but it never called `ensure_api_context` - so on
+  # a host where the Kernel is only reachable from inside its container (Docker
+  # Desktop with host networking), a standalone `login-check` kept the default
+  # `API_CONTEXT=host` and sent the login to a 502, then reported "login failed".
+  #
+  # Measured on such a host: curl from the macOS host gave 502, the identical request
+  # from inside the Kernel container gave 200. `install` only worked because it sets
+  # the context earlier in its own flow.
+  ensure_api_context
   dir="$(mktemp -d)" || return 1
   chmod 700 "$dir"
   payload="$(printf '%s\0%s' "$email" "$password" | json_login_payload)" \
@@ -802,6 +812,11 @@ login_probe() {
 issue_node_token() {
   local email="$1" password="$2"
   local dir jar csrf body cid work payload
+  # Same omission as `login_probe`, with a worse consequence: the login inside this
+  # function failed against the host URL, the CSRF token came back empty, the function
+  # returned 1, and `node.env` was written with `OPSWEAVE_ENROLLMENT_TOKEN=` - empty.
+  # The node then reported `400 token and node name are required` and restart-looped.
+  ensure_api_context
   dir="$(mktemp -d)" || return 1
   chmod 700 "$dir"
   jar="$dir/jar"
@@ -825,7 +840,20 @@ issue_node_token() {
       rm -rf "$dir"
       return 1
     fi
-    body="$(docker exec "$cid" /bin/sh -c "curl -sS -b $work/jar -X POST -H 'x-csrf-token: '"$csrf"' -H 'content-type: application/json' -d '{\"label\":\"'"${OPSWEAVE_NODE_NAME:-platform-node}"'\",\"ttlMinutes\":60}' $API_URL/api/v1/nodes/enrollment-tokens" 2>/dev/null || true)"
+    # THE BODY IS BUILT IN THE HOST SHELL AND PASSED AS ONE ARGUMENT.
+    #
+    # The previous form nested quotes so deeply that the CSRF header escaped its own
+    # quoting. `bash -x` on a real run shows what curl received:
+    #
+    #     -H 'x-csrf-token: '7DKkKYy37CKDWOzQdmVU-XhZwJgZqOim
+    #
+    # - the header string `x-csrf-token: ` followed by a SEPARATE argument. Every call
+    # was therefore unauthorised, the response carried no token, and `node.env` got an
+    # empty one. The node's own error blamed the node.
+    local node_label="${OPSWEAVE_NODE_NAME:-platform-node}"
+    local token_body="{\"label\":\"$node_label\",\"ttlMinutes\":60}"
+    body="$(docker exec "$cid" /bin/sh -c 'exec curl -sS -b "$1" -X POST -H "x-csrf-token: $2" -H "content-type: application/json" -d "$3" "$4/api/v1/nodes/enrollment-tokens"' \
+      _ "$work/jar" "$csrf" "$token_body" "$API_URL" 2>/dev/null || true)"
     docker exec "$cid" /bin/sh -c "rm -rf $work" >/dev/null 2>&1 || true
     trap - RETURN
     rm -rf "$dir"
@@ -846,12 +874,60 @@ issue_node_token() {
   token_from_stdin <<< "$body"
 }
 
+# The Kernel's own view of its nodes.
+#
+# THE DEFECT THIS REPLACES. `report` printed `${NODE_STATE:-unknown}` and nothing ever
+# assigned NODE_STATE, so every install said `node: unknown`. Measured on a stack whose
+# `/api/v1/nodes` returned `{"name":"platform-node","status":"READY","stale":false,...}`:
+# the summary still printed `node: unknown`, and the install's final line said the node
+# was unhealthy. A status command that cannot tell "no node" from "READY" makes a
+# working install look broken.
+#
+# It asks the Kernel rather than reading the container's health, because those answer
+# different questions: the process can be alive while the Kernel never heard of it
+# (enrolment failed), and that distinction is the whole point of a status command.
+node_registry_state() {
+  local email password
+  email="$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL 2>/dev/null || true)"
+  password="$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD 2>/dev/null || true)"
+  if [ -z "$email" ] || [ -z "$password" ]; then
+    printf 'NOT_QUERIED (no bootstrap credential in kernel.env)\n'
+    return 0
+  fi
+  ensure_api_context
+  local payload nodes
+  payload="$(printf '%s\0%s' "$email" "$password" | json_login_payload)" || {
+    printf 'NOT_QUERIED (could not build the login payload)\n'; return 0; }
+  if [ "$API_CONTEXT" = "container" ]; then
+    local cid work
+    cid="$(compose ps -q kernel 2>/dev/null || true)"
+    if [ -z "$cid" ]; then printf 'NOT_QUERIED (kernel container not running)\n'; return 0; fi
+    work="$(container_scratch "$cid")" || { printf 'NOT_QUERIED (no scratch dir)\n'; return 0; }
+    printf '%s' "$payload" | docker exec -i "$cid" /bin/sh -c "cat > $work/login.json" 2>/dev/null || true
+    docker exec "$cid" /bin/sh -c "curl -sS -c $work/jar -X POST -H 'content-type: application/json' --data-binary @$work/login.json $API_URL/api/v1/auth/login" >/dev/null 2>&1 || true
+    nodes="$(docker exec "$cid" /bin/sh -c "curl -sS -b $work/jar $API_URL/api/v1/nodes" 2>/dev/null || true)"
+    docker exec "$cid" /bin/sh -c "rm -rf $work" >/dev/null 2>&1 || true
+  else
+    local jar; jar="$(mktemp)"
+    printf '%s' "$payload" | curl -sS -c "$jar" -X POST -H 'content-type: application/json' \
+      --data-binary @- "$API_URL/api/v1/auth/login" >/dev/null 2>&1 || true
+    nodes="$(curl -sS -b "$jar" "$API_URL/api/v1/nodes" 2>/dev/null || true)"
+    rm -f "$jar"
+  fi
+  printf '%s' "$nodes" | python3 "$ROOT/scripts/ci/node-state-line.py" 2>/dev/null \
+    || printf 'NOT_QUERIED (could not parse the node list)\n'
+}
+
 report() {
   local version apps
-  version="$(curl -sS "$URL/api/v1/version" 2>/dev/null || echo '{}')"
+  # Through `api`, so the version is read from whichever context can reach the
+  # Kernel. A bare `curl "$URL"` returns nothing on a Docker Desktop host, which is
+  # why this line printed an empty version even while the Kernel was healthy.
+  ensure_api_context
+  version="$(api "$API_URL/api/v1/version" || echo '{}')"
   printf '  version:   %s\n' "$version"
   printf '  kernel:    %s\n' "$(http_code "$URL/livez") /livez, $(http_code "$URL/readyz") /readyz"
-  printf '  node:      %s\n' "${NODE_STATE:-unknown}"
+  printf '  node:      %s\n' "$(node_registry_state)"
   printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
   printf '  services:\n'
   compose ps 2>/dev/null | sed 's/^/    /' || true
@@ -1078,8 +1154,8 @@ opsweave-platform backup
 format=1
 created_at=$stamp
 image=$(kernel_image)
-build_sha=$(curl -sS "$URL/api/v1/version" 2>/dev/null | sed -n 's/.*"commitSha":"\([^"]*\)".*/\1/p')
-kernel_version=$(curl -sS "$URL/api/v1/version" 2>/dev/null || echo '{}')
+build_sha=$(api "$API_URL/api/v1/version" | sed -n 's/.*"commitSha":"\([^"]*\)".*/\1/p')
+kernel_version=$(api "$API_URL/api/v1/version" || echo '{}')
 database_bytes=$(stat -c '%s' "$tmp/opsweave.sql.gz" 2>/dev/null || stat -f '%z' "$tmp/opsweave.sql.gz")
 kernel_files=$file_count
 database_sha256=$(sha256_of "$tmp/opsweave.sql.gz")

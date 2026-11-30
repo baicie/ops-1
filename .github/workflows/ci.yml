@@ -528,6 +528,12 @@ jobs:
       # host, and invisible because CI is where it only ever ran.
       - name: A demo reset refuses a database it did not create
         run: bash tests/scripts/demo-db-ownership.test.sh
+      # TASK-41B: `platform_up.sh status` printed `node: unknown` for a node the Kernel
+      # reported as READY, because nothing ever assigned NODE_STATE. The formatter that
+      # replaced it is what an operator reads, and its cases include the one the
+      # standards forbid conflating: READY with a stale heartbeat.
+      - name: The node state line tells READY from stale
+        run: bash tests/scripts/node-state-line.test.sh
       # TASK-49: every job is either named by ci-gate or excused in writing. A new
       # job that nobody adds to `needs:` fails a merge in silence - this is the
       # check for the direction `check-gate-contract` cannot see.
