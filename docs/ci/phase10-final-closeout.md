@@ -38,11 +38,12 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-55 publish boundary | **done** | build (observation) vs install (mutation) |
 | TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
 | TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
-| TASK-58 release identity | **not done** | needs a real deployment; blocked on 51/56/57 |
-| TASK-41 fresh install / upgrade | **not done** | needs a real environment |
-| TASK-42 backup / DR | **not done** | needs a real environment |
+| TASK-58 release identity | **partly verified** | the commit link now works: `/api/v1/version` reports `commitSha` after #294. The rest needs a real deployment |
+| TASK-41 fresh install | **install runs; not accepted** | run for real on macOS: 4 defects found and fixed (#294). Acceptance needs the Linux target |
+| TASK-41C upgrade | **verified by CI, not locally** | `platform-linux-acceptance.yml` exercises upgrade + rollback on Linux every PR |
+| TASK-42 backup / DR | **verified on a real stack** | backup + restore against an isolated PostgreSQL; a planted marker table was gone after restore, table count returned to 51 |
 | TASK-43 security audit | **partially** | see §10 |
-| TASK-44 golden path | **not done** | needs a real environment |
+| TASK-44 golden path | **not accepted** | the Kernel is unreachable from the host on Docker Desktop (`network_mode: host`); needs the Linux target |
 | TASK-45 this document | **done** | — |
 
 ## 3. Real defects found and fixed
@@ -206,11 +207,43 @@ activation → gateway response, each with expected and observed identity. The c
 specified and no link is verified end to end, because the deployment it would verify
 cannot complete.
 
-## 12. Product acceptance — not done
+## 12. Product acceptance — partly run, and the boundary is environmental
 
-TASK-41 (fresh install/upgrade), TASK-42 (backup/DR), TASK-44 (golden path) each need a
-real environment and a real browser. None was run. **No claim is made that any of them
-would pass.**
+The previous version of this section said none of TASK-41/42/44 was run because each
+"needs a real environment". Docker and the full toolchain were present on this machine,
+so the install was run. What came back:
+
+**Run for real, on an isolated stack** (own compose project, ports, database, volumes;
+torn down with zero leftovers):
+
+| task | what was measured |
+|---|---|
+| TASK-42 backup | 25,758-byte dump + kernel archive, sha256 recorded |
+| TASK-42 restore | no `OPSWEAVE_RESTORE_FORCE` → refused, exit 2; with it → a marker table planted beforehand was **gone** and the table count returned to 51 |
+| product reads | login 200 with admin surface + CSRF; `/api/v1/applications` → `opsweave.console`; `/api/v1/nodes` → `[]`; `/api/v1/version` → the real commit |
+| TASK-41 install | the stack comes up: postgres, registry and kernel healthy, database migrated, bootstrap admin created |
+
+**The install failed four times first**, each for a different reason, and none was
+visible without running it — a GNU-only `stat`, a Docker-Desktop uid check, an unset
+`OPSWEAVE_BUILD_SHA`, and a sixteen-slot port derivation with no probe. All four are
+fixed in #294. That is the value the previous "not done" line was hiding: the task was
+recorded as environment-blocked, and the first real run found four defects in the
+installer itself.
+
+**What is still not accepted, and why:**
+
+`deployments/platform/compose.yaml:112` sets `network_mode: host` for the Kernel.
+Docker Desktop for Mac does not implement host networking: the Kernel answers 200 from
+inside its own container and 502 from the host, and the node cannot reach the docker
+socket as a non-root user, so it never enrols. `deployments/platform/README.md:25`
+names "Linux amd64 host" as the deployment target and `:136` already records the
+clean-Linux acceptance flow as "not executed".
+
+So **TASK-41B (fresh-install acceptance) and TASK-44 (golden path) are not claimed** —
+not because they were skipped, but because this machine is not the platform they run
+on. `platform-linux-acceptance.yml` exercises `install`, `upgrade`, `rollback` and a
+DEGRADED upgrade on a real Ubuntu runner on every pull request; that is the evidence
+for the upgrade path, and it is CI evidence, not a local one.
 
 ## 13. Remaining authorisations
 
@@ -235,25 +268,31 @@ would pass.**
 
 | dimension | verdict |
 |---|---|
-| CODE PHASE | **complete for TASK-46–55**; TASK-58 and 41–44 not started |
+| CODE PHASE | **complete for TASK-46–55**; TASK-58 partly verified (commit link only) |
 | CI GOVERNANCE | **DONE** — 10 required checks enforced on `main`, strict; proofs A/F observed, B–E not |
 | DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
 | STAGING ACCEPTANCE | **BLOCKED_AUTH** |
-| PRODUCT ACCEPTANCE | **not run** |
+| PRODUCT ACCEPTANCE | **backup/restore and the install exercised for real; fresh-install acceptance and the golden path need a Linux host** |
 | RELEASE CERTIFICATION | **not started** |
 
 **RELEASE = NO_GO.**
 
-Five of the nine release conditions are unmet: staging does not deploy, the registry
-artifact identity is unverified, no install or upgrade has been exercised, no restore
-test has run, and the golden path has not been walked.
+Four of the nine release conditions are unmet: staging does not deploy, the registry
+artifact identity is unverified, the fresh-install acceptance and golden path were not
+walked on the Linux target, and release certification has not started.
+
+**One condition moved from unmet to met since the last revision**: a restore has now
+been exercised against a real PostgreSQL, and it replaced the database rather than
+merging it — a marker table planted before the restore was gone afterwards and the
+table count returned to 51. That is the exact failure TASK-43A fixed, tested on the
+other side.
 
 **Required checks are now enforced** — that condition changed from unmet to met on
 2026-11-30, and was verified by observation rather than by reading settings.
 
-The four that are met — code CI green, required checks enforced, no blocking P0/P1 in
-the code this phase touched, and a complete Maven dependency story — are necessary and
-not sufficient.
+The five that are met — code CI green, required checks enforced, no blocking P0/P1 in
+the code this phase touched, a complete Maven dependency story, and a restore that has
+been shown to replace rather than merge — are necessary and not sufficient.
 
 No overall percentage is given, because the brief is explicit that one number must not
 cover six states that are not comparable.
