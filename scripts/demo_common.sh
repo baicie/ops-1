@@ -214,3 +214,49 @@ demo_stop_containers() {
   fi
   return 0
 }
+
+# Claim the demo database for this checkout, or create it.
+#
+# THE RULE: a reset may only drop a database this checkout can show it created. The
+# proof is a marker comment on the database itself, written at creation:
+#
+#     OpsWeave demo database, created by <checkout path> at <utc time>
+#
+# The marker travels with the database, so it survives a wiped `data/` directory and a
+# fresh clone of the same checkout - the two cases where a file-based record would be
+# lost and the next run would refuse its own database.
+#
+# Returns 0 when the caller may proceed (created it, or already owns it), 1 when the
+# database exists without the marker and must not be touched. A missing database is
+# created and claimed; nothing is ever dropped here.
+demo_claim_or_create_db() {
+  local db="$1"
+  local marker="OpsWeave demo database, created by ${ROOT}"
+  local exists
+  exists="$(psql -X -q -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db'" 2>/dev/null || true)"
+  if [ "$exists" = "1" ]; then
+    local comment
+    comment="$(psql -X -q -d "$db" -tAc \
+      "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = '$db'" 2>/dev/null || true)"
+    case "$comment" in
+      "$marker"*) return 0 ;;
+    esac
+    echo "   database '$db' exists and does not carry this checkout's marker." >&2
+    echo "   its comment is: ${comment:-<none>}" >&2
+    echo "   If it is yours and you want this checkout to own it from now on, adopt it ONCE:" >&2
+    echo "     psql -d $db -c \"COMMENT ON DATABASE \\\"$db\\\" IS '$marker'\"" >&2
+    return 1
+  fi
+  createdb "$db" || return 1
+  # COMMENT ON DATABASE cannot use a bind parameter, so the quote is escaped here and
+  # the value is checked for a quote first. ROOT is a path under version control, not
+  # attacker-controlled, but the guard costs nothing.
+  if ! psql -X -q -d "$db" -v ON_ERROR_STOP=1 \
+       -c "COMMENT ON DATABASE \"$db\" IS '${marker//\'/\'\'}'" >/dev/null 2>&1; then
+    echo "   created '$db' but could not mark it; the next reset will refuse it." >&2
+    echo "   fix with: psql -d $db -c \"COMMENT ON DATABASE \\\"$db\\\" IS '$marker'\"" >&2
+    return 0
+  fi
+  echo "   created and marked database '$db'"
+  return 0
+}
