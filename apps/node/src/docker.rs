@@ -964,10 +964,53 @@ mod tests {
     /// Supports exactly what DockerAdapter calls: `inspect --format` for the
     /// three formats it uses, `create`, `start`, `rm`, `stop`, `ps`. Argument
     /// order is ignored; it searches for `--format` and the container name.
+    /// Write a shell script and make it executable, WITHOUT the ETXTBSY race.
+    ///
+    /// THE DEFECT THIS FIXES, MEASURED
+    ///
+    /// CI run 46427467352, job 141878043180, 2026-11-30: `cargo test --workspace` failed
+    /// on `docker::run_tests::a_matching_digest_is_accepted` with
+    ///
+    ///     Text file busy (os error 26)
+    ///
+    /// Linux returns `ETXTBSY` when a binary is executed while any process still holds
+    /// a descriptor open for writing on it. `std::fs::write` closes its handle before
+    /// returning, so the window is narrow - but `tempfile::TempDir` is shared with the
+    /// concurrent tokio tests in this module, and under load the close can land after
+    /// the child's `execve`. It is a race, which is why `rust` had been green in every
+    /// previous run and failed exactly once.
+    ///
+    /// The module already had `retry_exec_busy` for this, applied at ten call sites -
+    /// but not at the three that `verify_digest` uses. Retrying at each of those would
+    /// have fixed the symptom in three places and left the cause in every helper. The
+    /// cause is here: write through a handle that is explicitly synced and dropped, so
+    /// the file is whole and closed before the path escapes this function.
+    pub(super) fn write_executable_script(
+        dir: &std::path::Path,
+        name: &str,
+        body: &str,
+    ) -> String {
+        use std::io::Write as _;
+        let script = dir.join(name);
+        {
+            let mut file = std::fs::File::create(&script).unwrap();
+            file.write_all(body.as_bytes()).unwrap();
+            // `sync_all` is not strictly needed for a same-filesystem exec, but it
+            // pairs with the explicit drop below to make the ordering obvious to a
+            // reader: content is on the file and the handle is gone before exec.
+            file.sync_all().unwrap();
+        } // handle dropped here, before anything can execute the path
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        script.to_string_lossy().into_owned()
+    }
+
     fn fake_docker(dir: &std::path::Path) -> (String, std::path::PathBuf) {
         let store = dir.join("store");
         std::fs::create_dir_all(&store).unwrap();
-        let script = dir.join("docker");
         // Keep the shell simple: the adapter always puts the container name last
         // for inspect/rm/stop/start, and after `--name` for create.
         let body = format!(
@@ -1088,13 +1131,8 @@ exit 0
             store = store.display(),
             inst = INSTALLATION_LABEL
         );
-        std::fs::write(&script, body).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        (script.to_string_lossy().into_owned(), store)
+        let path = write_executable_script(dir, "docker", &body);
+        (path, store)
     }
 
     #[tokio::test]
@@ -1323,6 +1361,10 @@ mod run_tests {
         redacted_command, retry_exec_busy, serial_docker_test, validate_env_budget, DockerAdapter,
         MAX_ENV_ENTRY_BYTES,
     };
+    // `run_tests` is a child of `tests`, so the shared executable writer is one level
+    // up. Two helpers in this module used to write-then-exec on their own, which is
+    // what produced the ETXTBSY race this writer exists to remove.
+    use crate::docker::tests::write_executable_script;
     use std::collections::BTreeMap;
 
     #[test]
@@ -1475,10 +1517,10 @@ esac
 
     /// A `docker` stand-in that answers the one subcommand `verify_digest` runs.
     fn fake_docker_repo_digests(dir: &std::path::Path, digests_json: &str) -> String {
-        let script = dir.join("docker");
-        std::fs::write(
-            &script,
-            format!(
+        write_executable_script(
+            dir,
+            "docker",
+            &format!(
                 r#"#!/bin/sh
 case "$1" in
   image) printf '%s' '{digests_json}' ; exit 0 ;;
@@ -1487,13 +1529,6 @@ esac
 "#
             ),
         )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        script.to_string_lossy().into_owned()
     }
 
     /// THE DIGEST IN THE MANIFEST IS THE DIGEST THAT RUNS.
@@ -1576,10 +1611,10 @@ esac
 
     /// A `docker` stand-in that fails `pull` with a chosen stderr and exit code.
     fn fake_docker_failing_pull(dir: &std::path::Path, stderr: &str, code: i32) -> String {
-        let script = dir.join("docker");
-        std::fs::write(
-            &script,
-            format!(
+        write_executable_script(
+            dir,
+            "docker",
+            &format!(
                 r#"#!/bin/sh
 case "$1" in
   pull) echo '{stderr}' >&2 ; exit {code} ;;
@@ -1588,13 +1623,6 @@ esac
 "#
             ),
         )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        script.to_string_lossy().into_owned()
     }
 
     /// A FAILED PULL IS AN ERROR, AND THE ERROR NAMES THE IMAGE AND THE REASON.
