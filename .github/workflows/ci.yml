@@ -483,6 +483,11 @@ jobs:
       # deletion. Both selftests run in a throwaway repository.
       - name: The workspace-safety removal guard
         run: bash scripts/ci/workspace-safety.sh check-remove --selftest
+      # TASK-43A: a restore must not overwrite an existing database. The old script
+      # did `createdb ... || true` then `pg_restore --clean`, which silently mixed a
+      # dump with whatever the target already held.
+      - name: A restore refuses an existing target
+        run: bash tests/scripts/restore-safety.test.sh
       # TASK-49: every job is either named by ci-gate or excused in writing. A new
       # job that nobody adds to `needs:` fails a merge in silence - this is the
       # check for the direction `check-gate-contract` cannot see.
