@@ -43,20 +43,74 @@ REPO_ARGS=()
 BUILD_ARGS=(-B -f "$POM" -DskipTests package)
 
 # --- 1. offline ---------------------------------------------------------------
-if mvn -o "${REPO_ARGS[@]+"${REPO_ARGS[@]}"}" "${BUILD_ARGS[@]}" >/tmp/mboff.log 2>&1; then
+OFFLINE_LOG="$(mktemp)"
+trap 'rm -f "$OFFLINE_LOG"' EXIT
+
+if mvn -o "${REPO_ARGS[@]+"${REPO_ARGS[@]}"}" "${BUILD_ARGS[@]}" >"$OFFLINE_LOG" 2>&1; then
   printf 'maven: built offline; the local repository was complete\n'
   exit 0
 fi
 
-# The offline failure is reported but does NOT decide the outcome: a partial
-# repository is a normal state (a new dependency, an evicted cache), and the online
-# path below is the supported way out of it. What must not happen is the online path
-# running silently - a green build after an offline miss is exactly the "unmeasured"
-# state TASK-32 removed.
-printf 'maven: the offline build did not complete; falling back to the online path\n'
-if grep -qE 'Cannot access|Could not resolve|was not found in|non-resolvable' /tmp/mboff.log; then
-  grep -E 'Cannot access|Could not resolve|was not found in|non-resolvable' /tmp/mboff.log | head -3 | sed 's/^/  offline: /'
+# TASK-43B: NOT EVERY OFFLINE FAILURE IS A MISSING DEPENDENCY.
+#
+# The previous version fell back to the online path on ANY failure. Measured with a
+# deliberate compile error (`class Broken { this is not java }` appended to a source
+# file): the offline build failed with MojoFailureException, the script fell back,
+# the online build failed the same way - and the script exited 0. A compile error
+# was reported as a successful build.
+#
+# Worse, on a real network the online fallback re-downloads and re-compiles before
+# failing, so a product defect costs a full online build every time.
+#
+# The classification is deliberately SMALL. It does not try to recognise every Maven
+# message; it recognises the one family the fallback can actually fix -
+# dependency resolution - and treats everything else as a failure to report.
+#
+#   DEPENDENCY_MISSING     a dependency cannot be resolved from the local repo
+#   PRODUCT_BUILD_FAILURE  compilation or a plugin failed; a network cannot help
+#   TOOLCHAIN_FAILURE      mvn/java itself is unusable
+#   UNKNOWN                everything else - reported, NOT retried online
+CLASS="UNKNOWN"
+EVIDENCE=""
+if grep -qE 'COMPILATION ERROR|Compilation failure|MojoFailureException|MojoExecutionException' "$OFFLINE_LOG"; then
+  CLASS="PRODUCT_BUILD_FAILURE"
+  EVIDENCE="$(grep -E 'COMPILATION ERROR|Compilation failure|\[ERROR\].*\.java' "$OFFLINE_LOG" | head -3)"
+elif grep -qE 'command not found|No such file or directory.*mvn|JAVA_HOME' "$OFFLINE_LOG"; then
+  CLASS="TOOLCHAIN_FAILURE"
+  EVIDENCE="$(grep -E 'command not found|No such file or directory.*mvn|JAVA_HOME' "$OFFLINE_LOG" | head -3)"
+elif grep -qE 'Cannot access|Could not resolve|was not found in|non-resolvable|Could not find artifact' "$OFFLINE_LOG"; then
+  CLASS="DEPENDENCY_MISSING"
+  EVIDENCE="$(grep -E 'Cannot access|Could not resolve|was not found in|non-resolvable|Could not find artifact' "$OFFLINE_LOG" | head -3)"
 fi
+
+case "$CLASS" in
+  DEPENDENCY_MISSING)
+    printf 'maven: offline build could not resolve the dependency set; falling back to the online path\n'
+    printf '%s\n' "$EVIDENCE" | sed 's/^/  offline: /'
+    ;;
+  PRODUCT_BUILD_FAILURE)
+    # NO FALLBACK. The network does not compile code. Reporting the real Maven output
+    # is the entire value here - a fallback would hide it behind a second, slower
+    # failure with the same cause.
+    printf '::error::the build failed to compile; this is a product defect, not a cache miss\n'
+    printf '%s\n' "$EVIDENCE" | sed 's/^/  maven: /'
+    tail -15 "$OFFLINE_LOG"
+    exit 1
+    ;;
+  TOOLCHAIN_FAILURE)
+    printf '::error::the Maven toolchain is unusable; refusing to retry online\n'
+    printf '%s\n' "$EVIDENCE" | sed 's/^/  maven: /'
+    exit 1
+    ;;
+  *)
+    # UNKNOWN IS NOT A CACHE MISS. The brief is explicit: an unclassifiable failure
+    # must be reported, not retried, because a retry turns one failure into two and
+    # hides the first.
+    printf '::error::the offline build failed for a reason this script cannot classify; not retrying online\n'
+    tail -20 "$OFFLINE_LOG"
+    exit 1
+    ;;
+esac
 
 # --- 2. online, exactly as before ---------------------------------------------
 #
