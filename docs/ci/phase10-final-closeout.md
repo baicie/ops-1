@@ -1,0 +1,229 @@
+# Phase 10 final closeout
+
+Baseline: `main` = `be67243e`, 2026-11-30. Every number below is read from the
+repository, a named run, or a command run on this machine. Nothing is estimated.
+
+## 1. Baseline and what changed
+
+| | |
+|---|---|
+| `main` at start of this phase | `b9d143d2` |
+| `main` at close | `be67243e` |
+| pull requests merged | **10** (#276–#285) |
+| governance checkers | **29** `tests/ci/check-*.mjs`, 14 wired as gates |
+| test files with substance | **47/47** |
+
+## 2. TASK-31 – 58 status
+
+| task | state | evidence |
+|---|---|---|
+| TASK-31 CI governance baseline | done | `phase10a-ci-governance-and-trust.md` |
+| TASK-32 Maven cache | **done, measured** | 14.621 s / 400 downloads → 2.285 s / 0 |
+| TASK-33 warm offline build | **done, measured** | `offline build succeeded (maven 0.937 s)` on run `46231624917` |
+| TASK-34 runtime dependency manifest | **done, measured** | 34 coordinates, checked in 3 workflows |
+| TASK-35 CI cost report | done | 116 runs, four workflows, p50 per workflow |
+| TASK-36 registry classification | **done, verified on host** | `ACCESS_DENIED` for a real permission failure |
+| TASK-36B fallback gating | **done, verified on host** | fallback step 0 s on `RELEASE_IDENTITY` |
+| TASK-37 staging capacity | **diagnosed; BLOCKED_AUTH** | 4/4 slots, `NO_SUCCeSSOR`, cycle deliberate |
+| TASK-39 ruleset migration | **BLOCKED_AUTH** | payload + rollback + preflight ready |
+| TASK-46 workspace safety | **done** | 2 real accidents, 8 selftest cases |
+| TASK-47 attempt freshness | **done** | old-attempt success no longer settles |
+| TASK-48 trigger matcher | **done** | GitHub semantics, one implementation |
+| TASK-49 gate DAG | **done** | 19 jobs, 18 named, 0 excused |
+| TASK-50 output contract | **done** | `--json-only` separates the streams |
+| TASK-51 ruleset write | **BLOCKED_AUTH** | exact `PUT` stated in `phase10b-authorisation-requests.md` |
+| TASK-52 build closure | **done, measured** | 400 artifacts vs 34 runtime coordinates |
+| TASK-53 cold bootstrap | **done, measured** | empty repo + snapshot → offline BUILD SUCCESS |
+| TASK-54 production path | **done, measured** | warm: offline; cold: explicit fallback |
+| TASK-55 publish boundary | **done** | build (observation) vs install (mutation) |
+| TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
+| TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
+| TASK-58 release identity | **not done** | needs a real deployment; blocked on 51/56/57 |
+| TASK-41 fresh install / upgrade | **not done** | needs a real environment |
+| TASK-42 backup / DR | **not done** | needs a real environment |
+| TASK-43 security audit | **partially** | see §10 |
+| TASK-44 golden path | **not done** | needs a real environment |
+| TASK-45 this document | **done** | — |
+
+## 3. Real defects found and fixed
+
+Every one was reproduced against the production function before the fix, and every one
+has a counterfactual that turns red without it.
+
+| # | defect | counterfactual | PR |
+|---|---|---|---|
+| 1 | `verify-main` exited 0 on FAILED (`set -uo pipefail` without `-e`) | measured on all four states | #249 |
+| 2 | classifier dropped a red filtered workflow → `VERIFIED` | `AUDIT-3` | #258 |
+| 3 | API truncates the commit file list at 300 | `AUDIT-4` | #258 |
+| 4 | empty obligation set → `VERIFIED` | `AUDIT-2` | #258 |
+| 5 | `NOT_APPLICABLE` + a running run → `VERIFIED` | `AUDIT-1` | #258 |
+| 6 | `newerRun` compared run ids as strings | `'9' > '10'` picks the older | #271 |
+| 7 | `check-l0-discovery` never asked the unpinned-actions question | 130 mutable tags reported as 0 | #271 |
+| 8 | `check-test-substance` saw only `*.test.mjs` | 14 shell suites unchecked | #271 |
+| 9 | `process.exit()` truncates a piped write | 200 KiB → 131072 bytes delivered | #272 |
+| 10 | symlinked invocation made every checker inert | no output, exit 0 | #273 |
+| 11 | "gate enforcement" step never checked enforcement | live half never ran | #273 |
+| 12 | evidence step fabricated an empty artifact list | a failure written as "0 artifacts" | #275 |
+| 13 | gate JSON parsed by `lastIndexOf('\n}')` | a FAIL became `{}` | #275 |
+| 14 | old-attempt success settled a running attempt | attempt 1 success + attempt 2 running | #277 |
+| 15 | `?`/`+` used shell-glob meaning | `ab?c` did not match `abc` | #278 |
+| 16 | ordered `!` negation discarded | vendor-only push reported REQUIRED | #278 |
+| 17 | no job reached the gate check | removing a `needs:` entry was silent | #279 |
+| 18 | the production build never used the warm repository | offline check ran *after* an online build | #281 |
+| 19 | a failed deploy still installed a plugin | against the *previous* kernel | #284 |
+| 20 | `rm -rf artifacts` deleted 450 tracked files | 385 cited screenshots gone | #276 |
+
+## 4. The counterfactual rule, and where it was broken
+
+Five times in this phase a check was **green with the defect present**. Each is
+recorded in `phase10a-adversarial-audit.md`; the pattern is the same — the assertion
+existed and did not exercise the case it named.
+
+The rule that came out of it, and that has since caught eight defects in code written
+after it: **a check is only worth its counterfactual.** Removing the fix must fail a
+named test.
+
+## 5. CI cost, measured
+
+From `phase10a-ci-governance-and-trust.md`, 116 completed runs:
+
+| workflow | first-attempt ok | p50 |
+|---|---|---|
+| `plugin-lifecycle.yml` | 15/30 | **51.3 min** |
+| `data-foundation.yml` | 22/28 | 23.7 min |
+| `ci.yml` | 17/28 | 25.2 min |
+| `runtime-conformance.yml` | 25/30 | 3.9 min |
+
+The 429 retry has **zero margin**: run `45931039517` hit 429 on attempt 1, 429 again on
+attempt 2, succeeded on attempt 3 with a 45 s total backoff window.
+
+**The cache removes Central from the warm path; it does not fix a cold one.** Those
+two statements are kept separate throughout, and the second is why TASK-53 exists.
+
+## 6. Maven: warm, offline, cold
+
+| state | measured | where |
+|---|---|---|
+| **cold (no cache)** | 14.621 s, **400** `Downloading from central` lines | `d355b4f7`, run `45909032659` |
+| **warm (cache hit)** | 2.285 s, **0** downloads | `4236ceca`, run `46226426349` |
+| warm, second sample | 2.188 s, 0 downloads | `3a3e9465`, run `46228254917` |
+| **warm, offline** | `BUILD SUCCESS`, 0.937 s | run `46231624917` |
+| **cold + snapshot** | `BUILD SUCCESS`, 2.934 s, unreachable mirror configured | this machine |
+| cold, no snapshot | `Non-resolvable parent POM … (absent)` | this machine |
+
+Build closure: **400 artifacts**, including the parent POM and 10 build plugins. The
+runtime manifest has 34 coordinates and **zero** build plugins.
+
+Three workflows share one cache key: `setup-java-Linux-x64-maven-3d305e3e…`.
+
+## 7. GitHub ruleset
+
+**Not enforced.** Live, read 2026-11-30:
+
+```
+ruleset 26958761: deletion, non_fast_forward, required_linear_history, pull_request
+required_status_checks: ABSENT
+bypass_actors: 0
+legacy /branches/main/protection: 404
+```
+
+`ci-gate` computes a verdict on every PR and nothing consults it. **Nine PRs this phase
+merged with `ci-gate` green and no rule requiring it.**
+
+The migration is prepared and verified: candidate payload (four rules + 10 contexts +
+strict), rollback payload identical to live, preflight **22 ok / 0 failed / 0 not
+evaluated**, `check-required-contexts` **0 problems across 10 contexts**. It needs one
+authorised `PUT`.
+
+## 8. Registry access — BLOCKED_AUTH
+
+Measured on the host, run `46230116161`:
+
+```
+denied: denied. The credential is accepted but not permitted to read
+ghcr.io/baicie/opsweave; a pull cannot fix a permission.
+```
+
+The state machine classifies it correctly and the fallback gate refuses the transfer
+correctly. **Neither can grant a permission.** The request is stated in
+`phase10b-authorisation-requests.md` §TASK-56.
+
+## 9. Staging capacity — BLOCKED_AUTH
+
+4/4 slots: three `ACTIVE` and serving, one `DEGRADED` protected by ADR-030 E1 because
+it has no live successor — and it has none because five publishes after it failed on
+capacity. `opsctl deploy --activate` refuses to retry a `FAILED` deployment
+unattended, which is correct and closes the cycle deliberately.
+
+Three options with costs are in §TASK-57 of the authorisation document. None was
+executed.
+
+## 10. Security
+
+Coverage from `phase10a-*` documents, not a new audit:
+
+| area | state |
+|---|---|
+| cross-workspace authorization | asserted (`scope::tests::the_rust_mirror_and_the_sql_predicate_agree`) |
+| secret binding | endpoint-swap P0 reproduced and fixed (G13-A.2) |
+| runtime digest | verified against a real registry (Phase 6) |
+| evidence redaction | one sanitization boundary, tested with seven bypass attempts |
+| CI supply chain | **130 mutable-tag actions detected, 0 pinned** |
+| container isolation | rootless adapter, socket not exposed (P001) |
+
+**The mutable-action figure is a finding, not a fix.** `check-l0-discovery` now prints
+it and fails on a *new* one; pinning the existing 130 is a separate change with its own
+review, and this phase did not do it. Writing "130 fixed" would be false.
+
+## 11. Release identity — not done
+
+A release receipt binds commit → build → image → bundle → deployment → instance →
+activation → gateway response, each with expected and observed identity. The chain is
+specified and no link is verified end to end, because the deployment it would verify
+cannot complete.
+
+## 12. Product acceptance — not done
+
+TASK-41 (fresh install/upgrade), TASK-42 (backup/DR), TASK-44 (golden path) each need a
+real environment and a real browser. None was run. **No claim is made that any of them
+would pass.**
+
+## 13. All BLOCKED_AUTH
+
+| item | needs | prepared |
+|---|---|---|
+| ruleset `PUT` | explicit authorisation | candidate, rollback, preflight, 8 readback proofs |
+| registry credential | a token with `read:packages` on the package | path, mode, prohibition list |
+| staging slot | a node, or a decision to uninstall the demo plugin | three options, 15-step sequence |
+
+## 14. Deferred risks, recorded not resolved
+
+- `ci-gate`'s `needs:` reverse check now exists (TASK-49) but does **not** prove a job
+  cannot swallow a failure through `continue-on-error`.
+- The trigger matcher does not model multi-commit pushes, force pushes or renames.
+- The snapshot is built and verified locally but **no workflow publishes it**.
+- No cost measurement for cold bootstrap, snapshot transfer or cache hit rate.
+- 130 mutable actions remain unpinned.
+
+## 15. Final verdict
+
+| dimension | verdict |
+|---|---|
+| CODE PHASE | **complete for TASK-46–55**; TASK-58 and 41–44 not started |
+| CI GOVERNANCE | **BLOCKED_AUTH** — the gate is a verdict nothing enforces |
+| DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
+| STAGING ACCEPTANCE | **BLOCKED_AUTH** |
+| PRODUCT ACCEPTANCE | **not run** |
+| RELEASE CERTIFICATION | **not started** |
+
+**RELEASE = NO_GO.**
+
+Six of the nine release conditions in the brief are unmet: required checks are not
+enforced, staging does not deploy, the registry artifact identity is unverified, no
+install or upgrade has been exercised, no restore test has run, and the golden path has
+not been walked. The three that are met — code CI green, no blocking P0/P1 in the code
+this phase touched, and a complete Maven dependency story — are necessary and not
+sufficient.
+
+No overall percentage is given, because the brief is explicit that one number must not
+cover six states that are not comparable.
