@@ -480,6 +480,31 @@ jobs:
         run: node --test scripts/release-receipt.test.mjs
       - name: The release receipt selftest
         run: node scripts/release-receipt.mjs --selftest
+      # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
+      #
+      # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's
+      # verify-main job. PR #249 removed verify-main and re-added most of its steps to
+      # this job - but not this one, and not three neighbours. `git log -S` shows the
+      # add and the delete and nothing else; no workflow has run any of them since.
+      #
+      # They are the decision procedures of release certification: which commit is
+      # certified, which attempt counts, in what order phases publish, and whether an
+      # image digest is the one that was built. 47 cases, all passing, none executed.
+      # docs/engineering/phase6-report.md still cites them as the evidence - a claim of
+      # coverage that was true when it was written and stopped being true at #249.
+      - name: Certification decisions are pinned (target, ledger, phases, digest)
+        run: |
+          node --test scripts/ci/release-check-ledger.test.mjs
+          node --test scripts/ci/resolve-certification-target.test.mjs
+          node --test scripts/ci/publish-phases.test.mjs
+          node --test scripts/verify-registry-digest.test.mjs
+      # A test that nothing invokes is not coverage. PR #249 deleted the `verify-main`
+      # job and silently dropped four certification suites with it; nothing noticed for
+      # three phases, and a report kept citing them as evidence.
+      - name: Every test suite is invoked by some workflow
+        run: node tests/ci/check-unwired-tests.mjs
+      - name: The unwired-test check's own counterfactuals
+        run: node tests/ci/check-unwired-tests.mjs --selftest
       # Root hygiene: the top level stays legible, build output stays out of the
       # index, and one ecosystem keeps one lockfile. An unapproved directory is
       # reported WITH how to approve it - a project that cannot add a top-level
