@@ -37,12 +37,58 @@
           "squash"
         ]
       }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "contracts"
+          },
+          {
+            "context": "linux-runtime"
+          },
+          {
+            "context": "platform-image-build"
+          },
+          {
+            "context": "platform-only"
+          },
+          {
+            "context": "quality-faults"
+          },
+          {
+            "context": "rust"
+          },
+          {
+            "context": "spec-coverage"
+          },
+          {
+            "context": "web"
+          },
+          {
+            "context": "web-unit"
+          },
+          {
+            "context": "ci-gate"
+          }
+        ]
+      }
     }
   ],
+  "node_id": "RRS_lACqUmVwb3NpdG9yec5VLjsGzgGbW6k",
+  "created_at": "2026-11-11T00:02:30.144+08:00",
+  "updated_at": "2026-11-30T10:55:01.286+08:00",
   "bypass_actors": [],
-  "_snapshot": {
-    "captured_at": "2026-11-24",
-    "via": "gh api repos/baicie/ops-1/rulesets/26958761",
-    "note": "read-only snapshot for the TASK-19 preflight; not a payload to PUT"
+  "current_user_can_bypass": "never",
+  "_links": {
+    "self": {
+      "href": "https://api.github.com/repos/baicie/ops-1/rulesets/26958761"
+    },
+    "html": {
+      "href": "https://github.com/baicie/ops-1/rules/26958761"
+    }
   }
 }
