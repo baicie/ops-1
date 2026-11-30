@@ -262,6 +262,10 @@ jobs:
         run: bash scripts/ci/maven-build-offline-first.sh
       - name: The offline-first order holds
         run: bash tests/ci/maven-build-offline-first.test.sh
+      # TASK-43B: a compile error must not be retried online. The previous shape
+      # fell back on ANY offline failure and reported a broken build as successful.
+      - name: An offline failure is classified before it is retried
+        run: bash tests/ci/maven-classification.test.sh
       # TASK-53: the cold-bootstrap INPUT contract. This runs the refusal cases only
       # - a missing snapshot, a `..` entry, an absolute path, an empty archive - and
       # needs no 51 MiB fixture. The full cold build is a manual step for now: it
