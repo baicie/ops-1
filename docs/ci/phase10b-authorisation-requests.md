@@ -1,17 +1,32 @@
 # TASK-51/56/57: the three authorisations this repository cannot grant itself
 
 Baseline `main` = `be67243e`, 2026-11-30. Everything below was read from the live
-GitHub API or measured on this machine; nothing was written.
+GitHub API or measured on this machine. Nothing had been written when this was first
+drafted; the one exception since then is TASK-51, whose write was authorised and made
+later the same day and is recorded in its own section.
 
-This document exists because three release blockers are **not code defects**. The code
-side of each is finished. What remains is a permission only the repository owner can
-give, stated here as a specific, reviewable request rather than a category.
+This document exists because three release blockers were **not code defects**. The code
+side of each is finished. One of the three — the ruleset write — has since been
+authorised and executed; the other two remain open and are stated here as specific,
+reviewable requests rather than categories.
 
 ---
 
-# TASK-51 — the ruleset write
+# TASK-51 — the ruleset write — **EXECUTED 2026-11-30**
 
-## What is true right now (read live, 2026-11-30)
+> **This section is a record, not a pending request.** The authorisation was given and
+> the single `PUT` was made on 2026-11-30. Readback: five rules, 10 contexts,
+> `strict=true`, `bypass_actors=0`; the four original protections compared
+> rule-for-rule and unchanged. Proofs **A** (a missing `ci-gate` blocks the merge) and
+> **F** (a whole green PR merges) were then observed on PR #286. Proofs **B–E** were
+> **not** run — each needs a deliberately red PR, which the brief forbids.
+>
+> Full record: `docs/ci/ruleset-enforcement-record.md`.
+> The text below is kept as written before the write, so the request and its outcome
+> can be compared. Where it says "will be verified by", read "was verified by" for
+> A, F, G and H only.
+
+## What was true before the write (read live, 2026-11-30)
 
 ```
 $ gh api repos/baicie/ops-1/rulesets
@@ -312,9 +327,10 @@ any step, the corresponding write stops.
 
 # What is not in this document
 
-- **No code change.** All three items are blocked on permissions and decisions, and
-  the code side of each is finished and tested.
-- **No claim that any of the three is done.** They are `BLOCKED_AUTH`, and stay so
-  until the specific authorisation above is given.
+- **No code change in this document itself.** The code side of each item is finished
+  and tested; what these three needed was a permission or a decision.
+- **No claim that all three are done.** TASK-51 is **EXECUTED** (2026-11-30, see the
+  header). TASK-56 and TASK-57 remain `BLOCKED_AUTH` and stay so until the specific
+  authorisation above is given.
 - **No cost estimate for Option A.** A host's price is the owner's to supply; this
   document only says what it must satisfy.
