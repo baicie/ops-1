@@ -38,12 +38,12 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-55 publish boundary | **done** | build (observation) vs install (mutation) |
 | TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
 | TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
-| TASK-58 release identity | **partly verified** | the commit link now works: `/api/v1/version` reports `commitSha` after #294. The rest needs a real deployment |
-| TASK-41 fresh install | **install runs; not accepted** | run for real on macOS: 4 defects found and fixed (#294). Acceptance needs the Linux target |
+| TASK-58 release identity | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."`; the receipt's 41 cases + 8 selftest and the four certification suites run on every PR (#296, #297). The deployment links remain BLOCKED_AUTH |
+| TASK-41B fresh install | **verified on a real stack** | install → all four services healthy → node `READY` → `login-check` ok → a real business read. Seven installer defects found and fixed (#294, #300). Docker Desktop host, not the Linux target |
 | TASK-41C upgrade | **verified by CI, not locally** | `platform-linux-acceptance.yml` exercises upgrade + rollback on Linux every PR |
 | TASK-42 backup / DR | **verified on a real stack** | backup + restore against an isolated PostgreSQL; a planted marker table was gone after restore, table count returned to 51 |
 | TASK-43 security audit | **partially** | see §10 |
-| TASK-44 golden path | **not accepted** | the Kernel is unreachable from the host on Docker Desktop (`network_mode: host`); needs the Linux target |
+| TASK-44 golden path | **not accepted** | the plugin lifecycle it walks is gated on every PR by `legacy-regression` and `plugin-lifecycle`, but no local walk was performed; the browser suite needs the Linux target |
 | TASK-45 this document | **done** | — |
 
 ## 3. Real defects found and fixed
@@ -246,12 +246,27 @@ torn down with zero leftovers):
 | product reads | login 200 with admin surface + CSRF; `/api/v1/applications` → `opsweave.console`; `/api/v1/nodes` → `[]`; `/api/v1/version` → the real commit |
 | TASK-41 install | the stack comes up: postgres, registry and kernel healthy, database migrated, bootstrap admin created |
 
-**The install failed four times first**, each for a different reason, and none was
-visible without running it — a GNU-only `stat`, a Docker-Desktop uid check, an unset
-`OPSWEAVE_BUILD_SHA`, and a sixteen-slot port derivation with no probe. All four are
-fixed in #294. That is the value the previous "not done" line was hiding: the task was
-recorded as environment-blocked, and the first real run found four defects in the
-installer itself.
+**The install failed seven times first**, each for a different reason, and none was
+visible without running it:
+
+| # | defect | where |
+|---|---|---|
+| 1 | `stat -c` is GNU-only; on macOS the probe failed and the installer took the `sudo chown` branch, then blamed a directory the operator owned | `platform_up.sh` |
+| 2 | Docker Desktop does not honour a host `chown` for a bind mount, so the uid check is meaningless there and said nothing useful | `platform_up.sh` |
+| 3 | `OPSWEAVE_BUILD_SHA` was never set, so `/api/v1/version` returned `commitSha: null` | `platform_up.sh` |
+| 4 | the run-id port derivation had sixteen slots and no probe | `acceptance-run.sh` |
+| 5 | `login_probe` and `issue_node_token` never called `ensure_api_context`, so they sent requests to a host URL that answers 502 | `platform_up.sh` |
+| 6 | the CSRF header escaped its own quoting: curl received `-H 'x-csrf-token: '` plus a separate argument, every token request was unauthorised, and `node.env` was written with an empty enrolment token | `platform_up.sh` |
+| 7 | `status` printed `node: unknown` for a node the Kernel reported as READY, because nothing ever assigned `NODE_STATE` | `platform_up.sh` |
+
+Fixed in #294 and #300. That is what the previous "not done — needs a real environment"
+row was hiding: the row was accurate about the *acceptance* being blocked and concealed
+that the *installer* had never been run.
+
+**A note on how defect 6 was found.** The node logged `400 token and node name are
+required` and restart-looped, which reads as a node bug. `bash -x` on the install showed
+the actual `curl` argument list. The message blamed the component that reported the
+error; the cause was three functions away, in quote nesting.
 
 **What is still not accepted, and why:**
 
@@ -291,31 +306,37 @@ for the upgrade path, and it is CI evidence, not a local one.
 
 | dimension | verdict |
 |---|---|
-| CODE PHASE | **complete for TASK-46–55**; TASK-58 partly verified (commit link only) |
+| CODE PHASE | **complete for TASK-46–55**; TASK-58's commit link verified end to end, its deployment links BLOCKED_AUTH |
 | CI GOVERNANCE | **DONE** — 10 required checks enforced on `main`, strict; proofs A/F observed, B–E not |
 | DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
 | STAGING ACCEPTANCE | **BLOCKED_AUTH** |
-| PRODUCT ACCEPTANCE | **backup/restore and the install exercised for real; fresh-install acceptance and the golden path need a Linux host** |
+| PRODUCT ACCEPTANCE | **install and backup/restore verified on a real stack**; the golden path's plugin lifecycle is gated in CI, not walked locally |
 | RELEASE CERTIFICATION | **tooling wired and gated** (receipt 41 cases + 8 selftest, four decision suites restored); the deployment links are BLOCKED_AUTH |
 
 **RELEASE = NO_GO.**
 
-Four of the nine release conditions are unmet: staging does not deploy, the registry
-artifact identity is unverified, the fresh-install acceptance and golden path were not
-walked on the Linux target, and release certification has not started.
+Three of the nine release conditions are unmet: staging does not deploy, the registry
+artifact identity is unverified, and release certification has not started. The
+fresh-install condition is now met on a Docker Desktop host; the golden path's plugin
+lifecycle is gated in CI but was not walked locally.
 
-**One condition moved from unmet to met since the last revision**: a restore has now
-been exercised against a real PostgreSQL, and it replaced the database rather than
-merging it — a marker table planted before the restore was gone afterwards and the
-table count returned to 51. That is the exact failure TASK-43A fixed, tested on the
-other side.
+**Two conditions moved from unmet to met.** A restore has been exercised against a real
+PostgreSQL and it replaced the database rather than merging it — a marker table planted
+before the restore was gone afterwards and the table count returned to 51, which is the
+exact failure TASK-43A fixed, tested from the other side. And a fresh install now
+completes end to end on a real stack: four services healthy, the node enrolled and
+`READY` in the Kernel's own registry, a real login, and a real business read.
+
+Both were reached by running the thing rather than reading it, and both found defects
+that no amount of reading had found.
 
 **Required checks are now enforced** — that condition changed from unmet to met on
 2026-11-30, and was verified by observation rather than by reading settings.
 
-The five that are met — code CI green, required checks enforced, no blocking P0/P1 in
-the code this phase touched, a complete Maven dependency story, and a restore that has
-been shown to replace rather than merge — are necessary and not sufficient.
+The six that are met — code CI green, required checks enforced, no blocking P0/P1 in
+the code this phase touched, a complete Maven dependency story, a restore shown to
+replace rather than merge, and a fresh install that completes and enrols its node — are
+necessary and not sufficient.
 
 No overall percentage is given, because the brief is explicit that one number must not
 cover six states that are not comparable.
