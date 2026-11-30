@@ -25,13 +25,13 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-36 registry classification | **done, verified on host** | `ACCESS_DENIED` for a real permission failure |
 | TASK-36B fallback gating | **done, verified on host** | fallback step 0 s on `RELEASE_IDENTITY` |
 | TASK-37 staging capacity | **diagnosed; BLOCKED_AUTH** | 4/4 slots, `NO_SUCCeSSOR`, cycle deliberate |
-| TASK-39 ruleset migration | **BLOCKED_AUTH** | payload + rollback + preflight ready |
+| TASK-39 ruleset migration | **SUPERSEDED by TASK-51** | the payload it prepared is what TASK-51 wrote; see §7 |
 | TASK-46 workspace safety | **done** | 2 real accidents, 8 selftest cases |
 | TASK-47 attempt freshness | **done** | old-attempt success no longer settles |
 | TASK-48 trigger matcher | **done** | GitHub semantics, one implementation |
 | TASK-49 gate DAG | **done** | 19 jobs, 18 named, 0 excused |
 | TASK-50 output contract | **done** | `--json-only` separates the streams |
-| TASK-51 ruleset write | **BLOCKED_AUTH** | exact `PUT` stated in `phase10b-authorisation-requests.md` |
+| TASK-51 ruleset write | **EXECUTED 2026-11-30** | `ruleset-enforcement-record.md`; proofs G/H read back, A/F observed, B–E not run |
 | TASK-52 build closure | **done, measured** | 400 artifacts vs 34 runtime coordinates |
 | TASK-53 cold bootstrap | **done, measured** | empty repo + snapshot → offline BUILD SUCCESS |
 | TASK-54 production path | **done, measured** | warm: offline; cold: explicit fallback |
@@ -192,7 +192,7 @@ Coverage from `phase10a-*` documents, not a new audit:
 | secret binding | endpoint-swap P0 reproduced and fixed (G13-A.2) |
 | runtime digest | verified against a real registry (Phase 6) |
 | evidence redaction | one sanitization boundary, tested with seven bypass attempts |
-| CI supply chain | **130 mutable-tag actions detected, 0 pinned** |
+| CI supply chain | **103 mutable-tag actions, 27 pinned** (TASK-43C: the registry-write workflow first) |
 | container isolation | rootless adapter, socket not exposed (P001) |
 
 **The mutable-action figure is a finding, not a fix.** `check-l0-discovery` now prints
@@ -212,13 +212,13 @@ TASK-41 (fresh install/upgrade), TASK-42 (backup/DR), TASK-44 (golden path) each
 real environment and a real browser. None was run. **No claim is made that any of them
 would pass.**
 
-## 13. All BLOCKED_AUTH
+## 13. Remaining authorisations
 
-| item | needs | prepared |
+| item | state | needs |
 |---|---|---|
-| ~~ruleset `PUT`~~ | **done 2026-11-30** | `ruleset-enforcement-record.md`; proofs A/F observed |
-| registry credential | a token with `read:packages` on the package | path, mode, prohibition list |
-| staging slot | a node, or a decision to uninstall the demo plugin | three options, 15-step sequence |
+| ~~ruleset `PUT`~~ | **EXECUTED 2026-11-30** | — `ruleset-enforcement-record.md`; proofs A/F observed, B–E need fault injection |
+| registry credential | BLOCKED_AUTH | a token with `read:packages` on the package |
+| staging slot | BLOCKED_AUTH | a node, or a decision to uninstall the demo plugin |
 
 ## 14. Deferred risks, recorded not resolved
 
@@ -227,7 +227,9 @@ would pass.**
 - The trigger matcher does not model multi-commit pushes, force pushes or renames.
 - The snapshot is built and verified locally but **no workflow publishes it**.
 - No cost measurement for cold bootstrap, snapshot transfer or cache hit rate.
-- 130 mutable actions remain unpinned.
+- 103 mutable actions remain unpinned. TASK-43C pinned the 27 in
+  `staging-preview.yml` — the only workflow holding `packages: write` — which moved the
+  detector from 130 to 103. That is a **detection count**, not 130 fixed.
 
 ## 15. Final verdict
 
