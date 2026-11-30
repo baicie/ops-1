@@ -288,6 +288,12 @@ jobs:
           OPSWEAVE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opsweave
           OPSWEAVE_SKIP_REGISTRY: '1'
         run: |
+          # TASK-41A: `demo_up.sh` now refuses to drop a database it cannot prove it
+          # created, so the job marks the one it provisioned. The marker must match
+          # the one `demo_claim_or_create_db` writes exactly, including the checkout
+          # path - `$GITHUB_WORKSPACE` is what `ROOT` resolves to here.
+          psql -X -q -d opsweave -v ON_ERROR_STOP=1 \
+            -c "COMMENT ON DATABASE opsweave IS 'OpsWeave demo database, created by $GITHUB_WORKSPACE'"
           # `SKIP_BUILD=1` because this job built the binaries at line 118 and the
           # web bundles on the next line. `BUILD=0` never covered those - it only
           # skipped the plugin bundles - so without this the whole thing was built
