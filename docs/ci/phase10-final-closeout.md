@@ -116,24 +116,48 @@ runtime manifest has 34 coordinates and **zero** build plugins.
 
 Three workflows share one cache key: `setup-java-Linux-x64-maven-3d305e3e…`.
 
-## 7. GitHub ruleset
+## 7. GitHub ruleset — ENFORCED
 
-**Not enforced.** Live, read 2026-11-30:
+Authorised on 2026-11-30 and written. Before:
 
 ```
 ruleset 26958761: deletion, non_fast_forward, required_linear_history, pull_request
 required_status_checks: ABSENT
-bypass_actors: 0
-legacy /branches/main/protection: 404
 ```
 
-`ci-gate` computes a verdict on every PR and nothing consults it. **Nine PRs this phase
-merged with `ci-gate` green and no rule requiring it.**
+**Nine PRs this phase merged with `ci-gate` green and no rule requiring it** (#276–#284).
 
-The migration is prepared and verified: candidate payload (four rules + 10 contexts +
-strict), rollback payload identical to live, preflight **22 ok / 0 failed / 0 not
-evaluated**, `check-required-contexts` **0 problems across 10 contexts**. It needs one
-authorised `PUT`.
+After one `PUT`, read back from the API:
+
+```
+rules: deletion, non_fast_forward, required_linear_history, pull_request,
+       required_status_checks
+required contexts: 10, strict_required_status_checks_policy: true
+bypass_actors: 0
+enforcement: active
+```
+
+The four original protections were compared rule for rule and are **UNCHANGED**; no
+bypass actor was added.
+
+Two proofs were **observed**, not inferred, on PR #286 — the first pull request the
+rule governed:
+
+| | observation |
+|---|---|
+| **A** | with `ci-gate` absent, `mergeState=BLOCKED` for 4.5 minutes |
+| **F** | when all ten reported `success`, `mergeState=CLEAN` and the merge succeeded |
+
+Before the write, a PR with no `ci-gate` showed `CLEAN` or `UNSTABLE`.
+
+**Not proven: B–E.** A red `ci-gate`, a delegated failure, a pending newer attempt and
+a branch behind `main` each need a deliberately failing PR, which the brief forbids
+without separate authorisation. What the rule cannot yet be shown to distinguish is
+**red from absent**.
+
+Full record: `docs/ci/ruleset-enforcement-record.md`. Rollback:
+`docs/ci/ruleset-rollback-pre-migration.json`, verified identical to the pre-write
+state.
 
 ## 8. Registry access — BLOCKED_AUTH
 
@@ -192,7 +216,7 @@ would pass.**
 
 | item | needs | prepared |
 |---|---|---|
-| ruleset `PUT` | explicit authorisation | candidate, rollback, preflight, 8 readback proofs |
+| ~~ruleset `PUT`~~ | **done 2026-11-30** | `ruleset-enforcement-record.md`; proofs A/F observed |
 | registry credential | a token with `read:packages` on the package | path, mode, prohibition list |
 | staging slot | a node, or a decision to uninstall the demo plugin | three options, 15-step sequence |
 
@@ -210,7 +234,7 @@ would pass.**
 | dimension | verdict |
 |---|---|
 | CODE PHASE | **complete for TASK-46–55**; TASK-58 and 41–44 not started |
-| CI GOVERNANCE | **BLOCKED_AUTH** — the gate is a verdict nothing enforces |
+| CI GOVERNANCE | **DONE** — 10 required checks enforced on `main`, strict; proofs A/F observed, B–E not |
 | DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
 | STAGING ACCEPTANCE | **BLOCKED_AUTH** |
 | PRODUCT ACCEPTANCE | **not run** |
@@ -218,12 +242,16 @@ would pass.**
 
 **RELEASE = NO_GO.**
 
-Six of the nine release conditions in the brief are unmet: required checks are not
-enforced, staging does not deploy, the registry artifact identity is unverified, no
-install or upgrade has been exercised, no restore test has run, and the golden path has
-not been walked. The three that are met — code CI green, no blocking P0/P1 in the code
-this phase touched, and a complete Maven dependency story — are necessary and not
-sufficient.
+Five of the nine release conditions are unmet: staging does not deploy, the registry
+artifact identity is unverified, no install or upgrade has been exercised, no restore
+test has run, and the golden path has not been walked.
+
+**Required checks are now enforced** — that condition changed from unmet to met on
+2026-11-30, and was verified by observation rather than by reading settings.
+
+The four that are met — code CI green, required checks enforced, no blocking P0/P1 in
+the code this phase touched, and a complete Maven dependency story — are necessary and
+not sufficient.
 
 No overall percentage is given, because the brief is explicit that one number must not
 cover six states that are not comparable.
