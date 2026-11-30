@@ -56,11 +56,30 @@ if [ "$RESET" = "1" ]; then
   fi
 
   echo "== reset control-plane database and local state"
-  # Both are this checkout's own resources: the demo database name is fixed and
-  # the data directory is inside the repository. Nothing outside `$ROOT/data`
-  # and `$DB` is touched.
-  dropdb --if-exists --force "$DB" 2>/dev/null || true
-  createdb "$DB"
+  # THE DATABASE HALF USED TO BE UNGUARDED. It was:
+  #
+  #     dropdb --if-exists --force "$DB" 2>/dev/null || true
+  #     createdb "$DB"
+  #
+  # `--force` terminates every connection to `$DB` first, and `|| true` swallowed
+  # each failure - including "you are not allowed to drop this". On a CI runner that
+  # is right: the job provisioned the database and the runner is disposable. On a
+  # shared host it is not, because `$DB` comes from `OPSWEAVE_DB` and nothing proved
+  # this checkout created it.
+  #
+  # The container half above already refuses to guess (`demo_stop_containers` reads
+  # installation-id or stops). This is the same discipline applied to the database:
+  # a database THIS checkout created carries a marker comment naming the checkout and
+  # the database; one without the marker is refused rather than dropped.
+  #
+  # A database created before this guard existed has no marker. That is not a reason
+  # to drop it: the caller removes it deliberately once, and the next run owns it.
+  if ! demo_claim_or_create_db "$DB"; then
+    echo "BLOCKED: the database '$DB' is not owned by this checkout and was not dropped." >&2
+    echo "         If it is yours, drop it deliberately:  dropdb --force '$DB'" >&2
+    echo "         Nothing else was reset; the state directory is untouched." >&2
+    exit 1
+  fi
   rm -rf "$ROOT/data"
 fi
 

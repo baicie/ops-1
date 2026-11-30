@@ -488,6 +488,12 @@ jobs:
       # dump with whatever the target already held.
       - name: A restore refuses an existing target
         run: bash tests/scripts/restore-safety.test.sh
+      # TASK-41A: a demo reset may only drop a database this checkout can prove it
+      # created. The old `dropdb --force "$DB" 2>/dev/null || true` dropped whatever
+      # held that name - correct on a disposable CI runner, destructive on a shared
+      # host, and invisible because CI is where it only ever ran.
+      - name: A demo reset refuses a database it did not create
+        run: bash tests/scripts/demo-db-ownership.test.sh
       # TASK-49: every job is either named by ci-gate or excused in writing. A new
       # job that nobody adds to `needs:` fails a merge in silence - this is the
       # check for the direction `check-gate-contract` cannot see.
