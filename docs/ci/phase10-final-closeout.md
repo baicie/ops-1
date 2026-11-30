@@ -200,12 +200,35 @@ Coverage from `phase10a-*` documents, not a new audit:
 it and fails on a *new* one; pinning the existing 130 is a separate change with its own
 review, and this phase did not do it. Writing "130 fixed" would be false.
 
-## 11. Release identity — not done
+## 11. Release identity — the tooling is now wired, the chain is still open
 
 A release receipt binds commit → build → image → bundle → deployment → instance →
-activation → gateway response, each with expected and observed identity. The chain is
-specified and no link is verified end to end, because the deployment it would verify
-cannot complete.
+activation → gateway response, each with expected and observed identity.
+
+**What changed since the last revision.** Two of the links moved, and both were the
+same kind of defect: a claim of coverage that nothing executed.
+
+| link | before | now |
+|---|---|---|
+| commit | `/api/v1/version` returned `commitSha: null` on a real install | reports the real SHA — #294 |
+| receipt | `release-receipt.test.mjs`, 41 cases, ran in **no workflow** | 41 cases + its 8-case selftest run on every PR — #296 |
+| certification decisions | four suites (47 cases) silently dropped by PR #249 | wired back, with a guard that fails when a suite is unwired — #297 |
+
+The four suites are the point: `release-check-ledger` (which attempt counts — the old
+logic reported a red suite as green), `resolve-certification-target` (which commit is
+certified), `publish-phases` (publish order), `verify-registry-digest` (is this the image
+that was built). `docs/engineering/phase6-report.md` had been citing them as evidence
+since #249 deleted them.
+
+**What is still open, and honestly so.** The chain is specified and no link is verified
+end to end **against a real deployment**, because the deployment it would verify cannot
+complete: staging has no free slot (TASK-57) and the registry credential lacks read on
+the package (TASK-56). Both are the repository owner's decisions, not code.
+
+So the state is: the receipt can now be written and verified, its decision procedures
+are pinned by tests that actually run, and the platform reports its own commit. The
+links that need a live deployment are still unverified, and this document does not
+claim otherwise.
 
 ## 12. Product acceptance — partly run, and the boundary is environmental
 
@@ -273,7 +296,7 @@ for the upgrade path, and it is CI evidence, not a local one.
 | DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
 | STAGING ACCEPTANCE | **BLOCKED_AUTH** |
 | PRODUCT ACCEPTANCE | **backup/restore and the install exercised for real; fresh-install acceptance and the golden path need a Linux host** |
-| RELEASE CERTIFICATION | **not started** |
+| RELEASE CERTIFICATION | **tooling wired and gated** (receipt 41 cases + 8 selftest, four decision suites restored); the deployment links are BLOCKED_AUTH |
 
 **RELEASE = NO_GO.**
 
