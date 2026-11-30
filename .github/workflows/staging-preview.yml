@@ -266,7 +266,7 @@ jobs:
       digest: ${{ steps.build.outputs.digest }}
       built: ${{ steps.decide.outputs.build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           # The ancestry check below asks `git merge-base --is-ancestor`, which
@@ -378,10 +378,10 @@ jobs:
             exit 1
           fi
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
         if: steps.decide.outputs.build == 'true'
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -390,7 +390,7 @@ jobs:
       - name: Build and push the SHA-tagged image
         id: build
         if: steps.decide.outputs.build == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: deployments/staging/Dockerfile
@@ -454,7 +454,7 @@ jobs:
       group: ${{ format('staging-host-{0}', vars.OPSWEAVE_STAGING_HOST || 'default') }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -747,9 +747,9 @@ jobs:
       # `opsctl deploy --wait` spends its 300 s timeout. That is the honest outcome
       # (the node IS full) and it replaces a step that never ran at all. It is
       # checked by `tests/ci/check-publish-after-failure.mjs`.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: ${{ always() && inputs.verify_only != true }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: ${{ always() && inputs.verify_only != true }}
         with:
           node-version: 22
@@ -895,7 +895,7 @@ jobs:
 
       - name: Upload deploy evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-deploy
           path: artifacts/staging-preview/
@@ -972,7 +972,7 @@ jobs:
       group: ${{ format('staging-host-{0}', vars.OPSWEAVE_STAGING_HOST || 'default') }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -988,10 +988,10 @@ jobs:
             echo "tests/ui/staging-smoke.spec.ts is absent; falling back to inline HTTP assertions (smoke=HTTP_ONLY)"
           fi
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.mode.outputs.mode == 'playwright'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.mode.outputs.mode == 'playwright'
         with:
           node-version: 22
@@ -1708,7 +1708,7 @@ jobs:
       # below already upload artifacts/ui/ in exactly this shape.
       - name: Upload smoke evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-smoke
           path: |
@@ -1770,13 +1770,13 @@ jobs:
       group: ${{ format('staging-host-{0}', vars.OPSWEAVE_STAGING_HOST || 'default') }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -1810,7 +1810,7 @@ jobs:
 
       - name: Upload the seeded-data evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-seeded-studio
           path: |
@@ -1857,13 +1857,13 @@ jobs:
       group: ${{ format('staging-host-{0}', vars.OPSWEAVE_STAGING_HOST || 'default') }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -1897,7 +1897,7 @@ jobs:
 
       - name: Upload the seeded-data evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-seeded-vlayout
           path: |
@@ -1960,13 +1960,13 @@ jobs:
       group: ${{ format('staging-host-{0}', vars.OPSWEAVE_STAGING_HOST || 'default') }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -1990,7 +1990,7 @@ jobs:
       # and the step below writes the seed's own outcome - and where to read the reason - into the log
       # and into health.json. What must never happen is the failure being invisible.
       - name: Install the Rust toolchain for opsctl (the installer's only API client)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Seed the demo hello plugin (idempotent)
         id: hello
@@ -2064,7 +2064,7 @@ jobs:
 
       - name: Upload the seeded-data evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-seeded-visual
           path: |
@@ -2717,7 +2717,7 @@ jobs:
 
       - name: Upload the acceptance record
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: staging-health
           path: artifacts/staging-preview/
@@ -2739,7 +2739,7 @@ jobs:
       packages: read
     steps:
       - name: Download evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
           pattern: staging-*
