@@ -74,11 +74,28 @@ compose() {
     files+=("$OPSWEAVE_COMPOSE_OVERRIDE")
   fi
   for f in "${files[@]}"; do args+=(-f "$f"); done
+  # BUILD_SHA AND BUILD_TIME MUST BE PASSED HERE, NOT ONLY WRITTEN TO kernel.env.
+  #
+  # `deployments/platform/compose.yaml:124-125` sets these under `environment:`, and
+  # compose gives `environment:` precedence over `env_file:`. So a value written into
+  # kernel.env is shadowed by `${OPSWEAVE_BUILD_SHA:-}`, which expands from THIS
+  # process's environment - and when it is unset the container gets an empty string.
+  # Measured: writing the SHA into kernel.env changed nothing (`commitSha: null`
+  # before and after a --force-recreate); exporting it here is what made
+  # /api/v1/version report `"commitSha":"df62ebcb..."`.
+  #
+  # Falls back to the recorded value so a `status`/`backup` run reports the same
+  # identity the install wrote, rather than an empty one.
+  local sha_for_compose time_for_compose
+  sha_for_compose="${OPSWEAVE_BUILD_SHA:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_SHA 2>/dev/null || true)}"
+  time_for_compose="${OPSWEAVE_BUILD_TIME:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_TIME 2>/dev/null || true)}"
   OPSWEAVE_PLATFORM_DIR="$PLATFORM_DIR" \
   OPSWEAVE_PORT="$PORT" \
   OPSWEAVE_PG_PORT="$PG_PORT" \
   OPSWEAVE_REGISTRY_PORT="${REGISTRY_PORT:-15001}" \
   OPSWEAVE_PLUGIN_GATEWAY_IP="${PLUGIN_GATEWAY_IP:-}" \
+  OPSWEAVE_BUILD_SHA="${sha_for_compose:-}" \
+  OPSWEAVE_BUILD_TIME="${time_for_compose:-}" \
   DOCKER_GID="${DOCKER_GID:-$(detect_docker_gid)}" \
   docker compose -p "$PROJECT" "${args[@]}" "$@"
 }
@@ -88,6 +105,20 @@ env_value() {
   local file="$1" key="$2"
   [ -f "$file" ] || return 1
   sed -n "s/^${key}=//p" "$file" | tail -1
+}
+
+# The commit this checkout is at, for the release-identity chain.
+#
+# `deployments/platform/compose.yaml:124` passes OPSWEAVE_BUILD_SHA through, and the
+# Kernel reports it as `commitSha` on /api/v1/version - but nothing ever SET it, so a
+# real install reported `commitSha: null`. Measured: an install of `opsweave-platform`
+# at 0.0.1 returned `{"version":"0.0.1","commitSha":null,...}`. A release receipt
+# cannot bind commit -> image if the running platform does not know its commit.
+#
+# Falls back to the empty string rather than inventing a value: an install from an
+# unpacked tarball has no git metadata, and a fabricated SHA is worse than a null one.
+build_sha() {
+  git -C "$ROOT" rev-parse HEAD 2>/dev/null || true
 }
 
 random_secret() {
@@ -361,10 +392,25 @@ cmd_install() {
   # rather than swallowed: an install that cannot prepare this directory will
   # produce a node that never enrols.
   mkdir -p "$PLATFORM_DIR/node" "$PLATFORM_DIR/kernel-data"
+  # THE OWNER PROBE WAS GNU-ONLY. `stat -c '%u'` is coreutils; BSD/macOS stat spells
+  # it `-f '%u'`. On macOS the command failed, the `|| echo 0` fallback made the value
+  # look wrong, and the script took the `sudo chown` branch - which then failed with
+  # "a terminal is required" and reported a permission error for a directory the
+  # operator owns. The probe now tries both spellings instead of assuming one.
+  dir_owner() {
+    stat -c '%u' "$1" 2>/dev/null || stat -f '%u' "$1" 2>/dev/null || echo ""
+  }
   if [ "$(id -u)" = "0" ]; then
     chown -R 10001:10001 "$PLATFORM_DIR/node" "$PLATFORM_DIR/kernel-data"
-  elif [ "$(stat -c '%u' "$PLATFORM_DIR/node" 2>/dev/null || echo 0)" != "10001" ]; then
-    if command -v sudo >/dev/null 2>&1; then
+  elif [ "$(dir_owner "$PLATFORM_DIR/node")" != "10001" ]; then
+    # Docker Desktop for Mac and Linux VM file sharing does not honour a host chown
+    # for a bind mount, so the uid check is meaningless there: the container sees the
+    # VM's mapping, not this number. On those hosts the bind mount is usable as-is and
+    # a chown failure is NOT evidence the node will fail. Detected rather than assumed,
+    # and the reason is printed so the operator can tell the difference.
+    if [ "$(uname -s)" = "Darwin" ] && docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -qi 'docker desktop'; then
+      warn "Docker Desktop on macOS: bind-mount ownership is provided by the VM, not by a host chown; skipping it"
+    elif command -v sudo >/dev/null 2>&1; then
       sudo chown -R 10001:10001 "$PLATFORM_DIR/node" "$PLATFORM_DIR/kernel-data" \
         || die "could not give the node's state directory to uid 10001; the node would fail to write its identity"
     else
@@ -413,6 +459,8 @@ OPSWEAVE_REQUEST_TIMEOUT_SECONDS=10
 OPSWEAVE_TRUSTED_PROXY_IPS=
 OPSWEAVE_DEV_PUBLISHER_ID=
 OPSWEAVE_DEV_PUBLISHER_PUBLIC_KEY=
+OPSWEAVE_BUILD_SHA=${OPSWEAVE_BUILD_SHA:-$(build_sha)}
+OPSWEAVE_BUILD_TIME=${OPSWEAVE_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 EOF
 
   # Keep an existing enrolment token if one was supplied; never invent one here

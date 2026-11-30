@@ -114,14 +114,40 @@ cmd_begin() {
   # inconsistently - the failure mode where PROJECT is scoped but the database is not.
   local project="ow-${run_id}"
   local db="ow_acc_${run_id//-/_}"
-  local port_base
-  # Ports are derived by hashing the run id into a bounded range. They are checked,
-  # not trusted: two run ids can hash to the same base, and the check below is what
-  # catches it.
-  port_base="$(printf '%s' "$run_id" | cksum | awk '{print $1 % 20}')"
-  local port=$((18080 + port_base * 10))
-  local pg_port=$((55000 + port_base * 10))
-  local registry_port=$((15000 + port_base * 10))
+  # PORTS. Sixteen slots is not enough: `acc-backup-42` and `acc-backup-42b` hashed to
+  # the same base in practice, and the advice "use another run id" then costs a caller
+  # a round trip per attempt. So the derivation PROBES for a free slot instead of
+  # assuming the first one is free, and an explicit override still wins.
+  #
+  # The three ports of one run move together, so a slot is usable only when all three
+  # are free; otherwise the next slot is tried.
+  slot_free() {
+    local s="$1"
+    if command -v lsof >/dev/null 2>&1; then
+      lsof -nP -iTCP:"$((18080 + s * 10))" -sTCP:LISTEN >/dev/null 2>&1 && return 1
+      lsof -nP -iTCP:"$((55000 + s * 10))" -sTCP:LISTEN >/dev/null 2>&1 && return 1
+      lsof -nP -iTCP:"$((15000 + s * 10))" -sTCP:LISTEN >/dev/null 2>&1 && return 1
+      return 0
+    fi
+    return 0   # no lsof: accept the slot and let the later explicit check refuse
+  }
+  local port_base port="" pg_port="" registry_port="" tries=0
+  port_base="$(printf '%s' "$run_id" | cksum | awk '{print $1 % 16}')"
+  while [ "$tries" -lt 16 ]; do
+    if slot_free "$port_base"; then
+      port=$((18080 + port_base * 10))
+      pg_port=$((55000 + port_base * 10))
+      registry_port=$((15000 + port_base * 10))
+      break
+    fi
+    port_base=$(( (port_base + 1) % 16 ))
+    tries=$((tries + 1))
+  done
+  [ -n "$port" ] || die "every port slot (16) is in use on this host; stop something or set OPSWEAVE_PORT/OPSWEAVE_PG_PORT/OPSWEAVE_REGISTRY_PORT"
+  # An explicit override always wins over the derived value.
+  port="${OPSWEAVE_PORT:-$port}"
+  pg_port="${OPSWEAVE_PG_PORT:-$pg_port}"
+  registry_port="${OPSWEAVE_REGISTRY_PORT:-$registry_port}"
   local platform_dir="${STATE_ROOT}/ow-acceptance/${run_id}"
 
   say "acceptance-run: run id    $run_id"
