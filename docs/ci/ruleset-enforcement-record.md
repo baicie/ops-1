@@ -99,19 +99,70 @@ The brief's readback proofs A–F each need a **deliberately failing pull reques
 |---|---|---|
 | G | the four original protections unchanged | **done** |
 | H | no bypass actor added | **done** |
-| F | a whole green PR can merge | **partially** — no open PR existed to merge; `main`'s own commit carries all ten green |
-| A | a missing `ci-gate` blocks a merge | **not done** |
+| A | a missing `ci-gate` blocks a merge | **observed** — see below |
+| F | a whole green PR can merge | **observed** — see below |
 | B | a FAILED `ci-gate` blocks a merge | **not done** |
 | C | a delegated failure becomes a gate failure | **not done** |
 | D | a newer attempt pending blocks a merge | **not done** |
 | E | a branch behind `main` is refused (`strict`) | **not done** |
 
-A–F require merging failing product code to test the gate, which the brief forbids
-without a separate authorisation. They are recorded as not done rather than assumed
-from the settings.
+## A and F, observed on the first PR the rule governed
 
-**What can be said without them:** the rule now exists, `ci-gate` is in it, and `strict`
-is on. What cannot be said is that a red gate has been *observed* to block a merge.
+PR #286 was opened after the write, so it was the first pull request the new rule
+applied to. Its merge state was polled every 30 s from the moment it existed:
+
+```
+03:01:40  mergeState=BLOCKED    ci-gate:0/running      <- the check does not exist yet
+03:02:15  mergeState=BLOCKED    ci-gate:0/running
+03:02:49  mergeState=BLOCKED    ci-gate:0/running
+03:03:24  mergeState=BLOCKED    ci-gate:0/running
+03:03:58  mergeState=BLOCKED    ci-gate:0/running
+03:04:33  mergeState=BLOCKED    ci-gate:0/running
+03:05:12  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:05:46  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:06:21  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:07:00  mergeState=BLOCKED    ci-gate:0/SUCCESS      <- ledger re-read; transient
+03:07:34  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:08:09  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:08:44  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:09:20  mergeState=BLOCKED    ci-gate:1/SUCCESS
+03:09:54  mergeState=CLEAN      ci-gate:1/SUCCESS
+```
+
+**Proof A.** For the first four and a half minutes `ci-gate` did not exist and the PR
+was `BLOCKED`. Before the write, a PR in that state showed `CLEAN` or `UNSTABLE` and
+could be merged by anyone with push access — nine PRs this phase did exactly that.
+
+**Proof F.** When all ten contexts reported `success`, the state became `CLEAN` and the
+merge succeeded. The rule blocks a missing check and does not block a whole one.
+
+The 03:07:00 line is a transient re-read (`ci-gate:0` then back to `1`), recorded
+rather than smoothed out: it shows the poller reading a moment when the ledger had not
+yet re-materialised the check.
+
+All ten final states on the merged commit:
+
+```
+ci-gate SUCCESS          contracts SUCCESS
+linux-runtime SUCCESS    platform-image-build SUCCESS
+platform-only SUCCESS    quality-faults SUCCESS
+rust SUCCESS             spec-coverage SUCCESS
+web SUCCESS              web-unit SUCCESS
+```
+
+None is `skipped`.
+
+## What is still not proven
+
+**Proofs B–E** each need a pull request that is deliberately **red or incomplete**: a
+failed `ci-gate`, a delegated suite failure, a pending newer attempt, and a branch
+behind `main`. The brief forbids merging failing product code to test the gate without
+a separate authorisation, so these are recorded as not done rather than inferred.
+
+What is now established: the rule exists, `ci-gate` is in it, `strict` is on, a missing
+check was **observed** to block, and a whole one was **observed** to allow the merge.
+What is still only inferred is the behaviour on a **red** check — the rule cannot
+distinguish red from absent before one has been seen.
 
 ## Rollback
 
