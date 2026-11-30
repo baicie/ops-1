@@ -122,7 +122,19 @@ MAVEN_RESILIENCE=(
   -Daether.connector.connectTimeout=60000
   -Daether.connector.requestTimeout=180000
 )
-if mvn -B -U "${MAVEN_RESILIENCE[@]}" "${REPO_ARGS[@]+"${REPO_ARGS[@]}"}" "${BUILD_ARGS[@]}" >/tmp/mbon.log 2>&1; then
+# A PROCESS-LEVEL DEADLINE, because the Aether timeouts above are per-request and a
+# wagon that stalls between requests never trips them. Measured 2026-11-30: run
+# 46358810761's sibling step sat for 50+ minutes in precisely this shape. `timeout`
+# is GNU coreutils, present on the ubuntu runners; a developer's macOS may not have
+# it, and the fallback runs unbounded rather than refusing.
+run_online_mvn() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${OPSWEAVE_MAVEN_TIMEOUT:-900}" "$@"
+  else
+    "$@"
+  fi
+}
+if run_online_mvn mvn -B -U "${MAVEN_RESILIENCE[@]}" "${REPO_ARGS[@]+"${REPO_ARGS[@]}"}" "${BUILD_ARGS[@]}" >/tmp/mbon.log 2>&1; then
   printf 'maven: built online; run scripts/ci/build-closure.sh to refresh the closure\n'
   exit 0
 fi
