@@ -39,12 +39,31 @@ MANIFEST="${2:-tests/ci/fixtures/hello-java-runtime-deps.txt}"
 ACTUAL="$(mktemp)"
 trap 'rm -f "$ACTUAL"' EXIT
 
+# A TIMEOUT, because this is the one step in `legacy-regression` that must reach the
+# network, and Maven has no deadline of its own. Measured 2026-11-30: run 46358810761
+# sat on this line for over 50 minutes when Central rate-limited us, and because the
+# job's own limit is 45 minutes it would have been killed as a TIMEOUT - losing the
+# E2E step behind it and reporting no reason. A bounded wait turns that into a named
+# failure that says which host was slow.
+#
+# `timeout` is GNU coreutils. It is present on the ubuntu runners and may be absent on
+# a developer's macOS, where the fallback runs Maven unbounded rather than refusing -
+# the guard is for CI, and a local run that hangs is visible.
+MAVEN_TIMEOUT="${OPSWEAVE_MAVEN_TIMEOUT:-600}"
+run_mvn() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$MAVEN_TIMEOUT" mvn "$@"
+  else
+    mvn "$@"
+  fi
+}
+
 # Resolving requires the POM and a repository - it is not an offline operation. That
 # is fine: this step runs where the online build already ran, and the question is
 # "does the recorded set match the resolved one", not "can it resolve".
-if ! mvn -B -q -f "$POM" dependency:list -DincludeScope=runtime \
+if ! run_mvn -B -q -f "$POM" dependency:list -DincludeScope=runtime \
        -DoutputFile="$ACTUAL" -DappendOutput=false >/dev/null 2>&1; then
-  printf '::error::could not resolve the dependency set for %s\n' "$POM"
+  printf '::error::could not resolve the dependency set for %s (or it exceeded %ss)\n' "$POM" "$MAVEN_TIMEOUT"
   exit 1
 fi
 
