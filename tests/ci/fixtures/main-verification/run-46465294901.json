@@ -1,0 +1,160 @@
+{
+  "codeVerdict": "FAILED",
+  "stagingVerdict": null,
+  "releaseVerdict": null,
+  "certification": {
+    "level": "CODE_CERTIFIED",
+    "reached": false,
+    "statesInOrder": [
+      "CODE_CERTIFIED",
+      "ARTIFACT_VERIFIED",
+      "STAGING_ACCEPTED",
+      "PRODUCTION_APPROVED"
+    ],
+    "establishes": "that this commit's push workflows all concluded success; it does not read the merge-gate checks and is therefore not itself a certification",
+    "decidedBy": "nothing here; scripts/release-receipt.mjs writes the receipt"
+  },
+  "state": "FAILED",
+  "sha": "3c68f1bffca2cc1937cef88eb9838f107c09d9fb",
+  "source": "api+wait",
+  "subjectSha": "3c68f1bffca2cc1937cef88eb9838f107c09d9fb",
+  "completeness": {
+    "waiting": false,
+    "required": 1,
+    "notApplicable": 8,
+    "unknown": 0,
+    "succeeded": 1,
+    "failed": 1,
+    "pending": 0,
+    "unparsedWorkflowFiles": 0,
+    "fileListAvailable": true
+  },
+  "reason": "1 workflow(s) failed on this commit: staging-preview.yml: completed failure",
+  "blockers": [
+    "1 workflow(s) failed"
+  ],
+  "observations": [
+    {
+      "workflow": "ci.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push trigger has no paths filter, so every push fires it",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 46465294760,
+      "attempt": 1
+    },
+    {
+      "workflow": "data-foundation.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "g12-acceptance.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "platform-linux-acceptance.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "plugin-lifecycle.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "release-certification.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "push trigger filters on tags only, and this is a branch push",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "reliability.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "runtime-conformance.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "staging-preview.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push trigger has no paths filter, so every push fires it",
+      "observation": "FAILURE",
+      "observationDetail": "completed failure",
+      "runId": 46465294902,
+      "attempt": 1
+    },
+    {
+      "workflow": "typed-pipeline-contracts.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 1 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    }
+  ],
+  "succeeded": [
+    "ci.yml"
+  ],
+  "failed": [
+    "staging-preview.yml: completed failure"
+  ],
+  "cancelled": [],
+  "pending": [],
+  "unavailable": [],
+  "notApplicable": [
+    "data-foundation.yml",
+    "g12-acceptance.yml",
+    "platform-linux-acceptance.yml",
+    "plugin-lifecycle.yml",
+    "release-certification.yml",
+    "reliability.yml",
+    "runtime-conformance.yml",
+    "typed-pipeline-contracts.yml"
+  ],
+  "unknown": [],
+  "selfReference": [
+    "main-verification.yml"
+  ],
+  "unparsedWorkflowFiles": [],
+  "note": "This describes the PUSH runs for this commit. A green pull request on the same content is a different execution and does not substitute for it.",
+  "wait": {
+    "attempts": 47,
+    "elapsedMs": 2711762,
+    "timedOut": false
+  },
+  "mode": "final",
+  "exitCode": 1
+}
