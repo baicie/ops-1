@@ -1142,6 +1142,12 @@ jobs:
           # codeVerdict said FAILED because staging-preview failed. Re-deciding its own
           # records must say: code VERIFIED, staging FAILED, release BLOCKED.
           node --test tests/ci/main-verification/real-run-regression.test.mjs
+      # TASK-58A: the registry adapter a receipt readback needs. HTTPS, Bearer
+      # challenge, and the four digests kept apart - index, platform manifest, config
+      # and local image id. The states it can return are the point: an auth failure,
+      # a rate limit and a missing manifest must never read as "digest mismatch".
+      - name: Registry verification distinguishes denial from a wrong digest
+        run: node --test tests/ci/registry-verify.test.mjs
       # `process.exit()` does not drain stdout on a pipe, so `ci-gate --json` could
       # lose its tail silently. Drives a real child process through a real pipe,
       # because the bug does not exist when stdout is a file.
