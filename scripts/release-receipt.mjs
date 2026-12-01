@@ -38,6 +38,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { attributeChecks, checkState } from '../tests/ci/check-run-ledger.mjs';
+import { highestProvableLevel, LEVELS } from './lib/receipt-states.mjs';
 
 export const SCHEMA = 'opsweave.release-receipt/v1';
 
@@ -293,19 +294,48 @@ export function verifyReceipt(receipt, fetchRun, expected = null) {
   // A STATE THAT REQUIRES OTHER EVIDENCE IS NOT THIS FILE'S TO GRANT.
   //
   // `STAGING_ACCEPTED` is a statement about a deployment; `ARTIFACT_VERIFIED` is a
-  // statement about a registry. Neither is derived from merge-gate checks, so a
-  // receipt claiming them here would be asserting something no evidence in this
-  // run supports. The check is an ALLOWLIST, so a state nobody has defined yet
-  // also fails.
+  // statement about a registry. Neither is derived from merge-gate checks.
+  //
+  // TASK-58B changed the question from "is the claimed state on an allowlist" to "is
+  // there an evidence BLOCK that supports the claimed state". The allowlist answered
+  // correctly while nothing could produce registry evidence; once
+  // `scripts/lib/registry-verify.mjs` existed, a receipt really can carry a readback,
+  // and refusing to look at it forced an operator to certify by hand something the
+  // machine had already checked.
+  //
+  // The two answers agree on every document that has no evidence blocks, which is
+  // every receipt written before this change. That is why the old list is still here
+  // as the floor.
   const claimedState = receipt.state;
   if (claimedState !== undefined) {
     if (!CERTIFICATION_STATES.includes(claimedState)) {
       problems.push(`receipt.state is ${JSON.stringify(claimedState)}, which is not one of`
         + ` ${CERTIFICATION_STATES.join(', ')}`);
-    } else if (!STATES_THIS_FILE_PROVES.includes(claimedState)) {
-      problems.push(`receipt.state is ${claimedState}, which needs evidence this receipt does not`
-        + ' contain. This file can establish only'
-        + ` ${STATES_THIS_FILE_PROVES.join(', ')}`);
+    } else {
+      const hasEvidence = Boolean(receipt.artifactEvidence || receipt.deploymentEvidence || receipt.businessEvidence);
+      if (!hasEvidence && !STATES_THIS_FILE_PROVES.includes(claimedState)) {
+        problems.push(`receipt.state is ${claimedState}, which needs evidence this receipt does not`
+          + ' contain. This file can establish only'
+          + ` ${STATES_THIS_FILE_PROVES.join(', ')}`);
+      } else if (hasEvidence && LEVELS.indexOf(claimedState) > 0) {
+        // A state above the floor REQUIRES an evidence block, and the block has to
+        // describe the artifact rather than merely exist. The independent registry
+        // readback is the async half; it runs in `verifyReceiptWithRegistry`, and
+        // this synchronous path holds the line that the block must be there at all.
+        const required = claimedState === 'ARTIFACT_VERIFIED'
+          ? ['artifactEvidence']
+          : claimedState === 'STAGING_ACCEPTED'
+            ? ['artifactEvidence', 'deploymentEvidence', 'businessEvidence']
+            : ['artifactEvidence', 'deploymentEvidence', 'businessEvidence'];
+        for (const block of required) {
+          if (!receipt[block]) {
+            problems.push(`receipt.state is ${claimedState}, which requires a ${block} block; the receipt has none`);
+          }
+        }
+        if (claimedState === 'PRODUCTION_APPROVED') {
+          problems.push('receipt.state is PRODUCTION_APPROVED, which is a human approval; no receipt can establish it');
+        }
+      }
     }
   }
 
