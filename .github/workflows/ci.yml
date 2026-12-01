@@ -1134,7 +1134,14 @@ jobs:
       # the exit-code contract, and the CLI's process status. Each case drives
       # the production function; none re-implements it.
       - name: Post-merge verification
-        run: node --test tests/ci/main-verification.test.mjs
+        run: |
+          node --test tests/ci/main-verification.test.mjs
+          # TASK-59: the three-layer decision rule, in isolation from decide().
+          node --test tests/ci/main-verification/obligation-domains.test.mjs
+          # And against the REAL document run 46465294901 wrote on 3c68f1bf, whose
+          # codeVerdict said FAILED because staging-preview failed. Re-deciding its own
+          # records must say: code VERIFIED, staging FAILED, release BLOCKED.
+          node --test tests/ci/main-verification/real-run-regression.test.mjs
       # `process.exit()` does not drain stdout on a pipe, so `ci-gate --json` could
       # lose its tail silently. Drives a real child process through a real pipe,
       # because the bug does not exist when stdout is a file.
