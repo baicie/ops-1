@@ -480,6 +480,12 @@ jobs:
         run: node --test scripts/release-receipt.test.mjs
       - name: The release receipt selftest
         run: node scripts/release-receipt.mjs --selftest
+      # TASK-58B: a state is what the evidence PROVES, not what the writer typed. The
+      # brief is explicit that a receipt cannot grade its own homework, so the elevation
+      # to ARTIFACT_VERIFIED requires an independent registry read - and is refused
+      # without one, even when the receipt says `verificationState: VERIFIED`.
+      - name: A receipt cannot claim a level its evidence does not prove
+        run: node --test tests/ci/receipt-states.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
       #
       # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's
