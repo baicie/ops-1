@@ -650,18 +650,54 @@ test('a workflow file the parser refuses is reported, not skipped', () => {
 // The verdict shape the brief asks for: three levels, never one SUCCESS.
 // ---------------------------------------------------------------------------
 
-test('the verdict keeps code, staging and release separate', () => {
+test('TASK-59: a staging failure does NOT become a code failure', () => {
+  // THE DEFECT THIS REPLACES, MEASURED.
+  //
+  // Run 46465294901 on commit 3c68f1bf reported:
+  //
+  //     codeVerdict: FAILED
+  //     reason: "1 workflow(s) failed on this commit: staging-preview.yml: completed failure"
+  //
+  // Every code suite had passed. A staging deployment failure was published as a
+  // verdict about the code — false, and false in the direction that stops a reader
+  // from looking any further.
+  //
+  // The previous version of THIS TEST asserted `codeVerdict === 'FAILED'` for exactly
+  // this input, so the test was pinning the defect. That is worth recording: a green
+  // suite can encode the bug, and the only way to notice is to state the intended
+  // behaviour and watch the suite disagree.
   const result = decide({
     runs: [run('ci.yml', 'success'), run('staging-preview.yml', 'failure')],
     workflows: { expected: [rec('ci.yml', APPLICABILITY.REQUIRED), rec('staging-preview.yml', APPLICABILITY.REQUIRED)], selfReference: [], unparsed: [] },
     filesError: null, waiting: false, sha: 'f'.repeat(40), source: 'test',
   });
-  assert.equal(result.codeVerdict, 'FAILED');
-  // Not decided by this observer. `null`, not 'UNKNOWN' and not 'PASS'.
-  assert.equal(result.stagingVerdict, null);
-  assert.equal(result.releaseVerdict, null);
+
+  // The code suites that OWED something all passed, so the code verdict is VERIFIED.
+  assert.equal(result.codeVerdict, 'VERIFIED', 'staging must not decide the code verdict');
+  // Staging is now actually decided, because the observer has a staging-domain record.
+  assert.equal(result.stagingVerdict, 'FAILED');
+  // And it blocks the release, which is the true consequence of a staging failure.
+  assert.equal(result.releaseVerdict, 'BLOCKED');
+  assert.match(result.verdictReasons.release, /staging/);
+
+  // RULES 6 AND 7: the process status still reflects the whole push, so a required
+  // acceptance that failed cannot yield a green job.
+  assert.equal(result.state, 'FAILED');
+  assert.notEqual(result.exitCode, 0);
   assert.ok(Array.isArray(result.blockers) && result.blockers.length > 0);
   assert.ok(Array.isArray(result.observations) && result.observations.length > 0);
+});
+
+test('TASK-59: a code failure blocks the release even when staging passed', () => {
+  const result = decide({
+    runs: [run('ci.yml', 'failure'), run('staging-preview.yml', 'success')],
+    workflows: { expected: [rec('ci.yml', APPLICABILITY.REQUIRED), rec('staging-preview.yml', APPLICABILITY.REQUIRED)], selfReference: [], unparsed: [] },
+    filesError: null, waiting: false, sha: 'e'.repeat(40), source: 'test',
+  });
+  assert.equal(result.codeVerdict, 'FAILED');
+  assert.equal(result.stagingVerdict, 'VERIFIED');
+  assert.equal(result.releaseVerdict, 'BLOCKED');
+  assert.match(result.verdictReasons.release, /code/);
 });
 
 test('the three levels use the REPOSITORY vocabulary, not a second one', async () => {
@@ -807,10 +843,14 @@ test('the small print an empty result must carry', () => {
   });
   assert.match(result.note, /different execution/);
   assert.match(result.note, /pull request/i);
-  // And the three-level verdict, with only the one this observer decides set.
+  // And the three-level verdict. TASK-59 made all three DECIDED rather than one set
+  // and two nulls: the observer now has domain evidence for code and staging, so
+  // answering null for them was itself a kind of small print it no longer owes.
+  // What it still must not do is claim a certification decision it does not make -
+  // ELIGIBLE_FOR_CERTIFICATION says exactly that, and the note says it again.
   assert.equal(result.codeVerdict, 'VERIFIED');
-  assert.equal(result.stagingVerdict, null);
-  assert.equal(result.releaseVerdict, null);
+  assert.equal(result.stagingVerdict, 'VERIFIED');
+  assert.equal(result.releaseVerdict, 'ELIGIBLE_FOR_CERTIFICATION');
 });
 
 test('no case above touches the network', () => {

@@ -63,6 +63,7 @@ import { classifyMainRuns, FINAL_EXIT, SNAPSHOT_EXIT, isFinal } from './classify
 import { expectedPushWorkflows, APPLICABILITY } from './expected-workflows.mjs';
 import { fetchCommitRuns, fetchPushFiles } from './github.mjs';
 import { awaitPush, DEFAULT_BUDGET_MS } from './await-push.mjs';
+import { threeLayerVerdict, tagRecords, VERDICT as DOMAIN_VERDICT } from './obligation-domains.mjs';
 
 export const SELF_WORKFLOW = 'main-verification.yml';
 
@@ -110,10 +111,41 @@ export function decide({ runs, workflows, filesError = null, waiting = false, sh
   //
   // The other levels are `null`, not 'UNKNOWN' and not 'PASS'. `null` says "this
   // observer does not decide it", which is true; a string would imply it looked.
+  // THREE VERDICTS, FROM ONE SNAPSHOT, PARTITIONED BY OBLIGATION DOMAIN.
+  //
+  // Measured on run 46465294901 (commit 3c68f1bf) before this existed:
+  //
+  //     codeVerdict: FAILED
+  //     reason: "1 workflow(s) failed on this commit: staging-preview.yml: completed failure"
+  //
+  // A staging deployment failure was reported as a verdict about the CODE. The code
+  // suites had all passed. That is false in a specific and harmful direction: a reader
+  // who sees CODE FAILED stops looking, and never learns the blocker is a capacity slot
+  // on another host.
+  //
+  // The partition is by an explicit static table (`obligation-domains.mjs`), never by
+  // filename: a rename must not move a staging failure back into the code verdict.
+  const unknownObligations = workflows.unparsed.length > 0 || filesError !== null;
+
+  const layers = threeLayerVerdict(classified.records, { stillWaiting: waiting });
+
+  // AN UNKNOWN OBLIGATION SET CANNOT PRODUCE A VERIFIED CODE VERDICT EITHER.
+  //
+  // `state` was already downgraded for `filesError` and unparsable workflows; the CODE
+  // verdict was not, because it used to be a copy of `state`. Now that they are
+  // separate questions they need the downgrade applied separately - otherwise a commit
+  // whose changed-file list could not be read would report `codeVerdict: VERIFIED` on
+  // an obligation set nobody could enumerate, which is precisely the defect class this
+  // module has fixed three times.
+  if (unknownObligations && layers.codeVerdict === 'VERIFIED') {
+    layers.codeVerdict = 'UNAVAILABLE';
+    layers.reasons.code = 'the obligation set could not be fully enumerated: '
+      + (filesError ? `the changed-file list was unavailable (${filesError})` : `${workflows.unparsed.length} workflow file(s) could not be parsed`);
+  }
   const verdict = {
-    codeVerdict: classified.state,
-    stagingVerdict: null,
-    releaseVerdict: null,
+    codeVerdict: layers.codeVerdict,
+    stagingVerdict: layers.stagingVerdict,
+    releaseVerdict: layers.releaseVerdict,
   };
   const certification = {
     level: 'CODE_CERTIFIED',
@@ -152,18 +184,33 @@ export function decide({ runs, workflows, filesError = null, waiting = false, sh
   //
   // Both are "we do not know what was owed". A pass on an unknown obligation set
   // is the defect class this whole phase is about.
-  const unknownObligations = workflows.unparsed.length > 0 || filesError !== null;
   const state = unknownObligations && classified.state === 'VERIFIED'
     ? 'UNAVAILABLE'
     : classified.state;
 
+  // THE EXIT CODE STILL REFLECTS THE WHOLE PICTURE (brief rules 6 and 7).
+  //
+  // `state` keeps its meaning - "did every workflow that owed a run on this push
+  // succeed?" - because the process status is derived from it and the workflow must
+  // not exit 0 while a required acceptance failed. `codeVerdict` is now a DIFFERENT
+  // question, answered from the CODE-domain subset only.
+  //
+  // So a commit whose code suites are green and whose staging deployment failed now
+  // reports `codeVerdict: VERIFIED`, `stagingVerdict: FAILED`, `releaseVerdict:
+  // BLOCKED`, `state: FAILED`, exit 1. That is four true statements where there used
+  // to be one misleading one.
+  const codeVerdict = layers.codeVerdict;
+  const stagingVerdict = layers.stagingVerdict;
+  const releaseVerdict = layers.releaseVerdict;
+
   return {
-    // DERIVED, NOT COPIED. `codeVerdict` used to be `classified.state`, assigned
-    // before `state` was possibly rewritten, so a document could carry
-    // `codeVerdict: VERIFIED` and `state: UNAVAILABLE` in adjacent fields.
-    codeVerdict: state,
-    stagingVerdict: verdict.stagingVerdict,
-    releaseVerdict: verdict.releaseVerdict,
+    codeVerdict,
+    stagingVerdict,
+    releaseVerdict,
+    verdictReasons: layers.reasons,
+    verdictCounts: layers.counts,
+    domainObservations: layers.observations,
+    unclassifiedWorkflows: layers.unclassified,
     certification: { ...certification, reached: state === 'VERIFIED' },
     state,
     sha,
