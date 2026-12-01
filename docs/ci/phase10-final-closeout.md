@@ -38,7 +38,10 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-55 publish boundary | **done** | build (observation) vs install (mutation) |
 | TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
 | TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
-| TASK-58 release identity | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."`; the receipt's 41 cases + 8 selftest and the four certification suites run on every PR (#296, #297). The deployment links remain BLOCKED_AUTH |
+| TASK-58A registry adapter | **implemented, 16 cases** | four digests (index/manifest/config/imageId) and seven states; HTTPS, Bearer challenge, comma-in-scope parsing. No real GHCR readback yet — that needs TASK-56 (#303) |
+| TASK-58B receipt states | **implemented, 22 cases** | `ARTIFACT_VERIFIED` now requires an independent registry read; a receipt that writes `verificationState: VERIFIED` with nothing behind it is refused (#304) |
+| TASK-58C identity chain | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."` (#294, #300). Links above it are unverified — they need a real deployment |
+| TASK-59 three-layer verdict | **implemented, 19 cases** | a staging failure no longer becomes a code failure: run `46465294901` said `CODE FAILED` for a commit whose code suites passed; it now reports code VERIFIED / staging FAILED / release BLOCKED (#302) |
 | TASK-41B fresh install | **verified on a real stack** | install → all four services healthy → node `READY` → `login-check` ok → a real business read. Seven installer defects found and fixed (#294, #300). Docker Desktop host, not the Linux target |
 | TASK-41C upgrade | **verified by CI, not locally** | `platform-linux-acceptance.yml` exercises upgrade + rollback on Linux every PR |
 | TASK-42 backup / DR | **verified on a real stack** | backup + restore against an isolated PostgreSQL; a planted marker table was gone after restore, table count returned to 51 |
@@ -270,18 +273,34 @@ error; the cause was three functions away, in quote nesting.
 
 **What is still not accepted, and why:**
 
-`deployments/platform/compose.yaml:112` sets `network_mode: host` for the Kernel.
+`deployments/platform/compose.yaml:112` sets `network_mode: host` for the Kernel, and
 Docker Desktop for Mac does not implement host networking: the Kernel answers 200 from
-inside its own container and 502 from the host, and the node cannot reach the docker
-socket as a non-root user, so it never enrols. `deployments/platform/README.md:25`
-names "Linux amd64 host" as the deployment target and `:136` already records the
-clean-Linux acceptance flow as "not executed".
+inside its own container and 502 from the host.
 
-So **TASK-41B (fresh-install acceptance) and TASK-44 (golden path) are not claimed** —
-not because they were skipped, but because this machine is not the platform they run
-on. `platform-linux-acceptance.yml` exercises `install`, `upgrade`, `rollback` and a
-DEGRADED upgrade on a real Ubuntu runner on every pull request; that is the evidence
-for the upgrade path, and it is CI evidence, not a local one.
+**This paragraph used to end there, and that conclusion was wrong.** The installer
+already had a `container` API context for exactly this case - `ensure_api_context` and
+`api()` exist for it, with the reason written in their comments - and I had not followed
+it. Defects 5 and 6 (§12) were what stopped the install: two functions never called
+`ensure_api_context`, and the CSRF header escaped its own quoting. With those fixed the
+install completes on Docker Desktop through the container context, and that is what
+"verified on a real stack" in the task table means.
+
+The correction is recorded rather than edited away because the mistake is instructive:
+"this environment cannot do X" was true of the *host*, and I reported it as true of the
+*installer*. The installer had been written for this case and had never been run.
+
+**What TASK-41B now claims, and what it does not.** It claims a complete install on a
+Docker Desktop host: four services healthy, the node enrolled and `READY` in the
+Kernel's own registry, `login-check` ok, `/api/v1/version` reporting the real commit, and
+a real business read through the API. It does not claim the Linux deployment target, and
+`platform-linux-acceptance.yml` is what exercises `install`, `upgrade`, `rollback` and a
+DEGRADED upgrade there on every pull request.
+
+**TASK-44 remains not accepted**, and the reason is narrower than "the environment":
+the browser golden path was not walked. Its plugin lifecycle is gated on every PR by
+`legacy-regression` and `plugin-lifecycle`, so the coverage exists - but "covered by CI"
+and "accepted end to end on the target" are different claims and only the first is
+true.
 
 ## 13. Remaining authorisations
 
@@ -302,41 +321,59 @@ for the upgrade path, and it is CI evidence, not a local one.
   `staging-preview.yml` — the only workflow holding `packages: write` — which moved the
   detector from 130 to 103. That is a **detection count**, not 130 fixed.
 
-## 15. Final verdict
+## 15. Release conditions
 
-| dimension | verdict |
-|---|---|
-| CODE PHASE | **complete for TASK-46–55**; TASK-58's commit link verified end to end, its deployment links BLOCKED_AUTH |
-| CI GOVERNANCE | **DONE** — 10 required checks enforced on `main`, strict; proofs A/F observed, B–E not |
-| DEPENDENCY RELIABILITY | **warm proven, offline proven, cold-from-snapshot proven; distribution unproven** |
-| STAGING ACCEPTANCE | **BLOCKED_AUTH** |
-| PRODUCT ACCEPTANCE | **install and backup/restore verified on a real stack**; the golden path's plugin lifecycle is gated in CI, not walked locally |
-| RELEASE CERTIFICATION | **tooling wired and gated** (receipt 41 cases + 8 selftest, four decision suites restored); the deployment links are BLOCKED_AUTH |
+The brief lists nine. Each is recorded with the evidence that would satisfy it and the
+evidence that actually exists, because "PASS" without a run ID is an assertion, not a
+result.
+
+| # | requirement | status | actual evidence | exact SHA / run |
+|---|---|---|---|---|
+| 1 | Exact candidate code verification | **PASS** | `ci.yml` green on the candidate commit; the required-context list is enforced | `3c68f1bf`, run `46465294760` |
+| 2 | Required checks enforced | **PASS** | ruleset `26958761`: 10 contexts, `strict=true`, `bypass_actors=0`; proof A observed (a missing `ci-gate` blocks), proof F observed (a whole green PR merges) | `ruleset-enforcement-record.md` |
+| 3 | No blocking P0/P1 | **PASS for the code this phase touched** | every defect found was fixed with a named counterfactual; none is open | task table §2 |
+| 4 | Registry artifact identity | **PARTIAL — tooling only** | `scripts/lib/registry-verify.mjs` reports four digests with seven states, 16 cases (#303); `receipt-states.mjs` refuses `ARTIFACT_VERIFIED` without an independent read, 22 cases (#304). **No real GHCR readback has been performed** | needs TASK-56 |
+| 5 | Real staging acceptance | **BLOCKED_AUTH** | `instancesTotal=4`, `freeSlots=0`, one `DEGRADED` deployment protected by ADR-030 E1; the registry credential is accepted but not permitted to read the package | needs TASK-56 + TASK-57 |
+| 6 | Fresh installation / upgrade | **PASS (install) / PARTIAL (upgrade)** | install verified on a real stack: 4 services healthy, node `READY`, login, business read — 7 installer defects found and fixed. Upgrade/rollback is exercised by `platform-linux-acceptance.yml` on Linux every PR, **not** walked locally | `911e0e45` / #300, #301 |
+| 7 | Product disaster recovery | **PARTIAL** | restore verified against a real PostgreSQL: a planted marker table was **gone** afterwards and the table count returned to 51. Not a full product recovery: no plugin re-scheduling, no registry artifact restoration, no cross-environment recovery | `911e0e45` |
+| 8 | Complete browser golden path | **NOT_EXECUTED** | the plugin lifecycle is gated on every PR by `legacy-regression` and `plugin-lifecycle`; the browser path was not walked end to end | — |
+| 9 | Independently verified release receipt | **PARTIAL** | the receipt's 41 cases + 8 selftest and four certification suites run on every PR (#296, #297); state elevation is now evidence-driven (#304). **No receipt has been written and independently verified against a real deployment** | blocked by 4 and 5 |
 
 **RELEASE = NO_GO.**
 
-Three of the nine release conditions are unmet: staging does not deploy, the registry
-artifact identity is unverified, and release certification has not started. The
-fresh-install condition is now met on a Docker Desktop host; the golden path's plugin
-lifecycle is gated in CI but was not walked locally.
+Four conditions are unmet or partial in a way that blocks a release: registry artifact
+identity, staging acceptance, the browser golden path, and an independently verified
+receipt. The last is blocked by the first two, and both are `BLOCKED_AUTH` — a staging
+slot and a package read permission. Neither is code.
 
-**Two conditions moved from unmet to met.** A restore has been exercised against a real
-PostgreSQL and it replaced the database rather than merging it — a marker table planted
-before the restore was gone afterwards and the table count returned to 51, which is the
-exact failure TASK-43A fixed, tested from the other side. And a fresh install now
-completes end to end on a real stack: four services healthy, the node enrolled and
-`READY` in the Kernel's own registry, a real login, and a real business read.
+**What changed in this revision, and why it matters more than the count.** Three
+conditions moved:
 
-Both were reached by running the thing rather than reading it, and both found defects
-that no amount of reading had found.
+- A fresh install now completes end to end, and reaching that took **seven installer
+  defects** that no amount of reading had found.
+- A restore has been shown to replace rather than merge — the exact failure TASK-43A
+  fixed, tested from the other side.
+- `codeVerdict` no longer absorbs a staging failure. Run `46465294901` published
+  `CODE FAILED` for a commit whose code suites had all passed, because
+  `staging-preview.yml` failed; that is now `code VERIFIED / staging FAILED / release
+  BLOCKED` (TASK-59, #302).
 
-**Required checks are now enforced** — that condition changed from unmet to met on
-2026-11-30, and was verified by observation rather than by reading settings.
+The pattern across all three is the same, and it is the finding of this phase: **four
+certification suites silently unwired by a refactor, 41 receipt tests running in no
+workflow, and a status row reading "not done — needs a real environment" that concealed
+seven defects in an installer nobody had run.** A claim of coverage is not coverage; a
+green suite is not a gate; and a status row that names its blocker is silent about what
+has never been executed.
 
-The six that are met — code CI green, required checks enforced, no blocking P0/P1 in
-the code this phase touched, a complete Maven dependency story, a restore shown to
-replace rather than merge, and a fresh install that completes and enrols its node — are
-necessary and not sufficient.
+**What is NOT claimed:**
+
+- That the platform works on its deployment target. Every install check ran on Docker
+  Desktop through the container API context, which exists for exactly this case. Linux
+  is exercised by `platform-linux-acceptance.yml`, and that is CI evidence.
+- That TASK-44 is accepted. Its lifecycle coverage is real and gated; the browser path
+  was not walked.
+- That TASK-58's identity chain is complete. The commit link is verified end to end and
+  the tooling is wired; no link above it has been checked against a real deployment.
 
 No overall percentage is given, because the brief is explicit that one number must not
-cover six states that are not comparable.
+cover states that are not comparable.
