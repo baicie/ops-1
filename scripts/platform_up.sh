@@ -288,15 +288,26 @@ verify_boundary_in_container() {
     *"livez=200"*) ;;
     *) die "the kernel does not answer /livez inside its container: $out" ;;
   esac
-  case "$out" in
-    *"app=404"*) ;;
-    *) die "the Ops prefix is not refused inside the container: $out" ;;
-  esac
-  case "$out" in
-    *ingest=NOT_BUILT*) ;;
-    *) die "the ingest route is not reported as not-built: $out" ;;
-  esac
-  ok "the Ops application is absent from the served build (verified in-container)"
+  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
+    case "$out" in
+      *"app=200"*) ;;
+      *) die "the runtime acceptance image does not serve /app inside its container: $out" ;;
+    esac
+    case "$out" in
+      *ingest=NOT_BUILT*) die "a platform-only image was supplied to the runtime acceptance harness: $out" ;;
+    esac
+    ok "the runtime acceptance image serves the Ops application (verified in-container)"
+  else
+    case "$out" in
+      *"app=404"*) ;;
+      *) die "the Ops prefix is not refused inside the container: $out" ;;
+    esac
+    case "$out" in
+      *ingest=NOT_BUILT*) ;;
+      *) die "the ingest route is not reported as not-built: $out" ;;
+    esac
+    ok "the Ops application is absent from the served build (verified in-container)"
+  fi
 }
 
 platform_image() {
@@ -515,8 +526,15 @@ EOF
   wait_healthy kernel
 
   # The first-boot assertion this whole profile exists for: the Kernel must be
-  # alive AND must not contain the Ops application.
-  say "verifying the platform-only boundary"
+  # alive AND must not contain the Ops application. The TASK-41C acceptance
+  # harness deliberately installs a --target runtime image because business
+  # workspaces and the data plugins need the Ops routes; that is an explicit,
+  # narrow opt-in, never the default.
+  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
+    say "verifying the runtime acceptance image"
+  else
+    say "verifying the platform-only boundary"
+  fi
   # The probes below go through the published port. On Linux that is the host
   # network the Kernel joined; on Docker Desktop a host-networked container is
   # NOT reachable from the macOS host at all, so the URL answers 502 from the
@@ -536,14 +554,21 @@ EOF
   else
     local code
     code="$(http_code "$URL/app")"
-    if [ "$code" != "404" ]; then
-      die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
+    if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
+      [ "$code" = "200" ] || die "the runtime acceptance image does not serve /app: GET answered $code"
+      code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
+      [ "$code" != "404" ] || die "a platform-only image was supplied to the runtime acceptance harness"
+      ok "the runtime acceptance image serves the Ops application"
+    else
+      if [ "$code" != "404" ]; then
+        die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
+      fi
+      code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
+      if [ "$code" != "404" ]; then
+        die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
+      fi
+      ok "the Ops application is absent from the served build"
     fi
-    code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
-    if [ "$code" != "404" ]; then
-      die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
-    fi
-    ok "the Ops application is absent from the served build"
   fi
 
   # Remembered so `start`, `upgrade` and `restore` compose the same way this
@@ -928,7 +953,11 @@ report() {
   printf '  version:   %s\n' "$version"
   printf '  kernel:    %s\n' "$(http_code "$URL/livez") /livez, $(http_code "$URL/readyz") /readyz"
   printf '  node:      %s\n' "$(node_registry_state)"
-  printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
+  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
+    printf '  /app:      %s (runtime acceptance image)\n' "$(http_code "$URL/app")"
+  else
+    printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
+  fi
   printf '  services:\n'
   compose ps 2>/dev/null | sed 's/^/    /' || true
 }
@@ -1059,7 +1088,9 @@ cmd_switch_image() {
 
   local code
   code="$(http_code "$URL/app")"
-  if [ "$code" != "404" ]; then
+  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
+    [ "$code" = "200" ] || die "$label produced an image that does not serve /app: GET $code"
+  elif [ "$code" != "404" ]; then
     die "$label produced a build that is not platform-only: GET $code"
   fi
 

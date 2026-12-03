@@ -43,6 +43,12 @@ jobs:
     env:
       OPSWEAVE_ACCEPTANCE_STATE: /tmp/acceptance
       OPSWEAVE_EVIDENCE_DIR: /tmp/historical-upgrade-evidence
+      # TASK-41C creates business workspaces, users and audit records, and the
+      # data plugins run against the Ops routes. This is the one acceptance that
+      # deliberately installs a --target runtime image; the installer's default
+      # platform-only refusal remains untouched.
+      OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE: "1"
+      OPSWEAVE_OPS_WEB_DIST: /app/ops-web
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,7 +84,7 @@ jobs:
       - name: Build the candidate platform image
         run: |
           set -euo pipefail
-          docker build -f deployments/staging/Dockerfile --target platform \
+          docker build -f deployments/staging/Dockerfile --target runtime \
             -t opsweave-platform:candidate . 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/candidate-build.log"
           docker image inspect opsweave-platform:candidate \
             --format 'candidate image: {{.Id}}' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -98,7 +104,7 @@ jobs:
             echo "::warning::GHCR read failed for $OLD_SHA; building the historical commit from git"
             git worktree add --detach "$RUNNER_TEMP/old-$OLD_SHA" "$OLD_SHA"
             docker build -f "$RUNNER_TEMP/old-$OLD_SHA/deployments/staging/Dockerfile" \
-              --target platform -t opsweave-platform:historical "$RUNNER_TEMP/old-$OLD_SHA" \
+              --target runtime -t opsweave-platform:historical "$RUNNER_TEMP/old-$OLD_SHA" \
               2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/old-build.log"
             echo "source=git-worktree" >> "$OPSWEAVE_EVIDENCE_DIR/old-image.env"
           fi
@@ -153,6 +159,11 @@ jobs:
         run: |
           set -euo pipefail
           set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          # The bundles are signed; without a publisher key the assembler fails
+          # before it can write a single archive. The public half is trusted by
+          # the Kernel through the audited publisher API below.
+          mkdir -p keys
+          ./target/debug/opsctl keygen --out-dir keys | tee "$OPSWEAVE_EVIDENCE_DIR/keygen.log"
           registry="127.0.0.1:$OPSWEAVE_REGISTRY_PORT"
           for version in 0.0.1 0.0.2; do
             OPSWEAVE_REGISTRY="$registry" OPSWEAVE_DATA_VERSION="$version" \
@@ -173,6 +184,18 @@ jobs:
           ./target/debug/opsctl --url "$OPSWEAVE_URL" login \
             --email "$OPSWEAVE_ADMIN_EMAIL" --password "$OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD" \
             | tee "$OPSWEAVE_EVIDENCE_DIR/opsctl-login.log"
+          TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+          PUBLISHER_KEY="$(cat keys/publisher.pub)"
+          python3 - "$OPSWEAVE_URL" "$TOKEN" "$PUBLISHER_KEY" <<'PY'
+          import json, sys, urllib.request
+          url, token, public_key = sys.argv[1:]
+          body = json.dumps({"publisherId": "trusted-team", "publicKeyHex": public_key}).encode()
+          request = urllib.request.Request(
+              f"{url}/api/v1/publishers", data=body, method="POST",
+              headers={"authorization": f"Bearer {token}", "content-type": "application/json"})
+          with urllib.request.urlopen(request, timeout=20) as response:
+              print(response.read().decode())
+          PY
           OPSWEAVE_URL="$OPSWEAVE_URL" scripts/demo_data_up.sh 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/plugin-install.log"
 
       - name: Start the deterministic HTTP fixture
@@ -335,14 +358,9 @@ jobs:
           set -euo pipefail
           set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
           set +e
-          OPSWEAVE_IMAGE=opsweave-platform:historical \
-          OPSWEAVE_BUILD_SHA="$OLD_SHA" \
-          OPSWEAVE_PLATFORM_DIR="$OPSWEAVE_PLATFORM_DIR" \
-          OPSWEAVE_PROJECT="$OPSWEAVE_PROJECT" \
-          OPSWEAVE_PORT="$OPSWEAVE_PORT" \
-          OPSWEAVE_PG_PORT="$OPSWEAVE_PG_PORT" \
-          OPSWEAVE_REGISTRY_PORT="$OPSWEAVE_REGISTRY_PORT" \
-            ./scripts/platform_up.sh rollback opsweave-platform:historical \
+          export OPSWEAVE_IMAGE=opsweave-platform:historical
+          export OPSWEAVE_BUILD_SHA="$OLD_SHA"
+          ./scripts/platform_up.sh rollback opsweave-platform:historical \
             > "$OPSWEAVE_EVIDENCE_DIR/code-rollback.log" 2>&1
           rc=$?
           set -e
@@ -361,15 +379,15 @@ jobs:
           # Whether the old kernel started or refused, the database now has to be
           # recovered from the pre-upgrade backup. This is the product's stated
           # recovery path for a forward-only migration.
-          OPSWEAVE_RESTORE_FORCE=1 \
-          OPSWEAVE_IMAGE=opsweave-platform:candidate \
-          OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA" \
-          OPSWEAVE_PLATFORM_DIR="$OPSWEAVE_PLATFORM_DIR" \
-          OPSWEAVE_PROJECT="$OPSWEAVE_PROJECT" \
-          OPSWEAVE_PORT="$OPSWEAVE_PORT" \
-          OPSWEAVE_PG_PORT="$OPSWEAVE_PG_PORT" \
-          OPSWEAVE_REGISTRY_PORT="$OPSWEAVE_REGISTRY_PORT" \
-            ./scripts/platform_up.sh restore "$OPSWEAVE_EVIDENCE_DIR/pre-upgrade-backup.tar.gz" \
+          export OPSWEAVE_RESTORE_FORCE=1
+          export OPSWEAVE_RESTORE_CONFIRM_PROJECT="$OPSWEAVE_PROJECT"
+          export OPSWEAVE_RESTORE_TARGET_KIND=replace
+          export OPSWEAVE_RESTORE_REPLACE_EXISTING=1
+          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=0
+          export OPSWEAVE_RESTORE_ALLOW_LEGACY=1
+          export OPSWEAVE_IMAGE=opsweave-platform:candidate
+          export OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA"
+          ./scripts/platform_up.sh restore "$OPSWEAVE_EVIDENCE_DIR/pre-upgrade-backup.tar.gz" \
             2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/restore.log"
           sed -i "s|^OPSWEAVE_BUILD_SHA=.*|OPSWEAVE_BUILD_SHA=$CANDIDATE_SHA|" "$OPSWEAVE_PLATFORM_DIR/kernel.env"
           curl -fsS "http://127.0.0.1:$OPSWEAVE_PORT/api/v1/version" > "$OPSWEAVE_EVIDENCE_DIR/version-recovered.json"

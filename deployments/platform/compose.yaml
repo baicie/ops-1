@@ -119,6 +119,12 @@ services:
       # The console only. There is no ops bundle in this image, and the Kernel
       # answers /app with 404 in a platform-only build.
       OPSWEAVE_WEB_DIST: /app/web
+      # Empty for the platform-only artifact. The TASK-41C acceptance harness
+      # installs a --target runtime image because business workspaces and the
+      # data plugins need the Ops routes; it opts in explicitly and sets this to
+      # /app/ops-web. A platform-only image has no such directory, so the empty
+      # default keeps /app at 404 there.
+      OPSWEAVE_OPS_WEB_DIST: ${OPSWEAVE_OPS_WEB_DIST:-}
       OPSWEAVE_PLUGIN_DB_HOST: ${DOCKER_BRIDGE_IP:-172.17.0.1}
       OPSWEAVE_PLUGIN_KERNEL_URL: http://${DOCKER_BRIDGE_IP:-172.17.0.1}:${OPSWEAVE_PORT:-18080}
       OPSWEAVE_BUILD_SHA: ${OPSWEAVE_BUILD_SHA:-}
