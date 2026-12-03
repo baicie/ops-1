@@ -146,9 +146,30 @@ detect_bridge_ip() {
 probe_gateway_bindable() {
   local ip="$1"
   [ -n "$ip" ] || return 1
-  docker run --rm --network host --entrypoint /bin/sh "$(platform_image)" \
-      -c "command -v python3 >/dev/null 2>&1 && python3 -c 'import socket;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind((\"$ip\",0));s.close()' && exit 0; exit 1" \
-      >/dev/null 2>&1
+  # THE PROBE RAN INSIDE THE IMAGE, WHICH DOES NOT SHIP python3.
+  #
+  # Measured on the Linux acceptance run 47032440428: the Runtime/Platform
+  # image is debian-slim plus curl, tini and the OpsWeave binaries. `command -v
+  # python3` failed, the probe returned 1, and the installer concluded the
+  # docker bridge gateway was not bindable. It then omitted the bridge binding
+  # for PostgreSQL and the registry, so a plugin container could never reach
+  # either - and the install still reported success because this profile did not
+  # install a plugin. The container used `--network host`, so it shares the
+  # host's network namespace: probing on the HOST is the same observation and
+  # does not depend on a tool the artifact does not carry.
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 - "$ip" <<'PY' >/dev/null 2>&1
+import socket, sys
+address = sys.argv[1]
+sock = socket.socket()
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    sock.bind((address, 0))
+except OSError:
+    raise SystemExit(1)
+finally:
+    sock.close()
+PY
 }
 
 # Decides whether this install gets the bridge-gateway override, and says why.
@@ -167,6 +188,16 @@ configure_plugin_gateway() {
     warn "  Docker Desktop and rootless Docker; set OPSWEAVE_PLUGIN_GATEWAY_IP to a"
     warn "  bindable address to enable it. Plugin containers are not part of this profile."
   fi
+  # RECORD THE DECISION BEFORE THE FIRST compose CALL.
+  #
+  # `compose()` re-reads gateway.env on every invocation. The install used to
+  # write that file only after the Kernel was up, so the first `compose up`
+  # called load_gateway_decision, found no file, reset COMPOSE_FILES to the base
+  # file, and silently dropped the bridge binding the probe had just approved.
+  # Writing it here makes the decision survive the very call it was made for.
+  mkdir -p "$PLATFORM_DIR"
+  printf 'OPSWEAVE_PLUGIN_GATEWAY_IP=%s\n' "${PLUGIN_GATEWAY_IP:-}" > "$PLATFORM_DIR/gateway.env"
+  chmod 600 "$PLATFORM_DIR/gateway.env"
 }
 
 # Reads the decision `install` recorded and rebuilds COMPOSE_FILES from it.
@@ -351,14 +382,23 @@ cmd_install() {
 
   local image="${OPSWEAVE_IMAGE:-}"
   [ -n "$image" ] || die "set OPSWEAVE_IMAGE to the platform-only image (tag or @sha256 digest)"
+  local install_profile="${OPSWEAVE_INSTALL_PROFILE:-platform}"
+  case "$install_profile" in
+    platform|full) ;;
+    *) die "OPSWEAVE_INSTALL_PROFILE must be 'platform' or 'full' (got '$install_profile')" ;;
+  esac
 
   # A full-product staging image must not be installed here by accident: it
   # contains the Ops application and the pipeline worker, which this profile
   # exists to exclude. We cannot inspect a tag without pulling, so the check is
   # on what the operator declared plus a post-start assertion below.
-  case "$image" in
-    *staging*) warn "OPSWEAVE_IMAGE looks like a staging (full-product) image; this profile expects the --target platform image" ;;
-  esac
+  if [ "$install_profile" = "platform" ]; then
+    case "$image" in
+      *staging*) warn "OPSWEAVE_IMAGE looks like a staging (full-product) image; this profile expects the --target platform image" ;;
+    esac
+  else
+    say "full-product acceptance profile: the platform-only boundary is NOT asserted here"
+  fi
 
   local admin_email="${OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL:-}"
   local admin_password="${OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD:-}"
@@ -517,6 +557,17 @@ EOF
   # The first-boot assertion this whole profile exists for: the Kernel must be
   # alive AND must not contain the Ops application.
   say "verifying the platform-only boundary"
+  if [ "$install_profile" = "full" ]; then
+    # The Runtime target is the subject here. Asserting /app=404 would reject
+    # the artifact this profile exists to exercise, and relabelling that
+    # artifact as platform-only would be a false claim in the other direction.
+    [ -n "${OPSWEAVE_COMPOSE_OVERRIDE:-}" ] \
+      || warn "full profile without OPSWEAVE_COMPOSE_OVERRIDE: /app may not be mounted"
+    case "$(http_code "$URL/app" 2>/dev/null || echo 000)" in
+      200|301|302) ok "the Ops shell is served (full-product profile)" ;;
+      *) warn "GET /app answered ${code:-unknown}; the Runtime image normally serves it" ;;
+    esac
+  else
   # The probes below go through the published port. On Linux that is the host
   # network the Kernel joined; on Docker Desktop a host-networked container is
   # NOT reachable from the macOS host at all, so the URL answers 502 from the
@@ -544,6 +595,7 @@ EOF
       die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
     fi
     ok "the Ops application is absent from the served build"
+  fi
   fi
 
   # Remembered so `start`, `upgrade` and `restore` compose the same way this

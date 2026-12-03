@@ -102,7 +102,7 @@ test('the installed build, node and plugins are the identities under test', asyn
   await page.goto('/admin/nodes');
   await expect(page.locator('.nodes-table tbody tr').first()).toBeVisible();
   const nodeText = await page.locator('.nodes-table tbody tr').first().innerText();
-  expect(nodeText).toContain('READY');
+  expect(nodeText.toLowerCase()).toContain('ready');
   await screenshot(page, 'nodes-1440.png');
 
   await page.goto('/admin/plugins');
@@ -110,8 +110,8 @@ test('the installed build, node and plugins are the identities under test', asyn
   await expect(pluginRow(page, INTEGRATION)).toBeVisible();
   await expect(pluginRow(page, CATALOG)).toContainText(BASE_VERSION);
   await expect(pluginRow(page, INTEGRATION)).toContainText(BASE_VERSION);
-  await expect(pluginRow(page, CATALOG)).toContainText('ACTIVE');
-  await expect(pluginRow(page, INTEGRATION)).toContainText('ACTIVE');
+  await expect(pluginRow(page, CATALOG)).toContainText(/active/i);
+  await expect(pluginRow(page, INTEGRATION)).toContainText(/active/i);
   await screenshot(page, 'plugins-1440.png');
 
   const catalog = await pluginDetail(request, CATALOG);

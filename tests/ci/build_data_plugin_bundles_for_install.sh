@@ -45,6 +45,11 @@ for version in $VERSIONS; do
   cp "dist/plugins/data-catalog-$version.plugin.zip" \
      "dist/plugins/data-integration-$version.plugin.zip" \
      "$OUT_DIR/$version/"
+  # The acceptance scripts name a bundle by plugin@version. Keep the flat
+  # copies too, so the layout is one convention rather than two.
+  cp "dist/plugins/data-catalog-$version.plugin.zip" \
+     "dist/plugins/data-integration-$version.plugin.zip" \
+     "$OUT_DIR/"
   ls -lh "$OUT_DIR/$version/"
 done
 
