@@ -208,7 +208,7 @@ PY
 
 wait_plugins_ready() {
   local base="$1" jar="$2" label="$3"
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 120); do
     curl -sS -b "$jar" "$base/api/v1/plugins" > "$WORK/plugins.json" 2>/dev/null || true
     if python3 - "$WORK/plugins.json" <<'PY' 2>/dev/null
 import json, sys
@@ -318,6 +318,46 @@ facts() {
     --viewer-email "$VIEWER_EMAIL" \
     --viewer-password "$VIEWER_PASSWORD" \
     --out "$out" > "$WORK/facts-digest.txt"
+}
+
+reregister_target_node() {
+  local base="$1" jar="$2" csrf="$3" token
+  token="$(curl -sS -b "$jar" -H "x-csrf-token: $csrf" -H 'content-type: application/json' \
+    -d "{\"label\":\"target-node\",\"ttlMinutes\":60}" \
+    "$base/api/v1/nodes/enrollment-tokens" \
+    | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+print(d.get("token") or d.get("enrollmentToken") or "")')"
+  [ -n "$token" ] || { bad "could not mint a fresh target node token"; return 1; }
+  sed -i.bak "s|^OPSWEAVE_ENROLLMENT_TOKEN=.*|OPSWEAVE_ENROLLMENT_TOKEN=$token|" "$TARGET_DIR/node.env"
+  rm -f "$TARGET_DIR/node.env.bak"
+  chmod 600 "$TARGET_DIR/node.env"
+  # The restored DB has no row for the target node's pre-restore identity. A
+  # fresh identity is the supported recovery path; do not copy the source
+  # node's state (ADR-031 D5).
+  local cid
+  cid="$(docker ps -aq --filter "label=com.docker.compose.project=$TARGET_PROJECT" \
+    --filter 'label=com.docker.compose.service=node' | head -1)"
+  [ -n "$cid" ] && docker rm -f "$cid" >/dev/null 2>&1 || true
+  sudo find "$TARGET_DIR/node" -mindepth 1 -delete 2>/dev/null || {
+    bad "could not clear the target node state directory"; return 1;
+  }
+  OPSWEAVE_IMAGE="$IMAGE" OPSWEAVE_PROJECT="$TARGET_PROJECT" OPSWEAVE_PLATFORM_DIR="$TARGET_DIR" \
+    OPSWEAVE_PORT="$TARGET_PORT" OPSWEAVE_PG_PORT="$TARGET_PG_PORT" OPSWEAVE_REGISTRY_PORT="$TARGET_REGISTRY_PORT" \
+    OPSWEAVE_NODE_DATA_PORT=9102 \
+    ./scripts/platform_up.sh start > "$WORK/target-node-start.log" 2>&1 \
+    || { tail -80 "$WORK/target-node-start.log"; bad "target node restart failed"; return 1; }
+  for _ in $(seq 1 60); do
+    if curl -sS -b "$jar" "$base/api/v1/nodes" \
+      | grep -q '"name":"target-node".*"status":"READY"'; then
+      ok "target node re-registered with a new identity"
+      return 0
+    fi
+    sleep 2
+  done
+  bad "target node did not become READY after re-registration"
+  return 1
 }
 
 restore_cmd() {
@@ -560,6 +600,7 @@ TARGET_CSRF="$(login "$TARGET_BASE" "$TARGET_JAR")"
 ok "target administrator signed in against the restored database"
 
 say "12. the restored environment re-plans its plugins and serves the same business state"
+reregister_target_node "$TARGET_BASE" "$TARGET_JAR" "$TARGET_CSRF" || exit 1
 wait_plugins_ready "$TARGET_BASE" "$TARGET_JAR" "target" || exit 1
 facts "$TARGET_BASE" "$WORK/restored-facts.json"
 RESTORED_DIGEST="$(cat "$WORK/facts-digest.txt")"
