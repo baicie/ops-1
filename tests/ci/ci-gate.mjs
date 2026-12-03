@@ -375,6 +375,11 @@ export const NON_GATE_WORKFLOWS = {
   // seconds after a push whose suites took fifty minutes, and its verdict was a
   // function of runner queue latency rather than of `main`.
   'main-verification.yml': 'post-merge observer; decides nothing about whether code may merge',
+
+  // ON-DEMAND EVIDENCE, not a merge criterion. It reads a registry and writes
+  // JSON; it is dispatched deliberately by an operator asking a release question,
+  // and it produces no check any pull request could wait on.
+  'registry-readback.yml': 'on-demand registry evidence; never a merge criterion',
 };
 
 /**

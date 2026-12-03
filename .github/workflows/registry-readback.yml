@@ -1,0 +1,88 @@
+name: registry readback
+
+# TASK-58A: an on-demand read against the REAL registry. It produces evidence and
+# gates nothing; it never builds, pushes, tags or deploys. Keeping it separate from
+# the deploy workflow is deliberate: an operator asking "does this immutable digest
+# exist and what does it resolve to" must not be able to mutate staging by asking.
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry host
+        required: false
+        default: ghcr.io
+        type: string
+      repository:
+        description: Repository path
+        required: false
+        default: baicie/opsweave
+        type: string
+      reference:
+        description: Tag or digest to read
+        required: true
+        type: string
+      expected_digest:
+        description: Expected sha256 digest (from the trusted build record)
+        required: true
+        type: string
+      target_platform:
+        description: OCI platform to select from an index
+        required: false
+        default: linux/amd64
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: registry-readback-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  readback:
+    name: read the registry
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read the registry
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          REPOSITORY: ${{ inputs.repository }}
+          REFERENCE: ${{ inputs.reference }}
+          EXPECTED_DIGEST: ${{ inputs.expected_digest }}
+          TARGET_PLATFORM: ${{ inputs.target_platform }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rc=0
+          node scripts/ci/registry-readback.mjs \
+            --registry "$REGISTRY" \
+            --repository "$REPOSITORY" \
+            --reference "$REFERENCE" \
+            --expected-digest "$EXPECTED_DIGEST" \
+            --target-platform "$TARGET_PLATFORM" \
+            --out registry-readback.json || rc=$?
+          {
+            echo '## Registry readback'
+            echo
+            echo '```json'
+            cat registry-readback.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload the readback
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registry-readback
+          path: registry-readback.json
+          if-no-files-found: warn
+          retention-days: 30
