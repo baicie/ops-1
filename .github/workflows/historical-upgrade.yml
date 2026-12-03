@@ -12,11 +12,6 @@ name: historical-upgrade
 # It is dispatch-only. It runs a local fixture server and two Compose projects'
 # worth of containers, so it must not fire on every push.
 on:
-  # Temporary during development: the workflow does not exist on the default
-  # branch yet, so workflow_dispatch cannot find it. This branch-only trigger is
-  # removed before the change is proposed for main.
-  push:
-    branches: [phase10/integration]
   workflow_dispatch:
 
 permissions:

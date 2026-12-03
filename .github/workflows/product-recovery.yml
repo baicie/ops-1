@@ -4,10 +4,9 @@ name: product-recovery
 # on every PR; the Linux acceptance is a deliberate workflow_dispatch because it
 # builds the platform image and two real environments.
 on:
-  # Temporary branch trigger while this workflow is being acceptance-run before
-  # it exists on the default branch. Removed before the PR is merged.
-  push:
-    branches: [phase10/integration]
+  # The Linux recovery job is dispatch-only: it builds a runtime image and two
+  # real environments. The cheap guard job runs on pull requests that touch the
+  # restore code, so a restore-contract regression is caught before merge.
   pull_request:
     paths:
       - 'scripts/platform_up.sh'

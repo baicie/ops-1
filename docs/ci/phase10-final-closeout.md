@@ -42,11 +42,11 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-58B receipt states | **implemented and wired** | write/verify independently re-read GHCR; receipt for `ea4bbcd3` reaches `ARTIFACT_VERIFIED`; tampering the expected digest yields `NOT_CERTIFIED`. 48 receipt tests + 22 state tests. `STAGING_ACCEPTED` is still not reachable without TASK-56/57 |
 | TASK-58C identity chain | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."` (#294, #300). Links above it are unverified — they need a real deployment |
 | TASK-59 three-layer verdict | **implemented, 19 cases** | a staging failure no longer becomes a code failure: run `46465294901` said `CODE FAILED` for a commit whose code suites passed; it now reports code VERIFIED / staging FAILED / release BLOCKED (#302) |
-| TASK-41B fresh install | **verified on a real stack** | install → all four services healthy → node `READY` → `login-check` ok → a real business read. Seven installer defects found and fixed (#294, #300). Docker Desktop host, not the Linux target |
-| TASK-41C upgrade | **verified by CI, not locally** | `platform-linux-acceptance.yml` exercises upgrade + rollback on Linux every PR |
-| TASK-42 backup / DR | **verified on a real stack** | backup + restore against an isolated PostgreSQL; a planted marker table was gone after restore, table count returned to 51 |
+| TASK-41B fresh install | **ACCEPTED on Linux** | run `47077312023` (attempt 1, exact SHA `a0b596b4`): real Runtime image install, four services healthy, node READY, signed data plugins installed/deployed/activated READY, Gateway request 200, container labels match deployment/instance/version, 33/33 API business assertions. Evidence: `docs/ci/evidence/task-41b-44-platform-linux-47077312023.json` |
+| TASK-41C upgrade | **ACCEPTED** | run `47077268345` (attempt 1, exact `a0b596b4`): historical build `8d9daad9` schema 36 upgraded to schema 37; 3 workspaces, 4 users, dataset records, package digests, active revisions and audit trail survived; plugin upgrade 0.0.2 and rollback 0.0.1; RBAC A=200/B=404/viewer write=403; code rollback REFUSED across the forward-only migration; DB restore recovery PASS; wrong exact SHA rejected. Evidence: `docs/ci/evidence/task-41c-historical-upgrade-47077268345.json` |
+| TASK-42 backup / DR | **ACCEPTED** | run `47077268481` (attempt 1, exact `a0b596b4`): format 2 backup schema 37; fresh isolated target; restore recreated plugin roles and rebound DSNs; both plugins READY; business digest identical before/after (`fd4ed794…`); new ingestion run SUCCEEDED; RPO 0 s, RTO 138 s; corrupt dump, missing key/registry, wrong target, interrupted restore and still-running source all refused. 46/46 assertions. Evidence: `docs/ci/evidence/task-42-product-recovery-47077268481.json` |
 | TASK-43 security audit | **partially** | see §10 |
-| TASK-44 golden path | **not accepted** | the plugin lifecycle it walks is gated on every PR by `legacy-regression` and `plugin-lifecycle`, but no local walk was performed; the browser suite needs the Linux target |
+| TASK-44 golden path | **ACCEPTED** | run `47077312023` (attempt 1, exact `a0b596b4`): real Chromium login → node READY → both plugins ACTIVE → catalog upgrade through the install wizard → records unchanged → two-step rollback through the product API → records unchanged at 390 px. `golden-path.json` overall PASS; API/browser/business all PASS; screenshots retained in the run artifact |
 | TASK-45 this document | **done** | — |
 
 ## 3. Real defects found and fixed
@@ -329,26 +329,27 @@ The correction is recorded rather than edited away because the mistake is instru
 "this environment cannot do X" was true of the *host*, and I reported it as true of the
 *installer*. The installer had been written for this case and had never been run.
 
-**What TASK-41B now claims, and what it does not.** It claims a complete install on a
-Docker Desktop host: four services healthy, the node enrolled and `READY` in the
-Kernel's own registry, `login-check` ok, `/api/v1/version` reporting the real commit, and
-a real business read through the API. It does not claim the Linux deployment target, and
-`platform-linux-acceptance.yml` is what exercises `install`, `upgrade`, `rollback` and a
-DEGRADED upgrade there on every pull request.
+**What TASK-41B now claims.** Run `47077312023` (attempt 1, exact `a0b596b4`) installs
+the Runtime artifact on a native Linux runner: four services healthy, node `READY`,
+the two signed data plugins installed/deployed/activated, Gateway business request 200,
+container labels matching deployment/instance/version, exact commit and 33/33 API
+business assertions. The earlier Docker Desktop paragraph is kept as the record of the
+seven installer defects; it is no longer the acceptance boundary.
 
-**TASK-44 remains not accepted**, and the reason is narrower than "the environment":
-the browser golden path was not walked. Its plugin lifecycle is gated on every PR by
-`legacy-regression` and `plugin-lifecycle`, so the coverage exists - but "covered by CI"
-and "accepted end to end on the target" are different claims and only the first is
-true.
+**TASK-44 is accepted on the same run.** Real Chromium logs in, sees the READY node and
+ACTIVE plugins, upgrades the catalog through the install wizard, proves the records are
+unchanged, performs the product's two-step rollback (rebuild → wait READY → activate)
+and proves the records still read at 1440 px and 390 px. `golden-path.json` reports
+`overall: PASS`; API, browser and business layers all pass. The screenshots are in the
+run artifact, not overwritten into the tracked UI baseline.
 
 ## 13. Remaining authorisations
 
 | item | state | needs |
 |---|---|---|
 | ~~ruleset `PUT`~~ | **EXECUTED 2026-11-30** | — `ruleset-enforcement-record.md`; proofs A/F observed, B–E need fault injection |
-| registry credential | BLOCKED_AUTH | a token with `read:packages` on the package |
-| staging slot | BLOCKED_AUTH | a node, or a decision to uninstall the demo plugin |
+| registry credential | BLOCKED_AUTH | a token with `read:packages` on the package. Latest run `47020142102` (2026-12-03) still gets `denied: denied` |
+| staging slot | BLOCKED_AUTH | a node, or a decision to uninstall the demo plugin. Same run: `instancesTotal=4`, `freeSlots=0`, one `DEGRADED` deployment protected by ADR-030 E1 |
 
 ## 14. Deferred risks, recorded not resolved
 
@@ -357,6 +358,10 @@ true.
 - The trigger matcher does not model multi-commit pushes, force pushes or renames.
 - The snapshot is built and verified locally but **no workflow publishes it**.
 - No cost measurement for cold bootstrap, snapshot transfer or cache hit rate.
+- SHA tags are **not immutable**: the nightly `staging-preview` rebuilt `ea4bbcd3` and
+  changed its tag digest `7596e464…` → `1c6059e0…`. The registry adapter reports the
+  mismatch, and release evidence must name the digest; changing the build reuse policy
+  is a separate reviewed change.
 - 103 mutable actions remain unpinned. TASK-43C pinned the 27 in
   `staging-preview.yml` — the only workflow holding `packages: write` — which moved the
   detector from 130 to 103. That is a **detection count**, not 130 fixed.
@@ -374,29 +379,30 @@ result.
 | 3 | No blocking P0/P1 | **PASS for the code this phase touched** | every defect found was fixed with a named counterfactual; none is open | task table §2 |
 | 4 | Registry artifact identity | **PASS — at artifact level** | Real GHCR HTTPS reads on 2026-12-03: current index+platform+config `VERIFIED`; the older build against the same SHA tag `MISMATCH` (tag rewritten); immutable digest `VERIFIED`. Receipt for `ea4bbcd3` reaches `ARTIFACT_VERIFIED` and is independently re-verified; a tampered digest is refused. Evidence: `docs/ci/phase10-registry-and-receipt-evidence.md` | `ea4bbcd3`, build `47020142102`, ci `46586487281` |
 | 5 | Real staging acceptance | **BLOCKED_AUTH** | `instancesTotal=4`, `freeSlots=0`, one `DEGRADED` deployment protected by ADR-030 E1; the registry credential is accepted but not permitted to read the package | needs TASK-56 + TASK-57 |
-| 6 | Fresh installation / upgrade | **PASS (install) / PARTIAL (upgrade)** | install verified on a real stack: 4 services healthy, node `READY`, login, business read — 7 installer defects found and fixed. Upgrade/rollback is exercised by `platform-linux-acceptance.yml` on Linux every PR, **not** walked locally | `911e0e45` / #300, #301 |
-| 7 | Product disaster recovery | **PARTIAL** | restore verified against a real PostgreSQL: a planted marker table was **gone** afterwards and the table count returned to 51. Not a full product recovery: no plugin re-scheduling, no registry artifact restoration, no cross-environment recovery | `911e0e45` |
-| 8 | Complete browser golden path | **NOT_EXECUTED** | the plugin lifecycle is gated on every PR by `legacy-regression` and `plugin-lifecycle`; the browser path was not walked end to end | — |
+| 6 | Fresh installation / upgrade | **PASS** | Linux Runtime install + real historical upgrade: `a0b596b4`, run `47077312023` (install/business) and `47077268345` (schema 36→37, plugin upgrade/rollback, DB restore recovery) | `a0b596b4`, runs `47077312023`, `47077268345` |
+| 7 | Product disaster recovery | **PASS** | format 2 backup, fresh isolated target, plugin roles/DSNs rebound, both plugins READY, business digest identical, new business run SUCCEEDED; RPO 0 s / RTO 138 s; refusal counterfactuals pass | `a0b596b4`, run `47077268481` |
+| 8 | Complete browser golden path | **PASS** | real Chromium login, node/plugin identity, catalog upgrade and two-step rollback, records unchanged; 1440 px and 390 px screenshots; API/browser/business all PASS | `a0b596b4`, run `47077312023` |
 | 9 | Independently verified release receipt | **PARTIAL** | the receipt now reaches **ARTIFACT_VERIFIED** for `ea4bbcd3` and `verify` independently re-reads GHCR; a tampered expected digest becomes `NOT_CERTIFIED`. **STAGING_ACCEPTED is not reachable**: no deployment serves the candidate | blocked by 5 |
 
 **RELEASE = NO_GO.**
 
-Four conditions are unmet or partial in a way that blocks a release: registry artifact
-identity, staging acceptance, the browser golden path, and an independently verified
-receipt. The last is blocked by the first two, and both are `BLOCKED_AUTH` — a staging
-slot and a package read permission. Neither is code.
+One condition is unmet: **real staging acceptance**. The latest real run
+`47020142102` (2026-12-03) still shows both blockers at once — GHCR answers `denied`
+for `ghcr.io/baicie/opsweave`, and `freeSlots=0` with four instances on `staging-node`.
+The receipt therefore cannot reach `STAGING_ACCEPTED`; it reaches
+`ARTIFACT_VERIFIED` and no higher. Both blockers are external authorisations, not code.
 
-**What changed in this revision, and why it matters more than the count.** Three
-conditions moved:
+**What changed in this revision.** The independent conditions moved:
 
-- A fresh install now completes end to end, and reaching that took **seven installer
-  defects** that no amount of reading had found.
-- A restore has been shown to replace rather than merge — the exact failure TASK-43A
-  fixed, tested from the other side.
-- `codeVerdict` no longer absorbs a staging failure. Run `46465294901` published
-  `CODE FAILED` for a commit whose code suites had all passed, because
-  `staging-preview.yml` failed; that is now `code VERIFIED / staging FAILED / release
-  BLOCKED` (TASK-59, #302).
+- Fresh Linux install + real business path: PASS (`47077312023`).
+- Historical schema 36→37 upgrade with business state: PASS (`47077268345`).
+- Complete product DR: PASS (`47077268481`, RPO 0 s / RTO 138 s).
+- Complete browser golden path: PASS (`47077312023`).
+- Registry artifact identity: PASS at artifact level, including a real GHCR read and
+  an independently re-verified receipt for `ea4bbcd3`.
+- `codeVerdict` no longer absorbs a staging failure: run `46465294901` is the
+  regression fixture; the current verdict is `code VERIFIED / staging FAILED /
+  release BLOCKED` (TASK-59).
 
 The pattern across all three is the same, and it is the finding of this phase: **four
 certification suites silently unwired by a refactor, 41 receipt tests running in no
@@ -407,13 +413,13 @@ has never been executed.
 
 **What is NOT claimed:**
 
-- That the platform works on its deployment target. Every install check ran on Docker
-  Desktop through the container API context, which exists for exactly this case. Linux
-  is exercised by `platform-linux-acceptance.yml`, and that is CI evidence.
-- That TASK-44 is accepted. Its lifecycle coverage is real and gated; the browser path
-  was not walked.
-- That TASK-58's identity chain is complete. The commit link is verified end to end and
-  the tooling is wired; no link above it has been checked against a real deployment.
+- That staging accepted this candidate. It did not: the registry read and the capacity
+  preflight both fail before a deployment can start.
+- That the release receipt reaches `STAGING_ACCEPTED` or `PRODUCTION_APPROVED`. The
+  artifact layer is independently verified; the deployment/business layers are not.
+- That the Staging host's credential or capacity was changed. TASK-56/57 remain
+  `BLOCKED_AUTH`, and the exact one-time requests are in
+  `docs/ci/phase10b-authorisation-requests.md`.
 
 No overall percentage is given, because the brief is explicit that one number must not
 cover states that are not comparable.
