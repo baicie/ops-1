@@ -298,7 +298,7 @@ WS_A="$(create_workspace "$SOURCE_BASE" "$SOURCE_JAR" "$SOURCE_CSRF" "dr-ws-a" "
 WS_B="$(create_workspace "$SOURCE_BASE" "$SOURCE_JAR" "$SOURCE_CSRF" "dr-ws-b" "DR Workspace B")" || exit 1
 VIEWER_BODY="$(python3 - "$VIEWER_EMAIL" "$VIEWER_PASSWORD" <<'PY'
 import json, sys
-print(json.dumps({"email": sys.argv[1], "password": sys.argv[2], "name": "DR Viewer", "role": "viewer"}))
+print(json.dumps({"email": sys.argv[1], "password": sys.argv[2], "displayName": "DR Viewer", "role": "viewer"}))
 PY
 )"
 VIEWER_CODE="$(api_status "$SOURCE_BASE" "$SOURCE_JAR" "$SOURCE_CSRF" POST /api/v1/users "$VIEWER_BODY")"
