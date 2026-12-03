@@ -80,8 +80,8 @@ say "1. the installed artifact reports the exact commit under test"
   && ok "livez 200" || bad "livez is not 200"
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "$URL/readyz")" = 200 ] \
   && ok "readyz 200" || bad "readyz is not 200"
-[ "$(curl -sS -o /dev/null -w '%{http_code}' "$URL/app")" = 404 ] \
-  && ok "/app 404 (platform-only artifact)" || bad "/app is not 404"
+[ "$(curl -sS -o /dev/null -w '%{http_code}' "$URL/app")" = 200 ] \
+  && ok "/app 200 (full-product Runtime artifact)" || bad "/app is not 200 on the Runtime artifact"
 
 VERSION_JSON="$(curl -sS "$URL/api/v1/version")"
 SERVED_SHA="$(printf '%s' "$VERSION_JSON" | json "d.get('commitSha','')")"
@@ -192,6 +192,22 @@ deploy_and_activate() {
 install_bundle "$BUNDLE_DIR/data-catalog-$VERSION.plugin.zip"
 install_bundle "$BUNDLE_DIR/data-integration-$VERSION.plugin.zip"
 deploy_and_activate "$CATALOG" "$VERSION"
+
+# The integration plugin consumes data.catalog.v1. Its workload token is minted
+# when the INSTANCE starts, from the ACTIVE grant, and is expanded with the
+# concrete workspace ids then. Deploying it before the grant exists gives it an
+# empty token set, and every ingestion run then answers CAPABILITY_UNAVAILABLE -
+# seen on run 47034793041. Create the grant first, then start the consumer.
+GRANT_CODE="$(curl -sS -o "$EVIDENCE_DIR/capability-grant.json" -w '%{http_code}' \
+  -H "Authorization: Bearer $TOKEN" -H "x-csrf-token: $CSRF" \
+  -H 'content-type: application/json' -X POST \
+  -d '{"name":"data.catalog.v1","major":1,"consumerPluginId":"opsweave.data-integration","scope":["dataset:read","dataset:write","workspace:*"]}' \
+  "$URL/api/v1/capability-grants")"
+case "$GRANT_CODE" in
+  200|201|409) ok "integration is granted data.catalog.v1 before it starts" ;;
+  *) bad "capability grant returned HTTP $GRANT_CODE" ;;
+esac
+
 deploy_and_activate "$INTEGRATION" "$VERSION"
 
 plugin_state() {
@@ -209,7 +225,8 @@ d=json.load(sys.stdin)
 assert d["activeVersion"]=="'"$VERSION"'", d
 assert d["state"] in ("INSTALLED","ACTIVE"), d
 assert d["activeRevision"] and d["activeRevision"].get("generation",0) >= 1, d
-assert any(x.get("status")=="READY" and x.get("version")=="'"$VERSION"'" for x in d["deployments"] or []), d' \
+assert d["activeRevision"].get("status") == "ACTIVE", d
+assert any(x.get("status") in ("READY","ACTIVE") and x.get("version")=="'"$VERSION"'" for x in d["deployments"] or []), d' \
   && ok "catalog: ACTIVE $VERSION, READY deployment, revision recorded" \
   || bad "catalog state is not an active READY revision: $CATALOG_STATE"
 printf '%s' "$INTEGRATION_STATE" | python3 -c 'import json,sys
@@ -217,7 +234,8 @@ d=json.load(sys.stdin)
 assert d["activeVersion"]=="'"$VERSION"'", d
 assert d["state"] in ("INSTALLED","ACTIVE"), d
 assert d["activeRevision"] and d["activeRevision"].get("generation",0) >= 1, d
-assert any(x.get("status")=="READY" and x.get("version")=="'"$VERSION"'" for x in d["deployments"] or []), d' \
+assert d["activeRevision"].get("status") == "ACTIVE", d
+assert any(x.get("status") in ("READY","ACTIVE") and x.get("version")=="'"$VERSION"'" for x in d["deployments"] or []), d' \
   && ok "integration: ACTIVE $VERSION, READY deployment, revision recorded" \
   || bad "integration state is not an active READY revision: $INTEGRATION_STATE"
 
@@ -245,8 +263,10 @@ for plugin in (catalog, integration):
         "status": deployment.get("status"),
         "instances": instances,
     }
-    if deployment.get("status") != "READY" or not instances:
-        raise SystemExit(f"{plugin}: deployment is not READY with an instance")
+    if deployment.get("status") not in ("READY", "ACTIVE") or not instances:
+        raise SystemExit(f"{plugin}: deployment is not serving with an instance")
+    if not any(i.get("state") == "READY" for i in instances):
+        raise SystemExit(f"{plugin}: no instance is READY")
 json.dump(evidence, open(out, "w"), indent=2, sort_keys=True)
 facts = {}
 for plugin, item in evidence["plugins"].items():

@@ -110,8 +110,10 @@ test('the installed build, node and plugins are the identities under test', asyn
   await expect(pluginRow(page, INTEGRATION)).toBeVisible();
   await expect(pluginRow(page, CATALOG)).toContainText(BASE_VERSION);
   await expect(pluginRow(page, INTEGRATION)).toContainText(BASE_VERSION);
-  await expect(pluginRow(page, CATALOG)).toContainText(/active/i);
-  await expect(pluginRow(page, INTEGRATION)).toContainText(/active/i);
+  await expect(pluginRow(page, CATALOG)).toContainText(/installed/i);
+  await expect(pluginRow(page, INTEGRATION)).toContainText(/installed/i);
+  await expect(pluginRow(page, CATALOG)).toContainText(/ready/i);
+  await expect(pluginRow(page, INTEGRATION)).toContainText(/ready/i);
   await screenshot(page, 'plugins-1440.png');
 
   const catalog = await pluginDetail(request, CATALOG);
@@ -122,8 +124,8 @@ test('the installed build, node and plugins are the identities under test', asyn
     const deployment = (detail.deployments || []).find(
       (item: Json) => item.version === BASE_VERSION,
     );
-    expect(deployment?.status).toBe('READY');
-    expect(deployment?.instances?.some((item: Json) => item.state === 'RUNNING')).toBe(true);
+    expect(['READY', 'ACTIVE']).toContain(deployment?.status);
+    expect(deployment?.instances?.some((item: Json) => item.state === 'READY')).toBe(true);
   }
 });
 
@@ -197,7 +199,7 @@ test('rolling the catalog back through the browser restores the same business ou
 
   const detail = await pluginDetail(request, CATALOG);
   const deployment = (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION);
-  expect(deployment?.status).toBe('READY');
+  expect(['READY', 'ACTIVE']).toContain(deployment?.status);
   await screenshot(page, 'plugin-catalog-rolled-back-1440.png');
 
   const dataset = await datasetByName(request, 'acceptance-hosts');
