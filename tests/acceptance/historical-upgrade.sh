@@ -550,7 +550,7 @@ PY
   python3 - "$body" <<'PY' || bad "workspace B sees workspace A's source in the list"
 import json, sys
 payload = json.loads(sys.argv[1])
-items = payload.get("items", payload if isinstance(payload, list) else [])
+items = payload if isinstance(payload, list) else payload.get("items", [])
 if items:
     raise SystemExit(1)
 PY
