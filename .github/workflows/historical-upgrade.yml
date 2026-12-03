@@ -47,8 +47,8 @@ jobs:
       # data plugins run against the Ops routes. This is the one acceptance that
       # deliberately installs a --target runtime image; the installer's default
       # platform-only refusal remains untouched.
-      OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE: "1"
-      OPSWEAVE_OPS_WEB_DIST: /app/ops-web
+      OPSWEAVE_INSTALL_PROFILE: full
+      OPSWEAVE_COMPOSE_OVERRIDE: ${{ github.workspace }}/deployments/platform/compose.full-product.yaml
     steps:
       - uses: actions/checkout@v4
         with:

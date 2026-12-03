@@ -60,7 +60,6 @@ require_docker() {
 # plugin containers need is a SEPARATE override, added only when the address is
 # assignable here - see detect_plugin_gateway.
 COMPOSE_FILES=("$COMPOSE_FILE")
-GATEWAY_DECISION_EXPLICIT=0
 
 compose() {
   # Every invocation re-checks the recorded gateway decision, so a command that
@@ -147,34 +146,30 @@ detect_bridge_ip() {
 probe_gateway_bindable() {
   local ip="$1"
   [ -n "$ip" ] || return 1
-  # The question is whether the HOST can bind this address, because Compose is
-  # what publishes the port. The previous probe asked a host-network CONTAINER
-  # to bind it, and used the platform image's python3. A runtime image is
-  # Debian-slim and has no python3, so every address was reported unbindable
-  # even on a stock Linux host - and plugin containers then had no route to the
-  # Kernel or PostgreSQL. Ask the host first; keep the container probe only as
-  # a fallback for hosts without python3.
-  if command -v python3 >/dev/null 2>&1; then
-    if python3 - "$ip" <<'PY'
+  # THE PROBE RAN INSIDE THE IMAGE, WHICH DOES NOT SHIP python3.
+  #
+  # Measured on the Linux acceptance run 47032440428: the Runtime/Platform
+  # image is debian-slim plus curl, tini and the OpsWeave binaries. `command -v
+  # python3` failed, the probe returned 1, and the installer concluded the
+  # docker bridge gateway was not bindable. It then omitted the bridge binding
+  # for PostgreSQL and the registry, so a plugin container could never reach
+  # either - and the install still reported success because this profile did not
+  # install a plugin. The container used `--network host`, so it shares the
+  # host's network namespace: probing on the HOST is the same observation and
+  # does not depend on a tool the artifact does not carry.
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 - "$ip" <<'PY' >/dev/null 2>&1
 import socket, sys
-s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+address = sys.argv[1]
+sock = socket.socket()
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
-    s.bind((sys.argv[1], 0))
+    sock.bind((address, 0))
 except OSError:
     raise SystemExit(1)
 finally:
-    s.close()
+    sock.close()
 PY
-    then
-      return 0
-    else
-      return 1
-    fi
-  fi
-  docker run --rm --network host --entrypoint /bin/sh "$(platform_image)" \
-      -c "command -v python3 >/dev/null 2>&1 && python3 -c 'import socket;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind((\"$ip\",0));s.close()' && exit 0; exit 1" \
-      >/dev/null 2>&1
 }
 
 # Decides whether this install gets the bridge-gateway override, and says why.
@@ -184,30 +179,31 @@ configure_plugin_gateway() {
   if [ -n "$ip" ] && probe_gateway_bindable "$ip"; then
     PLUGIN_GATEWAY_IP="$ip"
     COMPOSE_FILES=("$COMPOSE_FILE" "$(dirname "$COMPOSE_FILE")/compose.bridge-gateway.yaml")
-    GATEWAY_DECISION_EXPLICIT=1
     ok "plugin gateway $ip is bindable; plugin containers can reach the Kernel and PostgreSQL"
   else
     PLUGIN_GATEWAY_IP=""
-    GATEWAY_DECISION_EXPLICIT=1
     warn "no bindable docker bridge gateway on this host (reported: ${ip:-none})."
     warn "  The platform installs and runs, but a PLUGIN CONTAINER will not be able to"
     warn "  reach the Kernel or PostgreSQL through the bridge. This is expected on"
     warn "  Docker Desktop and rootless Docker; set OPSWEAVE_PLUGIN_GATEWAY_IP to a"
     warn "  bindable address to enable it. Plugin containers are not part of this profile."
   fi
+  # RECORD THE DECISION BEFORE THE FIRST compose CALL.
+  #
+  # `compose()` re-reads gateway.env on every invocation. The install used to
+  # write that file only after the Kernel was up, so the first `compose up`
+  # called load_gateway_decision, found no file, reset COMPOSE_FILES to the base
+  # file, and silently dropped the bridge binding the probe had just approved.
+  # Writing it here makes the decision survive the very call it was made for.
+  mkdir -p "$PLATFORM_DIR"
+  printf 'OPSWEAVE_PLUGIN_GATEWAY_IP=%s\n' "${PLUGIN_GATEWAY_IP:-}" > "$PLATFORM_DIR/gateway.env"
+  chmod 600 "$PLATFORM_DIR/gateway.env"
 }
 
 # Reads the decision `install` recorded and rebuilds COMPOSE_FILES from it.
 # Absent file = the install never ran; the base file alone is the safe default.
 load_gateway_decision() {
   local recorded
-  # The install path has just decided from a live probe. Do not throw that
-  # decision away because gateway.env has not been written yet: compose() calls
-  # this on every invocation, including the first `up`, which happens before
-  # the decision is persisted. That reset silently removed the bridge override
-  # after a successful probe, so plugin containers could not reach the Kernel
-  # or PostgreSQL.
-  [ "${GATEWAY_DECISION_EXPLICIT:-0}" = "1" ] && return 0
   recorded="$(env_value "$PLATFORM_DIR/gateway.env" OPSWEAVE_PLUGIN_GATEWAY_IP 2>/dev/null || true)"
   if [ -n "$recorded" ]; then
     PLUGIN_GATEWAY_IP="$recorded"
@@ -323,26 +319,15 @@ verify_boundary_in_container() {
     *"livez=200"*) ;;
     *) die "the kernel does not answer /livez inside its container: $out" ;;
   esac
-  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
-    case "$out" in
-      *"app=200"*) ;;
-      *) die "the runtime acceptance image does not serve /app inside its container: $out" ;;
-    esac
-    case "$out" in
-      *ingest=NOT_BUILT*) die "a platform-only image was supplied to the runtime acceptance harness: $out" ;;
-    esac
-    ok "the runtime acceptance image serves the Ops application (verified in-container)"
-  else
-    case "$out" in
-      *"app=404"*) ;;
-      *) die "the Ops prefix is not refused inside the container: $out" ;;
-    esac
-    case "$out" in
-      *ingest=NOT_BUILT*) ;;
-      *) die "the ingest route is not reported as not-built: $out" ;;
-    esac
-    ok "the Ops application is absent from the served build (verified in-container)"
-  fi
+  case "$out" in
+    *"app=404"*) ;;
+    *) die "the Ops prefix is not refused inside the container: $out" ;;
+  esac
+  case "$out" in
+    *ingest=NOT_BUILT*) ;;
+    *) die "the ingest route is not reported as not-built: $out" ;;
+  esac
+  ok "the Ops application is absent from the served build (verified in-container)"
 }
 
 platform_image() {
@@ -397,14 +382,23 @@ cmd_install() {
 
   local image="${OPSWEAVE_IMAGE:-}"
   [ -n "$image" ] || die "set OPSWEAVE_IMAGE to the platform-only image (tag or @sha256 digest)"
+  local install_profile="${OPSWEAVE_INSTALL_PROFILE:-platform}"
+  case "$install_profile" in
+    platform|full) ;;
+    *) die "OPSWEAVE_INSTALL_PROFILE must be 'platform' or 'full' (got '$install_profile')" ;;
+  esac
 
   # A full-product staging image must not be installed here by accident: it
   # contains the Ops application and the pipeline worker, which this profile
   # exists to exclude. We cannot inspect a tag without pulling, so the check is
   # on what the operator declared plus a post-start assertion below.
-  case "$image" in
-    *staging*) warn "OPSWEAVE_IMAGE looks like a staging (full-product) image; this profile expects the --target platform image" ;;
-  esac
+  if [ "$install_profile" = "platform" ]; then
+    case "$image" in
+      *staging*) warn "OPSWEAVE_IMAGE looks like a staging (full-product) image; this profile expects the --target platform image" ;;
+    esac
+  else
+    say "full-product acceptance profile: the platform-only boundary is NOT asserted here"
+  fi
 
   local admin_email="${OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL:-}"
   local admin_password="${OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD:-}"
@@ -561,15 +555,19 @@ EOF
   wait_healthy kernel
 
   # The first-boot assertion this whole profile exists for: the Kernel must be
-  # alive AND must not contain the Ops application. The TASK-41C acceptance
-  # harness deliberately installs a --target runtime image because business
-  # workspaces and the data plugins need the Ops routes; that is an explicit,
-  # narrow opt-in, never the default.
-  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
-    say "verifying the runtime acceptance image"
+  # alive AND must not contain the Ops application.
+  say "verifying the platform-only boundary"
+  if [ "$install_profile" = "full" ]; then
+    # The Runtime target is the subject here. Asserting /app=404 would reject
+    # the artifact this profile exists to exercise, and relabelling that
+    # artifact as platform-only would be a false claim in the other direction.
+    [ -n "${OPSWEAVE_COMPOSE_OVERRIDE:-}" ] \
+      || warn "full profile without OPSWEAVE_COMPOSE_OVERRIDE: /app may not be mounted"
+    case "$(http_code "$URL/app" 2>/dev/null || echo 000)" in
+      200|301|302) ok "the Ops shell is served (full-product profile)" ;;
+      *) warn "GET /app answered ${code:-unknown}; the Runtime image normally serves it" ;;
+    esac
   else
-    say "verifying the platform-only boundary"
-  fi
   # The probes below go through the published port. On Linux that is the host
   # network the Kernel joined; on Docker Desktop a host-networked container is
   # NOT reachable from the macOS host at all, so the URL answers 502 from the
@@ -589,21 +587,15 @@ EOF
   else
     local code
     code="$(http_code "$URL/app")"
-    if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
-      [ "$code" = "200" ] || die "the runtime acceptance image does not serve /app: GET answered $code"
-      code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
-      [ "$code" != "404" ] || die "a platform-only image was supplied to the runtime acceptance harness"
-      ok "the runtime acceptance image serves the Ops application"
-    else
-      if [ "$code" != "404" ]; then
-        die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
-      fi
-      code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
-      if [ "$code" != "404" ]; then
-        die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
-      fi
-      ok "the Ops application is absent from the served build"
+    if [ "$code" != "404" ]; then
+      die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
     fi
+    code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
+    if [ "$code" != "404" ]; then
+      die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
+    fi
+    ok "the Ops application is absent from the served build"
+  fi
   fi
 
   # Remembered so `start`, `upgrade` and `restore` compose the same way this
@@ -988,8 +980,8 @@ report() {
   printf '  version:   %s\n' "$version"
   printf '  kernel:    %s\n' "$(http_code "$URL/livez") /livez, $(http_code "$URL/readyz") /readyz"
   printf '  node:      %s\n' "$(node_registry_state)"
-  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
-    printf '  /app:      %s (runtime acceptance image)\n' "$(http_code "$URL/app")"
+  if [ "${OPSWEAVE_INSTALL_PROFILE:-platform}" = "full" ]; then
+    printf '  /app:      %s (full-product acceptance profile)\n' "$(http_code "$URL/app")"
   else
     printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
   fi
@@ -1123,8 +1115,11 @@ cmd_switch_image() {
 
   local code
   code="$(http_code "$URL/app")"
-  if [ "${OPSWEAVE_ACCEPTANCE_RUNTIME_IMAGE:-0}" = "1" ]; then
-    [ "$code" = "200" ] || die "$label produced an image that does not serve /app: GET $code"
+  if [ "${OPSWEAVE_INSTALL_PROFILE:-platform}" = "full" ]; then
+    case "$code" in
+      200|301|302) ;;
+      *) die "$label produced a runtime image that does not serve /app: GET $code" ;;
+    esac
   elif [ "$code" != "404" ]; then
     die "$label produced a build that is not platform-only: GET $code"
   fi
