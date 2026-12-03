@@ -69,6 +69,7 @@ PY
 )"
 
 FIXTURE_PID=""
+CAPTURE_PID=""
 REGISTRY_CONTAINER="ow-dr-registry-$RUN_ID"
 KEEP="${OPSWEAVE_DR_KEEP:-0}"
 EVIDENCE="$WORK/evidence.json"
@@ -90,6 +91,7 @@ teardown_env() {
 cleanup() {
   local rc=$?
   [ -n "$FIXTURE_PID" ] && kill "$FIXTURE_PID" 2>/dev/null || true
+  [ -n "$CAPTURE_PID" ] && kill "$CAPTURE_PID" 2>/dev/null || true
   if [ "$KEEP" != "1" ]; then
     teardown_env "$SOURCE_PROJECT" "$SOURCE_DIR"
     teardown_env "$TARGET_PROJECT" "$TARGET_DIR"
@@ -241,6 +243,22 @@ PY
     curl -sS -b "$jar" "$base/api/v1/plugins/$id" > "$dir/$label-plugin-$id.json" 2>/dev/null || true
     curl -sS -b "$jar" "$base/api/v1/plugins/$id/deployments" > "$dir/$label-deployments-$id.json" 2>/dev/null || true
   done
+  for f in "$dir/$label-deployments-"*.json; do
+    [ -f "$f" ] || continue
+    python3 - "$f" <<'PY' 2>/dev/null | while IFS= read -r instance; do
+import json, sys
+try:
+    deployments = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit
+for deployment in deployments if isinstance(deployments, list) else []:
+    for instance in deployment.get("instances", []):
+        if instance.get("id"):
+            print(instance["id"])
+PY
+      curl -sS -b "$jar" "$base/api/v1/instances/$instance" > "$dir/$label-instance-$instance.json" 2>/dev/null || true
+    done
+  done
   docker ps -a --filter label=opsweave.managed=true \
     --format '{{.Names}} {{.Status}} {{.Image}} {{.Labels}}' > "$dir/$label-plugin-containers.txt" 2>&1 || true
   local cid plugin name
@@ -249,7 +267,8 @@ PY
     name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's|^/||' || true)"
     [ -n "$name" ] || continue
     docker logs --tail 300 "$cid" > "$dir/$label-plugin-$plugin-$name.log" 2>&1 || true
-    docker inspect "$cid" > "$dir/$label-plugin-$plugin-$name.inspect.json" 2>&1 || true
+    docker inspect -f '{{.State.Status}} image={{.Config.Image}} entrypoint={{.Config.Entrypoint}} cmd={{.Config.Cmd}} exit={{.State.ExitCode}}' \
+      "$cid" > "$dir/$label-plugin-$plugin-$name.state.txt" 2>&1 || true
   done
   printf '%s\n' "diagnostics written under $dir"
   for f in "$dir/$label-plugin-"*.json; do
@@ -266,6 +285,26 @@ for deployment in data if isinstance(data, list) else []:
         print("  instance", instance.get("id"), instance.get("state"), instance.get("lastError"), instance.get("imageDigest"))
 PY
   done
+}
+
+# A plugin container can exit and be reaped before the deployment reaches its
+# timeout. Keep the last stdout/stderr of every OpsWeave-managed container while
+# the deployment is in flight, so the reason survives the reap.
+start_plugin_log_capture() {
+  mkdir -p "$WORK/diagnostics"
+  (
+    while :; do
+      for cid in $(docker ps -aq --filter label=opsweave.managed=true 2>/dev/null || true); do
+        name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's|^/||' || true)"
+        [ -n "$name" ] || continue
+        docker logs "$cid" > "$WORK/diagnostics/live-$name.log" 2>&1 || true
+        docker inspect -f '{{.State.Status}} image={{.Config.Image}} entrypoint={{.Config.Entrypoint}} cmd={{.Config.Cmd}} exit={{.State.ExitCode}}' \
+          "$cid" > "$WORK/diagnostics/live-$name.state.txt" 2>&1 || true
+      done
+      sleep 1
+    done
+  ) &
+  CAPTURE_PID=$!
 }
 
 facts() {
@@ -357,10 +396,13 @@ OPS_HOME="$WORK/ops-home"
 mkdir -p "$OPS_HOME"
 HOME="$OPS_HOME" ./target/debug/opsctl --url "$SOURCE_BASE" login \
   --email "$ADMIN_EMAIL" --password "$ADMIN_PASSWORD" >/dev/null
+start_plugin_log_capture
 OPSWEAVE_URL="$SOURCE_BASE" OPSWEAVE_PORT="$SOURCE_PORT" \
   OPSWEAVE_DATA_CATALOG_SELECTOR=role=node OPSWEAVE_DATA_INTEGRATION_SELECTOR=role=node \
   HOME="$OPS_HOME" ./scripts/demo_data_up.sh > "$WORK/demo-data.log" 2>&1 \
   || { tail -80 "$WORK/demo-data.log"; plugin_diagnostics "$SOURCE_BASE" "$SOURCE_JAR" "source"; bad "plugin install/deploy/activate failed"; exit 1; }
+[ -n "$CAPTURE_PID" ] && kill "$CAPTURE_PID" 2>/dev/null || true
+CAPTURE_PID=""
 wait_plugins_ready "$SOURCE_BASE" "$SOURCE_JAR" "source" || exit 1
 
 say "5. create real business data through the product APIs"
