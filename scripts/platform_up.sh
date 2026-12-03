@@ -19,11 +19,21 @@
 #   start              start them again
 #   upgrade <image>    switch the image (tag or @sha256:digest), wait for health
 #   rollback <image>   the same operation, named for what it is used for
-#   backup [file]      pg_dump + kernel data archive
+#   backup [file]      quiesced pg_dump + kernel data archive (format 2)
 #   restore <file>     restore BOTH halves from a backup produced above
 #   doctor             preflight checks and a live health report
 #
-# Exit codes: 0 success, 1 the requested operation failed, 2 refused before acting.
+# Exit codes: 0 success, 1 the requested operation failed, 2 refused before
+# acting, 4 restore reached a partial state and is marked INCOMPLETE.
+#
+# restore environment contract:
+#   OPSWEAVE_RESTORE_FORCE=1
+#   OPSWEAVE_RESTORE_CONFIRM_PROJECT=<current OPSWEAVE_PROJECT>
+#   OPSWEAVE_RESTORE_TARGET_KIND=isolated|replace
+#   OPSWEAVE_RESTORE_REPLACE_EXISTING=1   (required for replace, and for an
+#                                         isolated target that already has data)
+#   OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=1
+#   OPSWEAVE_RESTORE_ALLOW_LEGACY=1       (format 1 only; REDUCED_EVIDENCE)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -459,6 +469,7 @@ OPSWEAVE_REQUEST_TIMEOUT_SECONDS=10
 OPSWEAVE_TRUSTED_PROXY_IPS=
 OPSWEAVE_DEV_PUBLISHER_ID=
 OPSWEAVE_DEV_PUBLISHER_PUBLIC_KEY=
+OPSWEAVE_PLUGIN_SECRETS=${OPSWEAVE_PLUGIN_SECRETS:-}
 OPSWEAVE_BUILD_SHA=${OPSWEAVE_BUILD_SHA:-$(build_sha)}
 OPSWEAVE_BUILD_TIME=${OPSWEAVE_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 EOF
@@ -1105,6 +1116,7 @@ cmd_switch_image() {
 # Files every backup must contain. Checked on write and on read, so a truncated
 # or hand-assembled archive cannot be restored as if it were complete.
 BACKUP_REQUIRED=(opsweave.sql.gz MANIFEST kernel-data.sha256)
+BACKUP_REQUIRED_V2=(ARTIFACTS.json REGISTRY.json)
 
 sha256_of() {
   if have sha256sum; then sha256sum "$1" | cut -d' ' -f1
@@ -1113,20 +1125,145 @@ sha256_of() {
   fi
 }
 
+manifest_value() {
+  sed -n "s/^$2=//p" "$1" | tail -1
+}
+
+# The highest applied sqlx migration. This is the schema the backup actually
+# contains, not the version string of the binary that produced it.
+schema_version_of_running_db() {
+  compose exec -T postgres psql -U opsweave -d opsweave -tAc \
+    "SELECT COALESCE(max(version),0) FROM _sqlx_migrations WHERE success" 2>/dev/null \
+    | tr -d '[:space:]'
+}
+
+version_json_of_running_kernel() {
+  api "$API_URL/api/v1/version" 2>/dev/null || echo '{}'
+}
+
+# Immutable Registry references for every installed plugin. The imageRef is the
+# only field a restore can act on; the package digests are recorded so the
+# reference can be cross-checked against the signed package store.
+registry_references_json() {
+  # Reading the package ledger is the same source the Kernel uses for
+  # /api/v1/plugins. It avoids inventing a second, unauthenticated API path
+  # inside a backup command that may run while the Node is already stopped.
+  compose exec -T postgres psql -U opsweave -d opsweave -tAc "
+SELECT json_build_object('artifacts', COALESCE(json_agg(json_build_object(
+  'pluginId', plugin_id,
+  'version', version,
+  'imageRef', backend_image_ref,
+  'bundleDigest', bundle_digest,
+  'artifactDigest', artifact_digest,
+  'immutable', backend_image_ref LIKE '%@sha256:%'
+)), '[]'::json))
+FROM kernel.plugin_packages
+WHERE backend_image_ref IS NOT NULL AND backend_image_ref <> '';
+" 2>/dev/null || echo '{"artifacts":[]}'
+}
+
+artifact_inventory_json() {
+  python3 - "$1" "$2" <<'PY'
+import json
+import os
+import sys
+
+inventory_path, root = sys.argv[1], sys.argv[2]
+files = []
+with open(inventory_path, "r", encoding="utf-8") as handle:
+    for line in handle:
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        digest, path = line.split(maxsplit=1)
+        path = path.lstrip("*")
+        relative = path[2:] if path.startswith("./") else path
+        absolute = os.path.join(root, relative)
+        files.append({
+            "path": relative,
+            "sha256": "sha256:" + digest,
+            "bytes": os.path.getsize(absolute),
+        })
+json.dump({"files": files}, sys.stdout, separators=(",", ":"))
+PY
+}
+
+external_key_requirement() {
+  local value
+  value="$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_PLUGIN_SECRETS || true)"
+  if [ -n "$value" ]; then
+    printf 'KERNEL_ENV:OPSWEAVE_PLUGIN_SECRETS'
+  else
+    printf 'NONE'
+  fi
+}
+
 cmd_backup() {
   require_docker
-  local stamp out tmp
+  local stamp out tmp image quiesce consistency_mode restart=0
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   out="${1:-$ROOT/backups/opsweave-platform-$stamp.tar.gz}"
   mkdir -p "$(dirname "$out")"
   tmp="$(mktemp -d)"
-  # Any failure leaves nothing behind, in the temp dir or at the destination.
-  trap 'rm -rf "${tmp:-}"' RETURN
+  image="$(kernel_image)"
 
   # Both writers are checked before the first byte is written. A backup that
   # quietly omits half its content is worse than no backup: it is a file an
   # operator will trust.
   ensure_running postgres kernel
+  ensure_api_context
+
+  # Read every fact that needs a running Kernel BEFORE quiescing it. A restore
+  # needs the commit/version/plugin identities, and reading them after the
+  # Kernel stopped would turn a clean backup into an incomplete one.
+  local version_json app_version source_commit schema_version
+  version_json="$(version_json_of_running_kernel)"
+  app_version="$(printf '%s' "$version_json" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+print(d.get("version","") if isinstance(d,dict) else "")' 2>/dev/null || true)"
+  source_commit="$(printf '%s' "$version_json" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+print(d.get("commitSha") or "" if isinstance(d,dict) else "")' 2>/dev/null || true)"
+  schema_version="$(schema_version_of_running_db)"
+  [ -n "$schema_version" ] || die "could not read the applied schema version from PostgreSQL"
+
+  local registry_json
+  registry_json="$(registry_references_json)"
+  printf '%s' "$registry_json" | python3 -c 'import json,sys; json.load(sys.stdin)' >/dev/null 2>&1 \
+    || registry_json='{"artifacts":[]}'
+
+  quiesce="${OPSWEAVE_BACKUP_QUIESCE:-1}"
+  if [ "$quiesce" != "0" ]; then
+    consistency_mode="QUIESCED"
+  else
+    consistency_mode="LIVE"
+  fi
+
+  # Stop both writers for a quiesced backup, and restart them on every exit path.
+  # The platform is not a database-only artifact: a package written between the
+  # dump and the volume copy would make the two halves describe different
+  # moments, which is the defect the manifest now records instead of hiding.
+  backup_finish() {
+    rm -rf "${tmp:-}"
+    if [ "${restart:-0}" = "1" ]; then
+      OPSWEAVE_IMAGE="$image" compose up -d kernel node >/dev/null 2>&1 || \
+        warn "could not restart kernel/node after the backup; start them explicitly"
+      wait_healthy_soft kernel 120 || warn "kernel did not become healthy after the backup"
+      wait_healthy_soft node 120 || warn "node did not become healthy after the backup"
+    fi
+  }
+  trap backup_finish EXIT INT TERM
+
+  if [ "$quiesce" != "0" ]; then
+    say "quiescing kernel and node"
+    if [ -n "$(compose ps -q kernel 2>/dev/null || true)" ]; then
+      restart=1
+    fi
+    compose stop kernel node >/dev/null 2>&1 || true
+    wait_healthy postgres
+  fi
 
   say "dumping the database"
   # --clean --if-exists so a restore into a non-empty database is deterministic
@@ -1149,36 +1286,65 @@ cmd_backup() {
   local file_count
   file_count="$(wc -l < "$tmp/kernel-data.sha256" | tr -d ' ')"
 
+  artifact_inventory_json "$tmp/kernel-data.sha256" "$tmp/kernel-data" > "$tmp/ARTIFACTS.json" \
+    || die "could not build the artifact inventory"
+  printf '%s' "$registry_json" > "$tmp/REGISTRY.json"
+  local package_hash artifact_hash registry_hash artifact_count registry_count backup_id
+  package_hash="$(sha256_of "$tmp/kernel-data.sha256")"
+  artifact_hash="$(sha256_of "$tmp/ARTIFACTS.json")"
+  registry_hash="$(sha256_of "$tmp/REGISTRY.json")"
+  artifact_count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("files",[])))' "$tmp/ARTIFACTS.json")"
+  registry_count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("artifacts",[])))' "$tmp/REGISTRY.json")"
+  backup_id="$(date -u +%Y%m%dT%H%M%SZ)-$(python3 -c 'import secrets; print(secrets.token_hex(4))')"
+
   cat > "$tmp/MANIFEST" <<EOF
 opsweave-platform backup
-format=1
+format=2
+backup_id=$backup_id
 created_at=$stamp
-image=$(kernel_image)
-build_sha=$(api "$API_URL/api/v1/version" | sed -n 's/.*"commitSha":"\([^"]*\)".*/\1/p')
-kernel_version=$(api "$API_URL/api/v1/version" || echo '{}')
+source_project=$PROJECT
+source_platform_dir=$PLATFORM_DIR
+source_host=$(hostname 2>/dev/null || echo unknown)
+image=$image
+source_commit=$source_commit
+application_version=$app_version
+schema_version=$schema_version
+kernel_version=$version_json
 database_bytes=$(stat -c '%s' "$tmp/opsweave.sql.gz" 2>/dev/null || stat -f '%z' "$tmp/opsweave.sql.gz")
 kernel_files=$file_count
 database_sha256=$(sha256_of "$tmp/opsweave.sql.gz")
-consistency=pg_dump-then-volume-copy; not-a-single-point-in-time
-registry_included=no; re-push plugin images from their bundles after restore
+database_dump_hash=sha256:$(sha256_of "$tmp/opsweave.sql.gz")
+package_store_hashes=kernel-data.sha256;sha256=$package_hash;files=$file_count
+artifact_inventory=ARTIFACTS.json;sha256=$artifact_hash;count=$artifact_count
+registry_artifact_references=REGISTRY.json;sha256=$registry_hash;count=$registry_count
+registry_included=no; external registry artifacts must remain readable by immutable digest
+encryption_key_requirement=$(external_key_requirement)
+node_identity_requirement=NEW_NODE_IDENTITY
+consistency_mode=$consistency_mode
+consistency=$(if [ "$consistency_mode" = "QUIESCED" ]; then echo "kernel and node stopped for pg_dump and kernel-volume copy"; else echo "pg_dump-then-volume-copy; not-a-single-point-in-time"; fi)
+recovery_compatibility=RESTORE_FORMAT=2;SCHEMA=$schema_version;FORWARD_ONLY=1
 EOF
 
   # Written beside the destination and renamed only when complete, so an
   # interrupted run cannot leave a normally-named, half-written backup.
   say "writing the archive"
-  tar -czf "$tmp/backup.tar.gz" -C "$tmp" $(printf '%s ' "${BACKUP_REQUIRED[@]}") kernel-data \
+  tar -czf "$tmp/backup.tar.gz" -C "$tmp" \
+      $(printf '%s ' "${BACKUP_REQUIRED[@]}") $(printf '%s ' "${BACKUP_REQUIRED_V2[@]}") kernel-data \
     || die "could not assemble the archive; no backup was written"
   mv "$tmp/backup.tar.gz" "$out" || die "could not move the archive into place"
 
   # Read it back: a backup nobody has opened is a guess.
   tar -tzf "$out" >/dev/null 2>&1 || { rm -f "$out"; die "the archive is not readable; removed"; }
   ok "backup written to $out"
-  printf '  database:  %s (sha256 %s…)\n' "$(grep database_bytes "$tmp/MANIFEST" | cut -d= -f2) bytes" "$(grep database_sha256 "$tmp/MANIFEST" | cut -d= -f2 | cut -c1-12)"
+  printf '  backup id: %s\n' "$backup_id"
+  printf '  database:  %s (sha256 %s…)\n' "$(manifest_value "$tmp/MANIFEST" database_bytes) bytes" "$(manifest_value "$tmp/MANIFEST" database_sha256 | cut -c1-12)"
+  printf '  schema:    %s, commit %s\n' "$schema_version" "${source_commit:-unknown}"
+  printf '  mode:      %s\n' "$consistency_mode"
+  printf '  registry:  %s artifact reference(s), not included\n' "$registry_count"
   printf '  packages:  %s files\n' "$file_count"
   printf '  restore with: %s restore %s\n' "$(basename "$0")" "$out"
-  # A RETURN trap outlives the function that armed it; disarm before returning so
-  # it cannot fire in a caller whose $tmp is a different (or absent) variable.
-  trap - RETURN
+  trap - EXIT INT TERM
+  backup_finish
 }
 
 kernel_image() {
@@ -1223,10 +1389,61 @@ cmd_restore() {
   local image
   image="${OPSWEAVE_IMAGE:-}"
   [ -n "$image" ] || die "set OPSWEAVE_IMAGE to the image the restored platform should run"
+  [ -f "$PLATFORM_DIR/kernel.env" ] || refuse "restore target $PLATFORM_DIR has no kernel.env; install the target environment first"
+
+  # FORCE is permission to overwrite, not proof of what is being overwritten.
+  # These checks run before any writer is stopped or any database is touched.
+  local target_kind="${OPSWEAVE_RESTORE_TARGET_KIND:-}"
+  case "$target_kind" in
+    isolated|replace) ;;
+    *) refuse "set OPSWEAVE_RESTORE_TARGET_KIND=isolated|replace. A bare FORCE=1 is not an identified restore." ;;
+  esac
+  if [ "${OPSWEAVE_RESTORE_CONFIRM_PROJECT:-}" != "$PROJECT" ]; then
+    refuse "restore target confirmation does not match: set OPSWEAVE_RESTORE_CONFIRM_PROJECT=$PROJECT (current project: $PROJECT)"
+  fi
+  local pg_cid pg_project
+  pg_cid="$(compose ps -q postgres 2>/dev/null || true)"
+  [ -n "$pg_cid" ] || refuse "the target postgres service is not running; this is not an installed environment"
+  pg_project="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$pg_cid" 2>/dev/null || true)"
+  [ "$pg_project" = "$PROJECT" ] \
+    || refuse "compose project identity mismatch: postgres container belongs to '$pg_project', expected '$PROJECT'"
+  local target_db
+  target_db="$(compose exec -T postgres psql -U opsweave -d opsweave -tAc 'SELECT current_database()' 2>/dev/null | tr -d '[:space:]')"
+  [ "$target_db" = "opsweave" ] \
+    || refuse "database identity mismatch: the target postgres answered '$target_db', expected 'opsweave'"
+
+  local target_counts deployments users
+  target_counts="$(compose exec -T postgres psql -U opsweave -d opsweave -tAc \
+    "SELECT (SELECT count(*) FROM kernel.plugin_deployments) || ':' || (SELECT count(*) FROM kernel.users)" 2>/dev/null | tr -d '[:space:]')" \
+    || refuse "the target database is not a migrated OpsWeave database"
+  deployments="${target_counts%%:*}"
+  users="${target_counts##*:}"
+  if [ "$target_kind" = "isolated" ] && { [ "${deployments:-0}" -gt 0 ] || [ "${users:-0}" -gt 1 ]; }; then
+    if [ "${OPSWEAVE_RESTORE_REPLACE_EXISTING:-0}" != "1" ]; then
+      refuse "isolated restore target already holds business state ($users user(s), $deployments deployment(s)); choose a fresh target or set OPSWEAVE_RESTORE_TARGET_KIND=replace and OPSWEAVE_RESTORE_REPLACE_EXISTING=1"
+    fi
+  fi
+  if [ "$target_kind" = "replace" ] && [ "${OPSWEAVE_RESTORE_REPLACE_EXISTING:-0}" != "1" ]; then
+    refuse "replace restore needs OPSWEAVE_RESTORE_REPLACE_EXISTING=1 in addition to FORCE=1 and the target project confirmation"
+  fi
 
   local tmp
   tmp="$(mktemp -d)"
-  trap 'rm -rf "${tmp:-}"' RETURN
+  local restore_marker="$PLATFORM_DIR/RESTORE_INCOMPLETE"
+  restore_finish() { rm -rf "${tmp:-}"; }
+  restore_incomplete() {
+    local stage="$1" reason="$2"
+    {
+      printf 'stage=%s\n' "$stage"
+      printf 'reason=%s\n' "$reason"
+      printf 'at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf 'manifest_sha256=%s\n' "$(sha256_of "$tmp/MANIFEST" 2>/dev/null || true)"
+    } > "$restore_marker" 2>/dev/null || true
+    printf '::error::[%s] %s\n' "$stage" "$reason" >&2
+    printf 'restore: INCOMPLETE\n' >&2
+    exit 4
+  }
+  trap restore_finish EXIT INT TERM
 
   # --- 1. validate BEFORE touching anything -------------------------------
   say "validating $file"
@@ -1246,7 +1463,28 @@ cmd_restore() {
   done
   [ -d "$tmp/kernel-data" ] || die "backup is incomplete: missing kernel-data/"
 
-  local expected actual
+  local format expected actual restore_evidence
+  format="$(manifest_value "$tmp/MANIFEST" format)"
+  case "$format" in
+    2) restore_evidence="FULL" ;;
+    1)
+      if [ "${OPSWEAVE_RESTORE_ALLOW_LEGACY:-0}" != "1" ]; then
+        refuse "backup format 1 has no source environment, schema or Registry identity. Set OPSWEAVE_RESTORE_ALLOW_LEGACY=1 to accept REDUCED_EVIDENCE, or take a format 2 backup."
+      fi
+      restore_evidence="REDUCED_EVIDENCE"
+      ;;
+    *) die "unsupported backup format '$format' (expected 1 or 2)" ;;
+  esac
+
+  local source_project
+  source_project="$(manifest_value "$tmp/MANIFEST" source_project)"
+  if [ "$target_kind" = "isolated" ] && [ -n "$source_project" ] && [ "$source_project" = "$PROJECT" ]; then
+    refuse "isolated restore must target a different Compose project than the backup source ($source_project)"
+  fi
+  if [ "$target_kind" = "replace" ] && [ -n "$source_project" ] && [ "$source_project" != "$PROJECT" ]; then
+    refuse "replace restore is only valid in the backup's source project ($source_project), not $PROJECT"
+  fi
+
   expected="$(grep '^database_sha256=' "$tmp/MANIFEST" | cut -d= -f2)"
   actual="$(sha256_of "$tmp/opsweave.sql.gz")"
   [ -n "$expected" ] || die "backup manifest has no database checksum"
@@ -1256,13 +1494,128 @@ cmd_restore() {
     || die "kernel package store checksum mismatch; refusing to restore a corrupt backup"
 
   # The manifest is the archive's own description of itself, so it is checked
-  # for the fields a restore DEPENDS on rather than merely for being present. A
-  # manifest that omits format or consistency is an archive from an older or
-  # hand-built producer, and its other claims cannot be trusted either.
+  # for the fields a restore DEPENDS on rather than merely for being present.
   for field in format created_at image database_bytes kernel_files database_sha256 consistency registry_included; do
     grep -q "^${field}=" "$tmp/MANIFEST" || die "backup manifest is missing '$field'; refusing to restore"
   done
-  [ "$(grep '^format=' "$tmp/MANIFEST" | cut -d= -f2)" = "1" ]     || die "unsupported backup format (expected 1)"
+  if [ "$format" = "2" ]; then
+    for required in "${BACKUP_REQUIRED_V2[@]}"; do
+      [ -e "$tmp/$required" ] || die "backup is incomplete: missing $required"
+    done
+    for field in backup_id source_project source_commit application_version schema_version database_dump_hash package_store_hashes artifact_inventory registry_artifact_references encryption_key_requirement node_identity_requirement consistency_mode recovery_compatibility; do
+      grep -q "^${field}=" "$tmp/MANIFEST" || die "backup manifest is missing '$field'; refusing to restore"
+    done
+    [ "$(manifest_value "$tmp/MANIFEST" database_dump_hash)" = "sha256:$actual" ] \
+      || die "database_dump_hash does not match the archive"
+    local package_meta package_hash package_files declared_package_hash
+    package_meta="$(manifest_value "$tmp/MANIFEST" package_store_hashes)"
+    declared_package_hash="$(printf '%s' "$package_meta" | sed -n 's/.*sha256=\([0-9a-f]*\).*/\1/p')"
+    package_files="$(printf '%s' "$package_meta" | sed -n 's/.*files=\([0-9]*\).*/\1/p')"
+    package_hash="$(sha256_of "$tmp/kernel-data.sha256")"
+    [ "$declared_package_hash" = "$package_hash" ] \
+      || die "package_store_hashes does not match kernel-data.sha256"
+    [ "$package_files" = "$(wc -l < "$tmp/kernel-data.sha256" | tr -d ' ')" ] \
+      || die "package_store_hashes records $package_files file(s), the archive lists $(wc -l < "$tmp/kernel-data.sha256" | tr -d ' ')"
+    local inventory_meta inventory_hash inventory_count declared_inventory_hash
+    inventory_meta="$(manifest_value "$tmp/MANIFEST" artifact_inventory)"
+    declared_inventory_hash="$(printf '%s' "$inventory_meta" | sed -n 's/.*sha256=\([0-9a-f]*\).*/\1/p')"
+    inventory_count="$(printf '%s' "$inventory_meta" | sed -n 's/.*count=\([0-9]*\).*/\1/p')"
+    inventory_hash="$(sha256_of "$tmp/ARTIFACTS.json")"
+    [ "$declared_inventory_hash" = "$inventory_hash" ] || die "artifact_inventory checksum mismatch"
+    [ "$inventory_count" = "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("files",[])))' "$tmp/ARTIFACTS.json")" ] \
+      || die "artifact_inventory count mismatch"
+    python3 - "$tmp/ARTIFACTS.json" "$tmp/kernel-data" <<'PY' \
+      || die "artifact_inventory does not match kernel-data"
+import hashlib, json, os, sys
+inventory, root = sys.argv[1], sys.argv[2]
+expected = {}
+with open(os.path.join(root, "..", "kernel-data.sha256"), "r", encoding="utf-8") as handle:
+    for line in handle:
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        digest, path = line.split(maxsplit=1)
+        path = path.lstrip("*")
+        relative = path[2:] if path.startswith("./") else path
+        expected[relative] = digest
+for item in json.load(open(inventory)).get("files", []):
+    relative = item.get("path")
+    digest = item.get("sha256", "").removeprefix("sha256:")
+    if expected.get(relative) != digest:
+        raise SystemExit(f"artifact {relative} does not match kernel-data.sha256")
+PY
+    local registry_meta registry_hash registry_count declared_registry_hash
+    registry_meta="$(manifest_value "$tmp/MANIFEST" registry_artifact_references)"
+    declared_registry_hash="$(printf '%s' "$registry_meta" | sed -n 's/.*sha256=\([0-9a-f]*\).*/\1/p')"
+    registry_count="$(printf '%s' "$registry_meta" | sed -n 's/.*count=\([0-9]*\).*/\1/p')"
+    registry_hash="$(sha256_of "$tmp/REGISTRY.json")"
+    [ "$declared_registry_hash" = "$registry_hash" ] || die "registry_artifact_references checksum mismatch"
+    [ "$registry_count" = "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("artifacts",[])))' "$tmp/REGISTRY.json")" ] \
+      || die "registry_artifact_references count mismatch"
+    case "$(manifest_value "$tmp/MANIFEST" consistency_mode)" in
+      QUIESCED|LIVE) ;;
+      *) die "unsupported consistency_mode; refusing a restore with unknown consistency" ;;
+    esac
+    [ "$(manifest_value "$tmp/MANIFEST" node_identity_requirement)" = "NEW_NODE_IDENTITY" ] \
+      || die "unsupported node_identity_requirement; this restore will not duplicate a Node identity"
+    case "$(manifest_value "$tmp/MANIFEST" recovery_compatibility)" in
+      *RESTORE_FORMAT=2*SCHEMA=*) ;;
+      *) die "recovery_compatibility is missing RESTORE_FORMAT=2 or SCHEMA" ;;
+    esac
+
+    # schema forward compatibility: a backup newer than the target binary
+    # cannot be run by it, and discovering that after the database is replaced
+    # is too late.
+    local backup_schema target_schema
+    backup_schema="$(manifest_value "$tmp/MANIFEST" schema_version)"
+    target_schema="$(schema_version_of_running_db)"
+    case "$backup_schema" in ''|*[!0-9]*) die "schema_version is not numeric: $backup_schema" ;; esac
+    [ -n "$target_schema" ] || die "could not read the target schema version"
+    [ "$backup_schema" -le "$target_schema" ] \
+      || refuse "backup schema $backup_schema is newer than the target image schema $target_schema; upgrade the image first"
+
+    # Every Registry reference must be readable before the target is changed.
+    python3 - "$tmp/REGISTRY.json" <<'PY' > "$tmp/registry-refs.txt"
+import json, sys
+for artifact in json.load(open(sys.argv[1])).get("artifacts", []):
+    ref = artifact.get("imageRef", "")
+    if ref:
+        print(ref)
+PY
+    while IFS= read -r ref; do
+      [ -n "$ref" ] || continue
+      case "$ref" in
+        *@sha256:*) ;;
+        *) refuse "REGISTRY_ARTIFACT_UNPINNED: $ref" ;;
+      esac
+      if ! docker manifest inspect "$ref" >/dev/null 2>&1 && ! docker image inspect "$ref" >/dev/null 2>&1; then
+        refuse "REGISTRY_ARTIFACT_MISSING: $ref"
+      fi
+    done < "$tmp/registry-refs.txt"
+
+    local key_requirement key
+    key_requirement="$(manifest_value "$tmp/MANIFEST" encryption_key_requirement)"
+    if [ "$key_requirement" != "NONE" ]; then
+      case "$key_requirement" in
+        KERNEL_ENV:*) ;;
+        *) refuse "unsupported encryption_key_requirement: $key_requirement" ;;
+      esac
+      IFS=, read -r -a key_names <<< "${key_requirement#KERNEL_ENV:}"
+      for key in "${key_names[@]}"; do
+        [ -n "$(env_value "$PLATFORM_DIR/kernel.env" "$key" || true)" ] \
+          || refuse "ENCRYPTION_KEY_MISSING: $key is required by the backup but is empty or absent in $PLATFORM_DIR/kernel.env"
+      done
+    fi
+  fi
+
+  # An operator who says the source is stopped is making a claim this command
+  # can check. It is not inferred from the target.
+  if [ "${OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED:-0}" = "1" ] && [ -n "$source_project" ] && [ "$source_project" != "$PROJECT" ]; then
+    if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$source_project" 2>/dev/null || true)" ]; then
+      refuse "SOURCE_ENVIRONMENT_STILL_RUNNING: $source_project has running containers; stop or isolate it first"
+    fi
+  fi
+
   # The file count recorded at backup time must match what was archived, so a
   # truncated kernel-data directory is caught before the platform is stopped.
   declared_files="$(grep '^kernel_files=' "$tmp/MANIFEST" | cut -d= -f2)"
@@ -1282,7 +1635,9 @@ cmd_restore() {
     *no*) REGISTRY_RESTORED=no ;;
     *) REGISTRY_RESTORED=unknown ;;
   esac
-  ok "archive validates (format $(grep '^format=' "$tmp/MANIFEST" | cut -d= -f2), $archived_files package files, registry: $REGISTRY_RESTORED)"
+  local validated_schema
+  validated_schema="$(manifest_value "$tmp/MANIFEST" schema_version)"
+  ok "archive validates (format $format, ${validated_schema:-legacy} schema, $archived_files package files, registry: $REGISTRY_RESTORED, evidence: $restore_evidence)"
 
   # --- 2. quiesce every writer -------------------------------------------
   # Kernel and Node both stop before the database is touched. The Kernel writes
@@ -1299,10 +1654,14 @@ cmd_restore() {
   say "restoring the database"
   compose exec -T postgres psql -U opsweave -d postgres -v ON_ERROR_STOP=1 -q \
     -c "DROP DATABASE IF EXISTS opsweave WITH (FORCE);" \
-    -c "CREATE DATABASE opsweave OWNER opsweave;" || die "could not recreate the database"
+    -c "CREATE DATABASE opsweave OWNER opsweave;" || restore_incomplete "RESTORE_DATABASE" "could not recreate the database"
   gunzip -c "$tmp/opsweave.sql.gz" \
     | compose exec -T postgres psql -U opsweave -d opsweave -v ON_ERROR_STOP=1 -q \
-    || die "psql reported an error while restoring the dump"
+    || restore_incomplete "RESTORE_DATABASE" "psql reported an error while restoring the dump"
+
+  if [ "${OPSWEAVE_RESTORE_TESTING:-0}" = "1" ] && [ "${OPSWEAVE_RESTORE_TEST_FAIL_STAGE:-}" = "RESTORE_DATABASE" ]; then
+    restore_incomplete "RESTORE_DATABASE" "injected failure (OPSWEAVE_RESTORE_TEST_FAIL_STAGE)"
+  fi
 
   # --- 4. restore the kernel volume while the Kernel is still stopped -----
   # Through a throwaway container that mounts the volume: the Kernel is not
@@ -1323,7 +1682,7 @@ print(d["volumes"]["kernel"]["name"])' 2>/dev/null || true)"
       -v "$volume:/target" -v "$tmp/kernel-data:/source:ro" \
       --entrypoint /bin/sh "$image" \
       -c 'rm -rf /target/* /target/.[!.]* 2>/dev/null; cp -a /source/. /target/ && chown -R 10001:10001 /target' \
-    || die "could not restore the kernel package store; the platform is stopped and incomplete"
+    || restore_incomplete "RESTORE_ARTIFACTS" "could not restore the kernel package store"
 
   # --- 5. validate what was restored, still stopped -----------------------
   say "verifying the restored content"
@@ -1333,17 +1692,19 @@ print(d["volumes"]["kernel"]["name"])' 2>/dev/null || true)"
   local expected_files
   expected_files="$(grep '^kernel_files=' "$tmp/MANIFEST" | cut -d= -f2)"
   [ "$restored" = "$expected_files" ] \
-    || die "restored $restored package files, the backup holds $expected_files"
+    || restore_incomplete "VERIFY" "restored $restored package files, the backup holds $expected_files"
   ok "restored content matches the manifest ($restored files)"
 
   # --- 6. start the platform and reconcile --------------------------------
   say "starting the platform"
-  OPSWEAVE_IMAGE="$image" compose up -d >/dev/null
+  OPSWEAVE_IMAGE="$image" compose up -d >/dev/null || restore_incomplete "START" "compose up failed"
   # postgres, registry and kernel are the recovery's own subject and must come
   # back. The node is a separate failure domain (see the install path): it cannot
   # reach the docker socket on some hosts, and a restore that reported failure
   # for that would blame the restore for a host limitation.
-  wait_healthy postgres registry kernel
+  if ! wait_healthy_soft "postgres registry kernel" 180; then
+    restore_incomplete "START" "postgres, registry or kernel did not become healthy"
+  fi
   if ! wait_healthy_soft node 60; then
     NODE_STATE="unhealthy"
     warn "the node did not become healthy after the restore; the platform itself is restored"
@@ -1352,16 +1713,23 @@ print(d["volumes"]["kernel"]["name"])' 2>/dev/null || true)"
   say "integrity check"
   local code
   code="$(http_code "$URL/readyz")"
-  [ "$code" = "200" ] || die "the restored kernel is not ready (readyz=$code)"
+  [ "$code" = "200" ] || restore_incomplete "VERIFY" "the restored kernel is not ready (readyz=$code)"
   code="$(http_code "$URL/app")"
   if [ "$code" != "404" ]; then
     warn "GET /app answered $code: this image is not platform-only, or the restore mixed builds"
   fi
 
+  rm -f "$restore_marker"
+  if [ "$restore_evidence" = "REDUCED_EVIDENCE" ]; then
+    warn "restore evidence: REDUCED_EVIDENCE. A format 1 archive carries no source project,"
+    warn "  schema version, Registry references or external-key requirement, so those checks"
+    warn "  were NOT performed. Take a format 2 backup for a production recovery."
+  fi
   ok "restore complete"
   report
   warn "registry blobs were not part of this backup: installed plugins need their images re-pushed before they can start"
-  trap - RETURN
+  trap - EXIT INT TERM
+  restore_finish
 }
 
 usage() {
