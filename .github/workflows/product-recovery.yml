@@ -1,0 +1,107 @@
+name: product-recovery
+
+# TASK-42: the full product recovery acceptance. The unit job is cheap and runs
+# on every PR; the Linux acceptance is a deliberate workflow_dispatch because it
+# builds the platform image and two real environments.
+on:
+  # Temporary branch trigger while this workflow is being acceptance-run before
+  # it exists on the default branch. Removed before the PR is merged.
+  push:
+    branches: [phase10/task-42-product-recovery]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guards:
+    name: restore-guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The platform restore refuses before mutating
+        run: bash tests/scripts/platform-restore-safety.test.sh
+      - name: The database-only restore keeps its old guarantees
+        run: bash tests/scripts/restore-safety.test.sh
+      - name: The acceptance identity still refuses collisions
+        run: bash scripts/ci/acceptance-run.sh selftest
+      - name: The facts collector is valid Python
+        run: python3 -m py_compile tests/ci/product_recovery_facts.py
+
+  recovery:
+    name: linux-product-recovery
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the full-product image
+        run: |
+          set -eu
+          docker build -f deployments/staging/Dockerfile --target runtime \
+            -t "$OPSWEAVE_IMAGE" .
+          docker image inspect "$OPSWEAVE_IMAGE" --format '{{.Id}}'
+        env:
+          OPSWEAVE_IMAGE: opsweave-platform:dr
+      - name: Extract opsctl from the image
+        run: |
+          set -eu
+          mkdir -p target/debug
+          cid="$(docker create opsweave-platform:dr)"
+          docker cp "$cid:/usr/local/bin/opsctl" target/debug/opsctl
+          docker rm "$cid" >/dev/null
+          chmod +x target/debug/opsctl
+          target/debug/opsctl --help >/dev/null
+      - name: Run the complete recovery
+        env:
+          OPSWEAVE_IMAGE: opsweave-platform:dr
+          OPSWEAVE_BUILD_SHA: ${{ github.sha }}
+          OPSWEAVE_DR_ADMIN_PASSWORD: LinuxAcceptance-Passw0rd
+          OPSWEAVE_DR_WORK: ${{ runner.temp }}/product-recovery
+          OPSWEAVE_DR_KEEP: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$OPSWEAVE_DR_WORK"
+          bash tests/acceptance/product-recovery.sh 2>&1 | tee "$OPSWEAVE_DR_WORK/acceptance.log"
+      - name: Collect diagnostics
+        if: always()
+        run: |
+          set -eu
+          out="${{ runner.temp }}/product-recovery/diagnostics"
+          mkdir -p "$out"
+          docker ps -a > "$out/ps.txt" 2>&1 || true
+          docker volume ls > "$out/volumes.txt" 2>&1 || true
+          docker images > "$out/images.txt" 2>&1 || true
+          for cid in $(docker ps -aq --filter label=com.docker.compose.project 2>/dev/null || true); do
+            name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's|^/||' || true)"
+            [ -n "$name" ] || continue
+            docker logs --tail 300 "$cid" > "$out/$name.log" 2>&1 || true
+          done
+          for cid in $(docker ps -aq --filter label=opsweave.managed=true 2>/dev/null || true); do
+            name="$(docker inspect -f '{{index .Config.Labels "opsweave.plugin-id"}}' "$cid" 2>/dev/null || true)"
+            [ -n "$name" ] || continue
+            docker logs --tail 300 "$cid" > "$out/plugin-$name.log" 2>&1 || true
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: product-recovery-evidence
+          path: |
+            ${{ runner.temp }}/product-recovery/*.log
+            ${{ runner.temp }}/product-recovery/*.json
+            ${{ runner.temp }}/product-recovery/MANIFEST
+            ${{ runner.temp }}/product-recovery/diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
