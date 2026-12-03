@@ -379,11 +379,15 @@ jobs:
           # Whether the old kernel started or refused, the database now has to be
           # recovered from the pre-upgrade backup. This is the product's stated
           # recovery path for a forward-only migration.
+          # Stop every writer before the replacement restore; this is also what
+          # lets the restore's source-stopped guard be required rather than
+          # waived.
+          ./scripts/platform_up.sh stop 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/stop-before-restore.log" || true
           export OPSWEAVE_RESTORE_FORCE=1
           export OPSWEAVE_RESTORE_CONFIRM_PROJECT="$OPSWEAVE_PROJECT"
           export OPSWEAVE_RESTORE_TARGET_KIND=replace
           export OPSWEAVE_RESTORE_REPLACE_EXISTING=1
-          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=0
+          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=1
           export OPSWEAVE_RESTORE_ALLOW_LEGACY=1
           export OPSWEAVE_IMAGE=opsweave-platform:candidate
           export OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA"
@@ -483,6 +487,38 @@ jobs:
           print(json.dumps(summary, indent=1, sort_keys=True))
           PY
           cat "$OPSWEAVE_EVIDENCE_DIR/summary.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect failure diagnostics
+        if: failure()
+        run: |
+          set +e
+          mkdir -p "$OPSWEAVE_EVIDENCE_DIR/diagnostics"
+          if [ -f "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" ]; then
+            set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          fi
+          docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}' \
+            > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/containers.txt" 2>&1
+          for cid in $(docker ps -aq --filter 'label=opsweave.managed=true'); do
+            name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')"
+            docker inspect "$cid" > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/inspect-$name.json" 2>&1
+            docker logs --tail 300 "$cid" > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/logs-$name.txt" 2>&1
+          done
+          if [ -n "${OPSWEAVE_PROJECT:-}" ]; then
+            docker logs --tail 300 "${OPSWEAVE_PROJECT}-kernel-1" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/kernel.txt" 2>&1
+            docker logs --tail 300 "${OPSWEAVE_PROJECT}-node-1" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/node.txt" 2>&1
+          fi
+          if [ -n "${OPSWEAVE_URL:-}" ] && [ -f "$HOME/.opsweave/session.json" ]; then
+            TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+            curl -sS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/plugins/opsweave.data-catalog" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/plugin-catalog.json" 2>&1
+            curl -sS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/plugins/opsweave.data-integration" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/plugin-integration.json" 2>&1
+          fi
+          exit 0
 
       - uses: actions/upload-artifact@v4
         if: always()

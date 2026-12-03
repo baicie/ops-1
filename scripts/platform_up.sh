@@ -146,6 +146,31 @@ detect_bridge_ip() {
 probe_gateway_bindable() {
   local ip="$1"
   [ -n "$ip" ] || return 1
+  # The question is whether the HOST can bind this address, because Compose is
+  # what publishes the port. The previous probe asked a host-network CONTAINER
+  # to bind it, and used the platform image's python3. A runtime image is
+  # Debian-slim and has no python3, so every address was reported unbindable
+  # even on a stock Linux host - and plugin containers then had no route to the
+  # Kernel or PostgreSQL. Ask the host first; keep the container probe only as
+  # a fallback for hosts without python3.
+  if command -v python3 >/dev/null 2>&1; then
+    if python3 - "$ip" <<'PY'
+import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    s.bind((sys.argv[1], 0))
+except OSError:
+    raise SystemExit(1)
+finally:
+    s.close()
+PY
+    then
+      return 0
+    else
+      return 1
+    fi
+  fi
   docker run --rm --network host --entrypoint /bin/sh "$(platform_image)" \
       -c "command -v python3 >/dev/null 2>&1 && python3 -c 'import socket;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind((\"$ip\",0));s.close()' && exit 0; exit 1" \
       >/dev/null 2>&1
