@@ -96,9 +96,14 @@ compose() {
   #
   # Falls back to the recorded value so a `status`/`backup` run reports the same
   # identity the install wrote, rather than an empty one.
-  local sha_for_compose time_for_compose
+  local sha_for_compose time_for_compose ops_dist full
   sha_for_compose="${OPSWEAVE_BUILD_SHA:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_SHA 2>/dev/null || true)}"
   time_for_compose="${OPSWEAVE_BUILD_TIME:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_TIME 2>/dev/null || true)}"
+  full="${OPSWEAVE_FULL_PRODUCT:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_FULL_PRODUCT 2>/dev/null || true)}"
+  ops_dist="${OPSWEAVE_OPS_WEB_DIST:-}"
+  if [ "${full:-0}" = "1" ] && [ -z "$ops_dist" ]; then
+    ops_dist="/app/ops-web"
+  fi
   OPSWEAVE_PLATFORM_DIR="$PLATFORM_DIR" \
   OPSWEAVE_PORT="$PORT" \
   OPSWEAVE_PG_PORT="$PG_PORT" \
@@ -106,6 +111,7 @@ compose() {
   OPSWEAVE_PLUGIN_GATEWAY_IP="${PLUGIN_GATEWAY_IP:-}" \
   OPSWEAVE_BUILD_SHA="${sha_for_compose:-}" \
   OPSWEAVE_BUILD_TIME="${time_for_compose:-}" \
+  OPSWEAVE_OPS_WEB_DIST="${ops_dist:-}" \
   DOCKER_GID="${DOCKER_GID:-$(detect_docker_gid)}" \
   docker compose -p "$PROJECT" "${args[@]}" "$@"
 }
@@ -115,6 +121,12 @@ env_value() {
   local file="$1" key="$2"
   [ -f "$file" ] || return 1
   sed -n "s/^${key}=//p" "$file" | tail -1
+}
+
+full_product_mode() {
+  local recorded
+  recorded="$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_FULL_PRODUCT 2>/dev/null || true)"
+  printf '%s' "${OPSWEAVE_FULL_PRODUCT:-${recorded:-0}}"
 }
 
 # The commit this checkout is at, for the release-identity chain.
@@ -281,7 +293,7 @@ reachable_from_host() {
 # verification, it is the same one asked from the only place that can answer on
 # a Docker Desktop host. Used only when reachable_from_host says no.
 verify_boundary_in_container() {
-  local image="$1" cid out
+  local image="$1" full="${2:-0}" cid out
   cid="$(compose ps -q kernel 2>/dev/null || true)"
   [ -n "$cid" ] || die "the kernel container is not running"
   out="$(docker exec "$cid" /bin/sh -c "
@@ -298,15 +310,23 @@ verify_boundary_in_container() {
     *"livez=200"*) ;;
     *) die "the kernel does not answer /livez inside its container: $out" ;;
   esac
-  case "$out" in
-    *"app=404"*) ;;
-    *) die "the Ops prefix is not refused inside the container: $out" ;;
-  esac
-  case "$out" in
-    *ingest=NOT_BUILT*) ;;
-    *) die "the ingest route is not reported as not-built: $out" ;;
-  esac
-  ok "the Ops application is absent from the served build (verified in-container)"
+  if [ "$full" = "1" ]; then
+    case "$out" in
+      *"app=200"*) ;;
+      *) die "the full-product /app is not served inside the container: $out" ;;
+    esac
+    ok "the Ops application is served by the full-product build (verified in-container)"
+  else
+    case "$out" in
+      *"app=404"*) ;;
+      *) die "the Ops prefix is not refused inside the container: $out" ;;
+    esac
+    case "$out" in
+      *ingest=NOT_BUILT*) ;;
+      *) die "the ingest route is not reported as not-built: $out" ;;
+    esac
+    ok "the Ops application is absent from the served build (verified in-container)"
+  fi
 }
 
 platform_image() {
@@ -470,6 +490,7 @@ OPSWEAVE_TRUSTED_PROXY_IPS=
 OPSWEAVE_DEV_PUBLISHER_ID=
 OPSWEAVE_DEV_PUBLISHER_PUBLIC_KEY=
 OPSWEAVE_PLUGIN_SECRETS=${OPSWEAVE_PLUGIN_SECRETS:-}
+OPSWEAVE_FULL_PRODUCT=${OPSWEAVE_FULL_PRODUCT:-0}
 OPSWEAVE_BUILD_SHA=${OPSWEAVE_BUILD_SHA:-$(build_sha)}
 OPSWEAVE_BUILD_TIME=${OPSWEAVE_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 EOF
@@ -525,9 +546,13 @@ EOF
   OPSWEAVE_IMAGE="$image" compose up -d kernel
   wait_healthy kernel
 
-  # The first-boot assertion this whole profile exists for: the Kernel must be
-  # alive AND must not contain the Ops application.
-  say "verifying the platform-only boundary"
+  # The first-boot assertion this whole profile exists for. The default profile
+  # is platform-only; OPSWEAVE_FULL_PRODUCT=1 selects the full runtime image for
+  # product recovery, where the business routes are the subject rather than an
+  # accidental inclusion.
+  local full_product
+  full_product="$(full_product_mode)"
+  say "verifying the product boundary (full_product=$full_product)"
   # The probes below go through the published port. On Linux that is the host
   # network the Kernel joined; on Docker Desktop a host-networked container is
   # NOT reachable from the macOS host at all, so the URL answers 502 from the
@@ -543,18 +568,25 @@ EOF
     warn "  published to the macOS host. Verify from inside the container instead:"
     warn "    docker exec $PROJECT-kernel-1 curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/app"
     warn "  A Linux host (the deployment target) does not have this limitation."
-    verify_boundary_in_container "$image"
+    verify_boundary_in_container "$image" "$full_product"
   else
     local code
     code="$(http_code "$URL/app")"
-    if [ "$code" != "404" ]; then
-      die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
+    if [ "$full_product" = "1" ]; then
+      [ "$code" = "200" ] || die "the full-product image does not serve /app (got $code)"
+      code="$(http_code "$URL/admin/overview")"
+      [ "$code" = "200" ] || die "the full-product image does not serve the console (got $code)"
+      ok "the Ops application is served by the full-product build"
+    else
+      if [ "$code" != "404" ]; then
+        die "this image is not platform-only: GET /app answered $code, expected 404 (is OPSWEAVE_IMAGE the staging image?)"
+      fi
+      code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
+      if [ "$code" != "404" ]; then
+        die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
+      fi
+      ok "the Ops application is absent from the served build"
     fi
-    code="$(http_code -X POST "$URL/api/v1/telemetry/events")"
-    if [ "$code" != "404" ]; then
-      die "this image is not platform-only: POST /api/v1/telemetry/events answered $code, expected 404"
-    fi
-    ok "the Ops application is absent from the served build"
   fi
 
   # Remembered so `start`, `upgrade` and `restore` compose the same way this
@@ -939,7 +971,11 @@ report() {
   printf '  version:   %s\n' "$version"
   printf '  kernel:    %s\n' "$(http_code "$URL/livez") /livez, $(http_code "$URL/readyz") /readyz"
   printf '  node:      %s\n' "$(node_registry_state)"
-  printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
+  if [ "$(full_product_mode)" = "1" ]; then
+    printf '  /app:      %s (must be 200 on a full-product build)\n' "$(http_code "$URL/app")"
+  else
+    printf '  /app:      %s (must be 404 on a platform-only build)\n' "$(http_code "$URL/app")"
+  fi
   printf '  services:\n'
   compose ps 2>/dev/null | sed 's/^/    /' || true
 }
@@ -1070,14 +1106,20 @@ cmd_switch_image() {
 
   local code
   code="$(http_code "$URL/app")"
-  if [ "$code" != "404" ]; then
+  if [ "$(full_product_mode)" = "1" ]; then
+    [ "$code" = "200" ] || die "$label produced a full-product build that does not serve /app: GET $code"
+  elif [ "$code" != "404" ]; then
     die "$label produced a build that is not platform-only: GET $code"
   fi
 
   report
   warn "migrations are forward-only: rolling back across one requires '$(basename "$0") restore <file>'"
   if [ "$node_ok" = "1" ]; then
-    ok "$label complete: kernel and node both healthy; the Ops application is still absent"
+    if [ "$(full_product_mode)" = "1" ]; then
+      ok "$label complete: kernel and node both healthy; the Ops application is served"
+    else
+      ok "$label complete: kernel and node both healthy; the Ops application is still absent"
+    fi
   else
     warn "$label is DEGRADED: the kernel was switched and is serving, but the node is not"
     warn "  healthy. Plugin workloads cannot run. This is NOT a complete upgrade."
@@ -1376,6 +1418,65 @@ ensure_running() {
 #   quiesce writers -> validate -> restore data -> validate -> start -> reconcile.
 # The previous order started the Kernel BEFORE restoring its volume, so the
 # Kernel could migrate and write into a state the restore was about to replace.
+
+# pg_dump restores table/schema data but NOT cluster roles. Plugin storage
+# bindings live in the dumped database and carry a credential_ref for a role
+# that was created in the old cluster. Without recreating that role, the
+# restored Kernel answers, the plugins start, and every plugin connection dies
+# on "role ... does not exist" - a database-only restore that looks successful
+# and has no business capability. Reconcile the roles before the Kernel starts.
+restore_plugin_roles() {
+  local bindings="$tmp/storage-bindings.tsv" sql="$tmp/restore-roles.sql"
+  compose exec -T postgres psql -U opsweave -d opsweave -tA -F $'\t' \
+    -c "SELECT plugin_id, schema_name, role_name, credential_ref FROM kernel.plugin_storage_bindings WHERE state='READY'" \
+    > "$bindings" 2>/dev/null || return 0
+  [ -s "$bindings" ] || return 0
+  python3 - "$bindings" > "$sql" <<'PY'
+import sys
+import urllib.parse
+
+for line in open(sys.argv[1], encoding="utf-8"):
+    parts = line.rstrip("\n").split("\t")
+    if len(parts) != 4:
+        continue
+    plugin_id, schema, role, credential = parts
+    try:
+        password = urllib.parse.unquote(urllib.parse.urlparse(credential).password or "")
+    except Exception:
+        continue
+    if not password:
+        continue
+    print("DO $do$ BEGIN")
+    print("  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) THEN"
+          % ("'" + role.replace("'", "''") + "'"))
+    print("    EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', %s, %s);"
+          % ("'" + role.replace("'", "''") + "'", "'" + password.replace("'", "''") + "'"))
+    print("  ELSE")
+    print("    EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', %s, %s);"
+          % ("'" + role.replace("'", "''") + "'", "'" + password.replace("'", "''") + "'"))
+    print("  END IF;")
+    print("END $do$;")
+    print("ALTER SCHEMA %s OWNER TO %s;" % (
+        '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))
+    print("GRANT CONNECT ON DATABASE opsweave TO %s;" % ('"' + role.replace('"', '""') + '"'))
+    print("GRANT USAGE, CREATE ON SCHEMA %s TO %s;" % (
+        '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))
+    print("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA %s TO %s;" % (
+        '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))
+    print("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA %s TO %s;" % (
+        '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))
+    print("ALTER ROLE %s SET search_path = %s;" % (
+        '"' + role.replace('"', '""') + '"', '"' + schema.replace('"', '""') + '"'))
+    if plugin_id == "opsweave.data-catalog":
+        print("GRANT USAGE ON SCHEMA kernel TO %s;" % ('"' + role.replace('"', '""') + '"'))
+        print("GRANT EXECUTE ON FUNCTION kernel.fence_authorize(uuid, uuid, bigint) TO %s;" % ('"' + role.replace('"', '""') + '"'))
+        print("GRANT EXECUTE ON FUNCTION kernel.fence_authorize_effect(uuid, uuid, bigint, text, uuid, integer) TO %s;" % ('"' + role.replace('"', '""') + '"'))
+PY
+  [ -s "$sql" ] || return 0
+  compose exec -T postgres psql -U opsweave -d opsweave -v ON_ERROR_STOP=1 -q < "$sql" \
+    || restore_incomplete "RESTORE_ROLES" "could not recreate the plugin storage roles"
+}
+
 cmd_restore() {
   require_docker
   local file="$1"
@@ -1663,6 +1764,9 @@ PY
     restore_incomplete "RESTORE_DATABASE" "injected failure (OPSWEAVE_RESTORE_TEST_FAIL_STAGE)"
   fi
 
+  say "reconciling plugin storage roles"
+  restore_plugin_roles
+
   # --- 4. restore the kernel volume while the Kernel is still stopped -----
   # Through a throwaway container that mounts the volume: the Kernel is not
   # started to receive its own data, and a copy failure is fatal.
@@ -1715,7 +1819,9 @@ print(d["volumes"]["kernel"]["name"])' 2>/dev/null || true)"
   code="$(http_code "$URL/readyz")"
   [ "$code" = "200" ] || restore_incomplete "VERIFY" "the restored kernel is not ready (readyz=$code)"
   code="$(http_code "$URL/app")"
-  if [ "$code" != "404" ]; then
+  if [ "$(full_product_mode)" = "1" ]; then
+    [ "$code" = "200" ] || restore_incomplete "VERIFY" "the restored full-product image does not serve /app (got $code)"
+  elif [ "$code" != "404" ]; then
     warn "GET /app answered $code: this image is not platform-only, or the restore mixed builds"
   fi
 

@@ -47,10 +47,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build the platform-only image
+      - name: Build the full-product image
         run: |
           set -eu
-          docker build -f deployments/staging/Dockerfile --target platform \
+          docker build -f deployments/staging/Dockerfile --target runtime \
             -t "$OPSWEAVE_IMAGE" .
           docker image inspect "$OPSWEAVE_IMAGE" --format '{{.Id}}'
         env:
@@ -72,7 +72,7 @@ jobs:
           OPSWEAVE_DR_WORK: ${{ runner.temp }}/product-recovery
           OPSWEAVE_DR_KEEP: "1"
         run: |
-          set -eu
+          set -euo pipefail
           mkdir -p "$OPSWEAVE_DR_WORK"
           bash tests/acceptance/product-recovery.sh 2>&1 | tee "$OPSWEAVE_DR_WORK/acceptance.log"
       - name: Collect diagnostics
@@ -86,6 +86,10 @@ jobs:
         if: always()
         with:
           name: product-recovery-evidence
-          path: ${{ runner.temp }}/product-recovery
+          path: |
+            ${{ runner.temp }}/product-recovery/*.log
+            ${{ runner.temp }}/product-recovery/*.json
+            ${{ runner.temp }}/product-recovery/MANIFEST
+            ${{ runner.temp }}/product-recovery/diagnostics/
           if-no-files-found: warn
           retention-days: 30

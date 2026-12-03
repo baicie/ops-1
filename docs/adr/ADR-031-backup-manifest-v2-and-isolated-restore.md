@@ -91,6 +91,16 @@ ADR-023 的容器所有权冲突。
 Dataset、Source、Job、Secret binding 和权限不得丢失。身份字段按语义比较，
 不要求运行时 UUID 永远不变。
 
+### D6 — PostgreSQL 集群角色属于恢复范围
+
+`pg_dump` 恢复 schema 与数据，不恢复 cluster role。插件存储绑定在数据库里保存
+`role_name` 与 `credential_ref`，这些 role 是原集群创建的；只恢复数据库会让
+Kernel 启动、插件容器启动、然后每个插件连接都因角色不存在而失败。
+
+恢复在 Kernel 启动前读取 `kernel.plugin_storage_bindings`，用绑定中的 role
+重建 role、schema 所有权和最小权限。它不修改业务行，只恢复数据库的登录主体；
+失败进入 `INCOMPLETE`，不以 “kernel ready” 冒充产品已恢复。
+
 ### D6 — 失败必须留下 INCOMPLETE
 
 恢复在 `RESTORE_DATABASE` 之后失败时，目标可能已经失去原来的数据库。此时：

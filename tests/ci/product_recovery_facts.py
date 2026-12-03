@@ -114,16 +114,32 @@ def collect(base, email, password, viewer_email=None, viewer_password=None):
             f"/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/{dataset_id}",
             {},
         )
+        schemas = get(
+            admin,
+            f"/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/{dataset_id}/schemas",
+            [],
+        )
+        current_revision = detail.get("schemaRevision") or dataset.get("schemaRevision")
+        current_schema = next(
+            (
+                item
+                for item in schemas
+                if isinstance(item, dict)
+                and item.get("schemaRevision") == current_revision
+            ),
+            {},
+        )
         dataset_facts.append(
             {
                 "id": dataset_id,
                 "name": dataset.get("name"),
-                "schemaRevision": detail.get("currentSchemaRevision")
-                or detail.get("schemaRevision")
-                or dataset.get("schemaRevision"),
-                "fields": (detail.get("schema") or {}).get("fields")
-                if isinstance(detail.get("schema"), dict)
-                else detail.get("fields"),
+                "schemaRevision": current_revision,
+                "fields": current_schema.get("fields")
+                or (
+                    (detail.get("schema") or {}).get("fields")
+                    if isinstance(detail.get("schema"), dict)
+                    else detail.get("fields")
+                ),
             }
         )
         page = get(
@@ -132,11 +148,18 @@ def collect(base, email, password, viewer_email=None, viewer_password=None):
             {"items": []},
         )
         for item in page.get("items", []) if isinstance(page, dict) else []:
+            payload = item.get("payload") or item.get("record")
+            if payload is None:
+                payload = {
+                    key: value
+                    for key, value in item.items()
+                    if key not in ("recordId", "createdAt")
+                }
             records.append(
                 {
                     "datasetId": dataset_id,
-                    "schemaRevision": item.get("schemaRevision"),
-                    "payload": item.get("payload") or item.get("record"),
+                    "schemaRevision": item.get("schemaRevision") or current_revision,
+                    "payload": payload,
                 }
             )
     records.sort(key=lambda item: json.dumps(item, sort_keys=True))
