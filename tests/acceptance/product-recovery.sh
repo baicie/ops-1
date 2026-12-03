@@ -468,6 +468,8 @@ restore_cmd "$TARGET_PROJECT" "$TARGET_DIR" "$TARGET_PORT" "$TARGET_PG_PORT" "$T
 rc=$?
 set -e
 [ "$rc" = 0 ] && ok "target restore completed" || { tail -120 "$WORK/restore.log"; bad "target restore returned $rc"; exit 1; }
+TARGET_CSRF="$(login "$TARGET_BASE" "$TARGET_JAR")"
+ok "target administrator signed in against the restored database"
 
 say "12. the restored environment re-plans its plugins and serves the same business state"
 wait_plugins_ready "$TARGET_BASE" "$TARGET_JAR" "target" || exit 1
