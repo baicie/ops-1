@@ -408,6 +408,10 @@ jobs:
           set -euo pipefail
           set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
           export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          # The restored DB says ACTIVE, but the Node still has to adopt or
+          # recreate the plugin containers. A Gateway read before that is an
+          # empty/error body, not evidence of data loss.
+          tests/acceptance/historical-upgrade.sh wait-ready 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/wait-ready.log"
           tests/acceptance/historical-upgrade.sh snapshot "$OPSWEAVE_EVIDENCE_DIR/recovered.json"
           tests/acceptance/historical-upgrade.sh verify \
             "$OPSWEAVE_EVIDENCE_DIR/before.json" "$OPSWEAVE_EVIDENCE_DIR/recovered.json" \

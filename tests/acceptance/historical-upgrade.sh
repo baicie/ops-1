@@ -637,6 +637,42 @@ print(f"PASS  post-upgrade ingestion {run_id}: {len(old_ids)} pre-upgrade record
 PY
 }
 
+cmd_wait_ready() {
+  # The restored Kernel starts with ACTIVE activation rows, but the Node still
+  # has to adopt or recreate the plugin containers. Reading the Gateway before
+  # that happens returns an empty/error body, which is not evidence that the
+  # data was lost. Wait for the product to say it is serving again.
+  local deadline="${OPSWEAVE_PLUGIN_READY_TIMEOUT:-180}" start plugin detail result
+  start="$(date +%s)"
+  for plugin in opsweave.data-catalog opsweave.data-integration; do
+    while :; do
+      detail="$(api GET "/api/v1/plugins/$plugin" 2>/dev/null || true)"
+      if printf '%s' "$detail" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(1)
+active = d.get("activeRevision") or {}
+version = active.get("version")
+for dep in d.get("deployments", []):
+    if dep.get("version") == version and dep.get("status") in ("ACTIVE", "READY") and dep.get("readyInstances", 0) > 0:
+        raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null; then
+        ok "$plugin is serving the active revision"
+        break
+      fi
+      if [ "$(( $(date +%s) - start ))" -ge "$deadline" ]; then
+        printf '%s\n' "$detail" > "$EVIDENCE_DIR/plugin-not-ready-$plugin.json"
+        bad "$plugin did not become serving within ${deadline}s"
+      fi
+      sleep 2
+    done
+  done
+  ok "both data plugins are serving the restored active revisions"
+}
+
 usage() {
   sed -n '1,28p' "$0" | sed 's/^# \{0,1\}//'
 }
@@ -650,5 +686,6 @@ case "$cmd" in
   verify) shift; cmd_verify "$@" ;;
   rbac) shift; cmd_rbac "$@" ;;
   business) shift; cmd_business "$@" ;;
+  wait-ready) shift; cmd_wait_ready "$@" ;;
   *) usage; exit 1 ;;
 esac
