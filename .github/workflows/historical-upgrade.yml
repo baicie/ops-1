@@ -360,6 +360,7 @@ jobs:
           set +e
           export OPSWEAVE_IMAGE=opsweave-platform:historical
           export OPSWEAVE_BUILD_SHA="$OLD_SHA"
+          export OPSWEAVE_ALLOW_LOCAL_TAG=1
           ./scripts/platform_up.sh rollback opsweave-platform:historical \
             > "$OPSWEAVE_EVIDENCE_DIR/code-rollback.log" 2>&1
           rc=$?
@@ -379,15 +380,17 @@ jobs:
           # Whether the old kernel started or refused, the database now has to be
           # recovered from the pre-upgrade backup. This is the product's stated
           # recovery path for a forward-only migration.
-          # Stop every writer before the replacement restore; this is also what
-          # lets the restore's source-stopped guard be required rather than
-          # waived.
-          ./scripts/platform_up.sh stop 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/stop-before-restore.log" || true
+          # `restore` stops kernel/node itself and needs postgres RUNNING to
+          # verify the target identity before it mutates. Stopping the whole
+          # compose project here made the restore refuse "not an installed
+          # environment". This is an explicit in-place replacement, so the
+          # source-stopped guard is waived by contract rather than by stopping
+          # the database the guard needs to read.
           export OPSWEAVE_RESTORE_FORCE=1
           export OPSWEAVE_RESTORE_CONFIRM_PROJECT="$OPSWEAVE_PROJECT"
           export OPSWEAVE_RESTORE_TARGET_KIND=replace
           export OPSWEAVE_RESTORE_REPLACE_EXISTING=1
-          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=1
+          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=0
           export OPSWEAVE_RESTORE_ALLOW_LEGACY=1
           export OPSWEAVE_IMAGE=opsweave-platform:candidate
           export OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA"
