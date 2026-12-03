@@ -1267,7 +1267,7 @@ external_key_requirement() {
 
 cmd_backup() {
   require_docker
-  local stamp out tmp image quiesce consistency_mode restart=0
+  local stamp out tmp image quiesce consistency_mode restart=0 kernel_cid
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   out="${1:-$ROOT/backups/opsweave-platform-$stamp.tar.gz}"
   mkdir -p "$(dirname "$out")"
@@ -1279,6 +1279,10 @@ cmd_backup() {
   # operator will trust.
   ensure_running postgres kernel
   ensure_api_context
+  # `compose ps -q` lists only RUNNING containers. The quiesced backup stops the
+  # Kernel before copying its volume, so the id must be captured first.
+  kernel_cid="$(compose ps -q kernel 2>/dev/null || true)"
+  [ -n "$kernel_cid" ] || die "the kernel container was not found; no backup was written"
 
   # Read every fact that needs a running Kernel BEFORE quiescing it. A restore
   # needs the commit/version/plugin identities, and reading them after the
@@ -1344,7 +1348,7 @@ print(d.get("commitSha") or "" if isinstance(d,dict) else "")' 2>/dev/null || tr
 
   say "archiving the kernel volume"
   mkdir -p "$tmp/kernel-data"
-  docker cp "$(compose ps -q kernel):/app/data/." "$tmp/kernel-data/" \
+  docker cp "$kernel_cid:/app/data/." "$tmp/kernel-data/" \
     || die "could not copy the kernel package store; no backup was written"
 
   # Content inventory + checksum, so restore can prove it restored the same bytes.
