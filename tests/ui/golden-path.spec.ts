@@ -89,8 +89,11 @@ async function screenshot(page: Page, name: string) {
   return file;
 }
 
-test('the installed build, node and plugins are the identities under test', async ({ page, request }) => {
-  const version = await getJson(request, '/api/v1/version');
+test('the installed build, node and plugins are the identities under test', async ({ page }) => {
+  // `page.request` shares the browser context's cookie jar. The standalone
+  // `request` fixture does NOT, so every readback after signIn answered 401 -
+  // measured on run 47037562512.
+  const version = await getJson(page.request, '/api/v1/version');
   expect(EXPECTED_SHA, 'OPSWEAVE_EXPECTED_SHA is required; an unpinned browser run certifies nothing').toMatch(
     /^[0-9a-f]{40}$/,
   );
@@ -116,8 +119,8 @@ test('the installed build, node and plugins are the identities under test', asyn
   await expect(pluginRow(page, INTEGRATION)).toContainText(/ready/i);
   await screenshot(page, 'plugins-1440.png');
 
-  const catalog = await pluginDetail(request, CATALOG);
-  const integration = await pluginDetail(request, INTEGRATION);
+  const catalog = await pluginDetail(page.request, CATALOG);
+  const integration = await pluginDetail(page.request, INTEGRATION);
   for (const detail of [catalog, integration]) {
     expect(detail.activeVersion).toBe(BASE_VERSION);
     expect(detail.activeRevision?.generation).toBeGreaterThanOrEqual(1);
@@ -129,13 +132,13 @@ test('the installed build, node and plugins are the identities under test', asyn
   }
 });
 
-test('a catalog upgrade through the browser preserves the business records', async ({ page, request }) => {
-  const before = await datasetByName(request, 'acceptance-hosts');
-  const beforeRecords = await recordsOf(request, before.datasetId);
+test('a catalog upgrade through the browser preserves the business records', async ({ page }) => {
+  const before = await datasetByName(page.request, 'acceptance-hosts');
+  const beforeRecords = await recordsOf(page.request, before.datasetId);
   expect(beforeRecords.length).toBeGreaterThan(0);
   const beforeDigest = JSON.stringify(beforeRecords.sort((a, b) => String(a.id).localeCompare(String(b.id))));
 
-  const prior = await pluginDetail(request, CATALOG);
+  const prior = await pluginDetail(page.request, CATALOG);
   const priorGeneration = prior.activeRevision?.generation ?? 0;
 
   await page.goto('/admin/plugins/install');
@@ -153,7 +156,7 @@ test('a catalog upgrade through the browser preserves the business records', asy
 
   await expect
     .poll(async () => {
-      const detail = await pluginDetail(request, CATALOG);
+      const detail = await pluginDetail(page.request, CATALOG);
       const deployment = (detail.deployments || []).find(
         (item: Json) => item.version === UPGRADE_VERSION,
       );
@@ -167,14 +170,14 @@ test('a catalog upgrade through the browser preserves the business records', asy
     timeout: 60_000,
   });
   await expect
-    .poll(async () => (await pluginDetail(request, CATALOG)).activeVersion, { timeout: 120_000 })
+    .poll(async () => (await pluginDetail(page.request, CATALOG)).activeVersion, { timeout: 120_000 })
     .toBe(UPGRADE_VERSION);
-  const upgraded = await pluginDetail(request, CATALOG);
+  const upgraded = await pluginDetail(page.request, CATALOG);
   expect(upgraded.activeRevision?.generation).toBeGreaterThan(priorGeneration);
   await screenshot(page, 'plugin-catalog-upgraded-1440.png');
 
-  const after = await datasetByName(request, 'acceptance-hosts');
-  const afterRecords = await recordsOf(request, after.datasetId);
+  const after = await datasetByName(page.request, 'acceptance-hosts');
+  const afterRecords = await recordsOf(page.request, after.datasetId);
   const afterDigest = JSON.stringify(afterRecords.sort((a, b) => String(a.id).localeCompare(String(b.id))));
   expect(afterDigest, 'the upgrade must not rewrite the business records').toBe(beforeDigest);
 
@@ -186,7 +189,7 @@ test('a catalog upgrade through the browser preserves the business records', asy
   await screenshot(page, 'catalog-records-after-upgrade-1440.png');
 });
 
-test('rolling the catalog back through the browser restores the same business output', async ({ page, request }) => {
+test('rolling the catalog back through the browser restores the same business output', async ({ page }) => {
   await page.goto(`/admin/plugins/${CATALOG}?tab=versions`);
   const versionRow = page.locator('tr').filter({ hasText: BASE_VERSION }).first();
   await expect(versionRow).toBeVisible();
@@ -194,16 +197,16 @@ test('rolling the catalog back through the browser restores the same business ou
   await page.locator('[data-testid="confirm-dialog"] [data-confirm-submit]').click();
 
   await expect
-    .poll(async () => (await pluginDetail(request, CATALOG)).activeVersion, { timeout: 180_000 })
+    .poll(async () => (await pluginDetail(page.request, CATALOG)).activeVersion, { timeout: 180_000 })
     .toBe(BASE_VERSION);
 
-  const detail = await pluginDetail(request, CATALOG);
+  const detail = await pluginDetail(page.request, CATALOG);
   const deployment = (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION);
   expect(['READY', 'ACTIVE']).toContain(deployment?.status);
   await screenshot(page, 'plugin-catalog-rolled-back-1440.png');
 
-  const dataset = await datasetByName(request, 'acceptance-hosts');
-  const records = await recordsOf(request, dataset.datasetId);
+  const dataset = await datasetByName(page.request, 'acceptance-hosts');
+  const records = await recordsOf(page.request, dataset.datasetId);
   expect(records.length).toBeGreaterThan(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
