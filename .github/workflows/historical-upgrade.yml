@@ -124,7 +124,7 @@ jobs:
             printf 'OPSWEAVE_PG_PORT=%q\n' "$OPSWEAVE_PG_PORT"
             printf 'OPSWEAVE_REGISTRY_PORT=%q\n' "$OPSWEAVE_REGISTRY_PORT"
           } > "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"
-          cat "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" | sed 's/^/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+          sed 's/^/  /' "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install the historical platform
         run: |
