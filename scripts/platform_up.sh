@@ -1522,6 +1522,24 @@ for line in open(sys.argv[1], encoding="utf-8"):
     print("END $do$;")
     print("ALTER SCHEMA %s OWNER TO %s;" % (
         '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))
+    # pg_dump --no-owner restores the TABLES as the restoring role (opsweave),
+    # not as the plugin role. GRANT ALL is not enough: the plugin's own
+    # `ALTER TABLE ... ADD COLUMN` migrations require table ownership, and
+    # without it the container exits during startup with
+    # "must be owner of table ...". Reassign every object in THIS schema only;
+    # a cluster-wide REASSIGN OWNED would move kernel tables too.
+    print("DO $owner$ DECLARE r record; BEGIN")
+    print("  FOR r IN SELECT table_name FROM information_schema.tables WHERE table_schema = %s LOOP"
+          % sql_literal(schema))
+    print("    EXECUTE format('ALTER TABLE %%I.%%I OWNER TO %%I', %s, r.table_name, %s);"
+          % (sql_literal(schema), sql_literal(role)))
+    print("  END LOOP;")
+    print("  FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = %s LOOP"
+          % sql_literal(schema))
+    print("    EXECUTE format('ALTER SEQUENCE %%I.%%I OWNER TO %%I', %s, r.sequence_name, %s);"
+          % (sql_literal(schema), sql_literal(role)))
+    print("  END LOOP;")
+    print("END $owner$;")
     print("GRANT CONNECT ON DATABASE opsweave TO %s;" % ('"' + role.replace('"', '""') + '"'))
     print("GRANT USAGE, CREATE ON SCHEMA %s TO %s;" % (
         '"' + schema.replace('"', '""') + '"', '"' + role.replace('"', '""') + '"'))

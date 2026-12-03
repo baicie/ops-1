@@ -226,7 +226,10 @@ test('rolling the catalog back through the browser restores the same business ou
       .toMatch(/^(READY|ACTIVE)$/);
     const activation = await page.request.post(`/api/v1/plugins/${CATALOG}/activations`, {
       headers: { 'x-csrf-token': csrf },
-      data: { version: BASE_VERSION },
+      data: {
+        version: BASE_VERSION,
+        expectedRevision: before.activeRevision?.generation ?? 0,
+      },
     });
     expect(
       activation.ok(),
