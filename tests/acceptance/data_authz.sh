@@ -4,7 +4,7 @@
 set -euo pipefail
 URL="${OPSWEAVE_URL:-http://127.0.0.1:18181}"
 FIXTURE="${OPSWEAVE_DATA_FIXTURE:-http://127.0.0.1:18090/hosts.json}"
-TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+TOKEN="${OPSWEAVE_TOKEN:-$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')}"
 ADMIN=(-H "Authorization: Bearer $TOKEN")
 CAT="$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog"
 INT="$URL/api/v1/gateway/opsweave.data-integration/api/data-integration"

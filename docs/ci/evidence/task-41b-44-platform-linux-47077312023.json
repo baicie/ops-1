@@ -1,0 +1,164 @@
+{
+  "apiBusiness": {
+    "artifacts": [
+      "admin-grant.json",
+      "business-acceptance.log",
+      "business-digest.json",
+      "capability-grant.json",
+      "data-authz.log",
+      "data-foundation.log",
+      "fixture.log",
+      "gateway-datasets.json",
+      "publisher.json",
+      "runtime-containers.json",
+      "runtime.json",
+      "workspace-b-dataset.json",
+      "workspace-b-grant.json",
+      "workspace-b-job.json",
+      "workspace-b-source.json",
+      "workspace-b-user.json",
+      "workspace-b.json"
+    ],
+    "environmentId": "opsweave-p001b2-full",
+    "exactSha": "a0b596b4896778c083a4ca39acd108e214284931",
+    "expectedSha": "a0b596b4896778c083a4ca39acd108e214284931",
+    "runId": "47077312023",
+    "stepVerdicts": {
+      "failed": 0,
+      "passed": 33,
+      "verdict": "PASS"
+    },
+    "task": "TASK-41B"
+  },
+  "attempt": 1,
+  "businessDigest": {
+    "businessDataDigest": "sha256:d2f08e29c20968e013e4b6d6bf807ae37e2b13f6cb238e762da5d7cc253d035a",
+    "datasetId": "f5ccd712-477b-4f64-b9c6-a0f4112a4731",
+    "datasetName": "acceptance-hosts",
+    "recordCount": 3
+  },
+  "exactSha": "a0b596b4896778c083a4ca39acd108e214284931",
+  "goldenPath": {
+    "browserVersion": "Version 1.64.1",
+    "environmentId": "opsweave-p001b2-full",
+    "exactSha": "a0b596b4896778c083a4ca39acd108e214284931",
+    "fixture": "http://172.17.0.1:18090/data-hosts.json",
+    "overall": "PASS",
+    "runId": "47077312023",
+    "screenshots": [
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/catalog-records-after-rollback-390.png",
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/catalog-records-after-upgrade-1440.png",
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/nodes-1440.png",
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/plugin-catalog-rolled-back-1440.png",
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/plugin-catalog-upgraded-1440.png",
+      "/home/runner/work/ops-1/ops-1/artifacts/phase10/golden-path/plugins-1440.png"
+    ],
+    "stepVerdicts": {
+      "apiBusinessGoldPath": "PASS",
+      "browserBusinessFlow": "PASS",
+      "browserGoldenPath": "PASS"
+    },
+    "task": "TASK-41B/TASK-44"
+  },
+  "runId": 47077312023,
+  "runtime": {
+    "plugins": {
+      "opsweave.data-catalog": {
+        "activeRevision": {
+          "activatedAt": "2026-12-03T09:49:42.832788Z",
+          "generation": 1,
+          "id": "9218d5a3-fade-4893-bb21-996cef2773b0",
+          "status": "ACTIVE",
+          "version": "0.0.3"
+        },
+        "activeVersion": "0.0.3",
+        "deploymentId": "56d0edfc-80a5-4433-a27a-b163b1339968",
+        "generation": 1,
+        "instances": [
+          {
+            "containerId": "d7b0fd9010c7a3cd6976525c77731a02925de64a05cb32d1b9b91f51625e2a97",
+            "deploymentId": "56d0edfc-80a5-4433-a27a-b163b1339968",
+            "desiredAction": "START",
+            "generation": 1,
+            "hostPort": 32768,
+            "id": "3b120f42-690b-4d0c-8f92-a46e81fa1c48",
+            "imageDigest": "127.0.0.1:16001/opsweave/data-catalog@sha256:4fbd349dd570443ad783e234eecab204207caf9895be85b52641dffd84e8c3e8",
+            "lastError": null,
+            "nodeId": "d0a4408d-46ec-4ec9-9584-e2e5d1371873",
+            "nodeLastSeenAt": "2026-12-03T09:49:50.083332Z",
+            "nodeName": "platform-node",
+            "nodeStatus": "READY",
+            "observedAt": "2026-12-03T09:49:36.401214Z",
+            "restartCount": 0,
+            "runtimeAdapterVersion": "opsweave-node/0.0.1+docker-cli",
+            "slot": 0,
+            "state": "READY"
+          }
+        ],
+        "status": "ACTIVE"
+      },
+      "opsweave.data-integration": {
+        "activeRevision": {
+          "activatedAt": "2026-12-03T09:49:52.996797Z",
+          "generation": 1,
+          "id": "0e699c7a-7864-4294-9100-ccb5b36497ca",
+          "status": "ACTIVE",
+          "version": "0.0.3"
+        },
+        "activeVersion": "0.0.3",
+        "deploymentId": "96622a72-886c-4008-954c-ec4a41c2a3b0",
+        "generation": 1,
+        "instances": [
+          {
+            "containerId": "a064a30a2223e0644b1f6607015deef6d82f60a7ef76455c861f017be89bbb79",
+            "deploymentId": "96622a72-886c-4008-954c-ec4a41c2a3b0",
+            "desiredAction": "START",
+            "generation": 1,
+            "hostPort": 32769,
+            "id": "515d415b-2fbb-4dc1-ae10-753f20f90dfd",
+            "imageDigest": "127.0.0.1:16001/opsweave/data-integration@sha256:6f0cd060ac412c6ebe01688910ddbfbf4a36b4b42d98afac18f9c5ffeb11c9c3",
+            "lastError": null,
+            "nodeId": "d0a4408d-46ec-4ec9-9584-e2e5d1371873",
+            "nodeLastSeenAt": "2026-12-03T09:49:50.083332Z",
+            "nodeName": "platform-node",
+            "nodeStatus": "READY",
+            "observedAt": "2026-12-03T09:49:46.399165Z",
+            "restartCount": 0,
+            "runtimeAdapterVersion": "opsweave-node/0.0.1+docker-cli",
+            "slot": 0,
+            "state": "READY"
+          }
+        ],
+        "status": "ACTIVE"
+      }
+    }
+  },
+  "runtimeContainers": {
+    "opsweave.data-catalog": {
+      "containerId": "d7b0fd9010c7a3cd6976525c77731a02925de64a05cb32d1b9b91f51625e2a97",
+      "image": "127.0.0.1:16001/opsweave/data-catalog@sha256:4fbd349dd570443ad783e234eecab204207caf9895be85b52641dffd84e8c3e8",
+      "labels": {
+        "opsweave.deployment-id": "56d0edfc-80a5-4433-a27a-b163b1339968",
+        "opsweave.installation-id": "e6298041-18f6-4c0d-889d-9b2b60a07e53",
+        "opsweave.instance-id": "3b120f42-690b-4d0c-8f92-a46e81fa1c48",
+        "opsweave.managed": "true",
+        "opsweave.node-id": "d0a4408d-46ec-4ec9-9584-e2e5d1371873",
+        "opsweave.plugin-id": "opsweave.data-catalog",
+        "opsweave.version": "0.0.3"
+      }
+    },
+    "opsweave.data-integration": {
+      "containerId": "a064a30a2223e0644b1f6607015deef6d82f60a7ef76455c861f017be89bbb79",
+      "image": "127.0.0.1:16001/opsweave/data-integration@sha256:6f0cd060ac412c6ebe01688910ddbfbf4a36b4b42d98afac18f9c5ffeb11c9c3",
+      "labels": {
+        "opsweave.deployment-id": "96622a72-886c-4008-954c-ec4a41c2a3b0",
+        "opsweave.installation-id": "e6298041-18f6-4c0d-889d-9b2b60a07e53",
+        "opsweave.instance-id": "515d415b-2fbb-4dc1-ae10-753f20f90dfd",
+        "opsweave.managed": "true",
+        "opsweave.node-id": "d0a4408d-46ec-4ec9-9584-e2e5d1371873",
+        "opsweave.plugin-id": "opsweave.data-integration",
+        "opsweave.version": "0.0.3"
+      }
+    }
+  }
+}

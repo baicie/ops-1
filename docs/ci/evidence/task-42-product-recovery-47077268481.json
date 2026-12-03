@@ -1,0 +1,31 @@
+{
+  "backup": {
+    "application_version": "0.0.1",
+    "backup_id": "20261203T093841Z-463cd992",
+    "consistency_mode": "QUIESCED",
+    "created_at": "20261203T093837Z",
+    "database_bytes": "36728",
+    "database_sha256": "bd1a007284678d397105d57ec7cc194c2bfc2a13f9c2b408c4eca481ecefca14",
+    "encryption_key_requirement": "KERNEL_ENV:OPSWEAVE_PLUGIN_SECRETS",
+    "kernel_files": "10",
+    "node_identity_requirement": "NEW_NODE_IDENTITY",
+    "recovery_compatibility": "RESTORE_FORMAT=2;SCHEMA=37;FORWARD_ONLY=1",
+    "registry_included": "no; external registry artifacts must remain readable by immutable digest",
+    "schema_version": "37",
+    "source_commit": "a0b596b4896778c083a4ca39acd108e214284931"
+  },
+  "businessDataDigest": {
+    "afterNewRun": "sha256:2912ef79f17743b0bc9fc5fbe56e785db18cd085bd7bffb328b9dbe7fba6c81d",
+    "restoredBeforeNewWrites": "sha256:fd4ed79478e1334445ee56fe25a3321f4825b235a824a7ea38f4d37f9476ea74",
+    "source": "sha256:fd4ed79478e1334445ee56fe25a3321f4825b235a824a7ea38f4d37f9476ea74"
+  },
+  "exactSha": "a0b596b4896778c083a4ca39acd108e214284931",
+  "image": "opsweave-platform:dr",
+  "newRunId": "57aa3104-78e8-4e50-ae16-bd079dcb5c6c",
+  "rpoSeconds": 0,
+  "rtoSeconds": 138,
+  "sourceProject": "ow-dr-source-20261203093737-11191",
+  "targetProject": "ow-dr-target-20261203093737-11191",
+  "task": "TASK-42",
+  "workDir": "/home/runner/work/_temp/product-recovery"
+}

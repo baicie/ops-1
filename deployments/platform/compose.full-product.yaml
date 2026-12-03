@@ -1,0 +1,13 @@
+# Full-product acceptance override for `platform_up.sh`.
+#
+# The default platform profile is deliberate: its image has no Ops bundle and
+# the installer proves GET /app is 404. TASK-41B/44 need the Runtime target
+# (business-ops routes, the Ops shell and the data plugins' workspace
+# administration), and they run on a SECOND, isolated stack so the
+# platform-only claims above are never relabelled.
+#
+# Applied with OPSWEAVE_COMPOSE_OVERRIDE and OPSWEAVE_INSTALL_PROFILE=full.
+services:
+  kernel:
+    environment:
+      OPSWEAVE_OPS_WEB_DIST: /app/ops-web

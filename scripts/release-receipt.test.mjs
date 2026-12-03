@@ -26,7 +26,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SCHEMA, REQUIRED_SUITES, suiteStates, verifyReceipt, PASSING_STATES, CERTIFICATION_STATES, REQUIRED_SUITE_PRODUCER,
-  suitesWithoutProducer,
+  suitesWithoutProducer, elevateReceipt, readArtifactEvidence, fetchRunFacts,
 } from './release-receipt.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -305,4 +305,111 @@ test('TASK-05 the right producer is still credited', () => {
   const r = suiteStates(runs, { rust: 'ci.yml' },
     [{ check_suite_id: 10, path: '.github/workflows/ci.yml' }]);
   assert.equal(r.states.rust, 'success');
+});
+
+// --- TASK-58B: the evidence decision is WIRED, not just a library ----------
+
+const D = (n) => `sha256:${String(n).padStart(64, '0')}`;
+
+test('TASK-58B a receipt does not elevate itself without a registry read', async () => {
+  const r = receipt({
+    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+  });
+  const out = await elevateReceipt(r, { registryReader: null });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((x) => x.level === 'ARTIFACT_VERIFIED' && /no registry reader/.test(x.why)));
+  assert.equal(r.state, 'CODE_CERTIFIED');
+});
+
+test('TASK-58B an independently verified artifact elevates the receipt', async () => {
+  const r = receipt({
+    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+    }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.equal(r.state, 'ARTIFACT_VERIFIED');
+});
+
+test('TASK-58B a registry MISMATCH blocks the artifact level', async () => {
+  const r = receipt({
+    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'MISMATCH', observedIndexDigest: D(9), observedManifestDigest: D(9), observedPlatform: 'linux/amd64',
+    }),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((x) => x.level === 'ARTIFACT_VERIFIED' && /MISMATCH/.test(x.why)));
+});
+
+test('TASK-58B readArtifactEvidence records the four digests separately', async () => {
+  const manifest = new Response(JSON.stringify({ config: { digest: D(9) } }), {
+    status: 200,
+    headers: { 'content-type': 'application/vnd.oci.image.manifest.v1+json', 'docker-content-digest': D(1) },
+  });
+  const read = await readArtifactEvidence({
+    registry: '127.0.0.1:5001',
+    repository: 'opsweave/app',
+    expectedDigest: D(1),
+  }, { fetchImpl: async () => manifest });
+  assert.equal(read.verificationState, 'VERIFIED');
+  assert.equal(read.expectedImageDigest, D(1));
+  assert.equal(read.observedManifestDigest, D(1));
+  assert.equal(read.observedConfigDigest, D(9));
+});
+
+test('TASK-58B fetchRunFacts asks the workflow-run list endpoint, not a parent path', () => {
+  const paths = [];
+  const ghImpl = (_repo, path) => {
+    paths.push(path);
+    if (path.startsWith('actions/runs/1')) {
+      return { head_sha: SHA, path: '.github/workflows/ci.yml', conclusion: 'success', run_attempt: 1, event: 'push' };
+    }
+    if (path.startsWith('actions/runs?head_sha=')) return { total_count: 0, workflow_runs: [] };
+    if (path.startsWith('commits/')) return { total_count: 0, check_runs: [] };
+    return { total_count: 0, jobs: [] };
+  };
+  fetchRunFacts('baicie/ops-1', 1, { ghImpl, filesResult: { ok: true, files: [] } });
+  assert.ok(paths.includes(`actions/runs?head_sha=${SHA}&per_page=100`), JSON.stringify(paths));
+  assert.ok(!paths.some((p) => p.includes('..')), `a parent path reached the API: ${JSON.stringify(paths)}`);
+});
+
+test('TASK-58B a path-filtered suite is exempt only with same-commit applicability evidence', () => {
+  const r = receipt({
+    suites: { ...ALL_OK, 'quality-faults': 'not_applicable' },
+  });
+  const run = {
+    ...runFor()(),
+    suites: { ...ALL_OK, 'quality-faults': 'not_applicable' },
+    applicability: { 'quality-faults': 'NOT_APPLICABLE' },
+  };
+  assert.deepEqual(verifyReceipt(r, () => run, EXPECTED), []);
+
+  const noEvidence = { ...run, applicability: {} };
+  assert.ok(verifyReceipt(r, () => noEvidence, EXPECTED).some((p) => /applicability evidence/.test(p)));
+
+  const claimedSuccess = { ...r, suites: { ...ALL_OK, 'quality-faults': 'success' } };
+  assert.ok(verifyReceipt(claimedSuccess, () => run, EXPECTED).length > 0);
+});
+
+test('TASK-58B fetchRunFacts marks a filtered producer not_applicable from the commit files', () => {
+  const ghImpl = (_repo, path) => {
+    if (path.startsWith('actions/runs/1')) {
+      return { head_sha: SHA, path: '.github/workflows/ci.yml', conclusion: 'success', run_attempt: 1, event: 'push' };
+    }
+    if (path.startsWith('actions/runs?head_sha=')) return { total_count: 0, workflow_runs: [] };
+    if (path.startsWith('commits/')) return { total_count: 0, check_runs: [] };
+    return { total_count: 0, jobs: [] };
+  };
+  const facts = fetchRunFacts('baicie/ops-1', 1, {
+    ghImpl,
+    filesResult: { ok: true, files: ['scripts/release-receipt.mjs'], error: null },
+  });
+  assert.equal(facts.applicability['quality-faults'], 'NOT_APPLICABLE');
+  assert.equal(facts.suites['quality-faults'], 'not_applicable');
 });

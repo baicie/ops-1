@@ -176,6 +176,13 @@ export async function verifyRegistryReference({
   }
 
   const deadline = AbortSignal.timeout(deadlineMs);
+  // The bearer token obtained from the challenge below has to survive into the
+  // SECOND request for a private multi-arch image. The first version scoped it to
+  // the index request only, so a private GHCR index verified against the index
+  // digest while `configDigest` silently became null: the platform manifest fetch
+  // was anonymous and got 401. A fake registry that serves every request does not
+  // notice; a real private package does. Found by the first real GHCR readback.
+  let bearer = null;
   const accepts = [...OCI_INDEX_TYPES, ...OCI_MANIFEST_TYPES].join(', ');
 
   const get = async (url, headers) => fetchImpl(url, {
@@ -239,6 +246,7 @@ export async function verifyRegistryReference({
         result.reason = 'the token endpoint answered 200 without a token';
         return result;
       }
+      bearer = token;
       response = await get(`${base}/v2/${repository}/manifests/${reference}`, {
         accept: accepts, authorization: `Bearer ${token}`,
       });
@@ -303,10 +311,9 @@ export async function verifyRegistryReference({
       result.manifestDigest = entry.digest;
       result.observedPlatform = `${entry.platform.os}/${entry.platform.architecture}`;
       // The config digest lives in the PLATFORM manifest, so one more fetch.
-      const platformResponse = await get(`${base}/v2/${repository}/manifests/${entry.digest}`, {
-        accept: OCI_MANIFEST_TYPES.join(', '),
-        ...(response.headers.get('authorization') ? {} : {}),
-      });
+      const platformHeaders = { accept: OCI_MANIFEST_TYPES.join(', ') };
+      if (bearer) platformHeaders.authorization = `Bearer ${bearer}`;
+      const platformResponse = await get(`${base}/v2/${repository}/manifests/${entry.digest}`, platformHeaders);
       if (platformResponse.ok) {
         const platformBody = await platformResponse.json().catch(() => null);
         result.configDigest = platformBody?.config?.digest || null;

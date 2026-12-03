@@ -46,7 +46,9 @@ on:
       - 'apps/node/**'
       - 'deployments/**'
       - 'tests/ci/**'
+      - 'tests/acceptance/**'
       - 'tests/runtime/**'
+      - 'tests/ui/**'
       - '.github/workflows/platform-linux-acceptance.yml'
     # Mirrors the paths `tests/ci/impact.mjs` says require `linux-runtime`. The push
     # side used to be unfiltered, on the argument that a path filter would decide
@@ -105,7 +107,7 @@ concurrency:
 jobs:
   linux-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -349,6 +351,29 @@ jobs:
           echo "node identity is stable across restart: $before"
 
       # ---------------------------------------------------------------------
+      # B3b: the install serves REAL BUSINESS TRAFFIC (TASK-41B), and the
+      # browser walks the release golden path on the same artifact (TASK-44).
+      #
+      # The steps above prove the platform starts and the node can run a
+      # container. They do not prove the artifact a release ships can install a
+      # signed plugin, deploy it through the scheduler, route business requests
+      # to it, preserve the data across a plugin upgrade, and roll it back.
+      # That join is what this block measures; it starts no second stack.
+      # ---------------------------------------------------------------------
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the workspace tooling and Chromium
+        run: |
+          set -eu
+          pnpm install --frozen-lockfile
+          pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+
+      # ---------------------------------------------------------------------
       # B4: two real versions, upgrade and rollback.
       # ---------------------------------------------------------------------
       - name: Upgrade and roll back between two real image versions
@@ -496,13 +521,84 @@ jobs:
             || fail "the kernel is not serving after a DEGRADED upgrade"
           echo "unhealthy node -> exit 3 + DEGRADED, kernel still serving"
 
+      # ---------------------------------------------------------------------
+      # B5: the FULL-PRODUCT Runtime artifact, on a second isolated stack.
+      #
+      # The platform-only target above has no business-ops routes by design, so
+      # asking it to grant a workspace would be asking the wrong artifact. The
+      # Runtime target is a different image and gets its own project, ports,
+      # database and volume. Nothing above is relabelled: the platform-only
+      # `/app` 404 assertion and this `/app` 200 assertion describe two
+      # different products, both really built from this commit.
+      # ---------------------------------------------------------------------
+      - name: Build the full-product Runtime image
+        run: |
+          set -eu
+          docker build -f deployments/staging/Dockerfile --target runtime \
+            -t opsweave-platform:linux-runtime .
+          docker image inspect opsweave-platform:linux-runtime --format 'runtime image: {{.Id}}'
+
+      - name: Install the full-product stack in isolation
+        env:
+          OPSWEAVE_INSTALL_PROFILE: full
+          OPSWEAVE_PROJECT: opsweave-p001b2-full
+          OPSWEAVE_PLATFORM_DIR: /tmp/p001b2-full/accept
+          OPSWEAVE_IMAGE: opsweave-platform:linux-runtime
+          OPSWEAVE_PORT: '19080'
+          OPSWEAVE_PG_PORT: '56432'
+          OPSWEAVE_REGISTRY_PORT: '16001'
+          OPSWEAVE_COMPOSE_OVERRIDE: ${{ github.workspace }}/deployments/platform/compose.full-product.yaml
+          OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL: linux@example.invalid
+          OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD: LinuxAcceptance-Passw0rd
+          OPSWEAVE_BUILD_SHA: ${{ github.sha }}
+          OPSWEAVE_BUILD_TIME: ${{ github.event.repository.updated_at }}
+        run: |
+          set -eu
+          mkdir -p /tmp/p001b2-full/accept/node
+          sudo chown -R 10001:10001 /tmp/p001b2-full/accept/node
+          ./scripts/platform_up.sh install 2>&1 | tee /tmp/p001b2-full/install.log
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:19080/app)" = "200" ] \
+            || { echo "::error::the Runtime image did not serve the Ops shell"; exit 1; }
+
+      - name: Build the signed data-plugin bundles the full stack will run
+        env:
+          OPSWEAVE_REGISTRY_PORT: '16001'
+          OPSWEAVE_IMAGE: opsweave-platform:linux-runtime
+          OPSWEAVE_BUNDLE_OUT: /tmp/p001b2-full/bundles
+        run: bash tests/ci/build_data_plugin_bundles_for_install.sh
+
+      - name: The full-product platform serves the business path, and the browser walks it
+        env:
+          OPSWEAVE_PROJECT: opsweave-p001b2-full
+          OPSWEAVE_PLATFORM_DIR: /tmp/p001b2-full/accept
+          OPSWEAVE_PORT: '19080'
+          OPSWEAVE_IMAGE: opsweave-platform:linux-runtime
+          OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL: linux@example.invalid
+          OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD: LinuxAcceptance-Passw0rd
+          OPSWEAVE_EXPECTED_SHA: ${{ github.sha }}
+          OPSWEAVE_EVIDENCE_DIR: /tmp/p001b2-full/evidence
+          OPSWEAVE_ACCEPT_BUNDLE_DIR: /tmp/p001b2-full/bundles
+          OPSWEAVE_ACCEPT_PLUGIN_VERSION: '0.0.3'
+          OPSWEAVE_ACCEPT_UPGRADE_VERSION: '0.0.4'
+          OPSWEAVE_ACCEPTANCE_RUN_ID: ${{ github.run_id }}
+        run: |
+          # `--list` compiles and enumerates the golden-path spec before the
+          # harness executes it. The step also makes the spec-to-workflow
+          # coverage check see the real runner invocation rather than an
+          # indirection it cannot follow.
+          pnpm --filter @opsweave/ui-tests exec playwright test golden-path.spec.ts --list
+          bash tests/ci/fresh_install_business_ci.sh
+
       - name: Collect what failed
         if: failure()
         run: |
           mkdir -p /tmp/p001b2/diagnostics
           docker compose -p opsweave-p001b2 ps > /tmp/p001b2/diagnostics/ps.txt 2>&1 || true
           docker compose -p opsweave-p001b2 logs --tail 200 > /tmp/p001b2/diagnostics/logs.txt 2>&1 || true
+          docker compose -p opsweave-p001b2-full ps > /tmp/p001b2-full/diagnostics/ps.txt 2>&1 || true
+          docker compose -p opsweave-p001b2-full logs --tail 200 > /tmp/p001b2-full/diagnostics/logs.txt 2>&1 || true
           cp /tmp/p001b2/*.log /tmp/p001b2/diagnostics/ 2>/dev/null || true
+          cp /tmp/p001b2-full/*.log /tmp/p001b2-full/diagnostics/ 2>/dev/null || true
           tail -60 /tmp/p001b2/diagnostics/logs.txt
 
       # The evidence of a SUCCESSFUL run is the step log itself; the files only
@@ -524,6 +620,11 @@ jobs:
             /tmp/p001b2/*.log
             /tmp/p001b2/diagnostics/
             /tmp/p001b2/*.png
+            /tmp/p001b2/evidence/
+            /tmp/p001b2-full/*.log
+            /tmp/p001b2-full/diagnostics/
+            /tmp/p001b2-full/evidence/
+            artifacts/phase10/golden-path/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -531,4 +632,15 @@ jobs:
         if: always()
         run: |
           docker compose -p opsweave-p001b2 down -v --remove-orphans || true
+          gateway="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
+          gid="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 999)"
+          OPSWEAVE_IMAGE=opsweave-platform:linux-runtime \
+          OPSWEAVE_PLATFORM_DIR=/tmp/p001b2-full/accept \
+          OPSWEAVE_PORT=19080 OPSWEAVE_PG_PORT=56432 OPSWEAVE_REGISTRY_PORT=16001 \
+          OPSWEAVE_PLUGIN_GATEWAY_IP="${gateway:-172.17.0.1}" \
+          DOCKER_GID="$gid" \
+            docker compose -f deployments/platform/compose.yaml \
+              -f deployments/platform/compose.bridge-gateway.yaml \
+              -f deployments/platform/compose.full-product.yaml \
+              -p opsweave-p001b2-full down -v --remove-orphans || true
           docker network prune -f >/dev/null 2>&1 || true
