@@ -9,14 +9,26 @@ on:
   push:
     branches: [phase10/task-42-product-recovery]
   pull_request:
+    paths:
+      - 'scripts/platform_up.sh'
+      - 'scripts/restore.sh'
+      - 'contracts/backup-manifest-v2.md'
+      - 'tests/scripts/platform-restore-safety.test.sh'
+      - 'tests/scripts/restore-safety.test.sh'
+      - 'tests/acceptance/product-recovery.sh'
+      - 'tests/ci/product_recovery_facts.py'
+      - '.github/workflows/product-recovery.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Every recovery run is its own evidence record. It builds two stacks and
+  # mutates neither while another run is reading the same host, so cancelling a
+  # previous run would delete a record rather than correct it.
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   guards:

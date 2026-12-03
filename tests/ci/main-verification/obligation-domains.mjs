@@ -84,6 +84,8 @@ export const DOMAINS = Object.freeze({
 
   'main-verification.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'this observer; it decides nothing and must not gate itself' },
   'registry-readback.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'an on-demand GHCR readback that produces release evidence; it gates nothing' },
+  'historical-upgrade.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'TASK-41C historical upgrade evidence; dispatch-only, it gates nothing' },
+  'product-recovery.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'TASK-42 product recovery evidence; only its cheap guard job runs on PRs' },
 });
 
 /** The verdict vocabulary, reused from what this repository already publishes. */

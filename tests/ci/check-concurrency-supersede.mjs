@@ -398,7 +398,8 @@ for (const file of files) {
   // reads are two records and neither may displace the other; it has no push or
   // pull_request trigger for the generic supersede matrix to model.
   if (file === 'release-certification.yml' || file === 'main-verification.yml'
-      || file === 'registry-readback.yml') {
+      || file === 'registry-readback.yml' || file === 'historical-upgrade.yml'
+      || file === 'product-recovery.yml') {
     const conc = parseConcurrency(readFileSync(WF + file, 'utf8'));
     const problems = [];
     if (!conc) problems.push(`${file}: no concurrency: block`);

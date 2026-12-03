@@ -1,0 +1,564 @@
+name: historical-upgrade
+
+# TASK-41C: upgrade a REAL historical platform build across a schema boundary
+# with representative business state, then verify rollback and recovery.
+#
+# This is deliberately a separate workflow from platform-linux-acceptance.yml:
+# the other workflow proves the current image installs, enrols a node and can
+# create a container. This one proves an older, real commit can be upgraded to
+# the candidate without losing workspaces, users, permissions, plugin packages,
+# deployments, active revisions, datasets or records.
+#
+# It is dispatch-only. It runs a local fixture server and two Compose projects'
+# worth of containers, so it must not fire on every push.
+on:
+  # Temporary during development: the workflow does not exist on the default
+  # branch yet, so workflow_dispatch cannot find it. This branch-only trigger is
+  # removed before the change is proposed for main.
+  push:
+    branches: [phase10/task-44-historical-upgrade]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Used only to try the immutable GHCR image for the historical SHA. If the
+  # package cannot be read, the workflow builds that commit from its git tree.
+  packages: read
+
+concurrency:
+  group: historical-upgrade-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  OLD_SHA: 8d9daad965e54d54017aa62221b8bf4729df7278
+  CANDIDATE_SHA: ${{ github.sha }}
+  OPSWEAVE_ADMIN_EMAIL: linux@example.invalid
+  OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD: "LinuxAcceptance-Passw0rd"
+  OPSWEAVE_TEST_USER_PASSWORD: "d5-password-1"
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      OPSWEAVE_ACCEPTANCE_STATE: /tmp/acceptance
+      OPSWEAVE_EVIDENCE_DIR: /tmp/historical-upgrade-evidence
+      # TASK-41C creates business workspaces, users and audit records, and the
+      # data plugins run against the Ops routes. This is the one acceptance that
+      # deliberately installs a --target runtime image; the installer's default
+      # platform-only refusal remains untouched.
+      OPSWEAVE_INSTALL_PROFILE: full
+      OPSWEAVE_COMPOSE_OVERRIDE: ${{ github.workspace }}/deployments/platform/compose.full-product.yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Record the environment
+        run: |
+          set -eu
+          mkdir -p "$OPSWEAVE_EVIDENCE_DIR"
+          {
+            echo "### Historical upgrade environment"
+            echo
+            echo '| Item | Value |'
+            echo '|---|---|'
+            echo "| Kernel | $(uname -srm) |"
+            echo "| Distro | $(. /etc/os-release && echo "$PRETTY_NAME") |"
+            echo "| Docker | $(docker version --format '{{.Server.Version}}') |"
+            echo "| Compose | $(docker compose version --short) |"
+            echo "| Candidate | $CANDIDATE_SHA |"
+            echo "| Historical | $OLD_SHA |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: historical-upgrade
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build --locked -q -p opsweave-opsctl
+
+      - name: Build the candidate platform image
+        run: |
+          set -euo pipefail
+          docker build -f deployments/staging/Dockerfile --target runtime \
+            -t opsweave-platform:candidate . 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/candidate-build.log"
+          docker image inspect opsweave-platform:candidate \
+            --format 'candidate image: {{.Id}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Resolve the historical platform image
+        # Prefer the immutable image the repository's own build workflow pushed
+        # for that commit. If the token cannot read the package (the same
+        # permission boundary as TASK-56), build the historical tree instead.
+        # Either way the digest/id is recorded.
+        run: |
+          set -euo pipefail
+          echo "source=unknown" > "$OPSWEAVE_EVIDENCE_DIR/old-image.env"
+          if docker pull "ghcr.io/baicie/opsweave:$OLD_SHA" 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/old-pull.log"; then
+            docker tag "ghcr.io/baicie/opsweave:$OLD_SHA" opsweave-platform:historical
+            echo "source=ghcr" >> "$OPSWEAVE_EVIDENCE_DIR/old-image.env"
+          else
+            echo "::warning::GHCR read failed for $OLD_SHA; building the historical commit from git"
+            git worktree add --detach "$RUNNER_TEMP/old-$OLD_SHA" "$OLD_SHA"
+            docker build -f "$RUNNER_TEMP/old-$OLD_SHA/deployments/staging/Dockerfile" \
+              --target runtime -t opsweave-platform:historical "$RUNNER_TEMP/old-$OLD_SHA" \
+              2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/old-build.log"
+            echo "source=git-worktree" >> "$OPSWEAVE_EVIDENCE_DIR/old-image.env"
+          fi
+          {
+            echo "image=$(docker image inspect opsweave-platform:historical --format '{{.Id}}')"
+            echo "repo_digest=$(docker image inspect opsweave-platform:historical --format '{{index .RepoDigests 0}}' 2>/dev/null || true)"
+          } >> "$OPSWEAVE_EVIDENCE_DIR/old-image.env"
+          sed 's/^/old image: /' "$OPSWEAVE_EVIDENCE_DIR/old-image.env" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Create an isolated acceptance identity
+        run: |
+          set -euo pipefail
+          mkdir -p "$OPSWEAVE_EVIDENCE_DIR"
+          eval "$(scripts/ci/acceptance-run.sh begin --run-id "hu-$(printf '%s' "$CANDIDATE_SHA" | cut -c1-8)")"
+          {
+            printf 'OPSWEAVE_ACCEPTANCE_RUN_ID=%q\n' "$OPSWEAVE_ACCEPTANCE_RUN_ID"
+            printf 'OPSWEAVE_ACCEPTANCE_COMMIT=%q\n' "$OPSWEAVE_ACCEPTANCE_COMMIT"
+            printf 'OPSWEAVE_ACCEPTANCE_DIR=%q\n' "$OPSWEAVE_ACCEPTANCE_DIR"
+            printf 'OPSWEAVE_PROJECT=%q\n' "$OPSWEAVE_PROJECT"
+            printf 'OPSWEAVE_PLATFORM_DIR=%q\n' "$OPSWEAVE_PLATFORM_DIR"
+            printf 'OPSWEAVE_PORT=%q\n' "$OPSWEAVE_PORT"
+            printf 'OPSWEAVE_PG_PORT=%q\n' "$OPSWEAVE_PG_PORT"
+            printf 'OPSWEAVE_REGISTRY_PORT=%q\n' "$OPSWEAVE_REGISTRY_PORT"
+          } > "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"
+          cat "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" | sed 's/^/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the historical platform
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          mkdir -p "$OPSWEAVE_PLATFORM_DIR"
+          OPSWEAVE_IMAGE=opsweave-platform:historical \
+          OPSWEAVE_BUILD_SHA="$OLD_SHA" \
+          OPSWEAVE_PLATFORM_DIR="$OPSWEAVE_PLATFORM_DIR" \
+          OPSWEAVE_PROJECT="$OPSWEAVE_PROJECT" \
+          OPSWEAVE_PORT="$OPSWEAVE_PORT" \
+          OPSWEAVE_PG_PORT="$OPSWEAVE_PG_PORT" \
+          OPSWEAVE_REGISTRY_PORT="$OPSWEAVE_REGISTRY_PORT" \
+          OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL="$OPSWEAVE_ADMIN_EMAIL" \
+          OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD="$OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD" \
+          OPSWEAVE_HOST=127.0.0.1 \
+            ./scripts/platform_up.sh install 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/install.log"
+          curl -fsS "http://127.0.0.1:$OPSWEAVE_PORT/api/v1/version" > "$OPSWEAVE_EVIDENCE_DIR/version-old.json"
+          python3 - "$OPSWEAVE_EVIDENCE_DIR/version-old.json" "$OLD_SHA" <<'PY'
+          import json, sys
+          body = json.load(open(sys.argv[1]))
+          assert body["commitSha"] == sys.argv[2], body
+          print(f"historical platform serves {body['commitSha']} version {body['version']}")
+          PY
+
+      - name: Build the data-plugin bundles at two real versions
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          # The bundles are signed; without a publisher key the assembler fails
+          # before it can write a single archive. The public half is trusted by
+          # the Kernel through the audited publisher API below.
+          mkdir -p keys
+          ./target/debug/opsctl keygen --out-dir keys | tee "$OPSWEAVE_EVIDENCE_DIR/keygen.log"
+          registry="127.0.0.1:$OPSWEAVE_REGISTRY_PORT"
+          for version in 0.0.1 0.0.2; do
+            OPSWEAVE_REGISTRY="$registry" OPSWEAVE_DATA_VERSION="$version" \
+              scripts/build-data-plugins.sh 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/bundles-$version.log"
+            mkdir -p "$OPSWEAVE_EVIDENCE_DIR/bundles-$version"
+            cp dist/plugins/data-catalog-"$version".plugin.zip \
+               dist/plugins/data-integration-"$version".plugin.zip \
+               "$OPSWEAVE_EVIDENCE_DIR/bundles-$version/"
+          done
+          cp "$OPSWEAVE_EVIDENCE_DIR"/bundles-0.0.1/*.zip dist/plugins/
+          find dist/plugins -maxdepth 1 -type f -printf '%f\n' | sort | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install and activate the first plugin version
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          ./target/debug/opsctl --url "$OPSWEAVE_URL" login \
+            --email "$OPSWEAVE_ADMIN_EMAIL" --password "$OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD" \
+            | tee "$OPSWEAVE_EVIDENCE_DIR/opsctl-login.log"
+          TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+          PUBLISHER_KEY="$(cat keys/publisher.pub)"
+          python3 - "$OPSWEAVE_URL" "$TOKEN" "$PUBLISHER_KEY" <<'PY'
+          import json, sys, urllib.request
+          url, token, public_key = sys.argv[1:]
+          body = json.dumps({"publisherId": "trusted-team", "publicKeyHex": public_key}).encode()
+          request = urllib.request.Request(
+              f"{url}/api/v1/publishers", data=body, method="POST",
+              headers={"authorization": f"Bearer {token}", "content-type": "application/json"})
+          with urllib.request.urlopen(request, timeout=20) as response:
+              print(response.read().decode())
+          PY
+          OPSWEAVE_URL="$OPSWEAVE_URL" scripts/demo_data_up.sh 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/plugin-install.log"
+
+      - name: Start the deterministic HTTP fixture
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          (cd tests/fixtures && python3 -m http.server 18090 --bind 0.0.0.0 \
+            > "$OPSWEAVE_EVIDENCE_DIR/fixture.log" 2>&1 & echo $! > "$OPSWEAVE_EVIDENCE_DIR/fixture.pid")
+          for _ in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:18090/data-hosts.json" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS "http://127.0.0.1:18090/data-hosts.json" >/dev/null
+
+      - name: Grant the bootstrap admin the legacy workspace
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          tests/acceptance/historical-upgrade.sh grant-admin
+
+      - name: Run the real data-foundation business path on the historical build
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          export OPSWEAVE_DATA_FIXTURE="http://172.17.0.1:18090/data-hosts.json"
+          tests/acceptance/data_foundation.sh 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/data-foundation-pre.log"
+          SPEC_ID="$(grep -oE 'spec [0-9a-f-]{36}' "$OPSWEAVE_EVIDENCE_DIR/data-foundation-pre.log" | awk '{print $2}' | tail -1)"
+          DATASET_ID="$(grep -oE 'dataset [0-9a-f-]{36}' "$OPSWEAVE_EVIDENCE_DIR/data-foundation-pre.log" | awk '{print $2}' | tail -1)"
+          [ -n "$SPEC_ID" ] || { echo "::error::the pre-upgrade data path did not print a spec id"; exit 1; }
+          [ -n "$DATASET_ID" ] || { echo "::error::the pre-upgrade data path did not print a dataset id"; exit 1; }
+          printf 'OPSWEAVE_INGESTION_SPEC_ID=%q\nOPSWEAVE_DATASET_ID=%q\n' "$SPEC_ID" "$DATASET_ID" \
+            >> "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"
+          echo "spec=$SPEC_ID dataset=$DATASET_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the business workspaces and users
+        # This runs BEFORE data_foundation.sh: a fresh bootstrap admin is a
+        # member of nothing, and the data-foundation fixture creates its dataset
+        # in the legacy workspace. The grant is the audited fixture step the
+        # existing suites document.
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          export OPSWEAVE_UPGRADE_RUN_ID="$OPSWEAVE_ACCEPTANCE_RUN_ID"
+          export OPSWEAVE_EXPECTED_OLD_SHA="$OLD_SHA"
+          tests/acceptance/historical-upgrade.sh bootstrap
+
+      - name: Snapshot the business state
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          export OPSWEAVE_UPGRADE_RUN_ID="$OPSWEAVE_ACCEPTANCE_RUN_ID"
+          export OPSWEAVE_EXPECTED_OLD_SHA="$OLD_SHA"
+          tests/acceptance/historical-upgrade.sh prepare
+          cp "$OPSWEAVE_EVIDENCE_DIR/before.json" "$OPSWEAVE_EVIDENCE_DIR/before-pre-upgrade.json"
+
+      - name: Take a consistency backup before the upgrade
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          OPSWEAVE_IMAGE=opsweave-platform:historical \
+          OPSWEAVE_BUILD_SHA="$OLD_SHA" \
+          OPSWEAVE_PLATFORM_DIR="$OPSWEAVE_PLATFORM_DIR" \
+          OPSWEAVE_PROJECT="$OPSWEAVE_PROJECT" \
+          OPSWEAVE_PORT="$OPSWEAVE_PORT" \
+          OPSWEAVE_PG_PORT="$OPSWEAVE_PG_PORT" \
+          OPSWEAVE_REGISTRY_PORT="$OPSWEAVE_REGISTRY_PORT" \
+            ./scripts/platform_up.sh backup "$OPSWEAVE_EVIDENCE_DIR/pre-upgrade-backup.tar.gz" \
+            2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/backup.log"
+
+      - name: Upgrade the platform to the candidate
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          OPSWEAVE_IMAGE=opsweave-platform:candidate \
+          OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA" \
+          OPSWEAVE_PLATFORM_DIR="$OPSWEAVE_PLATFORM_DIR" \
+          OPSWEAVE_PROJECT="$OPSWEAVE_PROJECT" \
+          OPSWEAVE_PORT="$OPSWEAVE_PORT" \
+          OPSWEAVE_PG_PORT="$OPSWEAVE_PG_PORT" \
+          OPSWEAVE_REGISTRY_PORT="$OPSWEAVE_REGISTRY_PORT" \
+          OPSWEAVE_ALLOW_LOCAL_TAG=1 \
+            ./scripts/platform_up.sh upgrade opsweave-platform:candidate \
+            2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/upgrade.log"
+          # Persist the candidate identity for later start/restore paths.
+          sed -i "s|^OPSWEAVE_BUILD_SHA=.*|OPSWEAVE_BUILD_SHA=$CANDIDATE_SHA|" "$OPSWEAVE_PLATFORM_DIR/kernel.env"
+          curl -fsS "http://127.0.0.1:$OPSWEAVE_PORT/api/v1/version" > "$OPSWEAVE_EVIDENCE_DIR/version-candidate.json"
+          python3 - "$OPSWEAVE_EVIDENCE_DIR/version-candidate.json" "$CANDIDATE_SHA" <<'PY'
+          import json, sys
+          body = json.load(open(sys.argv[1]))
+          assert body["commitSha"] == sys.argv[2], body
+          print(f"candidate platform serves {body['commitSha']} version {body['version']}")
+          PY
+
+      - name: Verify the business state survived
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          tests/acceptance/historical-upgrade.sh snapshot "$OPSWEAVE_EVIDENCE_DIR/after.json"
+          tests/acceptance/historical-upgrade.sh verify \
+            "$OPSWEAVE_EVIDENCE_DIR/before.json" "$OPSWEAVE_EVIDENCE_DIR/after.json" \
+            "$CANDIDATE_SHA" "37" 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/verify.log"
+
+      - name: Run a post-upgrade business task and prove the data moved
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          tests/acceptance/historical-upgrade.sh business 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/business.log"
+
+      - name: Cross-workspace and read-only authorization
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          tests/acceptance/historical-upgrade.sh rbac 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/rbac.log"
+
+      - name: Plugin upgrade and rollback on the upgraded platform
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          cp "$OPSWEAVE_EVIDENCE_DIR"/bundles-0.0.2/*.zip dist/plugins/
+          ./target/debug/opsctl --url "$OPSWEAVE_URL" install dist/plugins/data-catalog-0.0.2.plugin.zip
+          ./target/debug/opsctl --url "$OPSWEAVE_URL" deploy opsweave.data-catalog 0.0.2 \
+            --replicas 1 --selector role=node --wait 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/plugin-upgrade.log"
+          ./target/debug/opsctl --url "$OPSWEAVE_URL" activate opsweave.data-catalog 0.0.2 \
+            2>&1 | tee -a "$OPSWEAVE_EVIDENCE_DIR/plugin-upgrade.log"
+          python3 - "$OPSWEAVE_URL" "$OPSWEAVE_EVIDENCE_DIR/plugin-upgrade.json" <<'PY'
+          import json, sys, urllib.request
+          url, out = sys.argv[1:]
+          token = json.load(open(__import__("os").path.expanduser("~/.opsweave/session.json")))["token"]
+          request = urllib.request.Request(f"{url}/api/v1/plugins/opsweave.data-catalog",
+              headers={"authorization": f"Bearer {token}"})
+          body = json.load(urllib.request.urlopen(request, timeout=20))
+          json.dump({"activeVersion": body.get("activeVersion"), "state": body.get("state")}, open(out, "w"), indent=1)
+          assert body.get("activeVersion") == "0.0.2", body
+          print("plugin active version is 0.0.2")
+          PY
+          ./target/debug/opsctl --url "$OPSWEAVE_URL" rollback opsweave.data-catalog 0.0.1 --replicas 1 \
+            2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/plugin-rollback.log"
+          python3 - "$OPSWEAVE_URL" "$OPSWEAVE_EVIDENCE_DIR/plugin-rollback.json" <<'PY'
+          import json, sys, urllib.request
+          url, out = sys.argv[1:]
+          token = json.load(open(__import__("os").path.expanduser("~/.opsweave/session.json")))["token"]
+          request = urllib.request.Request(f"{url}/api/v1/plugins/opsweave.data-catalog",
+              headers={"authorization": f"Bearer {token}"})
+          body = json.load(urllib.request.urlopen(request, timeout=20))
+          json.dump({"activeVersion": body.get("activeVersion"), "state": body.get("state")}, open(out, "w"), indent=1)
+          assert body.get("activeVersion") == "0.0.1", body
+          print("plugin rollback returned to 0.0.1")
+          PY
+
+      - name: Cross-migration code rollback, then recovery from the pre-upgrade backup
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          set +e
+          export OPSWEAVE_IMAGE=opsweave-platform:historical
+          export OPSWEAVE_BUILD_SHA="$OLD_SHA"
+          ./scripts/platform_up.sh rollback opsweave-platform:historical \
+            > "$OPSWEAVE_EVIDENCE_DIR/code-rollback.log" 2>&1
+          rc=$?
+          set -e
+          echo "code rollback exit: $rc"
+          tail -40 "$OPSWEAVE_EVIDENCE_DIR/code-rollback.log" || true
+          if [ "$rc" = "0" ]; then
+            version="$(curl -fsS "http://127.0.0.1:$OPSWEAVE_PORT/api/v1/version" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("commitSha",""))')"
+            if [ "$version" = "$OLD_SHA" ]; then
+              echo "CODE_ROLLBACK=STARTED" | tee -a "$OPSWEAVE_EVIDENCE_DIR/rollback.env"
+            else
+              echo "CODE_ROLLBACK=INCONSISTENT" | tee -a "$OPSWEAVE_EVIDENCE_DIR/rollback.env"
+            fi
+          else
+            echo "CODE_ROLLBACK=REFUSED" | tee -a "$OPSWEAVE_EVIDENCE_DIR/rollback.env"
+          fi
+          # Whether the old kernel started or refused, the database now has to be
+          # recovered from the pre-upgrade backup. This is the product's stated
+          # recovery path for a forward-only migration.
+          # Stop every writer before the replacement restore; this is also what
+          # lets the restore's source-stopped guard be required rather than
+          # waived.
+          ./scripts/platform_up.sh stop 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/stop-before-restore.log" || true
+          export OPSWEAVE_RESTORE_FORCE=1
+          export OPSWEAVE_RESTORE_CONFIRM_PROJECT="$OPSWEAVE_PROJECT"
+          export OPSWEAVE_RESTORE_TARGET_KIND=replace
+          export OPSWEAVE_RESTORE_REPLACE_EXISTING=1
+          export OPSWEAVE_RESTORE_REQUIRE_SOURCE_STOPPED=1
+          export OPSWEAVE_RESTORE_ALLOW_LEGACY=1
+          export OPSWEAVE_IMAGE=opsweave-platform:candidate
+          export OPSWEAVE_BUILD_SHA="$CANDIDATE_SHA"
+          ./scripts/platform_up.sh restore "$OPSWEAVE_EVIDENCE_DIR/pre-upgrade-backup.tar.gz" \
+            2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/restore.log"
+          sed -i "s|^OPSWEAVE_BUILD_SHA=.*|OPSWEAVE_BUILD_SHA=$CANDIDATE_SHA|" "$OPSWEAVE_PLATFORM_DIR/kernel.env"
+          curl -fsS "http://127.0.0.1:$OPSWEAVE_PORT/api/v1/version" > "$OPSWEAVE_EVIDENCE_DIR/version-recovered.json"
+          python3 - "$OPSWEAVE_EVIDENCE_DIR/version-recovered.json" "$CANDIDATE_SHA" <<'PY'
+          import json, sys
+          body = json.load(open(sys.argv[1]))
+          assert body["commitSha"] == sys.argv[2], body
+          print(f"recovered platform serves {body['commitSha']} version {body['version']}")
+          PY
+          echo "RECOVERY_FROM_BACKUP=PASS" | tee -a "$OPSWEAVE_EVIDENCE_DIR/rollback.env"
+
+      - name: Verify the recovered business state and reject a wrong exact SHA
+        run: |
+          set -euo pipefail
+          set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          export OPSWEAVE_URL="http://127.0.0.1:$OPSWEAVE_PORT"
+          # The restored DB says ACTIVE, but the Node still has to adopt or
+          # recreate the plugin containers. A Gateway read before that is an
+          # empty/error body, not evidence of data loss.
+          tests/acceptance/historical-upgrade.sh wait-ready 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/wait-ready.log"
+          tests/acceptance/historical-upgrade.sh snapshot "$OPSWEAVE_EVIDENCE_DIR/recovered.json"
+          tests/acceptance/historical-upgrade.sh verify \
+            "$OPSWEAVE_EVIDENCE_DIR/before.json" "$OPSWEAVE_EVIDENCE_DIR/recovered.json" \
+            "$CANDIDATE_SHA" "37" 2>&1 | tee "$OPSWEAVE_EVIDENCE_DIR/verify-recovered.log"
+          # The recovery is not "the database started"; it is "a business read
+          # still returns the rows". Read the pre-upgrade dataset back through
+          # the Gateway after the restore.
+          DATASET_ID="$(python3 - "$OPSWEAVE_EVIDENCE_DIR/before.json" <<'PY'
+          import json, sys
+          print(json.load(open(sys.argv[1]))["datasetIds"][0])
+          PY
+          )"
+          TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+          for _ in $(seq 1 60); do
+            if curl -fsS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$DATASET_ID/records?limit=10&workspaceId=00000000-0000-4000-8000-000000000001" \
+              > "$OPSWEAVE_EVIDENCE_DIR/recovered-business.json"; then
+              break
+            fi
+            sleep 2
+          done
+          python3 - "$OPSWEAVE_EVIDENCE_DIR/recovered-business.json" <<'PY'
+          import json, sys
+          body = json.load(open(sys.argv[1]))
+          items = body.get("items", [])
+          assert items, "the recovered dataset returned no records"
+          print(f"recovered business read returned {len(items)} record(s)")
+          PY
+          set +e
+          tests/acceptance/historical-upgrade.sh verify \
+            "$OPSWEAVE_EVIDENCE_DIR/before.json" "$OPSWEAVE_EVIDENCE_DIR/recovered.json" \
+            "0000000000000000000000000000000000000000" "37" \
+            > "$OPSWEAVE_EVIDENCE_DIR/negative-sha.log" 2>&1
+          negative_rc=$?
+          set -e
+          [ "$negative_rc" -ne 0 ] || { echo "::error::a wrong exact SHA was accepted"; exit 1; }
+          echo "NEGATIVE_WRONG_SHA=REJECTED" | tee -a "$OPSWEAVE_EVIDENCE_DIR/rollback.env"
+
+      - name: Write the upgrade acceptance summary
+        if: always()
+        run: |
+          set -u
+          [ -f "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" ] && set -a && . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" && set +a
+          [ -f "$OPSWEAVE_EVIDENCE_DIR/rollback.env" ] && set -a && . "$OPSWEAVE_EVIDENCE_DIR/rollback.env" && set +a
+          python3 - "$OPSWEAVE_EVIDENCE_DIR" "$OLD_SHA" "$CANDIDATE_SHA" <<'PY'
+          import json, os, sys
+          root, old, candidate = sys.argv[1:]
+
+          def read(name, default=None):
+              path = os.path.join(root, name)
+              if not os.path.exists(path):
+                  return default
+              try:
+                  return json.load(open(path))
+              except Exception:
+                  return default
+
+          summary = {
+              "exactSha": candidate,
+              "historicalSha": old,
+              "runId": os.environ.get("OPSWEAVE_ACCEPTANCE_RUN_ID", ""),
+              "attempt": os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+              "environmentId": os.environ.get("OPSWEAVE_PROJECT", ""),
+              "schema": {
+                  "before": (read("before.json") or {}).get("schemaVersion"),
+                  "after": (read("after.json") or {}).get("schemaVersion"),
+              },
+              "business": read("business.json"),
+              "rbac": read("rbac.json"),
+              "pluginUpgrade": read("plugin-upgrade.json"),
+              "pluginRollback": read("plugin-rollback.json"),
+              "rollback": {
+                  "codeRollback": os.environ.get("CODE_ROLLBACK", "UNKNOWN"),
+                  "recoveryFromBackup": os.environ.get("RECOVERY_FROM_BACKUP", "UNKNOWN"),
+                  "wrongSha": os.environ.get("NEGATIVE_WRONG_SHA", "UNKNOWN"),
+              },
+              "evidenceFiles": sorted(
+                  name for name in os.listdir(root) if os.path.isfile(os.path.join(root, name))
+              ),
+          }
+          json.dump(summary, open(os.path.join(root, "summary.json"), "w"), indent=1, sort_keys=True)
+          print(json.dumps(summary, indent=1, sort_keys=True))
+          PY
+          cat "$OPSWEAVE_EVIDENCE_DIR/summary.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect failure diagnostics
+        if: failure()
+        run: |
+          set +e
+          mkdir -p "$OPSWEAVE_EVIDENCE_DIR/diagnostics"
+          if [ -f "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" ]; then
+            set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+          fi
+          docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}' \
+            > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/containers.txt" 2>&1
+          for cid in $(docker ps -aq --filter 'label=opsweave.managed=true'); do
+            name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')"
+            docker inspect "$cid" > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/inspect-$name.json" 2>&1
+            docker logs --tail 300 "$cid" > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/logs-$name.txt" 2>&1
+          done
+          if [ -n "${OPSWEAVE_PROJECT:-}" ]; then
+            docker logs --tail 300 "${OPSWEAVE_PROJECT}-kernel-1" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/kernel.txt" 2>&1
+            docker logs --tail 300 "${OPSWEAVE_PROJECT}-node-1" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/node.txt" 2>&1
+          fi
+          if [ -n "${OPSWEAVE_URL:-}" ] && [ -f "$HOME/.opsweave/session.json" ]; then
+            TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+            curl -sS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/plugins/opsweave.data-catalog" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/plugin-catalog.json" 2>&1
+            curl -sS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/plugins/opsweave.data-integration" \
+              > "$OPSWEAVE_EVIDENCE_DIR/diagnostics/plugin-integration.json" 2>&1
+          fi
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-upgrade-evidence
+          path: /tmp/historical-upgrade-evidence
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Tear down the isolated stack
+        if: always()
+        run: |
+          set +e
+          if [ -f "$OPSWEAVE_EVIDENCE_DIR/acceptance.env" ]; then
+            set -a; . "$OPSWEAVE_EVIDENCE_DIR/acceptance.env"; set +a
+            # Plugin containers are created by the Node, not by Compose. They
+            # carry the installation label; remove only those, then the Compose
+            # project's own containers, volumes and network.
+            installation="$(cat "$OPSWEAVE_PLATFORM_DIR/node/installation-id" 2>/dev/null || true)"
+            if [ -n "$installation" ]; then
+              docker ps -aq --filter "label=opsweave.installation-id=$installation" \
+                | xargs -r docker rm -f >/dev/null 2>&1
+            fi
+            docker ps -aq --filter "label=com.docker.compose.project=$OPSWEAVE_PROJECT" \
+              | xargs -r docker rm -f >/dev/null 2>&1
+            docker volume ls -q --filter "label=com.docker.compose.project=$OPSWEAVE_PROJECT" \
+              | xargs -r docker volume rm -f >/dev/null 2>&1
+            docker network ls -q --filter "label=com.docker.compose.project=$OPSWEAVE_PROJECT" \
+              | xargs -r docker network rm >/dev/null 2>&1
+          fi
+          if [ -f "$OPSWEAVE_EVIDENCE_DIR/fixture.pid" ]; then
+            kill "$(cat "$OPSWEAVE_EVIDENCE_DIR/fixture.pid")" 2>/dev/null
+          fi
+          scripts/ci/acceptance-run.sh end 2>/dev/null || true

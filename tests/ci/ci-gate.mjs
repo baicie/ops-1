@@ -380,6 +380,16 @@ export const NON_GATE_WORKFLOWS = {
   // JSON; it is dispatched deliberately by an operator asking a release question,
   // and it produces no check any pull request could wait on.
   'registry-readback.yml': 'on-demand registry evidence; never a merge criterion',
+
+  // TASK-41C/EVIDENCE: a real historical upgrade across a schema boundary. It
+  // builds two images and two stacks, is dispatched deliberately, and produces
+  // no merge-gate check.
+  'historical-upgrade.yml': 'historical upgrade evidence; never a merge criterion',
+
+  // TASK-42/EVIDENCE: product recovery. Its cheap `restore-guards` job runs on
+  // PRs as a unit suite; the Linux recovery is dispatch-only and is never a
+  // merge criterion.
+  'product-recovery.yml': 'product recovery evidence; only the cheap guard job is a PR suite',
 };
 
 /**
