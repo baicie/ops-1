@@ -38,8 +38,8 @@ repository, a named run, or a command run on this machine. Nothing is estimated.
 | TASK-55 publish boundary | **done** | build (observation) vs install (mutation) |
 | TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
 | TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
-| TASK-58A registry adapter | **implemented, 16 cases** | four digests (index/manifest/config/imageId) and seven states; HTTPS, Bearer challenge, comma-in-scope parsing. No real GHCR readback yet — that needs TASK-56 (#303) |
-| TASK-58B receipt states | **implemented, 22 cases** | `ARTIFACT_VERIFIED` now requires an independent registry read; a receipt that writes `verificationState: VERIFIED` with nothing behind it is refused (#304) |
+| TASK-58A registry adapter | **implemented + real GHCR readback** | four digests (index/manifest/config/imageId) and seven states. Real HTTPS/Bearer/OCI-index reads on 2026-12-03: current build digest `VERIFIED`, the 12-01 digest against the same SHA tag `MISMATCH` (the tag was rewritten), immutable digest `VERIFIED`. Evidence: `docs/ci/phase10-registry-and-receipt-evidence.md`. Staging-host credential is still TASK-56 |
+| TASK-58B receipt states | **implemented and wired** | write/verify independently re-read GHCR; receipt for `ea4bbcd3` reaches `ARTIFACT_VERIFIED`; tampering the expected digest yields `NOT_CERTIFIED`. 48 receipt tests + 22 state tests. `STAGING_ACCEPTED` is still not reachable without TASK-56/57 |
 | TASK-58C identity chain | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."` (#294, #300). Links above it are unverified — they need a real deployment |
 | TASK-59 three-layer verdict | **implemented, 19 cases** | a staging failure no longer becomes a code failure: run `46465294901` said `CODE FAILED` for a commit whose code suites passed; it now reports code VERIFIED / staging FAILED / release BLOCKED (#302) |
 | TASK-41B fresh install | **verified on a real stack** | install → all four services healthy → node `READY` → `login-check` ok → a real business read. Seven installer defects found and fixed (#294, #300). Docker Desktop host, not the Linux target |
@@ -233,6 +233,46 @@ are pinned by tests that actually run, and the platform reports its own commit. 
 links that need a live deployment are still unverified, and this document does not
 claim otherwise.
 
+### 11a. TASK-58A/58B — a real GHCR readback and a receipt that cannot grade itself
+
+Measured on 2026-12-03. The exact commands and field values are in
+`docs/ci/phase10-registry-and-receipt-evidence.md`; the result is summarised
+here because it changes two release conditions.
+
+| read | reference | expected | observed | state |
+|---|---|---|---|---|
+| current build | SHA tag `ea4bbcd3…` | `sha256:1c6059e0…` | index `1c6059e0…`, amd64 manifest `ce04966b…`, config `50db9431…` | **VERIFIED** |
+| 12-01 build | same SHA tag | `sha256:7596e464…` | index `1c6059e0…` | **MISMATCH** |
+| immutable | digest `1c6059e0…` | `1c6059e0…` | same | **VERIFIED** |
+
+The second row is a real finding, not a synthetic counterfactual: the nightly
+`staging-preview` rebuilt the same commit and overwrote its SHA tag. The adapter
+reports the mismatch; a release must name the digest, not the tag.
+
+The first real read also found an adapter defect the fake registry could not
+see: the private index authenticated the first request but fetched the platform
+manifest anonymously, leaving `configDigest` null. Fixed with a regression.
+
+`release-receipt.mjs` now calls the decision library on both write and verify.
+For `ea4bbcd3`, `ci.yml` run `46586487281` establishes CODE_CERTIFIED; the
+independent GHCR read establishes ARTIFACT_VERIFIED; the receipt is committed at
+`docs/ci/evidence/release-receipt-ea4bbcd3.json`. Changing the expected digest
+to `7596e464…` and re-running verify produces:
+
+```
+FAIL receipt.state is ARTIFACT_VERIFIED, but the evidence proves only CODE_CERTIFIED:
+  ARTIFACT_VERIFIED was refused because the independent registry readback returned MISMATCH
+state: NOT_CERTIFIED
+```
+
+Two production-only defects surfaced while wiring this: `fetchRunFacts` asked
+`actions/runs/{id}/../../actions/runs`, which GitHub answers 404, and a
+path-filtered `quality-faults` was indistinguishable from a missing green. The
+first is fixed by using the list endpoint; the second by the same applicability
+contract TASK-59 uses, evaluated against the SAME commit's changed files and the
+producer workflow's static push trigger. A suite that is applicable but absent
+still refuses.
+
 ## 12. Product acceptance — partly run, and the boundary is environmental
 
 The previous version of this section said none of TASK-41/42/44 was run because each
@@ -332,12 +372,12 @@ result.
 | 1 | Exact candidate code verification | **PASS** | `ci.yml` green on the candidate commit; the required-context list is enforced | `3c68f1bf`, run `46465294760` |
 | 2 | Required checks enforced | **PASS** | ruleset `26958761`: 10 contexts, `strict=true`, `bypass_actors=0`; proof A observed (a missing `ci-gate` blocks), proof F observed (a whole green PR merges) | `ruleset-enforcement-record.md` |
 | 3 | No blocking P0/P1 | **PASS for the code this phase touched** | every defect found was fixed with a named counterfactual; none is open | task table §2 |
-| 4 | Registry artifact identity | **PARTIAL — tooling only** | `scripts/lib/registry-verify.mjs` reports four digests with seven states, 16 cases (#303); `receipt-states.mjs` refuses `ARTIFACT_VERIFIED` without an independent read, 22 cases (#304). **No real GHCR readback has been performed** | needs TASK-56 |
+| 4 | Registry artifact identity | **PASS — at artifact level** | Real GHCR HTTPS reads on 2026-12-03: current index+platform+config `VERIFIED`; the older build against the same SHA tag `MISMATCH` (tag rewritten); immutable digest `VERIFIED`. Receipt for `ea4bbcd3` reaches `ARTIFACT_VERIFIED` and is independently re-verified; a tampered digest is refused. Evidence: `docs/ci/phase10-registry-and-receipt-evidence.md` | `ea4bbcd3`, build `47020142102`, ci `46586487281` |
 | 5 | Real staging acceptance | **BLOCKED_AUTH** | `instancesTotal=4`, `freeSlots=0`, one `DEGRADED` deployment protected by ADR-030 E1; the registry credential is accepted but not permitted to read the package | needs TASK-56 + TASK-57 |
 | 6 | Fresh installation / upgrade | **PASS (install) / PARTIAL (upgrade)** | install verified on a real stack: 4 services healthy, node `READY`, login, business read — 7 installer defects found and fixed. Upgrade/rollback is exercised by `platform-linux-acceptance.yml` on Linux every PR, **not** walked locally | `911e0e45` / #300, #301 |
 | 7 | Product disaster recovery | **PARTIAL** | restore verified against a real PostgreSQL: a planted marker table was **gone** afterwards and the table count returned to 51. Not a full product recovery: no plugin re-scheduling, no registry artifact restoration, no cross-environment recovery | `911e0e45` |
 | 8 | Complete browser golden path | **NOT_EXECUTED** | the plugin lifecycle is gated on every PR by `legacy-regression` and `plugin-lifecycle`; the browser path was not walked end to end | — |
-| 9 | Independently verified release receipt | **PARTIAL** | the receipt's 41 cases + 8 selftest and four certification suites run on every PR (#296, #297); state elevation is now evidence-driven (#304). **No receipt has been written and independently verified against a real deployment** | blocked by 4 and 5 |
+| 9 | Independently verified release receipt | **PARTIAL** | the receipt now reaches **ARTIFACT_VERIFIED** for `ea4bbcd3` and `verify` independently re-reads GHCR; a tampered expected digest becomes `NOT_CERTIFIED`. **STAGING_ACCEPTED is not reachable**: no deployment serves the candidate | blocked by 5 |
 
 **RELEASE = NO_GO.**
 
