@@ -252,6 +252,42 @@ test('a multi-arch index also verifies against the PLATFORM digest', async () =>
   assert.equal(r.reasonCode, 'MATCHES_PLATFORM_MANIFEST');
 });
 
+test('a private multi-arch index authenticates the platform manifest fetch too', async () => {
+  // Found on the first real GHCR readback: a private package answers the index
+  // request with a Bearer challenge, but the adapter then fetched the amd64
+  // manifest anonymously. The state still read VERIFIED against the index digest,
+  // while configDigest was null - a receipt would have lost the config identity.
+  const index = {
+    mediaType: 'application/vnd.oci.image.index.v1+json',
+    manifests: [{ digest: D(2), platform: { os: 'linux', architecture: 'amd64' } }],
+  };
+  let platformAuthorization = null;
+  const fetchImpl = fakeFetch([
+    ['ghcr.io/token', () => new Response(JSON.stringify({ token: 'tok' }), { status: 200 })],
+    ['/manifests/' + D(2), (url, opts) => {
+      platformAuthorization = (opts.headers || {}).authorization ?? null;
+      return platformAuthorization === 'Bearer tok'
+        ? manifestReply(D(2), { config: { digest: D(8) } })
+        : new Response('', { status: 401 });
+    }],
+    ['/v2/opsweave/app/manifests/latest', (url, opts) =>
+      (opts.headers || {}).authorization === 'Bearer tok'
+        ? manifestReply(D(1), index, 'application/vnd.oci.image.index.v1+json')
+        : new Response('', {
+          status: 401,
+          headers: { 'www-authenticate': 'Bearer realm="https://ghcr.io/token",service="ghcr.io"' },
+        })],
+  ]);
+  const r = await verifyRegistryReference({
+    registry: 'ghcr.io', repository: 'opsweave/app', reference: 'latest',
+    expectedDigest: D(1), targetPlatform: 'linux/amd64', fetchImpl,
+    credentialProvider: async () => ({ username: 'u', password: 'p' }),
+  });
+  assert.equal(r.state, STATE.VERIFIED);
+  assert.equal(r.configDigest, D(8), 'the platform manifest must be authenticated');
+  assert.equal(platformAuthorization, 'Bearer tok');
+});
+
 test('the wrong architecture in the index is UNSUPPORTED, not a mismatch', async () => {
   const index = {
     mediaType: 'application/vnd.oci.image.index.v1+json',

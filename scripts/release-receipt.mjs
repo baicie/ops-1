@@ -38,7 +38,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { attributeChecks, checkState } from '../tests/ci/check-run-ledger.mjs';
-import { highestProvableLevel, LEVELS } from './lib/receipt-states.mjs';
+import { fetchPushFiles } from '../tests/ci/main-verification/github.mjs';
+import { APPLICABILITY, expectedPushWorkflows } from '../tests/ci/main-verification/expected-workflows.mjs';
+import { checkClaimedState, highestProvableLevel, LEVELS } from './lib/receipt-states.mjs';
+import { verifyRegistryReference } from './lib/registry-verify.mjs';
 
 export const SCHEMA = 'opsweave.release-receipt/v1';
 
@@ -97,6 +100,68 @@ export const CERTIFICATION_STATES = [
  * as reachable here would be the same overclaim the single word was.
  */
 export const STATES_THIS_FILE_PROVES = ['CODE_CERTIFIED'];
+
+/**
+ * Re-read an artifactEvidence block from the registry, using the same adapter
+ * the readback CLI uses.
+ *
+ * Credentials come from the environment only, exactly as in
+ * `scripts/ci/registry-readback.mjs`; they never reach a URL or a log. A block
+ * with no `reference` is read by its expected digest, which is the immutable
+ * form - a tag is accepted only when the evidence explicitly names one.
+ */
+export async function readArtifactEvidence(block, { fetchImpl = globalThis.fetch } = {}) {
+  // Accept the readback CLI's spelling (`expectedDigest`) as well as the receipt's
+  // (`expectedImageDigest`). They are the same value; refusing one spelling would
+  // make an operator translate a field by hand and risk the wrong one.
+  const expectedImageDigest = block.expectedImageDigest || block.expectedDigest || null;
+  const username = process.env.GHCR_USERNAME || process.env.REGISTRY_USERNAME || null;
+  const password = process.env.GHCR_TOKEN || process.env.REGISTRY_PASSWORD || null;
+  const credentialProvider = username && password
+    ? async () => ({ username, password })
+    : null;
+  const result = await verifyRegistryReference({
+    registry: block.registry,
+    repository: block.repository,
+    reference: block.reference || expectedImageDigest,
+    expectedDigest: expectedImageDigest,
+    targetPlatform: block.targetPlatform || 'linux/amd64',
+    credentialProvider,
+    fetchImpl,
+  });
+  return {
+    ...block,
+    expectedImageDigest,
+    observedIndexDigest: result.indexDigest,
+    observedManifestDigest: result.manifestDigest,
+    observedPlatform: result.observedPlatform,
+    observedMediaType: result.observedMediaType,
+    observedConfigDigest: result.configDigest,
+    verificationState: result.state,
+    reasonCode: result.reasonCode,
+    reason: result.reason,
+  };
+}
+
+/**
+ * Set `receipt.state` to the highest level its evidence actually proves.
+ *
+ * The code level is established by the caller having run `verifyReceipt`; this
+ * function only adds the independent registry read. `registryReader` is REQUIRED
+ * for an artifact claim: without it the only honest answer is CODE_CERTIFIED,
+ * and the refusal is recorded in `evidenceDecision`.
+ */
+export async function elevateReceipt(receipt, { registryReader = null } = {}) {
+  const provable = await highestProvableLevel(receipt, { codeEstablished: true, registryReader });
+  receipt.state = provable.level;
+  receipt.verdict = provable.level;
+  receipt.evidenceDecision = {
+    reached: provable.reached,
+    refused: provable.refused,
+    reasons: provable.reasons,
+  };
+  return provable;
+}
 
 /**
  * Which workflow must have produced each required context.
@@ -371,8 +436,26 @@ export function verifyReceipt(receipt, fetchRun, expected = null) {
       problems.push(`receipt does not mention the required suite "${name}"`);
       continue;
     }
-    if (!PASSING_STATES.has(claimed)) {
+    if (claimed !== 'not_applicable' && !PASSING_STATES.has(claimed)) {
       problems.push(`receipt records the required suite "${name}" as ${JSON.stringify(claimed)}; only success certifies`);
+    }
+    if (actual === 'not_applicable') {
+      // A PATH-FILTERED WORKFLOW THAT DID NOT OWE A RUN ON THIS COMMIT.
+      //
+      // The brief is explicit that missing checks must not be papered over by
+      // splicing another commit's green results. This is the different, supported
+      // case: the SAME commit's changed files are evaluated against the producer
+      // workflow's own push trigger, and the answer is recorded with its reason.
+      // `fetchRunFacts` computes it from the API; a receipt cannot make it up
+      // because `verifyReceipt` re-reads the same commit.
+      if (claimed !== 'not_applicable') {
+        problems.push(`the required suite "${name}" did not run on this commit (not applicable),`
+          + ` but the receipt claims ${JSON.stringify(claimed)}`);
+      } else if (run.applicability?.[name] !== APPLICABILITY.NOT_APPLICABLE) {
+        problems.push(`the required suite "${name}" is recorded as not_applicable, but the run's`
+          + ` applicability evidence says ${JSON.stringify(run.applicability?.[name])}`);
+      }
+      continue;
     }
     if (actual === undefined) {
       problems.push(`the run has no check named "${name}", which is required`);
@@ -416,9 +499,9 @@ function arg(argv, name) {
  * Calling this PREVENTIVE rather than a live defect is deliberate: no run has
  * been observed to cross the page boundary.
  */
-export function fetchRunFacts(repo, runId) {
-  const run = gh(repo, `actions/runs/${runId}`);
-  const jobs = gh(repo, `actions/runs/${runId}/jobs?per_page=100`);
+export function fetchRunFacts(repo, runId, { ghImpl = gh, filesResult = null } = {}) {
+  const run = ghImpl(repo, `actions/runs/${runId}`);
+  const jobs = ghImpl(repo, `actions/runs/${runId}/jobs?per_page=100`);
 
   // SUITES COME FROM THE COMMIT, NOT FROM THIS RUN.
   //
@@ -427,13 +510,17 @@ export function fetchRunFacts(repo, runId) {
   // in `platform-linux-acceptance.yml`. The receipt was refused - correctly, and
   // the refusal is the point: a certification is about a COMMIT, and this
   // repository spreads its required checks across nine workflows.
-  const checkRuns = gh(repo, `commits/${run.head_sha}/check-runs?per_page=100`);
+  const checkRuns = ghImpl(repo, `commits/${run.head_sha}/check-runs?per_page=100`);
 
   // The workflow runs are needed for ATTRIBUTION, not for status: the check-run
   // API carries `check_suite.id` and the workflow-run API carries the same value
   // plus the workflow path. Without this join every check is unattributable, and
   // a check name that two workflows both produce cannot be told apart.
-  const workflowRuns = gh(repo, `actions/runs/${runId}/../../actions/runs?head_sha=${run.head_sha}&per_page=100`);
+  // NOT `actions/runs/${runId}/../../actions/runs`. GitHub's REST router does not
+  // normalise `..`; the real call answers 404, and every unit test missed it
+  // because it injected the post-fetch facts. The list endpoint is what this
+  // needs, and it is reachable without inventing a path.
+  const workflowRuns = ghImpl(repo, `actions/runs?head_sha=${run.head_sha}&per_page=100`);
 
   const incomplete = [];
   const checkTotal = Number(checkRuns.total_count ?? (checkRuns.check_runs ?? []).length);
@@ -456,6 +543,37 @@ export function fetchRunFacts(repo, runId) {
   // comes back `impostor` instead of being credited by name alone.
   const attributed = suiteStates(checkRuns.check_runs ?? [], REQUIRED_SUITE_PRODUCER,
     workflowRuns.workflow_runs ?? []);
+
+  // WHY A COMMIT CAN LEGITIMATELY LACK `quality-faults` AND STILL BE CERTIFIABLE.
+  //
+  // `reliability.yml` has a push `paths:` filter. A release-tooling commit can
+  // touch none of its paths, so GitHub creates no run, and the check never exists.
+  // The old receipt treated that exactly like a missing green and refused every
+  // such commit. The supportable distinction is the one TASK-59 already made for
+  // main verification: applicability comes from the SAME commit's changed files
+  // and the workflow's static trigger, and only `NOT_APPLICABLE` is exempt.
+  //
+  // An unavailable file list, an unparseable workflow, or `UNKNOWN` applicability
+  // does NOT exempt anything: absence then remains a refusal.
+  const files = filesResult ?? fetchPushFiles({ sha: run.head_sha, repo });
+  const expected = expectedPushWorkflows({ files: files.ok ? files.files : null });
+  const byWorkflow = new Map(expected.expected.map((r) => [r.workflow, r]));
+  const applicability = {};
+  const applicabilityReasons = {};
+  for (const suite of REQUIRED_SUITES) {
+    const producer = REQUIRED_SUITE_PRODUCER[suite];
+    const record = byWorkflow.get(producer) || null;
+    applicability[suite] = record ? record.applicability : APPLICABILITY.UNKNOWN;
+    applicabilityReasons[suite] = record
+      ? record.expectedReason
+      : `${producer} has no push trigger in the static workflow configuration`;
+    if ((attributed.states[suite] === undefined || attributed.states[suite] === 'absent')
+      && applicability[suite] === APPLICABILITY.NOT_APPLICABLE) {
+      attributed.states[suite] = 'not_applicable';
+      attributed.reasons[suite] = applicabilityReasons[suite];
+    }
+  }
+
   return {
     headSha: run.head_sha,
     workflow: run.path ? String(run.path).replace(/^\.github\/workflows\//, '') : null,
@@ -464,6 +582,8 @@ export function fetchRunFacts(repo, runId) {
     event: run.event,
     suites: attributed.states,
     reasons: attributed.reasons,
+    applicability,
+    applicabilityReasons,
     duplicates: attributed.duplicates,
     // An unattributed check is not automatically wrong - a check produced by an
     // app rather than a workflow has no workflow path. It is reported so a
@@ -559,8 +679,37 @@ if (RUN_AS_PROGRAM) {
       for (const p of problems) process.stderr.write(`refusing to write: ${p}\n`);
       process.exit(1);
     }
+    const artifactFile = arg(argv, 'artifact-evidence');
+    if (artifactFile) {
+      let block;
+      try {
+        block = JSON.parse(readFileSync(artifactFile, 'utf8'));
+      } catch (error) {
+        process.stderr.write(`refusing to write: cannot read --artifact-evidence ${artifactFile}: ${error.message}\n`);
+        process.exit(1);
+      }
+      // Read the registry ONCE, then let the receipt's own decision procedure
+      // consume that read. Re-reading here would not add evidence; it would only
+      // give the registry a second chance to answer differently.
+      const reviewed = await readArtifactEvidence(block);
+      receipt.artifactEvidence = reviewed;
+      const provable = await elevateReceipt(receipt, {
+        registryReader: async () => ({
+          state: reviewed.verificationState,
+          observedIndexDigest: reviewed.observedIndexDigest,
+          observedManifestDigest: reviewed.observedManifestDigest,
+          observedPlatform: reviewed.observedPlatform,
+        }),
+      });
+      process.stdout.write(`artifact evidence: ${reviewed.verificationState} (${reviewed.reasonCode})\n`);
+      if (provable.level !== 'ARTIFACT_VERIFIED') {
+        for (const refused of provable.refused) {
+          if (refused.level === 'ARTIFACT_VERIFIED') process.stdout.write(`  not elevated: ${refused.why}\n`);
+        }
+      }
+    }
     writeFileSync(arg(argv, 'out') || 'release-receipt.json', `${JSON.stringify(receipt, null, 2)}\n`);
-    process.stdout.write(`receipt written for ${receipt.subject.sha}\n`);
+    process.stdout.write(`receipt written for ${receipt.subject.sha} at ${receipt.state}\n`);
   } else if (mode === 'verify') {
     const receipt = JSON.parse(readFileSync(arg(argv, 'receipt'), 'utf8'));
     // THE CLI MUST HAND `verifyReceipt` EVERYTHING IT CAN SEE.
@@ -595,13 +744,44 @@ if (RUN_AS_PROGRAM) {
         event: f.event,
         suites: f.suites,
         reasons: f.reasons,
+        applicability: f.applicability,
+        applicabilityReasons: f.applicabilityReasons,
         incomplete: f.incomplete,
       };
     }, { repository: expectRepo, sha: expectSha, ref: expectRef ?? undefined });
+
+    // The code check above establishes the floor. An evidence block above it is
+    // re-read from the registry HERE, not trusted because the receipt says so.
+    let cachedReadback = null;
+    const registryReader = receipt.artifactEvidence
+      ? async () => {
+        if (!cachedReadback) cachedReadback = await readArtifactEvidence(receipt.artifactEvidence);
+        return {
+          state: cachedReadback.verificationState,
+          observedIndexDigest: cachedReadback.observedIndexDigest,
+          observedManifestDigest: cachedReadback.observedManifestDigest,
+          observedPlatform: cachedReadback.observedPlatform,
+        };
+      }
+      : null;
+    const provable = await highestProvableLevel(receipt, {
+      codeEstablished: problems.length === 0,
+      registryReader,
+    });
+    const stateProblems = await checkClaimedState(receipt, {
+      codeEstablished: problems.length === 0,
+      registryReader,
+    });
+    problems.push(...stateProblems);
     for (const p of problems) process.stdout.write(`FAIL ${p}\n`);
-    process.stdout.write(problems.length
-      ? 'state: NOT_CERTIFIED\n'
-      : 'state: CODE_CERTIFIED  (merge-gate checks only; staging and registry are separate claims)\n');
+    if (problems.length) {
+      process.stdout.write('state: NOT_CERTIFIED\n');
+    } else {
+      process.stdout.write(`state: ${receipt.state || 'CODE_CERTIFIED'} (evidence proves ${provable.level})\n`);
+      if (provable.level === 'CODE_CERTIFIED') {
+        process.stdout.write('  merge-gate checks only; staging and registry are separate claims\n');
+      }
+    }
     process.exit(problems.length ? 1 : 0);
   } else {
     process.stderr.write('usage: release-receipt.mjs write|verify|--selftest\n');
