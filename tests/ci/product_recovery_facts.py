@@ -240,7 +240,12 @@ def collect(base, email, password, viewer_email=None, viewer_password=None):
         viewer["workspaceCount"] = len(workspace_body) if isinstance(workspace_body, list) else 0
         status, dataset_body = client.request(
             "GET",
-            "/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets?limit=100",
+            # A viewer that belongs to more than one workspace must name the
+            # workspace it is reading. The restored environment gives the
+            # viewer the legacy workspace plus its own; an unscoped read is a
+            # 400 about ambiguity, not a missing dataset.
+            "/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets"
+            "?limit=100&workspaceId=00000000-0000-4000-8000-000000000001",
         )
         viewer["datasetsStatus"] = status
         viewer["datasetCount"] = len(dataset_body.get("items", [])) if isinstance(dataset_body, dict) else 0

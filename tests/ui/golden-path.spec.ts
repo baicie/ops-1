@@ -225,7 +225,10 @@ test('rolling the catalog back through the browser restores the same business ou
       }, { timeout: 300_000 })
       .toMatch(/^(READY|ACTIVE)$/);
     const activation = await page.request.post(`/api/v1/plugins/${CATALOG}/activations`, {
-      headers: { 'x-csrf-token': csrf },
+      headers: {
+        'x-csrf-token': csrf,
+        'Idempotency-Key': `golden-path-rollback-${Date.now()}`,
+      },
       data: {
         version: BASE_VERSION,
         expectedRevision: before.activeRevision?.generation ?? 0,
