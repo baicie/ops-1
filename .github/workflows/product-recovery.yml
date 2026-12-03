@@ -4,6 +4,10 @@ name: product-recovery
 # on every PR; the Linux acceptance is a deliberate workflow_dispatch because it
 # builds the platform image and two real environments.
 on:
+  # Temporary branch trigger while this workflow is being acceptance-run before
+  # it exists on the default branch. Removed before the PR is merged.
+  push:
+    branches: [phase10/task-42-product-recovery]
   pull_request:
   workflow_dispatch:
 
@@ -32,7 +36,7 @@ jobs:
 
   recovery:
     name: linux-product-recovery
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
