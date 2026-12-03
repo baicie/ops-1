@@ -421,9 +421,14 @@ jobs:
           PY
           )"
           TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
-          curl -fsS -H "Authorization: Bearer $TOKEN" \
-            "$OPSWEAVE_URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$DATASET_ID/records?limit=10" \
-            > "$OPSWEAVE_EVIDENCE_DIR/recovered-business.json"
+          for _ in $(seq 1 60); do
+            if curl -fsS -H "Authorization: Bearer $TOKEN" \
+              "$OPSWEAVE_URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$DATASET_ID/records?limit=10&workspaceId=00000000-0000-4000-8000-000000000001" \
+              > "$OPSWEAVE_EVIDENCE_DIR/recovered-business.json"; then
+              break
+            fi
+            sleep 2
+          done
           python3 - "$OPSWEAVE_EVIDENCE_DIR/recovered-business.json" <<'PY'
           import json, sys
           body = json.load(open(sys.argv[1]))

@@ -523,20 +523,30 @@ import json, sys
 print(json.load(open(sys.argv[1]))["datasetIds"][0])
 PY
 )"
+  # Operator A holds two workspaces (the acceptance workspace and legacy, where
+  # the data-foundation dataset lives). The plugin refuses an unnamed workspace
+  # when the caller holds several; name it instead of guessing.
+  local legacy="00000000-0000-4000-8000-000000000001"
+  local ws_b
+  ws_b="$(python3 - "$before" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))["workspaceIds"]["b"])
+PY
+)"
 
   # The dataset list is readable in the legacy workspace. The IDs are stable
   # across the upgrade; the point is the authorization predicate, not the id.
   local a_code b_code viewer_code
   a_code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $op_a_token" \
-    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$dataset_id")"
+    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$dataset_id?workspaceId=$legacy")"
   b_code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $op_b_token" \
-    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$dataset_id")"
+    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/$dataset_id?workspaceId=$ws_b")"
   if [ "$a_code" = "200" ]; then ok "workspace A operator reads its dataset"; else bad "workspace A read returned $a_code"; fi
   if [ "$b_code" != "200" ]; then ok "workspace B operator cannot read workspace A's dataset ($b_code)"; else bad "cross-workspace dataset read succeeded"; fi
 
   local body
   body="$(curl -sS -H "Authorization: Bearer $op_b_token" \
-    "$URL/api/v1/gateway/opsweave.data-integration/api/data-integration/sources")"
+    "$URL/api/v1/gateway/opsweave.data-integration/api/data-integration/sources?workspaceId=$ws_b")"
   python3 - "$body" <<'PY' || bad "workspace B sees workspace A's source in the list"
 import json, sys
 payload = json.loads(sys.argv[1])
@@ -549,7 +559,7 @@ PY
   viewer_code="$(curl -sS -o "$WORK/viewer-write.json" -w '%{http_code}' -X POST \
     -H "Authorization: Bearer $viewer_token" -H 'content-type: application/json' \
     -d '{"name":"forbidden-dataset","description":"viewer must not write","fields":[{"name":"id","type":"string","nullable":false,"ordinal":0}]}' \
-    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets")"
+    "$URL/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets?workspaceId=$legacy")"
   if [ "$viewer_code" = "403" ]; then ok "read-only user is refused a dataset write"; else bad "viewer write returned $viewer_code"; fi
 
   # The source credential is a reference, never a value, and the storage
