@@ -106,13 +106,14 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 install_env() {
-  local project="$1" dir="$2" port="$3" pg_port="$4" registry_port="$5"
+  local project="$1" dir="$2" port="$3" pg_port="$4" registry_port="$5" node_port="$6"
   OPSWEAVE_IMAGE="$IMAGE" \
   OPSWEAVE_PROJECT="$project" \
   OPSWEAVE_PLATFORM_DIR="$dir" \
   OPSWEAVE_PORT="$port" \
   OPSWEAVE_PG_PORT="$pg_port" \
   OPSWEAVE_REGISTRY_PORT="$registry_port" \
+  OPSWEAVE_NODE_DATA_PORT="$node_port" \
   OPSWEAVE_HOST=127.0.0.1 \
   OPSWEAVE_BUILD_SHA="$BUILD_SHA" \
   OPSWEAVE_FULL_PRODUCT=1 \
@@ -363,7 +364,7 @@ test -f dist/plugins/data-integration-0.0.1.plugin.zip
 ok "data plugin bundles built"
 
 say "3. install the source environment"
-install_env "$SOURCE_PROJECT" "$SOURCE_DIR" "$SOURCE_PORT" "$SOURCE_PG_PORT" "$SOURCE_REGISTRY_PORT" > "$WORK/source-install.log" 2>&1 \
+install_env "$SOURCE_PROJECT" "$SOURCE_DIR" "$SOURCE_PORT" "$SOURCE_PG_PORT" "$SOURCE_REGISTRY_PORT" 9101 > "$WORK/source-install.log" 2>&1 \
   || { tail -100 "$WORK/source-install.log"; bad "source install failed"; exit 1; }
 ok "source install completed"
 SOURCE_BASE="http://127.0.0.1:$SOURCE_PORT"
@@ -434,7 +435,7 @@ MANIFEST_CREATED="$(sed -n 's/^created_at=//p' "$WORK/MANIFEST")"
 ok "format 2 backup, schema $MANIFEST_SCHEMA, $MANIFEST_CREATED"
 
 say "7. install a fresh isolated target while the source is still running"
-install_env "$TARGET_PROJECT" "$TARGET_DIR" "$TARGET_PORT" "$TARGET_PG_PORT" "$TARGET_REGISTRY_PORT" > "$WORK/target-install.log" 2>&1 \
+install_env "$TARGET_PROJECT" "$TARGET_DIR" "$TARGET_PORT" "$TARGET_PG_PORT" "$TARGET_REGISTRY_PORT" 9102 > "$WORK/target-install.log" 2>&1 \
   || { tail -100 "$WORK/target-install.log"; bad "target install failed"; exit 1; }
 ok "target install completed"
 TARGET_BASE="http://127.0.0.1:$TARGET_PORT"
@@ -528,7 +529,7 @@ set -e
 grep -q 'REGISTRY_ARTIFACT_MISSING' "$WORK/missing-registry.log" && ok "the refusal names the missing artifact" || bad "missing-registry refusal has no reason"
 
 say "10. an interrupted restore is marked INCOMPLETE"
-install_env "$FAIL_PROJECT" "$FAIL_DIR" "$FAIL_PORT" "$FAIL_PG_PORT" "$FAIL_REGISTRY_PORT" > "$WORK/fail-install.log" 2>&1 \
+install_env "$FAIL_PROJECT" "$FAIL_DIR" "$FAIL_PORT" "$FAIL_PG_PORT" "$FAIL_REGISTRY_PORT" 9103 > "$WORK/fail-install.log" 2>&1 \
   || { tail -80 "$WORK/fail-install.log"; bad "failure-target install failed"; exit 1; }
 set +e
 OPSWEAVE_DR_REQUIRE_SOURCE_STOPPED=0 restore_cmd "$FAIL_PROJECT" "$FAIL_DIR" "$FAIL_PORT" "$FAIL_PG_PORT" "$FAIL_REGISTRY_PORT" \

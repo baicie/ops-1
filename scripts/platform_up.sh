@@ -96,10 +96,11 @@ compose() {
   #
   # Falls back to the recorded value so a `status`/`backup` run reports the same
   # identity the install wrote, rather than an empty one.
-  local sha_for_compose time_for_compose ops_dist full
+  local sha_for_compose time_for_compose ops_dist full node_data_port
   sha_for_compose="${OPSWEAVE_BUILD_SHA:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_SHA 2>/dev/null || true)}"
   time_for_compose="${OPSWEAVE_BUILD_TIME:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_BUILD_TIME 2>/dev/null || true)}"
   full="${OPSWEAVE_FULL_PRODUCT:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_FULL_PRODUCT 2>/dev/null || true)}"
+  node_data_port="${OPSWEAVE_NODE_DATA_PORT:-$(env_value "$PLATFORM_DIR/kernel.env" OPSWEAVE_NODE_DATA_PORT 2>/dev/null || true)}"
   ops_dist="${OPSWEAVE_OPS_WEB_DIST:-}"
   if [ "${full:-0}" = "1" ] && [ -z "$ops_dist" ]; then
     ops_dist="/app/ops-web"
@@ -112,6 +113,7 @@ compose() {
   OPSWEAVE_BUILD_SHA="${sha_for_compose:-}" \
   OPSWEAVE_BUILD_TIME="${time_for_compose:-}" \
   OPSWEAVE_OPS_WEB_DIST="${ops_dist:-}" \
+  OPSWEAVE_NODE_DATA_PORT="${node_data_port:-9101}" \
   DOCKER_GID="${DOCKER_GID:-$(detect_docker_gid)}" \
   docker compose -p "$PROJECT" "${args[@]}" "$@"
 }
@@ -516,6 +518,7 @@ OPSWEAVE_DEV_PUBLISHER_ID=
 OPSWEAVE_DEV_PUBLISHER_PUBLIC_KEY=
 OPSWEAVE_PLUGIN_SECRETS=${OPSWEAVE_PLUGIN_SECRETS:-}
 OPSWEAVE_FULL_PRODUCT=${OPSWEAVE_FULL_PRODUCT:-0}
+OPSWEAVE_NODE_DATA_PORT=${OPSWEAVE_NODE_DATA_PORT:-9101}
 OPSWEAVE_BUILD_SHA=${OPSWEAVE_BUILD_SHA:-$(build_sha)}
 OPSWEAVE_BUILD_TIME=${OPSWEAVE_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 EOF
@@ -1548,7 +1551,10 @@ cmd_restore() {
     || refuse "the target database is not a migrated OpsWeave database"
   deployments="${target_counts%%:*}"
   users="${target_counts##*:}"
-  if [ "$target_kind" = "isolated" ] && { [ "${deployments:-0}" -gt 0 ] || [ "${users:-0}" -gt 1 ]; }; then
+  # A fresh install seeds two accounts: the bootstrap administrator and the
+  # automation principal. Anything beyond that (or any deployment) is business
+  # state that an isolated target must not silently replace.
+  if [ "$target_kind" = "isolated" ] && { [ "${deployments:-0}" -gt 0 ] || [ "${users:-0}" -gt 2 ]; }; then
     if [ "${OPSWEAVE_RESTORE_REPLACE_EXISTING:-0}" != "1" ]; then
       refuse "isolated restore target already holds business state ($users user(s), $deployments deployment(s)); choose a fresh target or set OPSWEAVE_RESTORE_TARGET_KIND=replace and OPSWEAVE_RESTORE_REPLACE_EXISTING=1"
     fi
