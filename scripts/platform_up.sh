@@ -1459,13 +1459,20 @@ ensure_running() {
 # and has no business capability. Reconcile the roles before the Kernel starts.
 restore_plugin_roles() {
   local bindings="$tmp/storage-bindings.tsv" sql="$tmp/restore-roles.sql"
+  local plugin_host="${PLUGIN_GATEWAY_IP:-$(detect_bridge_ip)}"
+  [ -n "$plugin_host" ] || plugin_host=127.0.0.1
   compose exec -T postgres psql -U opsweave -d opsweave -tA -F $'\t' \
     -c "SELECT plugin_id, schema_name, role_name, credential_ref FROM kernel.plugin_storage_bindings WHERE state='READY'" \
     > "$bindings" 2>/dev/null || return 0
   [ -s "$bindings" ] || return 0
-  python3 - "$bindings" > "$sql" <<'PY'
+  python3 - "$bindings" "$plugin_host" "$PG_PORT" > "$sql" <<'PY' || restore_incomplete "RESTORE_ROLES" "could not generate the plugin storage role SQL"
 import sys
 import urllib.parse
+
+target_host, target_port = sys.argv[2], sys.argv[3]
+
+def sql_literal(value):
+    return "'" + value.replace("'", "''") + "'"
 
 for line in open(sys.argv[1], encoding="utf-8"):
     parts = line.rstrip("\n").split("\t")
@@ -1481,10 +1488,10 @@ for line in open(sys.argv[1], encoding="utf-8"):
     print("DO $do$ BEGIN")
     print("  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) THEN"
           % ("'" + role.replace("'", "''") + "'"))
-    print("    EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', %s, %s);"
+    print("    EXECUTE format('CREATE ROLE %%I LOGIN PASSWORD %%L', %s, %s);"
           % ("'" + role.replace("'", "''") + "'", "'" + password.replace("'", "''") + "'"))
     print("  ELSE")
-    print("    EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', %s, %s);"
+    print("    EXECUTE format('ALTER ROLE %%I LOGIN PASSWORD %%L', %s, %s);"
           % ("'" + role.replace("'", "''") + "'", "'" + password.replace("'", "''") + "'"))
     print("  END IF;")
     print("END $do$;")
@@ -1503,6 +1510,17 @@ for line in open(sys.argv[1], encoding="utf-8"):
         print("GRANT USAGE ON SCHEMA kernel TO %s;" % ('"' + role.replace('"', '""') + '"'))
         print("GRANT EXECUTE ON FUNCTION kernel.fence_authorize(uuid, uuid, bigint) TO %s;" % ('"' + role.replace('"', '""') + '"'))
         print("GRANT EXECUTE ON FUNCTION kernel.fence_authorize_effect(uuid, uuid, bigint, text, uuid, integer) TO %s;" % ('"' + role.replace('"', '""') + '"'))
+    # The credential_ref is environment-local. The role and password are
+    # restored, but the database endpoint must point at THIS installation, not
+    # at the stopped source. This is metadata, not business data.
+    parsed = urllib.parse.urlparse(credential)
+    if parsed.username and parsed.password:
+        user = urllib.parse.quote(urllib.parse.unquote(parsed.username), safe="")
+        password = urllib.parse.quote(urllib.parse.unquote(parsed.password), safe="")
+        netloc = f"{user}:{password}@{target_host}:{target_port}"
+        rebound = parsed._replace(netloc=netloc).geturl()
+        print("UPDATE kernel.plugin_storage_bindings SET credential_ref = %s WHERE plugin_id = %s;"
+              % (sql_literal(rebound), sql_literal(plugin_id)))
 PY
   [ -s "$sql" ] || return 0
   compose exec -T postgres psql -U opsweave -d opsweave -v ON_ERROR_STOP=1 -q < "$sql" \
