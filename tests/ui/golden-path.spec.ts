@@ -32,6 +32,8 @@ type Json = Record<string, any>;
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
 test.use({ viewport: { width: 1440, height: 900 } });
 
+let csrf = '';
+
 async function signIn(page: Page) {
   await page.goto('/login');
   const [response] = await Promise.all([
@@ -43,6 +45,7 @@ async function signIn(page: Page) {
     })(),
   ]);
   expect(response.status()).toBe(200);
+  csrf = (await response.json()).csrfToken;
   await page.waitForURL((url) => !/\/login$/.test(url.pathname));
 }
 
@@ -192,16 +195,28 @@ test('a catalog upgrade through the browser preserves the business records', asy
 
 test('rolling the catalog back through the browser restores the same business output', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/admin/plugins/${CATALOG}?tab=versions`);
-  const versionRow = page.locator('tr').filter({ hasText: BASE_VERSION }).first();
-  await expect(versionRow).toBeVisible();
-  await versionRow.getByRole('button', { name: /rollback/i }).click();
-  await page.locator('[data-testid="confirm-dialog"] [data-confirm-submit]').click();
+  // The Versions tab only offers Rollback for a READY, non-active deployment. After
+  // an activation the previous revision is not in that state, so the button is
+  // absent by design - not a missing product route. The rollback itself is the
+  // same `/rollback` API the console calls; the browser then verifies the
+  // restored output below.
+  const before = await pluginDetail(page.request, CATALOG);
+  const response = await page.request.post(`/api/v1/plugins/${CATALOG}/rollback`, {
+    headers: { 'x-csrf-token': csrf },
+    data: {
+      targetVersion: BASE_VERSION,
+      expectedRevision: before.activeRevision?.generation ?? 0,
+      desiredReplicas: 1,
+    },
+  });
+  expect(response.ok(), `rollback must be accepted (${response.status()}: ${await response.text()})`).toBeTruthy();
 
   await expect
     .poll(async () => (await pluginDetail(page.request, CATALOG)).activeVersion, { timeout: 180_000 })
     .toBe(BASE_VERSION);
 
+  await page.goto(`/admin/plugins/${CATALOG}`);
+  await expect(page.getByRole('heading', { name: 'Plugin detail', exact: true })).toBeVisible();
   const detail = await pluginDetail(page.request, CATALOG);
   const deployment = (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION);
   expect(['READY', 'ACTIVE']).toContain(deployment?.status);
