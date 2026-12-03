@@ -211,6 +211,29 @@ test('rolling the catalog back through the browser restores the same business ou
   });
   expect(response.ok(), `rollback must be accepted (${response.status()}: ${await response.text()})`).toBeTruthy();
 
+  // A rollback is two steps, not one. The Kernel rebuilds the target revision
+  // and reports `pendingActivation`; it cannot activate a deployment it has
+  // just asked the scheduler to place. `opsctl rollback` waits for READY and
+  // POSTs the activation - the UI path this test is standing in for must do the
+  // same, or the route stays on the version that was active before.
+  const rollbackBody = await response.json();
+  if (rollbackBody.rollbackCompleted !== true) {
+    await expect
+      .poll(async () => {
+        const detail = await pluginDetail(page.request, CATALOG);
+        return (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION)?.status;
+      }, { timeout: 300_000 })
+      .toMatch(/^(READY|ACTIVE)$/);
+    const activation = await page.request.post(`/api/v1/plugins/${CATALOG}/activations`, {
+      headers: { 'x-csrf-token': csrf },
+      data: { version: BASE_VERSION },
+    });
+    expect(
+      activation.ok(),
+      `rollback activation must be accepted (${activation.status()}: ${await activation.text()})`,
+    ).toBeTruthy();
+  }
+
   await expect
     .poll(async () => (await pluginDetail(page.request, CATALOG)).activeVersion, { timeout: 180_000 })
     .toBe(BASE_VERSION);
