@@ -78,10 +78,22 @@ jobs:
       - name: Collect diagnostics
         if: always()
         run: |
-          mkdir -p "${{ runner.temp }}/product-recovery/diagnostics"
-          docker ps -a > "${{ runner.temp }}/product-recovery/diagnostics/ps.txt" 2>&1 || true
-          docker volume ls > "${{ runner.temp }}/product-recovery/diagnostics/volumes.txt" 2>&1 || true
-          docker images > "${{ runner.temp }}/product-recovery/diagnostics/images.txt" 2>&1 || true
+          set -eu
+          out="${{ runner.temp }}/product-recovery/diagnostics"
+          mkdir -p "$out"
+          docker ps -a > "$out/ps.txt" 2>&1 || true
+          docker volume ls > "$out/volumes.txt" 2>&1 || true
+          docker images > "$out/images.txt" 2>&1 || true
+          for cid in $(docker ps -aq --filter label=com.docker.compose.project 2>/dev/null || true); do
+            name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's|^/||' || true)"
+            [ -n "$name" ] || continue
+            docker logs --tail 300 "$cid" > "$out/$name.log" 2>&1 || true
+          done
+          for cid in $(docker ps -aq --filter label=opsweave.managed=true 2>/dev/null || true); do
+            name="$(docker inspect -f '{{index .Config.Labels "opsweave.plugin-id"}}' "$cid" 2>/dev/null || true)"
+            [ -n "$name" ] || continue
+            docker logs --tail 300 "$cid" > "$out/plugin-$name.log" 2>&1 || true
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

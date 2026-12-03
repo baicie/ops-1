@@ -168,9 +168,27 @@ detect_bridge_ip() {
 probe_gateway_bindable() {
   local ip="$1"
   [ -n "$ip" ] || return 1
-  docker run --rm --network host --entrypoint /bin/sh "$(platform_image)" \
-      -c "command -v python3 >/dev/null 2>&1 && python3 -c 'import socket;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind((\"$ip\",0));s.close()' && exit 0; exit 1" \
-      >/dev/null 2>&1
+  # Probe from THIS host. The platform image deliberately has no python3 on the
+  # target (Docker is the only declared prerequisite), so asking the image made
+  # every Linux install report "no bindable gateway" and every plugin container
+  # unable to reach the Kernel. The host already runs python3 for the installer's
+  # JSON handling; where it does not, use a throwaway busybox listener.
+  if have python3; then
+    python3 - "$ip" >/dev/null 2>&1 <<'PY'
+import socket
+import sys
+
+sock = socket.socket()
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+sock.bind((sys.argv[1], 0))
+sock.close()
+PY
+    return $?
+  fi
+  local rc=0
+  docker run --rm --network host alpine:3.20 \
+    sh -c 'timeout 2 nc -l -s "$1" -p 0 >/dev/null 2>&1' _ "$ip" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ]
 }
 
 # Decides whether this install gets the bridge-gateway override, and says why.
