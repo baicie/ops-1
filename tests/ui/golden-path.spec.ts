@@ -1,0 +1,214 @@
+import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * TASK-44: the release golden path, on the artifact a fresh install produced.
+ *
+ * This spec is deliberately about the BROWSER half of the acceptance. The
+ * shell driver (`tests/ci/fresh_install_business_ci.sh`) installs the platform,
+ * installs the signed plugin bundles and runs the API-level business path.
+ * Here a real Chromium user signs in, sees the READY node and the ACTIVE
+ * plugins, upgrades the catalog through the product's own install wizard,
+ * proves the existing business data still reads, rolls the plugin back and
+ * proves it reads again.
+ *
+ * It asserts runtime identities by reading the same API the console reads; the
+ * shell driver separately proves those ids are stamped on the real container.
+ */
+
+const EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
+const PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'admin';
+const EXPECTED_SHA = (process.env.OPSWEAVE_EXPECTED_SHA || '').trim();
+const BUNDLE_DIR = process.env.OPSWEAVE_ACCEPT_BUNDLE_DIR || '/tmp/p001b2/bundles';
+const UPGRADE_VERSION = process.env.OPSWEAVE_ACCEPT_UPGRADE_VERSION || '0.0.4';
+const BASE_VERSION = process.env.OPSWEAVE_ACCEPT_PLUGIN_VERSION || '0.0.3';
+const CATALOG = 'opsweave.data-catalog';
+const INTEGRATION = 'opsweave.data-integration';
+const OUT = path.resolve('../../artifacts/phase10/golden-path');
+
+type Json = Record<string, any>;
+
+test.describe.configure({ mode: 'serial', timeout: 240_000 });
+test.use({ viewport: { width: 1440, height: 900 } });
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  const [response] = await Promise.all([
+    page.waitForResponse((item) => item.url().includes('/api/v1/auth/login') && item.request().method() === 'POST'),
+    (async () => {
+      await page.fill('input[type=email]', EMAIL);
+      await page.fill('input[type=password]', PASSWORD);
+      await page.getByRole('button', { name: 'Sign in' }).click();
+    })(),
+  ]);
+  expect(response.status()).toBe(200);
+  await page.waitForURL((url) => !/\/login$/.test(url.pathname));
+}
+
+async function getJson(request: APIRequestContext, route: string): Promise<Json> {
+  const response = await request.get(route);
+  expect(response.status(), `${route} must answer 200`).toBe(200);
+  return response.json();
+}
+
+async function pluginDetail(request: APIRequestContext, id: string): Promise<Json> {
+  return getJson(request, `/api/v1/plugins/${id}`);
+}
+
+async function datasetByName(request: APIRequestContext, name: string): Promise<Json> {
+  const body = await getJson(
+    request,
+    '/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets',
+  );
+  const rows = Array.isArray(body) ? body : body.items || [];
+  const dataset = rows.find((row: Json) => row.name === name);
+  expect(dataset, `dataset ${name} must exist`).toBeTruthy();
+  return dataset;
+}
+
+async function recordsOf(request: APIRequestContext, datasetId: string): Promise<Json[]> {
+  const body = await getJson(
+    request,
+    `/api/v1/gateway/opsweave.data-catalog/api/data-catalog/datasets/${datasetId}/records?limit=100`,
+  );
+  return Array.isArray(body) ? body : body.items || [];
+}
+
+function pluginRow(page: Page, id: string) {
+  return page.locator('.plugins-table tbody tr').filter({
+    has: page.locator(`a[href="/admin/plugins/${id}"]`),
+  });
+}
+
+async function screenshot(page: Page, name: string) {
+  fs.mkdirSync(OUT, { recursive: true });
+  const file = path.join(OUT, name);
+  await page.screenshot({ path: file, fullPage: true });
+  expect(fs.statSync(file).size).toBeGreaterThan(0);
+  return file;
+}
+
+test('the installed build, node and plugins are the identities under test', async ({ page, request }) => {
+  const version = await getJson(request, '/api/v1/version');
+  expect(EXPECTED_SHA, 'OPSWEAVE_EXPECTED_SHA is required; an unpinned browser run certifies nothing').toMatch(
+    /^[0-9a-f]{40}$/,
+  );
+  expect(version.commitSha).toBe(EXPECTED_SHA);
+
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true }).first()).toBeVisible();
+
+  await page.goto('/admin/nodes');
+  await expect(page.locator('.nodes-table tbody tr').first()).toBeVisible();
+  const nodeText = await page.locator('.nodes-table tbody tr').first().innerText();
+  expect(nodeText).toContain('READY');
+  await screenshot(page, 'nodes-1440.png');
+
+  await page.goto('/admin/plugins');
+  await expect(pluginRow(page, CATALOG)).toBeVisible();
+  await expect(pluginRow(page, INTEGRATION)).toBeVisible();
+  await expect(pluginRow(page, CATALOG)).toContainText(BASE_VERSION);
+  await expect(pluginRow(page, INTEGRATION)).toContainText(BASE_VERSION);
+  await expect(pluginRow(page, CATALOG)).toContainText('ACTIVE');
+  await expect(pluginRow(page, INTEGRATION)).toContainText('ACTIVE');
+  await screenshot(page, 'plugins-1440.png');
+
+  const catalog = await pluginDetail(request, CATALOG);
+  const integration = await pluginDetail(request, INTEGRATION);
+  for (const detail of [catalog, integration]) {
+    expect(detail.activeVersion).toBe(BASE_VERSION);
+    expect(detail.activeRevision?.generation).toBeGreaterThanOrEqual(1);
+    const deployment = (detail.deployments || []).find(
+      (item: Json) => item.version === BASE_VERSION,
+    );
+    expect(deployment?.status).toBe('READY');
+    expect(deployment?.instances?.some((item: Json) => item.state === 'RUNNING')).toBe(true);
+  }
+});
+
+test('a catalog upgrade through the browser preserves the business records', async ({ page, request }) => {
+  const before = await datasetByName(request, 'acceptance-hosts');
+  const beforeRecords = await recordsOf(request, before.datasetId);
+  expect(beforeRecords.length).toBeGreaterThan(0);
+  const beforeDigest = JSON.stringify(beforeRecords.sort((a, b) => String(a.id).localeCompare(String(b.id))));
+
+  const prior = await pluginDetail(request, CATALOG);
+  const priorGeneration = prior.activeRevision?.generation ?? 0;
+
+  await page.goto('/admin/plugins/install');
+  await page.locator('input[type=file]').setInputFiles(
+    path.join(BUNDLE_DIR, `data-catalog-${UPGRADE_VERSION}.plugin.zip`),
+  );
+  await expect(page.locator('.wizard-actions')).toBeVisible();
+  await expect(page.locator('.wizard-panel')).toContainText(UPGRADE_VERSION, { timeout: 30_000 });
+  await page.locator('.wizard-actions button').last().click();
+
+  const replicas = page.locator('.wizard-panel input[type=number]').first();
+  await expect(replicas).toBeVisible();
+  await replicas.fill('1');
+  await page.locator('.wizard-actions button').last().click();
+
+  await expect
+    .poll(async () => {
+      const detail = await pluginDetail(request, CATALOG);
+      const deployment = (detail.deployments || []).find(
+        (item: Json) => item.version === UPGRADE_VERSION,
+      );
+      return deployment?.status;
+    }, { timeout: 180_000 })
+    .toBe('READY');
+
+  await expect(page.locator('.wizard-actions button').last()).toBeEnabled({ timeout: 30_000 });
+  await page.locator('.wizard-actions button').last().click();
+  await expect(page).toHaveURL(new RegExp(`/admin/plugins/${CATALOG.replace(/\./g, '\\.')}`), {
+    timeout: 60_000,
+  });
+  await expect
+    .poll(async () => (await pluginDetail(request, CATALOG)).activeVersion, { timeout: 120_000 })
+    .toBe(UPGRADE_VERSION);
+  const upgraded = await pluginDetail(request, CATALOG);
+  expect(upgraded.activeRevision?.generation).toBeGreaterThan(priorGeneration);
+  await screenshot(page, 'plugin-catalog-upgraded-1440.png');
+
+  const after = await datasetByName(request, 'acceptance-hosts');
+  const afterRecords = await recordsOf(request, after.datasetId);
+  const afterDigest = JSON.stringify(afterRecords.sort((a, b) => String(a.id).localeCompare(String(b.id))));
+  expect(afterDigest, 'the upgrade must not rewrite the business records').toBe(beforeDigest);
+
+  await page.goto('/ext/trusted-team/data-catalog');
+  await page.getByText('acceptance-hosts', { exact: true }).first().click();
+  await page.getByTestId('catalog-load-records').click();
+  await expect(page.getByTestId('catalog-records')).toContainText('host-1');
+  await expect(page.getByTestId('catalog-records')).toContainText('host-2');
+  await screenshot(page, 'catalog-records-after-upgrade-1440.png');
+});
+
+test('rolling the catalog back through the browser restores the same business output', async ({ page, request }) => {
+  await page.goto(`/admin/plugins/${CATALOG}?tab=versions`);
+  const versionRow = page.locator('tr').filter({ hasText: BASE_VERSION }).first();
+  await expect(versionRow).toBeVisible();
+  await versionRow.getByRole('button', { name: /rollback/i }).click();
+  await page.locator('[data-testid="confirm-dialog"] [data-confirm-submit]').click();
+
+  await expect
+    .poll(async () => (await pluginDetail(request, CATALOG)).activeVersion, { timeout: 180_000 })
+    .toBe(BASE_VERSION);
+
+  const detail = await pluginDetail(request, CATALOG);
+  const deployment = (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION);
+  expect(deployment?.status).toBe('READY');
+  await screenshot(page, 'plugin-catalog-rolled-back-1440.png');
+
+  const dataset = await datasetByName(request, 'acceptance-hosts');
+  const records = await recordsOf(request, dataset.datasetId);
+  expect(records.length).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/ext/trusted-team/data-catalog');
+  await page.getByText('acceptance-hosts', { exact: true }).first().click();
+  await page.getByTestId('catalog-load-records').click();
+  await expect(page.getByTestId('catalog-records')).toContainText('host-1');
+  await screenshot(page, 'catalog-records-after-rollback-390.png');
+  await page.setViewportSize({ width: 1440, height: 900 });
+});

@@ -46,7 +46,9 @@ on:
       - 'apps/node/**'
       - 'deployments/**'
       - 'tests/ci/**'
+      - 'tests/acceptance/**'
       - 'tests/runtime/**'
+      - 'tests/ui/**'
       - '.github/workflows/platform-linux-acceptance.yml'
     # Mirrors the paths `tests/ci/impact.mjs` says require `linux-runtime`. The push
     # side used to be unfiltered, on the argument that a path filter would decide
@@ -349,6 +351,51 @@ jobs:
           echo "node identity is stable across restart: $before"
 
       # ---------------------------------------------------------------------
+      # B3b: the install serves REAL BUSINESS TRAFFIC (TASK-41B), and the
+      # browser walks the release golden path on the same artifact (TASK-44).
+      #
+      # The steps above prove the platform starts and the node can run a
+      # container. They do not prove the artifact a release ships can install a
+      # signed plugin, deploy it through the scheduler, route business requests
+      # to it, preserve the data across a plugin upgrade, and roll it back.
+      # That join is what this block measures; it starts no second stack.
+      # ---------------------------------------------------------------------
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the workspace tooling and Chromium
+        run: |
+          set -eu
+          pnpm install --frozen-lockfile
+          pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+
+      - name: Build the signed data-plugin bundles the installed platform will run
+        env:
+          OPSWEAVE_REGISTRY_PORT: '15001'
+          OPSWEAVE_IMAGE: opsweave-platform:linux-bond
+        run: bash tests/ci/build_data_plugin_bundles_for_install.sh
+
+      - name: The installed platform serves the business path, and the browser walks it
+        env:
+          OPSWEAVE_PROJECT: opsweave-p001b2
+          OPSWEAVE_PLATFORM_DIR: /tmp/p001b2/accept
+          OPSWEAVE_PORT: '18080'
+          OPSWEAVE_IMAGE: opsweave-platform:linux-bond
+          OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL: linux@example.invalid
+          OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD: LinuxAcceptance-Passw0rd
+          OPSWEAVE_EXPECTED_SHA: ${{ github.sha }}
+          OPSWEAVE_EVIDENCE_DIR: /tmp/p001b2/evidence
+          OPSWEAVE_ACCEPT_BUNDLE_DIR: /tmp/p001b2/bundles
+          OPSWEAVE_ACCEPT_PLUGIN_VERSION: '0.0.3'
+          OPSWEAVE_ACCEPT_UPGRADE_VERSION: '0.0.4'
+          OPSWEAVE_ACCEPTANCE_RUN_ID: ${{ github.run_id }}
+        run: bash tests/ci/fresh_install_business_ci.sh
+
+      # ---------------------------------------------------------------------
       # B4: two real versions, upgrade and rollback.
       # ---------------------------------------------------------------------
       - name: Upgrade and roll back between two real image versions
@@ -524,6 +571,8 @@ jobs:
             /tmp/p001b2/*.log
             /tmp/p001b2/diagnostics/
             /tmp/p001b2/*.png
+            /tmp/p001b2/evidence/
+            artifacts/phase10/golden-path/
           if-no-files-found: ignore
           retention-days: 7
 

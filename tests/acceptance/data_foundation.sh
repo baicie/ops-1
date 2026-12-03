@@ -6,7 +6,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 URL="${OPSWEAVE_URL:-http://127.0.0.1:18181}"
 FIXTURE="${OPSWEAVE_DATA_FIXTURE:-http://127.0.0.1:18090/hosts.json}"
-TOKEN="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')"
+# The CI acceptance runs against an installed platform whose CLI session lives
+# inside the Kernel container, so the caller can pass the session token
+# explicitly. Falling back to the CLI's own session file keeps every existing
+# harness working unchanged.
+TOKEN="${OPSWEAVE_TOKEN:-$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])')}"
 AUTH=(-H "Authorization: Bearer $TOKEN")
 json() { python3 -c "import json,sys;d=json.load(sys.stdin);print($1)"; }
 api() { curl -fsS "${AUTH[@]}" "$@"; }
