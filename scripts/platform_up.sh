@@ -207,6 +207,13 @@ configure_plugin_gateway() {
     warn "  Docker Desktop and rootless Docker; set OPSWEAVE_PLUGIN_GATEWAY_IP to a"
     warn "  bindable address to enable it. Plugin containers are not part of this profile."
   fi
+  # `compose()` re-reads this file on every call. Writing it only after the
+  # Kernel was up made the first `compose up` see no decision, reset
+  # COMPOSE_FILES to the base file and silently drop the bridge binding the
+  # probe had just approved. Record it before the first compose call.
+  mkdir -p "$PLATFORM_DIR"
+  printf 'OPSWEAVE_PLUGIN_GATEWAY_IP=%s\n' "${PLUGIN_GATEWAY_IP:-}" > "$PLATFORM_DIR/gateway.env"
+  chmod 600 "$PLATFORM_DIR/gateway.env"
 }
 
 # Reads the decision `install` recorded and rebuilds COMPOSE_FILES from it.
