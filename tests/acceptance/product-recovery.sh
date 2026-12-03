@@ -220,8 +220,52 @@ PY
     sleep 3
   done
   bad "$label: data plugins did not become READY"
-  python3 -m json.tool "$WORK/plugins.json" 2>/dev/null | head -80 || true
+  plugin_diagnostics "$base" "$jar" "$label"
   return 1
+}
+
+plugin_diagnostics() {
+  local base="$1" jar="$2" label="$3" dir="$WORK/diagnostics"
+  mkdir -p "$dir"
+  curl -sS -b "$jar" "$base/api/v1/plugins" > "$dir/$label-plugins.json" 2>/dev/null || true
+  python3 - "$dir/$label-plugins.json" <<'PY' 2>/dev/null | while IFS= read -r id; do
+import json, sys
+try:
+    plugins = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit
+for plugin in plugins:
+    if not plugin.get("isSystem"):
+        print(plugin["id"])
+PY
+    curl -sS -b "$jar" "$base/api/v1/plugins/$id" > "$dir/$label-plugin-$id.json" 2>/dev/null || true
+    curl -sS -b "$jar" "$base/api/v1/plugins/$id/deployments" > "$dir/$label-deployments-$id.json" 2>/dev/null || true
+  done
+  docker ps -a --filter label=opsweave.managed=true \
+    --format '{{.Names}} {{.Status}} {{.Image}} {{.Labels}}' > "$dir/$label-plugin-containers.txt" 2>&1 || true
+  local cid plugin name
+  for cid in $(docker ps -aq --filter label=opsweave.managed=true 2>/dev/null || true); do
+    plugin="$(docker inspect -f '{{index .Config.Labels "opsweave.plugin-id"}}' "$cid" 2>/dev/null || true)"
+    name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null | sed 's|^/||' || true)"
+    [ -n "$name" ] || continue
+    docker logs --tail 300 "$cid" > "$dir/$label-plugin-$plugin-$name.log" 2>&1 || true
+    docker inspect "$cid" > "$dir/$label-plugin-$plugin-$name.inspect.json" 2>&1 || true
+  done
+  printf '%s\n' "diagnostics written under $dir"
+  for f in "$dir/$label-plugin-"*.json; do
+    [ -f "$f" ] || continue
+    python3 - "$f" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    data = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit
+for deployment in data if isinstance(data, list) else []:
+    print(deployment.get("pluginId") or deployment.get("id"), deployment.get("status"), deployment.get("statusReason"))
+    for instance in deployment.get("instances", []):
+        print("  instance", instance.get("id"), instance.get("state"), instance.get("lastError"), instance.get("imageDigest"))
+PY
+  done
 }
 
 facts() {
@@ -316,7 +360,7 @@ HOME="$OPS_HOME" ./target/debug/opsctl --url "$SOURCE_BASE" login \
 OPSWEAVE_URL="$SOURCE_BASE" OPSWEAVE_PORT="$SOURCE_PORT" \
   OPSWEAVE_DATA_CATALOG_SELECTOR=role=node OPSWEAVE_DATA_INTEGRATION_SELECTOR=role=node \
   HOME="$OPS_HOME" ./scripts/demo_data_up.sh > "$WORK/demo-data.log" 2>&1 \
-  || { tail -80 "$WORK/demo-data.log"; bad "plugin install/deploy/activate failed"; exit 1; }
+  || { tail -80 "$WORK/demo-data.log"; plugin_diagnostics "$SOURCE_BASE" "$SOURCE_JAR" "source"; bad "plugin install/deploy/activate failed"; exit 1; }
 wait_plugins_ready "$SOURCE_BASE" "$SOURCE_JAR" "source" || exit 1
 
 say "5. create real business data through the product APIs"
