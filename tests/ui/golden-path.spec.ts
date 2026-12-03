@@ -133,6 +133,7 @@ test('the installed build, node and plugins are the identities under test', asyn
 });
 
 test('a catalog upgrade through the browser preserves the business records', async ({ page }) => {
+  await signIn(page);
   const before = await datasetByName(page.request, 'acceptance-hosts');
   const beforeRecords = await recordsOf(page.request, before.datasetId);
   expect(beforeRecords.length).toBeGreaterThan(0);
@@ -190,6 +191,7 @@ test('a catalog upgrade through the browser preserves the business records', asy
 });
 
 test('rolling the catalog back through the browser restores the same business output', async ({ page }) => {
+  await signIn(page);
   await page.goto(`/admin/plugins/${CATALOG}?tab=versions`);
   const versionRow = page.locator('tr').filter({ hasText: BASE_VERSION }).first();
   await expect(versionRow).toBeVisible();
