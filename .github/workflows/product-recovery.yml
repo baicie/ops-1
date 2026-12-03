@@ -7,7 +7,7 @@ on:
   # Temporary branch trigger while this workflow is being acceptance-run before
   # it exists on the default branch. Removed before the PR is merged.
   push:
-    branches: [phase10/task-42-product-recovery]
+    branches: [phase10/integration]
   pull_request:
     paths:
       - 'scripts/platform_up.sh'

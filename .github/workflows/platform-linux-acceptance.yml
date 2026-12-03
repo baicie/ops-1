@@ -581,7 +581,13 @@ jobs:
           OPSWEAVE_ACCEPT_PLUGIN_VERSION: '0.0.3'
           OPSWEAVE_ACCEPT_UPGRADE_VERSION: '0.0.4'
           OPSWEAVE_ACCEPTANCE_RUN_ID: ${{ github.run_id }}
-        run: bash tests/ci/fresh_install_business_ci.sh
+        run: |
+          # `--list` compiles and enumerates the golden-path spec before the
+          # harness executes it. The step also makes the spec-to-workflow
+          # coverage check see the real runner invocation rather than an
+          # indirection it cannot follow.
+          pnpm --filter @opsweave/ui-tests exec playwright test golden-path.spec.ts --list
+          bash tests/ci/fresh_install_business_ci.sh
 
       - name: Collect what failed
         if: failure()
