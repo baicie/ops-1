@@ -60,6 +60,7 @@ require_docker() {
 # plugin containers need is a SEPARATE override, added only when the address is
 # assignable here - see detect_plugin_gateway.
 COMPOSE_FILES=("$COMPOSE_FILE")
+GATEWAY_DECISION_EXPLICIT=0
 
 compose() {
   # Every invocation re-checks the recorded gateway decision, so a command that
@@ -183,9 +184,11 @@ configure_plugin_gateway() {
   if [ -n "$ip" ] && probe_gateway_bindable "$ip"; then
     PLUGIN_GATEWAY_IP="$ip"
     COMPOSE_FILES=("$COMPOSE_FILE" "$(dirname "$COMPOSE_FILE")/compose.bridge-gateway.yaml")
+    GATEWAY_DECISION_EXPLICIT=1
     ok "plugin gateway $ip is bindable; plugin containers can reach the Kernel and PostgreSQL"
   else
     PLUGIN_GATEWAY_IP=""
+    GATEWAY_DECISION_EXPLICIT=1
     warn "no bindable docker bridge gateway on this host (reported: ${ip:-none})."
     warn "  The platform installs and runs, but a PLUGIN CONTAINER will not be able to"
     warn "  reach the Kernel or PostgreSQL through the bridge. This is expected on"
@@ -198,6 +201,13 @@ configure_plugin_gateway() {
 # Absent file = the install never ran; the base file alone is the safe default.
 load_gateway_decision() {
   local recorded
+  # The install path has just decided from a live probe. Do not throw that
+  # decision away because gateway.env has not been written yet: compose() calls
+  # this on every invocation, including the first `up`, which happens before
+  # the decision is persisted. That reset silently removed the bridge override
+  # after a successful probe, so plugin containers could not reach the Kernel
+  # or PostgreSQL.
+  [ "${GATEWAY_DECISION_EXPLICIT:-0}" = "1" ] && return 0
   recorded="$(env_value "$PLATFORM_DIR/gateway.env" OPSWEAVE_PLUGIN_GATEWAY_IP 2>/dev/null || true)"
   if [ -n "$recorded" ]; then
     PLUGIN_GATEWAY_IP="$recorded"
