@@ -600,8 +600,30 @@ TARGET_CSRF="$(login "$TARGET_BASE" "$TARGET_JAR")"
 ok "target administrator signed in against the restored database"
 
 say "12. the restored environment re-plans its plugins and serves the same business state"
+start_plugin_log_capture
 reregister_target_node "$TARGET_BASE" "$TARGET_JAR" "$TARGET_CSRF" || exit 1
+
+# A plugin that cannot reach its database exits before the deployment timeout.
+# Probe the restored DSN from the same bridge a plugin container uses, so a
+# role/password/endpoint failure is named instead of appearing as "exited".
+TARGET_DSN="$(docker compose -p "$TARGET_PROJECT" exec -T postgres \
+  psql -U opsweave -d opsweave -tAc \
+  "SELECT credential_ref FROM kernel.plugin_storage_bindings WHERE plugin_id='opsweave.data-catalog' AND state='READY'" \
+  2>/dev/null | head -1)"
+if [ -n "$TARGET_DSN" ]; then
+  if docker run --rm --network bridge postgres:17 \
+      psql "$TARGET_DSN" -tAc 'SELECT 1' > "$WORK/diagnostics/target-plugin-dsn-probe.txt" 2>&1; then
+    ok "restored plugin DSN authenticates from a bridge container"
+  else
+    bad "restored plugin DSN does not authenticate from a bridge container"
+    sed -n '1,10p' "$WORK/diagnostics/target-plugin-dsn-probe.txt" || true
+  fi
+else
+  bad "restored plugin storage binding is missing"
+fi
 wait_plugins_ready "$TARGET_BASE" "$TARGET_JAR" "target" || exit 1
+[ -n "$CAPTURE_PID" ] && kill "$CAPTURE_PID" 2>/dev/null || true
+CAPTURE_PID=""
 facts "$TARGET_BASE" "$WORK/restored-facts.json"
 RESTORED_DIGEST="$(cat "$WORK/facts-digest.txt")"
 [ "$RESTORED_DIGEST" = "$SOURCE_DIGEST" ] \
