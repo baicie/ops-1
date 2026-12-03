@@ -1,0 +1,17 @@
+{
+  "registry": "ghcr.io",
+  "repository": "baicie/opsweave",
+  "reference": "cfdf33e5dc9c8353cbe0233ad1eaf7bb7b001e1f",
+  "expectedDigest": "sha256:f9d81358b820177ac088b751c6ab7f6bc3f59235912753d9288148a4d40b915d",
+  "targetPlatform": "linux/amd64",
+  "observedIndexDigest": "sha256:f9d81358b820177ac088b751c6ab7f6bc3f59235912753d9288148a4d40b915d",
+  "observedManifestDigest": "sha256:03300b00849b0b2aabf2df3aa7f713b669a61e44afa008221f65311b6a531c9c",
+  "observedPlatform": "linux/amd64",
+  "observedMediaType": "application/vnd.oci.image.index.v1+json",
+  "observedConfigDigest": "sha256:1b4d6bbb55718ee47f97d7c19d78caffef29c5ad8f2ccb4e6a7c1e64f84519d1",
+  "verificationState": "VERIFIED",
+  "reasonCode": "MATCHES_INDEX",
+  "reason": "the expected digest is the index digest the registry reports",
+  "credentialSource": "env:GHCR_TOKEN",
+  "checkedAt": "2026-12-03T17:47:00.243Z"
+}

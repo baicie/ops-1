@@ -1,0 +1,286 @@
+{
+  "codeVerdict": "VERIFIED",
+  "stagingVerdict": "FAILED",
+  "releaseVerdict": "BLOCKED",
+  "verdictReasons": {
+    "code": "all 5 required workflow(s) in this domain completed success",
+    "staging": "1 workflow(s) failed: staging-preview.yml",
+    "release": "blocked by: staging"
+  },
+  "verdictCounts": {
+    "code": {
+      "records": 8,
+      "required": 5,
+      "succeeded": 5,
+      "failed": 0,
+      "pending": 3,
+      "notApplicable": 3
+    },
+    "staging": {
+      "records": 1,
+      "required": 1,
+      "succeeded": 0,
+      "failed": 1,
+      "pending": 0,
+      "notApplicable": 0
+    }
+  },
+  "domainObservations": [
+    {
+      "workflow": "ci.yml",
+      "domain": "CODE",
+      "domainWhy": "the test and analysis suites; this is what \"the code is sound\" means here",
+      "applicability": "REQUIRED",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "data-foundation.yml",
+      "domain": "CODE",
+      "domainWhy": "data plugin suites, E2E, offline Maven",
+      "applicability": "REQUIRED",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "g12-acceptance.yml",
+      "domain": "CODE",
+      "domainWhy": "G11/G12 product acceptance against an isolated kernel",
+      "applicability": "NOT_APPLICABLE",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "platform-linux-acceptance.yml",
+      "domain": "CODE",
+      "domainWhy": "install/upgrade/rollback on a real Linux runner; it builds and asserts, it does not deploy to a shared environment",
+      "applicability": "REQUIRED",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "plugin-lifecycle.yml",
+      "domain": "CODE",
+      "domainWhy": "plugin deploy/activate/rollback lifecycle",
+      "applicability": "NOT_APPLICABLE",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "release-certification.yml",
+      "domain": "RELEASE",
+      "domainWhy": "writes and verifies the release receipt",
+      "applicability": "NOT_APPLICABLE",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "reliability.yml",
+      "domain": "CODE",
+      "domainWhy": "fault injection against an isolated stack",
+      "applicability": "NOT_APPLICABLE",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "runtime-conformance.yml",
+      "domain": "CODE",
+      "domainWhy": "multi-language protocol conformance",
+      "applicability": "REQUIRED",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "staging-preview.yml",
+      "domain": "STAGING",
+      "domainWhy": "deploys the built image to the staging host; its failure is about that host, not about the commit",
+      "applicability": "REQUIRED",
+      "observation": "FAILURE",
+      "observationDetail": "completed failure",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "typed-pipeline-contracts.yml",
+      "domain": "CODE",
+      "domainWhy": "contract tests for the typed pipeline surface",
+      "applicability": "REQUIRED",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": null,
+      "attempt": null
+    }
+  ],
+  "unclassifiedWorkflows": [],
+  "certification": {
+    "level": "CODE_CERTIFIED",
+    "reached": false,
+    "statesInOrder": [
+      "CODE_CERTIFIED",
+      "ARTIFACT_VERIFIED",
+      "STAGING_ACCEPTED",
+      "PRODUCTION_APPROVED"
+    ],
+    "establishes": "that this commit's push workflows all concluded success; it does not read the merge-gate checks and is therefore not itself a certification",
+    "decidedBy": "nothing here; scripts/release-receipt.mjs writes the receipt"
+  },
+  "state": "FAILED",
+  "sha": "cfdf33e5dc9c8353cbe0233ad1eaf7bb7b001e1f",
+  "source": "api+wait",
+  "subjectSha": "cfdf33e5dc9c8353cbe0233ad1eaf7bb7b001e1f",
+  "completeness": {
+    "waiting": false,
+    "required": 5,
+    "notApplicable": 4,
+    "unknown": 0,
+    "succeeded": 5,
+    "failed": 1,
+    "pending": 0,
+    "unparsedWorkflowFiles": 0,
+    "fileListAvailable": true
+  },
+  "reason": "1 workflow(s) failed on this commit: staging-preview.yml: completed failure",
+  "blockers": [
+    "1 workflow(s) failed"
+  ],
+  "observations": [
+    {
+      "workflow": "ci.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push trigger has no paths filter, so every push fires it",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 47160916511,
+      "attempt": 1
+    },
+    {
+      "workflow": "data-foundation.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push touched contracts/backup-manifest-v2.md, which the trigger's paths filter includes",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 47160916247,
+      "attempt": 1
+    },
+    {
+      "workflow": "g12-acceptance.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 33 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "platform-linux-acceptance.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push touched .github/workflows/platform-linux-acceptance.yml, which the trigger's paths filter includes",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 47160916123,
+      "attempt": 1
+    },
+    {
+      "workflow": "plugin-lifecycle.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 33 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "release-certification.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "push trigger filters on tags only, and this is a branch push",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "reliability.yml",
+      "applicability": "NOT_APPLICABLE",
+      "applicabilityReason": "none of this push's 33 changed file(s) match the trigger's paths filter",
+      "observation": "NOT_CREATED",
+      "observationDetail": "no run for this workflow on this commit",
+      "runId": null,
+      "attempt": null
+    },
+    {
+      "workflow": "runtime-conformance.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push touched contracts/backup-manifest-v2.md, which the trigger's paths filter includes",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 47160916171,
+      "attempt": 1
+    },
+    {
+      "workflow": "staging-preview.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push trigger has no paths filter, so every push fires it",
+      "observation": "FAILURE",
+      "observationDetail": "completed failure",
+      "runId": 47160916295,
+      "attempt": 1
+    },
+    {
+      "workflow": "typed-pipeline-contracts.yml",
+      "applicability": "REQUIRED",
+      "applicabilityReason": "push touched contracts/backup-manifest-v2.md, which the trigger's paths filter includes",
+      "observation": "SUCCESS",
+      "observationDetail": "completed success",
+      "runId": 47160916515,
+      "attempt": 1
+    }
+  ],
+  "succeeded": [
+    "ci.yml",
+    "data-foundation.yml",
+    "platform-linux-acceptance.yml",
+    "runtime-conformance.yml",
+    "typed-pipeline-contracts.yml"
+  ],
+  "failed": [
+    "staging-preview.yml: completed failure"
+  ],
+  "cancelled": [],
+  "pending": [],
+  "unavailable": [],
+  "notApplicable": [
+    "g12-acceptance.yml",
+    "plugin-lifecycle.yml",
+    "release-certification.yml",
+    "reliability.yml"
+  ],
+  "unknown": [],
+  "selfReference": [
+    "main-verification.yml"
+  ],
+  "unparsedWorkflowFiles": [],
+  "note": "This describes the PUSH runs for this commit. A green pull request on the same content is a different execution and does not substitute for it.",
+  "wait": {
+    "attempts": 27,
+    "elapsedMs": 1504089,
+    "timedOut": false
+  },
+  "mode": "final",
+  "exitCode": 1
+}
