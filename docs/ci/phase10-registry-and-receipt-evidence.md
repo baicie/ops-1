@@ -81,6 +81,10 @@ node scripts/release-receipt.mjs verify \
 state: ARTIFACT_VERIFIED (evidence proves ARTIFACT_VERIFIED)
 ```
 
+The receipt itself is committed at
+`docs/ci/evidence/release-receipt-ea4bbcd3.json` so a reader can run the
+`verify` command against the exact document, not a transcription.
+
 ### Counterfactual: a rewritten tag cannot elevate
 
 Changing only `artifactEvidence.expectedImageDigest` to `sha256:7596e4…` and

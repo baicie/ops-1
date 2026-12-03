@@ -1,0 +1,97 @@
+{
+  "schema": "opsweave.release-receipt/v1",
+  "subject": {
+    "repository": "baicie/ops-1",
+    "sha": "ea4bbcd38f47f2d1247a85481d05850f3e376cc1",
+    "ref": "refs/heads/main",
+    "tag": "refs/heads/main"
+  },
+  "trigger": {
+    "event": "push",
+    "runId": 46586487281,
+    "attempt": 1
+  },
+  "suites": {
+    "report to pull request": "success",
+    "seeded-data visual [known-flaky]": "skipped",
+    "seeded-data studio [known-flaky]": "skipped",
+    "smoke the preview": "skipped",
+    "seeded-data visual layout [known-flaky]": "skipped",
+    "record the acceptance evidence": "success",
+    "deploy to staging host": "failed",
+    "build image": "success",
+    "plan the run tier": "success",
+    "ci-gate": "success",
+    "runtime-image-build": "success",
+    "g13a-roundtrip": "success",
+    "g13b14-claim": "success",
+    "g13b16-effect": "success",
+    "g13b17-principal": "success",
+    "g13a1-gateway": "success",
+    "ci-governance": "success",
+    "rust": "success",
+    "platform-image-build": "success",
+    "platform-only": "success",
+    "contracts": "success",
+    "b2-plugin-identity": "success",
+    "web": "success",
+    "lint": "success",
+    "zabbix-plugin": "success",
+    "spec-coverage": "success",
+    "scope": "success",
+    "web-unit": "success",
+    "golden-path": "success",
+    "verify": "failed",
+    "linux-runtime": "success",
+    "legacy-regression": "success",
+    "quality-faults": "not_applicable"
+  },
+  "artifacts": {
+    "imageDigest": "sha256:1c6059e0646d10b32a9497abf540bada7cdfe0ab390698715d06c4d156c89375",
+    "bundleDigest": null,
+    "source": "build-reported (not registry-verified; see TASK-15)"
+  },
+  "certifiedAt": "2026-12-03T04:03:47.734Z",
+  "state": "ARTIFACT_VERIFIED",
+  "verdict": "ARTIFACT_VERIFIED",
+  "artifactEvidence": {
+    "registry": "ghcr.io",
+    "repository": "baicie/opsweave",
+    "reference": "ea4bbcd38f47f2d1247a85481d05850f3e376cc1",
+    "expectedDigest": "sha256:1c6059e0646d10b32a9497abf540bada7cdfe0ab390698715d06c4d156c89375",
+    "targetPlatform": "linux/amd64",
+    "observedIndexDigest": "sha256:1c6059e0646d10b32a9497abf540bada7cdfe0ab390698715d06c4d156c89375",
+    "observedManifestDigest": "sha256:ce04966b798dc3751150bcd02daaa99436a366a95c93a5878f77d40225c7d2c7",
+    "observedPlatform": "linux/amd64",
+    "observedMediaType": "application/vnd.oci.image.index.v1+json",
+    "observedConfigDigest": "sha256:50db94317f9d05278918a62ae0ad2de4f6e54e27cb60bf914e9bc3eb354ac761",
+    "verificationState": "VERIFIED",
+    "reasonCode": "MATCHES_INDEX",
+    "reason": "the expected digest is the index digest the registry reports",
+    "credentialSource": "env:GHCR_TOKEN",
+    "checkedAt": "2026-12-03T03:55:11.121Z",
+    "expectedImageDigest": "sha256:1c6059e0646d10b32a9497abf540bada7cdfe0ab390698715d06c4d156c89375"
+  },
+  "evidenceDecision": {
+    "reached": [
+      "CODE_CERTIFIED",
+      "ARTIFACT_VERIFIED"
+    ],
+    "refused": [
+      {
+        "level": "STAGING_ACCEPTED",
+        "why": "no deploymentEvidence block"
+      },
+      {
+        "level": "PRODUCTION_APPROVED",
+        "why": "a human approval; no receipt can establish it on its own"
+      }
+    ],
+    "reasons": [
+      "reached CODE_CERTIFIED",
+      "reached ARTIFACT_VERIFIED",
+      "refused STAGING_ACCEPTED: no deploymentEvidence block",
+      "refused PRODUCTION_APPROVED: a human approval; no receipt can establish it on its own"
+    ]
+  }
+}
