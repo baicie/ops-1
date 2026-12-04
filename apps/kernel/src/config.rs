@@ -107,6 +107,13 @@ pub struct Config {
     /// fabricated success for a source that was never read.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_related_sources: Vec<String>,
+    /// Whether the investigation tool catalogue may expose `query_metrics`.
+    ///
+    /// Off by default. Even when on, the transport is not wired yet, so the tool
+    /// refuses with `QUERY_TRANSPORT_NOT_WIRED` rather than returning an empty
+    /// result that would look like "no data".
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_telemetry_queries: bool,
     /// The real provider, when this deployment has one. All three or nothing: a
     /// half-configured provider is a future outage, and resolve_provider refuses it.
     /// The credential is only ever NAMED here - the value is read from the environment
@@ -218,6 +225,10 @@ impl Config {
                 "test-fixture-v1",
             ),
             investigation_related_sources: env_list("OPSWEAVE_INVESTIGATION_RELATED_SOURCES", ""),
+            investigation_telemetry_queries: env_bool(
+                "OPSWEAVE_INVESTIGATION_TELEMETRY_QUERIES",
+                false,
+            ),
             investigation_http_base_url: env_optional("OPSWEAVE_INVESTIGATION_PROVIDER_BASE_URL"),
             investigation_http_model: env_optional("OPSWEAVE_INVESTIGATION_PROVIDER_MODEL"),
             investigation_http_display_name: env_string(

@@ -2149,4 +2149,73 @@ mod tests {
         .expect_err("an answer over the byte bound must not be parsed");
         assert_eq!(failure.code, "MODEL_RESPONSE_TOO_LARGE");
     }
+
+    // -----------------------------------------------------------------------
+    // TASK-67: capability discovery, not a tool the backend cannot serve.
+    // -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn query_metrics_is_hidden_unless_enabled_and_refuses_explicitly() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let scope = ToolScope {
+            incident_id: incident,
+            scope_user_id: owner,
+        };
+
+        let hidden = tool_catalog();
+        let hidden_names: Vec<&str> = hidden
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|tool| tool.get("name").and_then(Value::as_str))
+            .collect();
+        assert!(
+            !hidden_names.contains(&TOOL_QUERY_METRICS),
+            "a disabled deployment must not advertise a tool it cannot run"
+        );
+
+        let failure = execute_tool_with(
+            &pool,
+            &[],
+            false,
+            scope,
+            TOOL_QUERY_METRICS,
+            &json!({}),
+        )
+        .await
+        .expect_err("a hidden tool cannot be called");
+        assert_eq!(failure.code, "TOOL_NOT_AVAILABLE");
+
+        let visible = tool_catalog_with(true);
+        let visible_names: Vec<&str> = visible
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|tool| tool.get("name").and_then(Value::as_str))
+            .collect();
+        assert!(visible_names.contains(&TOOL_QUERY_METRICS));
+
+        let failure = execute_tool_with(
+            &pool,
+            &[],
+            true,
+            scope,
+            TOOL_QUERY_METRICS,
+            &json!({}),
+        )
+        .await
+        .expect_err("the declared tool has no transport in this build");
+        assert_eq!(failure.code, "QUERY_TRANSPORT_NOT_WIRED");
+
+        run_marker_cleanup(&pool, owner).await;
+    }
+
+    async fn run_marker_cleanup(pool: &PgPool, owner: Uuid) {
+        cleanup(pool, &[owner]).await;
+    }
 }
