@@ -136,7 +136,7 @@ describe('the closed vocabularies map onto real message keys', () => {
   });
 
   it('covers exactly the five tools', () => {
-    expect(TOOL_NAMES).toHaveLength(5);
+    expect(TOOL_NAMES).toHaveLength(6);
     for (const tool of TOOL_NAMES) expect(keyExists(toolKey(tool))).toBe(true);
     // A tool the investigator invents has no message key of its own: it renders as unknown
     // rather than as a plausible name.
