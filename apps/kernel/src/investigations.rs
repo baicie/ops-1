@@ -2569,7 +2569,14 @@ pub async fn start_investigation(
         };
         run_loop(context).await?;
     }
-    let view = load_run(&state.db, incident_id, run_id, replay).await?;
+    let mut view = load_run(&state.db, incident_id, run_id, replay).await?;
+    if !replay && view.report_snapshot.is_none() {
+        // The report is a projection of the finished run, persisted once. A
+        // retried start (replay) returns the snapshot the first run wrote.
+        let (snapshot, digest) = build_report_snapshot(&view);
+        persist_report_snapshot(&state.db, run_id, &snapshot, &digest).await?;
+        view = load_run(&state.db, incident_id, run_id, false).await?;
+    }
     Ok((
         if replay {
             StatusCode::OK
@@ -3112,6 +3119,81 @@ async fn load_report_snapshot(db: &PgPool, run_id: Uuid) -> AppResult<Option<Rep
         snapshot: row.snapshot.0,
         created_at: row.created_at,
     }))
+}
+
+/// TASK-68: the RCA report is a deterministic projection of the run.
+///
+/// It contains only facts the Kernel already holds (hypotheses, citations,
+/// gaps, verifications, status/stop reason) and never a model-authored summary
+/// field that cannot be traced to those rows. `isHumanVerdict` stays false.
+pub fn build_report_snapshot(view: &InvestigationRunView) -> (Value, String) {
+    let hypotheses: Vec<Value> = view
+        .hypotheses
+        .iter()
+        .map(|hypothesis| {
+            json!({
+                "hypothesisId": hypothesis.hypothesis_id,
+                "ordinal": hypothesis.ordinal,
+                "statement": hypothesis.statement,
+                "stance": hypothesis.stance,
+                "confidence": hypothesis.confidence,
+                "reasoning": hypothesis.reasoning,
+                "uncertainty": hypothesis.uncertainty,
+                "gapCodes": hypothesis.gap_codes,
+                "supportingEvidenceIds": hypothesis
+                    .supporting_evidence
+                    .iter()
+                    .map(|citation| citation.evidence_id)
+                    .collect::<Vec<_>>(),
+                "contradictingEvidenceIds": hypothesis
+                    .contradicting_evidence
+                    .iter()
+                    .map(|citation| citation.evidence_id)
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let snapshot = json!({
+        "schemaVersion": "opsweave.investigation-report/v1",
+        "runId": view.run_id,
+        "incidentId": view.incident_id,
+        "status": view.status,
+        "stopReason": view.stop_reason,
+        "adapter": view.adapter,
+        "synthetic": view.synthetic,
+        "startedAt": view.started_at,
+        "finishedAt": view.finished_at,
+        "hypotheses": hypotheses,
+        "evidenceGaps": view.evidence_gaps,
+        "verifications": view.verifications,
+        "limitations": view.detail,
+        "isHumanVerdict": false
+    });
+    // serde_json's default map is ordered, so the same rows produce the same
+    // bytes and the same digest across processes.
+    let bytes = serde_json::to_vec(&snapshot).unwrap_or_default();
+    (snapshot, format!("sha256:{}", sha256_hex(&bytes)))
+}
+
+async fn persist_report_snapshot(
+    db: &PgPool,
+    run_id: Uuid,
+    snapshot: &Value,
+    digest: &str,
+) -> AppResult<()> {
+    sqlx::query(
+        "INSERT INTO kernel.investigation_report_snapshots
+             (snapshot_id, run_id, snapshot, content_digest)
+         VALUES ($1,$2,$3,$4)
+         ON CONFLICT (run_id) DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(run_id)
+    .bind(snapshot)
+    .bind(digest)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 #[derive(Debug, FromRow)]
