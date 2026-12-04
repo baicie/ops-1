@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/entity-identity.v1.schema.json",
+  "title": "Investigation Entity Identity v1",
+  "description": "Minimal Host/Service/Application/Instance identity and temporal relationships. Not a CMDB.",
+  "oneOf": [
+    { "$ref": "#/$defs/Entity" },
+    { "$ref": "#/$defs/Relationship" },
+    { "$ref": "#/$defs/Subgraph" }
+  ],
+  "$defs": {
+    "Entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entityId",
+        "workspaceId",
+        "entityType",
+        "displayName",
+        "sourceRef",
+        "nativeId",
+        "attributes",
+        "firstSeenAt",
+        "lastSeenAt"
+      ],
+      "properties": {
+        "entityId": { "type": "string", "format": "uuid" },
+        "workspaceId": { "type": "string", "format": "uuid" },
+        "entityType": { "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "attributes": { "type": "object", "additionalProperties": true },
+        "firstSeenAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relationId",
+        "workspaceId",
+        "sourceEntityId",
+        "targetEntityId",
+        "relationKind",
+        "assertionKind",
+        "validFrom",
+        "validTo",
+        "observedAt",
+        "evidenceRef",
+        "sourceRef"
+      ],
+      "properties": {
+        "relationId": { "type": "string", "format": "uuid" },
+        "workspaceId": { "type": "string", "format": "uuid" },
+        "sourceEntityId": { "type": "string", "format": "uuid" },
+        "targetEntityId": { "type": "string", "format": "uuid" },
+        "relationKind": { "enum": ["RUNS_ON", "CALLS", "DEPENDS_ON", "BELONGS_TO"] },
+        "assertionKind": { "enum": ["OBSERVED", "DECLARED", "INFERRED"] },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validTo": { "type": ["string", "null"], "format": "date-time" },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "evidenceRef": { "type": ["string", "null"], "format": "uuid" },
+        "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "Subgraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rootEntityId", "maxDepth", "maxNodes", "maxEdges", "nodes", "edges", "truncated"],
+      "properties": {
+        "rootEntityId": { "type": "string", "format": "uuid" },
+        "maxDepth": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "maxNodes": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "maxEdges": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/Entity" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
+        "truncated": { "type": "boolean" }
+      }
+    }
+  }
+}

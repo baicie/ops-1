@@ -1911,4 +1911,141 @@ mod tests {
 
         cleanup(&pool, &[owner]).await;
     }
+
+    #[tokio::test]
+    async fn entity_identity_is_source_native_and_topology_is_bounded() {
+        use crate::entities::{
+            bounded_subgraph, declare_relation, resolve_entity, DeclareRelation, ResolveEntity,
+        };
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let workspace = crate::scope::legacy_workspace();
+        let other_workspace = Uuid::new_v4();
+        let fixture = Uuid::new_v4();
+        let source_ref = format!("zabbix:source-{fixture}");
+        let native_host = format!("host-{fixture}");
+        let native_service = format!("checkout-{fixture}");
+        sqlx::query(
+            "INSERT INTO kernel.business_workspaces (workspace_id,key,name)
+             VALUES ($1,$2,'second workspace')",
+        )
+        .bind(other_workspace)
+        .bind(format!("ws-{other_workspace}"))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let host_input = ResolveEntity {
+            workspace_id: workspace,
+            entity_type: "HOST".into(),
+            display_name: "zabbix host 1".into(),
+            source_ref: source_ref.clone(),
+            native_id: native_host.clone(),
+            attributes: serde_json::json!({"hostid": native_host.clone()}),
+            observed_at: None,
+        };
+        let first = resolve_entity(&pool, &host_input).await.unwrap();
+        let second = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                display_name: "renamed zabbix host".into(),
+                observed_at: Some(Utc::now() + ChronoDuration::seconds(1)),
+                ..host_input.clone()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.entity_id, second.entity_id, "source-native identity is stable");
+        assert_eq!(second.display_name, "renamed zabbix host");
+
+        let other = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                workspace_id: other_workspace,
+                ..host_input.clone()
+            },
+        )
+        .await
+        .unwrap();
+        assert_ne!(
+            first.entity_id, other.entity_id,
+            "the same nativeId in another workspace is a different entity"
+        );
+
+        let service = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                workspace_id: workspace,
+                entity_type: "SERVICE".into(),
+                display_name: "checkout".into(),
+                source_ref: format!("manual-{fixture}"),
+                native_id: native_service.clone(),
+                attributes: serde_json::json!({}),
+                observed_at: None,
+            },
+        )
+        .await
+        .unwrap();
+        let relation = declare_relation(
+            &pool,
+            &DeclareRelation {
+                workspace_id: workspace,
+                source_entity_id: service.entity_id,
+                target_entity_id: first.entity_id,
+                relation_kind: "RUNS_ON".into(),
+                assertion_kind: "DECLARED".into(),
+                valid_from: Utc::now() - ChronoDuration::minutes(5),
+                valid_to: None,
+                observed_at: Utc::now(),
+                evidence_ref: None,
+                source_ref: "manual".into(),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(relation.relation_kind, "RUNS_ON");
+
+        let cross = declare_relation(
+            &pool,
+            &DeclareRelation {
+                workspace_id: workspace,
+                source_entity_id: service.entity_id,
+                target_entity_id: other.entity_id,
+                relation_kind: "CALLS".into(),
+                assertion_kind: "DECLARED".into(),
+                valid_from: Utc::now(),
+                valid_to: None,
+                observed_at: Utc::now(),
+                evidence_ref: None,
+                source_ref: "manual".into(),
+            },
+        )
+        .await;
+        assert!(cross.is_err(), "a relation cannot cross a workspace boundary");
+
+        let graph = bounded_subgraph(&pool, workspace, first.entity_id, Some(1), Some(10), Some(10))
+            .await
+            .unwrap();
+        assert_eq!(graph.nodes.len(), 2);
+        assert_eq!(graph.edges.len(), 1);
+        assert!(!graph.truncated);
+
+        cleanup(&pool, &[owner]).await;
+        let _ = sqlx::query(
+            "DELETE FROM kernel.investigation_entities
+              WHERE workspace_id=$1 AND (native_id=$2 OR native_id=$3 OR source_ref LIKE $4)",
+        )
+        .bind(workspace)
+        .bind(&native_host)
+        .bind(&native_service)
+        .bind(format!("%{fixture}%"))
+        .execute(&pool)
+        .await;
+        let _ = sqlx::query("DELETE FROM kernel.business_workspaces WHERE workspace_id=$1")
+            .bind(other_workspace)
+            .execute(&pool)
+            .await;
+    }
 }

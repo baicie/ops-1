@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod deployments;
 mod diagnostics;
+mod entities;
 mod error;
 mod gateway;
 mod jobs;
