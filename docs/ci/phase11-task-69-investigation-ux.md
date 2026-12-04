@@ -27,8 +27,8 @@ node node_modules/@playwright/test/cli.js test \
   --config tests/ui/task69-visual.config.ts    2 passed
 ```
 
-Screenshots (real Chromium, real component, real stylesheet), written by the
-spec to `artifacts/task69/desktop-1440.png` and `artifacts/task69/mobile-390.png`:
+Screenshots (real Chromium, real component, real stylesheet) are written by the
+spec into the job's screenshot output directory:
 
 They are uploaded by the `task69-panel-screenshots` CI job rather than committed:
 the repository has a hard tracked-PNG ceiling (`tests/ci/tracked-png-budget.json`,
