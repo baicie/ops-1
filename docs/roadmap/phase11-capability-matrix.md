@@ -49,7 +49,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-62 domain contract | `8d6246a8` | `EvidenceGap`, `Verification`, `ReportSnapshot` schema + additive migration 0038 + same-run/same-incident guards + run view loaders; 51/51 investigation tests on a fresh PostgreSQL | no tool writes gaps/verifications; no automatic report snapshot |
 | TASK-63 query core | `813f218f` | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), UNSUPPORTED for non-METRIC | no `query_metrics` tool, plugin transport, QueryResult normalization, or Evidence write |
 | TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
-| TASK-66 provider slice | `17a59a86` | 256 KiB provider body bound; missing usage becomes `UNKNOWN`, never zero; UI renders unknown; unit + real local HTTP counterfactuals | six of eight provider risks remain (output-token cap, budget overshoot, tool_calls protocol, 429 recovery, late response after cancel, error redaction); no real model call |
+| TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | one provider risk remains: the documented single-turn token-budget overshoot; no real model call |
 | TASK-68 RCA report | `7773db13` | deterministic `opsweave.investigation-report/v1` projection with sha256 digest, persisted once per run; determinism/idempotency test | no causal ranking or verification engine; no live run has produced a snapshot |
 | TASK-71 golden eval | `859a814a` | 12-case corpus, `golden-case/v1` schema, deterministic scorer + 10 counterfactuals, wired into CI; offline replay runner and 12-case no-answer control add coverage/safety checks | no real evaluation run and no quality baseline; ground truth DRAFT; replay does not start the Kernel or a provider |
 | TASK-72 second source | `a26eb20c` | evaluation + connector contract only | DEFERRED behind TASK-70; no connector, no real Prometheus/Nebula access |
@@ -686,9 +686,10 @@ must be tested before `REAL_MODEL_VERIFIED`.
 - Incident, Evidence, Human Verdict, the durable automation effect, the Zabbix metric
   collector, the bounded investigator, and the incident-detail investigation panel already
   exist. Phase 11 work should extend them, not rebuild a parallel domain.
-- The remaining high-value gaps are real Zabbix trigger acquisition and verification, real
-  model hardening, contract repair for Event/Incident/Source, two-node automation rebind,
-  verification/report artifacts, and the evaluation dataset.
+- The remaining high-value gaps are automatic Zabbix trigger acquisition, a real-model run,
+  contract repair for Event/Incident/Source, two-node automation rebind, workspace UX, and
+  a reviewed RCA evaluation baseline. Real Zabbix metric collection, the legal dynamic query
+  transport, verification/report artifacts, and the offline replay boundary now exist.
 - The original gap analysis's statements that there is no incident aggregate, no Evidence/
   hypothesis path, no investigation agent, no Human Verdict, and no investigation UI are
   stale on this branch. The precise replacements are recorded in

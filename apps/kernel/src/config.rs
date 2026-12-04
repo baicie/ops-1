@@ -126,6 +126,10 @@ pub struct Config {
     pub investigation_http_display_name: String,
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_http_credential_env: Option<String>,
+    /// Hard ceiling for one provider completion, in tokens. This is sent to the
+    /// provider as `max_tokens`; the run token budget is a separate, run-wide bound.
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_http_max_output_tokens: i64,
     /// Millionths of the account currency per million tokens, when the deployment knows
     /// what a token costs. Absent means the kernel records tokens and claims no price.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
@@ -238,6 +242,13 @@ impl Config {
             investigation_http_credential_env: env_optional(
                 "OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV",
             ),
+            investigation_http_max_output_tokens: env::var(
+                "OPSWEAVE_INVESTIGATION_PROVIDER_MAX_OUTPUT_TOKENS",
+            )
+            .ok()
+            .and_then(|value| value.trim().parse::<i64>().ok())
+            .filter(|value| (1..=16_384).contains(value))
+            .unwrap_or(2_048),
             investigation_price_micros_per_mtok: env::var(
                 "OPSWEAVE_INVESTIGATION_PRICE_MICROS_PER_MTOKEN",
             )

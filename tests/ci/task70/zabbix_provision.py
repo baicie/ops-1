@@ -79,6 +79,89 @@ def wait_for_api(client: Client, deadline_seconds: int = 180) -> str:
     raise ZabbixError(f"Zabbix API did not answer within {deadline_seconds}s: {last}")
 
 
+def get_or_create_host_group(client: Client, token: str, name: str) -> str:
+    rows = client.call("hostgroup.get", {"filter": {"name": [name]}, "output": ["groupid"]}, token)
+    if rows:
+        return str(rows[0]["groupid"])
+    return first_id(client.call("hostgroup.create", {"name": name}, token), "groupids")
+
+
+def discover_frontend_address(client: Client, token: str) -> str | None:
+    """Return the address Zabbix observes for history.push, before the real item exists.
+
+    Zabbix checks the trapper allow-list against the FRONTEND process that
+    executes history.push, not against the client calling the API. That address
+    differs between Docker Desktop (host bridge) and Linux CI (Compose network).
+    A one-value probe item with an empty allow-list accepts the push, and the
+    frontend audit entry names the observed source address. The probe is
+    deleted immediately and the address is used only for the isolated TASK-70
+    item; it does not widen a product listener.
+    """
+    stamp = int(time.time() * 1000)
+    host = f"task70-address-probe-{stamp}"
+    group_id = get_or_create_host_group(client, token, "OpsWeave TASK-70")
+    host_id = get_or_create_host(client, token, host, group_id)
+    try:
+        probe = client.call(
+            "item.create",
+            {
+                "hostid": host_id,
+                "name": "TASK-70 address probe",
+                "key_": f"task70.address.probe.{stamp}",
+                "type": 2,
+                "value_type": 3,
+                "delay": "0",
+                "trapper_hosts": "",
+            },
+            token,
+        )
+        item_id = first_id(probe, "itemids")
+        # The push itself may name the observed address in its row error. If
+        # the row is accepted, the audit log names the address of the frontend
+        # process; retry for the configuration syncer so a fresh item is visible.
+        last = None
+        for _ in range(30):
+            pushed = client.call(
+                "history.push",
+                [{"itemid": item_id, "value": "1", "clock": int(time.time())}],
+                token,
+            )
+            rows = pushed.get("data") if isinstance(pushed, dict) else None
+            last = rows[0].get("error") if rows else None
+            if not last:
+                break
+            time.sleep(1)
+        if last:
+            raise ZabbixError(f"the unrestricted address probe was refused: {last}")
+        try:
+            audits = client.call(
+                "auditlog.get",
+                {
+                    "output": ["ip", "clock"],
+                    "sortfield": ["clock", "auditid"],
+                    "sortorder": "DESC",
+                    "limit": 20,
+                },
+                token,
+            )
+        except ZabbixError:
+            audits = []
+        for row in audits or []:
+            address = str(row.get("ip") or "").strip()
+            if address and address not in ("127.0.0.1", "::1"):
+                return address
+        return None
+    finally:
+        try:
+            client.call("item.delete", [item_id], token)
+        except (UnboundLocalError, ZabbixError):
+            pass
+        try:
+            client.call("host.delete", [host_id], token)
+        except ZabbixError:
+            pass
+
+
 def first_id(result, key: str) -> str:
     if not isinstance(result, dict):
         raise ZabbixError(f"expected an object containing {key}, got {result!r}")
@@ -86,13 +169,6 @@ def first_id(result, key: str) -> str:
     if not values:
         raise ZabbixError(f"response contained no {key}: {result!r}")
     return str(values[0])
-
-
-def get_or_create_host_group(client: Client, token: str, name: str) -> str:
-    rows = client.call("hostgroup.get", {"filter": {"name": [name]}, "output": ["groupid"]}, token)
-    if rows:
-        return str(rows[0]["groupid"])
-    return first_id(client.call("hostgroup.create", {"name": name}, token), "groupids")
 
 
 def get_or_create_host(client: Client, token: str, host: str, group_id: str) -> str:
@@ -123,7 +199,13 @@ def get_or_create_host(client: Client, token: str, host: str, group_id: str) -> 
 
 
 def get_or_create_item(
-    client: Client, token: str, host_id: str, key: str, name: str, trapper_host: str
+    client: Client,
+    token: str,
+    host_id: str,
+    key: str,
+    name: str,
+    trapper_host: str,
+    observed_frontend: str | None,
 ) -> str:
     rows = client.call(
         "item.get",
@@ -138,6 +220,8 @@ def get_or_create_item(
     allowed = ",".join(
         dict.fromkeys([trapper_host, "127.0.0.1", "172.17.0.1", "192.168.65.1", "172.25.0.1"])
     )
+    if observed_frontend:
+        allowed = f"{allowed},{observed_frontend}"
     if rows:
         item_id = str(rows[0]["itemid"])
         client.call("item.update", {"itemid": item_id, "trapper_hosts": allowed}, token)
@@ -294,6 +378,7 @@ def main() -> int:
     admin_id = str(me[0]["userid"])
 
     group_id = get_or_create_host_group(client, session, "OpsWeave TASK-70")
+    observed_frontend = discover_frontend_address(client, session)
     host_id = get_or_create_host(client, session, args.host_name, group_id)
     item_key = "task70_cpu_saturation"
     item_id = get_or_create_item(
@@ -303,6 +388,7 @@ def main() -> int:
         item_key,
         "TASK-70 CPU saturation",
         args.trapper_host,
+        observed_frontend,
     )
     trigger_id = get_or_create_trigger(
         client, session, args.host_name, item_key, f"TASK-70 CPU saturation on {args.host_name}"
