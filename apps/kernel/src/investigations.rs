@@ -582,11 +582,12 @@ enum Adapter {
         base_url: String,
         model_id: String,
         credential_env_var: String,
+        max_output_tokens: i64,
     },
 }
 
 impl Adapter {
-    fn from_provider(provider: &ProviderRow) -> AppResult<Self> {
+    fn from_provider(provider: &ProviderRow, config: &Config) -> AppResult<Self> {
         match provider.kind.as_str() {
             ADAPTER_TEST_FIXTURE => Ok(Adapter::TestFixture),
             ADAPTER_HTTP => {
@@ -601,6 +602,7 @@ impl Adapter {
                     base_url,
                     model_id,
                     credential_env_var,
+                    max_output_tokens: config.investigation_http_max_output_tokens,
                 })
             }
             other => Err(AppError::internal(format!(
@@ -1991,6 +1993,7 @@ async fn http_decide_with(
         base_url,
         model_id,
         credential_env_var,
+        max_output_tokens,
     } = adapter
     else {
         return Err(ModelFailure {
@@ -2015,6 +2018,7 @@ async fn http_decide_with(
     });
     let body = json!({
         "model": model_id,
+        "max_tokens": max_output_tokens,
         "temperature": 0,
         "response_format": { "type": "json_object" },
         "messages": [
@@ -2024,17 +2028,33 @@ async fn http_decide_with(
         "tools": tool_catalog_with(telemetry_queries_enabled),
     });
     let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
-    let response = http
-        .post(&url)
-        .bearer_auth(credential)
-        .json(&body)
-        .timeout(remaining.max(Duration::from_millis(50)))
-        .send()
-        .await
-        .map_err(|error| ModelFailure {
-            code: "MODEL_REQUEST_FAILED",
-            message: error.to_string(),
-        })?;
+    let mut attempt = 0u8;
+    let response = loop {
+        attempt += 1;
+        let response = http
+            .post(&url)
+            .bearer_auth(&credential)
+            .json(&body)
+            .timeout(remaining.max(Duration::from_millis(50)))
+            .send()
+            .await
+            .map_err(|_| ModelFailure {
+                code: "MODEL_REQUEST_FAILED",
+                message: "the provider could not be reached, or did not answer inside the remaining deadline".to_string(),
+            })?;
+        // A 429 is retried only while the caller's own remaining deadline can hold
+        // the wait. The wait is bounded and deterministic (250 ms, 500 ms); a
+        // provider cannot spend the run's whole deadline through a Retry-After
+        // header, which is deliberately not read here.
+        if response.status() == StatusCode::TOO_MANY_REQUESTS && attempt < 3 {
+            let backoff = Duration::from_millis(250 * u64::from(attempt));
+            if remaining > backoff + Duration::from_millis(50) {
+                tokio::time::sleep(backoff).await;
+                continue;
+            }
+        }
+        break response;
+    };
     let status = response.status();
     // A BOUNDED READ. `response.text()` accepts whatever the provider sends; a
     // 500 MB body would be allocated before the token budget was ever consulted.
@@ -2053,9 +2073,9 @@ async fn http_decide_with(
     let mut body = Vec::with_capacity(PROVIDER_RESPONSE_MAX_BYTES.min(16 * 1024));
     use futures::StreamExt;
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| ModelFailure {
+        let chunk = chunk.map_err(|_| ModelFailure {
             code: "MODEL_REQUEST_FAILED",
-            message: error.to_string(),
+            message: "the provider connection failed while its answer was being read".to_string(),
         })?;
         if body.len() + chunk.len() > PROVIDER_RESPONSE_MAX_BYTES {
             return Err(ModelFailure {
@@ -2071,7 +2091,10 @@ async fn http_decide_with(
     if !status.is_success() {
         return Err(ModelFailure {
             code: "MODEL_REQUEST_FAILED",
-            message: format!("the provider answered {status}"),
+            message: format!(
+                "the provider answered HTTP {} without a usable decision",
+                status.as_u16()
+            ),
         });
     }
     let parsed: Value = serde_json::from_str(&text).map_err(|error| ModelFailure {
@@ -2081,9 +2104,18 @@ async fn http_decide_with(
     let content = parsed
         .pointer("/choices/0/message/content")
         .and_then(Value::as_str)
-        .ok_or_else(|| ModelFailure {
-            code: "MODEL_RESPONSE_INVALID",
-            message: "the provider answered without choices[0].message.content".to_string(),
+        .ok_or_else(|| {
+            if parsed.pointer("/choices/0/message/tool_calls").is_some() {
+                ModelFailure {
+                    code: "MODEL_TOOL_CALLS_NOT_SUPPORTED",
+                    message: "the provider used the OpenAI tool_calls protocol; this adapter accepts only the JSON Decision Protocol in choices[0].message.content".to_string(),
+                }
+            } else {
+                ModelFailure {
+                    code: "MODEL_RESPONSE_INVALID",
+                    message: "the provider answered without choices[0].message.content".to_string(),
+                }
+            }
         })?;
     let decision: Value = serde_json::from_str(content).map_err(|error| ModelFailure {
         code: "MODEL_RESPONSE_INVALID",
@@ -2572,7 +2604,7 @@ pub async fn start_investigation(
         .clone()
         .unwrap_or_else(|| state.config.investigation_default_provider.clone());
     let provider = resolve_provider(&state.db, &state.config, &requested_provider).await?;
-    let adapter = Adapter::from_provider(&provider)?;
+    let adapter = Adapter::from_provider(&provider, &state.config)?;
     let scenario = payload
         .scenario
         .clone()
@@ -4246,6 +4278,28 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                 persist_progress(db, run_id, spent).await?;
             }
             ModelDecision::Final { hypotheses } => {
+                // TASK-66 risk 7: a provider can answer after the operator has already
+                // cancelled. Re-reading the row here is the last point before the
+                // conclusion is persisted, so a late FINAL cannot become a hypothesis.
+                if cancel_requested(db, run_id).await? {
+                    spent.hypotheses = written_hypotheses;
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "CANCELLED",
+                            stop_reason: "CANCELLED",
+                            detail: Some(format!(
+                                "an operator cancelled this investigation while the provider was answering; the late final answer was not recorded, and the {} hypothesis(es) already written stand",
+                                written_hypotheses
+                            )),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
                 let adapter_kind = adapter.kind();
                 // TASK-62: each code a hypothesis states becomes a real EvidenceGap row,
                 // so `evidenceGaps` is a record of what the run said it lacked rather

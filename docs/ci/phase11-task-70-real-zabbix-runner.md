@@ -136,6 +136,27 @@ TASK70_ARTIFACT_DIR=/tmp/task70-evidence bash tests/ci/task70_real_zabbix.sh
 The wrapper refuses to start when a prerequisite is missing. It does not silently
 fall back to the JSON-RPC fixture.
 
+### Linux runner note
+
+The first GitHub Actions attempt (`47386362952`, head `d3725e93`) reached a real
+Zabbix 7.0 web container but failed provisioning with:
+
+```
+history.push kept refusing 50740: ["Client IP is not in item's allowed hosts list."]
+```
+
+The cause is that Zabbix evaluates the trapper allow-list against the frontend
+process that executes `history.push`, and Linux Docker chooses a different
+network than Docker Desktop. Provisioning now creates a throwaway unrestricted
+probe item before the real item, reads the frontend's own audit `ip`, deletes the
+probe, and adds that observed address to the isolated test item. If the audit
+address is unavailable, the real item uses the Compose subnet derived from
+`zabbix-web` rather than a fixed `172.25.0.1`.
+
+The committed proof bundle is the macOS/Docker Desktop run. The Linux path must
+pass its own workflow run before `OBSERVABILITY_READINESS` can cite Linux
+evidence; a local pass is not a substitute for the runner.
+
 ## Known gaps
 
 - No real model credential and no real model call.

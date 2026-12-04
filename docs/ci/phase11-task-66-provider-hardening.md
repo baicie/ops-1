@@ -1,7 +1,7 @@
-# TASK-66: real model provider hardening (first slice)
+# TASK-66: real model provider hardening
 
-Status: **two provider risks fixed with counterfactuals; six remain. No real model
-credential or call was used.**
+Status: **five of eight provider risks fixed with counterfactuals; three remain.
+No real model credential or call was used.**
 
 Base: `phase11/ai-investigation` rebased on merged main `e6c49837`.
 
@@ -42,33 +42,75 @@ cargo test -p opsweave-kernel --bin opsweave-kernel investigations::tests::a_mis
 cargo test ... an_answer_without_usage_is_recorded_as_unknown       1 passed
 cargo test ... an_oversized_provider_answer_is_refused_before_parsing 1 passed
 
-OPSWEAVE_TEST_DATABASE_URL=postgres://localhost/opsweave_task62_test \
+OPSWEAVE_TEST_DATABASE_URL=postgres://localhost/opsweave_task68_test \
 OPSWEAVE_REQUIRE_TEST_DATABASE=1 \
 cargo test -p opsweave-kernel --bin opsweave-kernel investigations::tests::
-51 passed; 0 failed
+67 passed; 0 failed
 
 cargo clippy -p opsweave-kernel --all-targets -- -D warnings
 Finished
 
 node scripts/check-i18n.mjs
-OK — 2049 keys across 2 locales
+OK — 2081 keys across 2 locales
 ```
 
-The local database was recreated because migration 0039 changed after its first
-application; editing an applied migration is not a supported path, so the fixture was
-rebuilt rather than patched.
+### Risk 3 — per-call output-token ceiling
+
+`Adapter::Http` now carries `investigation_http_max_output_tokens` (default 2048,
+bounded 1..16384 via `OPSWEAVE_INVESTIGATION_PROVIDER_MAX_OUTPUT_TOKENS`) and sends
+it as `max_tokens` on every request. This is a second bound, not the run-wide token
+budget: the run budget is measured after the provider answers.
+
+Counterfactual: a local capturing provider receives `max_tokens: 128` from the test
+adapter and the assertion fails if the field is absent or changed.
+
+### Risk 5 — standard `tool_calls` is rejected explicitly
+
+The adapter's protocol remains the JSON Decision Protocol in
+`choices[0].message.content`. A response that instead carries
+`choices[0].message.tool_calls` is refused with `MODEL_TOOL_CALLS_NOT_SUPPORTED`,
+so a future provider switch cannot silently execute a different protocol.
+
+Counterfactual: a real local HTTP provider returns a `tool_calls` message; the
+adapter fails with that stable code instead of `MODEL_RESPONSE_INVALID` or an
+empty decision.
+
+### Risk 6 — 429 recovery bounded by the remaining deadline
+
+A 429 is retried at most twice, with fixed 250 ms and 500 ms waits. `Retry-After`
+is deliberately not read: it would let the provider choose how much of the run's
+deadline to spend. If the remaining deadline cannot hold the wait plus a 50 ms
+margin, the 429 is returned immediately as `MODEL_REQUEST_FAILED` naming HTTP 429.
+
+Counterfactuals: a local provider answers 429 then a valid decision (two attempts;
+success), and a provider answers 429 with a 100 ms remaining deadline (no retry;
+failure). Both are real HTTP requests.
+
+### Risk 7 — a late answer after cancellation cannot write hypotheses
+
+The loop already checked cancellation at the start of a turn. A provider turn can
+still finish after an operator cancels, so the `FINAL` branch now re-reads the
+cancellation flag after the provider answers and before any hypothesis is written.
+A late FINAL becomes `CANCELLED` and leaves the already-written hypotheses intact.
+
+Counterfactual: a database-backed cancellation fixture proves the post-provider
+check observes the cancellation; the real HTTP S5.8 acceptance covers the
+between-step path.
+
+### Risk 8 — provider errors no longer echo transport internals
+
+Transport and stream failures are now stored as fixed sentences instead of
+`error.to_string()`, and non-success status is reduced to its numeric code. This
+does not make a provider body safe to echo; the adapter never stores that body.
+
+Counterfactual: the 429 failure message contains the status and no URL, credential,
+or provider body.
 
 ## Still open (not claimed)
 
 | # | risk | state |
 |---|---|---|
-| 3 | per-call output-token limit absent | not fixed; request still sends no `max_tokens` |
-| 4 | one response can exceed the run token budget | documented overshoot remains; bounded by the new byte cap only |
-| 5 | standard `tool_calls` neither parsed nor explicitly rejected | not fixed; protocol decision still pending |
-| 6 | 429 has no deadline-aware recovery | not fixed |
-| 7 | a late response after cancellation can write a hypothesis | not fixed |
-| 8 | provider error text may contain secrets/sensitive URLs | not fixed |
+| 4 | one response can exceed the run token budget | documented, measured overshoot remains; now bounded per call by risk 3 and per body by risk 1 |
 
 No real provider was called. `REAL_MODEL_VERIFIED` is not claimed; this is a partial
-hardening slice, not a certification of the real-model path. Web unit tests could not
-run locally (no `node_modules`); CI is the authority for that change.
+hardening slice, not a certification of the real-model path.

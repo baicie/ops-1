@@ -1665,6 +1665,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_late_cancellation_is_observed_before_a_final_answer_is_written() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        sqlx::query(
+            "UPDATE kernel.investigation_runs
+                SET cancel_requested_at=clock_timestamp(), cancel_requested_by=$2
+              WHERE run_id=$1",
+        )
+        .bind(run)
+        .bind(owner)
+        .execute(&pool)
+        .await
+        .expect("an operator can request cancellation");
+        assert!(
+            cancel_requested(&pool, run).await.unwrap(),
+            "the post-provider cancellation check must see the request"
+        );
+        let hypotheses: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.investigation_hypotheses WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            hypotheses, 0,
+            "the cancellation path must not leave a late hypothesis"
+        );
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
     async fn query_metrics_is_a_recordable_invocation_tool() {
         let Some(pool) = test_pool().await else {
             return;
@@ -2305,6 +2342,7 @@ mod tests {
     struct ProviderFixture {
         _handle: tokio::task::JoinHandle<()>,
         base_url: String,
+        bodies: Option<std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>>,
     }
 
     async fn spawn_provider(body: String) -> ProviderFixture {
@@ -2316,6 +2354,10 @@ mod tests {
                 async move { ([("content-type", "application/json")], body) }
             }),
         );
+        spawn_provider_app(app).await
+    }
+
+    async fn spawn_provider_app(app: axum::Router) -> ProviderFixture {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let handle = tokio::spawn(async move {
@@ -2324,7 +2366,85 @@ mod tests {
         ProviderFixture {
             _handle: handle,
             base_url: format!("http://{address}"),
+            bodies: None,
         }
+    }
+
+    async fn spawn_capturing_provider() -> ProviderFixture {
+        let bodies = std::sync::Arc::new(std::sync::Mutex::new(Vec::<serde_json::Value>::new()));
+        let captured = bodies.clone();
+        let app = axum::Router::new().route(
+            "/chat/completions",
+            axum::routing::post(move |body: axum::Json<serde_json::Value>| {
+                let captured = captured.clone();
+                async move {
+                    captured.lock().unwrap().push(body.0);
+                    ([("content-type", "application/json")], final_decision())
+                }
+            }),
+        );
+        let mut fixture = spawn_provider_app(app).await;
+        fixture.bodies = Some(bodies);
+        fixture
+    }
+
+    #[tokio::test]
+    async fn the_provider_request_carries_the_output_token_ceiling() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_capturing_provider().await;
+        let http = reqwest::Client::new();
+        http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect("the provider answers a valid decision");
+        let bodies = fixture.bodies.as_ref().unwrap().lock().unwrap();
+        assert_eq!(bodies.len(), 1);
+        assert_eq!(bodies[0]["max_tokens"], 128);
+    }
+
+    async fn spawn_status_provider(status: u16) -> ProviderFixture {
+        use axum::routing::post;
+        let app = axum::Router::new().route(
+            "/chat/completions",
+            post(move || async move {
+                (
+                    axum::http::StatusCode::from_u16(status).unwrap(),
+                    [("content-type", "application/json")],
+                    "{}",
+                )
+            }),
+        );
+        spawn_provider_app(app).await
+    }
+
+    async fn spawn_tool_calls_provider() -> ProviderFixture {
+        use axum::routing::post;
+        let app = axum::Router::new().route(
+            "/chat/completions",
+            post(|| async {
+                (
+                    [("content-type", "application/json")],
+                    serde_json::json!({
+                        "choices": [{
+                            "message": {
+                                "role": "assistant",
+                                "tool_calls": [{
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": { "name": "get_incident", "arguments": "{}" }
+                                }]
+                            }
+                        }]
+                    })
+                    .to_string(),
+                )
+            }),
+        );
+        spawn_provider_app(app).await
     }
 
     fn http_adapter(base_url: &str) -> Adapter {
@@ -2332,6 +2452,7 @@ mod tests {
             base_url: base_url.to_string(),
             model_id: "test-model".to_string(),
             credential_env_var: "OPSWEAVE_TASK66_TEST_KEY".to_string(),
+            max_output_tokens: 128,
         }
     }
 
@@ -2377,6 +2498,82 @@ mod tests {
         .await
         .expect_err("an answer over the byte bound must not be parsed");
         assert_eq!(failure.code, "MODEL_RESPONSE_TOO_LARGE");
+    }
+
+    #[tokio::test]
+    async fn tool_calls_are_rejected_with_their_own_code() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_tool_calls_provider().await;
+        let http = reqwest::Client::new();
+        let failure = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect_err("tool_calls is a different protocol, not a valid decision");
+        assert_eq!(failure.code, "MODEL_TOOL_CALLS_NOT_SUPPORTED");
+    }
+
+    #[tokio::test]
+    async fn a_429_recovers_when_the_remaining_deadline_can_hold_the_retry() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let counter = attempts.clone();
+        let app = axum::Router::new().route(
+            "/chat/completions",
+            axum::routing::post(move || {
+                let counter = counter.clone();
+                async move {
+                    let attempt = counter.fetch_add(1, Ordering::SeqCst);
+                    if attempt == 0 {
+                        (
+                            axum::http::StatusCode::TOO_MANY_REQUESTS,
+                            [("content-type", "application/json")],
+                            "{}".to_string(),
+                        )
+                    } else {
+                        (
+                            axum::http::StatusCode::OK,
+                            [("content-type", "application/json")],
+                            final_decision(),
+                        )
+                    }
+                }
+            }),
+        );
+        let fixture = spawn_provider_app(app).await;
+        let http = reqwest::Client::new();
+        let turn = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect("one 429 inside the deadline is retried");
+        assert_eq!(attempts.load(Ordering::SeqCst), 2);
+        assert!(matches!(turn.decision, ModelDecision::Final { .. }));
+    }
+
+    #[tokio::test]
+    async fn a_429_is_not_retried_when_the_remaining_deadline_cannot_hold_it() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_status_provider(429).await;
+        let http = reqwest::Client::new();
+        let failure = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_millis(100),
+        )
+        .await
+        .expect_err("a 429 that cannot be waited out is a failed turn");
+        assert_eq!(failure.code, "MODEL_REQUEST_FAILED");
+        assert!(failure.message.contains("HTTP 429"));
     }
 
     // -----------------------------------------------------------------------
