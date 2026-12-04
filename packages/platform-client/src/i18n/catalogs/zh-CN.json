@@ -878,6 +878,7 @@
   "investigations.status.RUNNING": "运行中",
   "investigations.status.SUCCEEDED": "已给出结论",
   "investigations.status.budgetExhausted": "因预算停止",
+  "investigations.status.stopped": "已停止：重复相同读取且没有新证据",
   "investigations.stopReason.CANCELLED": "被运维者取消",
   "investigations.stopReason.DEADLINE": "到达总截止时间",
   "investigations.stopReason.REFUSED": "本次运行被拒绝",

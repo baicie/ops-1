@@ -35,6 +35,23 @@ ALTER TABLE kernel.investigation_runs
     ADD COLUMN IF NOT EXISTS token_accounting text NOT NULL DEFAULT 'REPORTED'
         CHECK (token_accounting IN ('REPORTED', 'UNKNOWN'));
 
+-- TASK-65: a run that repeats an identical read with no new evidence stops
+-- instead of spending the remaining budget on the same question.
+ALTER TABLE kernel.investigation_runs
+    DROP CONSTRAINT IF EXISTS investigation_runs_status_check,
+    ADD CONSTRAINT investigation_runs_status_check CHECK (status IN (
+        'RUNNING','SUCCEEDED','PARTIAL','FAILED','CANCELLED','EXPIRED',
+        'BUDGET_EXHAUSTED','STOPPED'
+    )),
+    DROP CONSTRAINT IF EXISTS investigation_runs_stop_reason_check,
+    ADD CONSTRAINT investigation_runs_stop_reason_check CHECK (
+        stop_reason IS NULL OR stop_reason IN (
+            'FINAL_ANSWER','STEP_BUDGET','TOOL_CALL_BUDGET','TOKEN_BUDGET',
+            'DEADLINE','CANCELLED','PROVIDER_ERROR','INTERNAL_ERROR','REFUSED',
+            'NO_PROGRESS'
+        )
+    );
+
 ALTER TABLE kernel.investigation_runs
     DROP CONSTRAINT IF EXISTS investigation_query_count_check,
     ADD CONSTRAINT investigation_query_count_check CHECK (
