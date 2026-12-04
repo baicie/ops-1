@@ -115,6 +115,38 @@ export interface InvestigationReview {
   isHumanVerdict: false;
 }
 
+/**
+ * TASK-62/69: a gap is what the investigation could NOT observe. It is not
+ * Evidence, so the panel renders its status, never a fabricated observation.
+ */
+export interface InvestigationEvidenceGap {
+  gapId: string;
+  hypothesisId: string | null;
+  requiredSignal: string;
+  entityRefs: Array<Record<string, unknown>>;
+  timeFrom: string | null;
+  timeTo: string | null;
+  reasonCode: string;
+  priority: number;
+  status: 'OPEN' | 'QUERYING' | 'RESOLVED' | 'UNAVAILABLE' | 'REFUSED' | 'BUDGET_EXHAUSTED';
+  resolvedByEvidenceIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A verification is tied to a real tool invocation and the evidence it returned. */
+export interface InvestigationVerification {
+  verificationId: string;
+  hypothesisId: string;
+  invocationId: string;
+  question: string;
+  expectedObservation: string;
+  actualEvidenceRefs: string[];
+  result: 'SUPPORTS' | 'CONTRADICTS' | 'INCONCLUSIVE' | 'UNAVAILABLE';
+  limitations: string | null;
+  createdAt: string;
+}
+
 export interface InvestigationRun {
   runId: string;
   incidentId: string;
@@ -141,6 +173,8 @@ export interface InvestigationRun {
   finishedAt: string | null;
   deadlineAt: string;
   hypotheses: InvestigationHypothesis[];
+  evidenceGaps: InvestigationEvidenceGap[];
+  verifications: InvestigationVerification[];
   toolInvocations: InvestigationInvocation[];
   review: InvestigationReview | null;
 }
@@ -203,6 +237,67 @@ export function gapCodeKey(code: string): MessageKey {
     case 'SOURCE_UNAVAILABLE': return 'investigations.gap.sourceUnavailable';
     case 'BUDGET_EXHAUSTED': return 'investigations.gap.budgetExhausted';
     default: return 'investigations.gap.unknown';
+  }
+}
+
+export function gapStatusKey(status: string): MessageKey {
+  switch (status) {
+    case 'OPEN': return 'investigations.gapStatus.OPEN';
+    case 'QUERYING': return 'investigations.gapStatus.QUERYING';
+    case 'RESOLVED': return 'investigations.gapStatus.RESOLVED';
+    case 'UNAVAILABLE': return 'investigations.gapStatus.UNAVAILABLE';
+    case 'REFUSED': return 'investigations.gapStatus.REFUSED';
+    case 'BUDGET_EXHAUSTED': return 'investigations.gapStatus.budgetExhausted';
+    default: return 'investigations.gapStatus.OPEN';
+  }
+}
+
+/**
+ * UNKNOWN, NO_DATA and UNAVAILABLE are different facts and must not share a badge.
+ * A resolved gap is the only positive outcome; a budget stop is a warning, not a
+ * failure of the source.
+ */
+export function gapTone(status: string): 'neutral' | 'positive' | 'warning' | 'negative' {
+  switch (status) {
+    case 'RESOLVED': return 'positive';
+    case 'QUERYING': return 'neutral';
+    case 'OPEN': return 'warning';
+    case 'BUDGET_EXHAUSTED': return 'warning';
+    case 'REFUSED': return 'negative';
+    case 'UNAVAILABLE': return 'negative';
+    default: return 'neutral';
+  }
+}
+
+export function gapReasonKey(code: string): MessageKey {
+  switch (code) {
+    case 'NO_EVIDENCE_ROWS': return 'investigations.gap.noEvidenceRows';
+    case 'SOURCE_UNAVAILABLE': return 'investigations.gap.sourceUnavailable';
+    case 'NO_DATA': return 'investigations.gapStatus.noData';
+    case 'UNKNOWN': return 'investigations.gapStatus.unknown';
+    case 'TIMEOUT': return 'investigations.gapStatus.timeout';
+    case 'BUDGET_EXHAUSTED': return 'investigations.gap.budgetExhausted';
+    default: return 'investigations.gap.unknown';
+  }
+}
+
+export function verificationResultKey(result: string): MessageKey {
+  switch (result) {
+    case 'SUPPORTS': return 'investigations.verificationResult.SUPPORTS';
+    case 'CONTRADICTS': return 'investigations.verificationResult.CONTRADICTS';
+    case 'INCONCLUSIVE': return 'investigations.verificationResult.INCONCLUSIVE';
+    case 'UNAVAILABLE': return 'investigations.verificationResult.UNAVAILABLE';
+    default: return 'investigations.verificationResult.INCONCLUSIVE';
+  }
+}
+
+export function verificationTone(result: string): 'neutral' | 'positive' | 'warning' | 'negative' {
+  switch (result) {
+    case 'SUPPORTS': return 'positive';
+    case 'CONTRADICTS': return 'negative';
+    case 'INCONCLUSIVE': return 'warning';
+    case 'UNAVAILABLE': return 'warning';
+    default: return 'neutral';
   }
 }
 

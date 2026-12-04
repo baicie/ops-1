@@ -14,6 +14,9 @@ import {
   cancelInvestigation,
   confidenceKey,
   gapCodeKey,
+  gapReasonKey,
+  gapStatusKey,
+  gapTone,
   gateKey,
   invocationErrorKey,
   isSynthetic,
@@ -27,6 +30,8 @@ import {
   statusTone,
   stopReasonKey,
   toolKey,
+  verificationResultKey,
+  verificationTone,
   startInvestigation,
   type InvestigationCitation,
   type InvestigationHypothesis,
@@ -443,6 +448,64 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
                     <div className="muted small" data-testid="investigation-tool-error">
                       {t(invocationErrorKey(invocation.errorCode))}
                     </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3>{t('investigations.gaps.title')}</h3>
+          {current.evidenceGaps.length === 0 ? (
+            <p className="muted small" data-testid="investigation-gaps-empty">{t('investigations.gaps.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-gaps-list">
+              {current.evidenceGaps.map((gap) => (
+                <li
+                  key={gap.gapId}
+                  data-gap-status={gap.status}
+                  data-testid="investigation-gap"
+                >
+                  <div className="record-line">
+                    <Badge variant={variantFor(gapTone(gap.status))} data-testid="investigation-gap-status">
+                      {t(gapStatusKey(gap.status))}
+                    </Badge>
+                    <strong className="mono">{gap.requiredSignal}</strong>
+                    <span className="muted small">· {t(gapReasonKey(gap.reasonCode))}</span>
+                    <span className="muted small">· {t('investigations.gaps.priority', { priority: gap.priority })}</span>
+                  </div>
+                  {gap.resolvedByEvidenceIds.length > 0 ? (
+                    <p className="muted small" data-testid="investigation-gap-resolved">
+                      {t('investigations.gaps.resolvedBy', { count: gap.resolvedByEvidenceIds.length })}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3>{t('investigations.verifications.title')}</h3>
+          {current.verifications.length === 0 ? (
+            <p className="muted small" data-testid="investigation-verifications-empty">{t('investigations.verifications.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-verifications-list">
+              {current.verifications.map((verification) => (
+                <li
+                  key={verification.verificationId}
+                  data-result={verification.result}
+                  data-testid="investigation-verification"
+                >
+                  <div className="record-line">
+                    <Badge variant={variantFor(verificationTone(verification.result))} data-testid="investigation-verification-result">
+                      {t(verificationResultKey(verification.result))}
+                    </Badge>
+                    <strong>{verification.question}</strong>
+                  </div>
+                  <p className="muted small">{t('investigations.verifications.expected', { observation: verification.expectedObservation })}</p>
+                  <p className="muted small" data-testid="investigation-verification-evidence">
+                    {t('investigations.verifications.cited', { count: verification.actualEvidenceRefs.length })}
+                  </p>
+                  {verification.limitations ? (
+                    <p className="investigation-caveat">{verification.limitations}</p>
                   ) : null}
                 </li>
               ))}
