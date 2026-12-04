@@ -241,6 +241,138 @@ mod tests {
     }
 
     #[test]
+    fn an_observation_is_the_same_only_when_its_meaning_is_the_same() {
+        let first = Uuid::new_v4();
+        let second = Uuid::new_v4();
+        let arguments_a = json!({ "incidentId": first, "limit": 2 });
+        let arguments_b = json!({ "limit": 2, "incidentId": first });
+        let same = ObservationFingerprint::success(
+            TOOL_LIST_EVIDENCE,
+            &arguments_a,
+            "digest-a",
+            &[first],
+        );
+        let reordered = ObservationFingerprint::success(
+            TOOL_LIST_EVIDENCE,
+            &arguments_b,
+            "digest-a",
+            &[first],
+        );
+        assert_eq!(
+            same, reordered,
+            "JSON object key order is not a new query"
+        );
+        assert_ne!(
+            same,
+            ObservationFingerprint::success(
+                TOOL_LIST_EVIDENCE,
+                &arguments_a,
+                "digest-b",
+                &[first],
+            ),
+            "a new result is progress even when the call is the same"
+        );
+        assert_ne!(
+            same,
+            ObservationFingerprint::success(
+                TOOL_LIST_EVIDENCE,
+                &arguments_a,
+                "digest-a",
+                &[first, second],
+            ),
+            "new evidence is progress even when the payload digest is unchanged"
+        );
+    }
+
+    #[test]
+    fn repeated_observations_stop_only_inside_one_evidence_epoch() {
+        let evidence = Uuid::new_v4();
+        let arguments = json!({ "incidentId": Uuid::new_v4() });
+        let first = ObservationFingerprint::success(
+            TOOL_GET_INCIDENT,
+            &arguments,
+            "same-result",
+            &[evidence],
+        );
+        let mut observed = HashSet::new();
+        let mut evidence_seen = HashSet::new();
+        assert!(observation_adds_information(
+            &mut observed,
+            &mut evidence_seen,
+            first.clone(),
+            &[evidence],
+        ));
+        assert!(
+            !observation_adds_information(
+                &mut observed,
+                &mut evidence_seen,
+                first.clone(),
+                &[evidence],
+            ),
+            "the same observation with no new evidence is not progress"
+        );
+
+        let new_evidence = Uuid::new_v4();
+        let next = ObservationFingerprint::success(
+            TOOL_GET_INCIDENT,
+            &arguments,
+            "next-result",
+            &[evidence, new_evidence],
+        );
+        assert!(observation_adds_information(
+            &mut observed,
+            &mut evidence_seen,
+            next,
+            &[evidence, new_evidence],
+        ));
+        assert!(
+            observation_adds_information(
+                &mut observed,
+                &mut evidence_seen,
+                first,
+                &[evidence],
+            ),
+            "new evidence starts a new epoch, so an earlier read may be meaningful again"
+        );
+    }
+
+    #[test]
+    fn a_repeated_failure_is_also_no_progress() {
+        let arguments = json!({});
+        let first = ObservationFingerprint::failure(
+            TOOL_GET_RELATED,
+            &arguments,
+            "REFUSED",
+            "SOURCE_UNAVAILABLE",
+        );
+        let mut observed = HashSet::new();
+        let mut evidence_seen = HashSet::new();
+        assert!(observation_adds_information(
+            &mut observed,
+            &mut evidence_seen,
+            first.clone(),
+            &[],
+        ));
+        assert!(!observation_adds_information(
+            &mut observed,
+            &mut evidence_seen,
+            first,
+            &[],
+        ));
+        assert!(observation_adds_information(
+            &mut observed,
+            &mut evidence_seen,
+            ObservationFingerprint::failure(
+                TOOL_GET_RELATED,
+                &arguments,
+                "TIMEOUT",
+                "TOOL_TIMEOUT",
+            ),
+            &[],
+        ));
+    }
+
+    #[test]
     fn the_fixture_is_deterministic() {
         let started = DateTime::parse_from_rfc3339("2026-10-01T10:00:00Z")
             .unwrap()
@@ -1487,6 +1619,103 @@ mod tests {
         cleanup(&pool, &[owner]).await;
     }
 
+    #[tokio::test]
+    async fn stopped_no_progress_is_a_valid_terminal_state_and_unknown_reasons_are_not() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+
+        sqlx::query(
+            "UPDATE kernel.investigation_runs
+                SET status='STOPPED', stop_reason='NO_PROGRESS', finished_at=clock_timestamp()
+              WHERE run_id=$1",
+        )
+        .bind(run)
+        .execute(&pool)
+        .await
+        .expect("STOPPED/NO_PROGRESS is a deliberate terminal state");
+        let recorded: (String, String) = sqlx::query_as(
+            "SELECT status, stop_reason FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(recorded.0, "STOPPED");
+        assert_eq!(recorded.1, "NO_PROGRESS");
+
+        let invented = sqlx::query(
+            "UPDATE kernel.investigation_runs SET stop_reason='MADE_UP' WHERE run_id=$1",
+        )
+        .bind(run)
+        .execute(&pool)
+        .await
+        .expect_err("the terminal vocabulary is closed");
+        assert!(
+            invented.to_string().contains("stop_reason_check")
+                || invented.to_string().contains("check constraint"),
+            "expected the stop-reason CHECK constraint, got: {invented}"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn query_metrics_is_a_recordable_invocation_tool() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let invocation = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_tool_invocations
+                 (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                  authorization_predicate, started_at, finished_at, duration_ms)
+             VALUES ($1,$2,1,1,'query_metrics','{}'::jsonb,'OK',
+                     'PRE_PREDICATE_ARGUMENT',now(),now(),1)",
+        )
+        .bind(invocation)
+        .bind(run)
+        .execute(&pool)
+        .await
+        .expect("the executable query_metrics tool must be a recordable tool");
+        let stored: String = sqlx::query_scalar(
+            "SELECT tool_name FROM kernel.investigation_tool_invocations WHERE invocation_id=$1",
+        )
+        .bind(invocation)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(stored, "query_metrics");
+
+        let invented = sqlx::query(
+            "INSERT INTO kernel.investigation_tool_invocations
+                 (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                  authorization_predicate, started_at, finished_at, duration_ms)
+             VALUES ($1,$2,2,1,'run_shell_as_root','{}'::jsonb,'OK','PRE_PREDICATE_ARGUMENT',
+                     now(),now(),1)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .execute(&pool)
+        .await
+        .expect_err("the vocabulary is closed; adding query_metrics did not make it open");
+        assert!(
+            invented.to_string().contains("tool_name_check")
+                || invented.to_string().contains("check constraint"),
+            "expected the tool-name CHECK constraint, got: {invented}"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
+
     // -----------------------------------------------------------------------
     // G12 F (P1-1 / P1-7): a STORED evidence row is actually read, byte for byte.
     //
@@ -2270,6 +2499,207 @@ mod tests {
         assert_eq!(stored.content_digest, first_digest);
 
         run_marker_cleanup(&pool, owner).await;
+    }
+
+    fn assessment_hypothesis(
+        statement: &str,
+        supporting_trust: &str,
+    ) -> HypothesisView {
+        let evidence_id = Uuid::new_v4();
+        HypothesisView {
+            hypothesis_id: Uuid::new_v4(),
+            ordinal: 1,
+            statement: statement.to_string(),
+            stance: "SUPPORTED".to_string(),
+            confidence: "HIGH".to_string(),
+            reasoning: "a deterministic test hypothesis".to_string(),
+            uncertainty: None,
+            gap_codes: Vec::new(),
+            supporting_evidence: vec![CitationView {
+                evidence_id,
+                role: "SUPPORTING".to_string(),
+                kind: "METRIC_SNAPSHOT".to_string(),
+                verified_trust: supporting_trust.to_string(),
+                collected_at: Utc::now(),
+                content_status: "STORED".to_string(),
+                invocation_id: Some(Uuid::new_v4()),
+            }],
+            contradicting_evidence: Vec::new(),
+            is_human_verdict: false,
+        }
+    }
+
+    fn assessment_verification(
+        hypothesis_id: Uuid,
+        direct: bool,
+        result: &str,
+    ) -> VerificationView {
+        VerificationView {
+            verification_id: Uuid::new_v4(),
+            hypothesis_id,
+            invocation_id: Uuid::new_v4(),
+            question: if direct {
+                "Direct observation: does the cited evidence establish the hypothesis".to_string()
+            } else {
+                "Correlation check: do the cited rows co-occur with the hypothesis".to_string()
+            },
+            expected_observation: "a test observation".to_string(),
+            actual_observation: Some("a recorded invocation returned one row".to_string()),
+            actual_evidence_refs: vec![Uuid::new_v4()],
+            result: result.to_string(),
+            limitations: None,
+            created_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn correlation_alone_never_becomes_a_verified_cause() {
+        let hypothesis = assessment_hypothesis("CPU saturation caused the latency", "SOURCE_ATTESTED");
+        let temporal = assessment_verification(hypothesis.hypothesis_id, false, "SUPPORTS");
+        let direct = assessment_verification(hypothesis.hypothesis_id, true, "INCONCLUSIVE");
+        let (assessments, most_plausible, basis) =
+            assess_hypotheses(std::slice::from_ref(&hypothesis), &[temporal, direct]);
+        assert_eq!(assessments.len(), 1);
+        assert_eq!(assessments[0].state, "CORRELATED");
+        assert_eq!(assessments[0].basis, "TEMPORAL_CORRELATION_ONLY");
+        assert_eq!(
+            assessments[0].limitation_code.as_deref(),
+            Some("CORRELATION_NOT_CAUSATION")
+        );
+        assert_eq!(most_plausible, Some(hypothesis.hypothesis_id));
+        assert_eq!(basis, "TEMPORAL_CORRELATION_ONLY");
+
+        let direct_support = assessment_verification(hypothesis.hypothesis_id, true, "SUPPORTS");
+        let (assessments, most_plausible, basis) =
+            assess_hypotheses(std::slice::from_ref(&hypothesis), &[direct_support]);
+        assert_eq!(assessments[0].state, "VERIFIED");
+        assert_eq!(assessments[0].basis, "DIRECT_VERIFICATION");
+        assert_eq!(most_plausible, Some(hypothesis.hypothesis_id));
+        assert_eq!(basis, "DIRECT_VERIFICATION");
+    }
+
+    #[test]
+    fn a_tied_record_names_no_most_plausible_cause() {
+        let first = assessment_hypothesis("CPU saturation caused the latency", "SOURCE_ATTESTED");
+        let mut second = assessment_hypothesis("Memory pressure caused the latency", "SOURCE_ATTESTED");
+        second.ordinal = 2;
+        let verifications = [
+            assessment_verification(first.hypothesis_id, false, "SUPPORTS"),
+            assessment_verification(second.hypothesis_id, false, "SUPPORTS"),
+        ];
+        let (assessments, most_plausible, basis) =
+            assess_hypotheses(&[first, second], &verifications);
+        assert_eq!(assessments.len(), 2);
+        assert!(assessments.iter().all(|item| item.state == "CORRELATED"));
+        assert_eq!(most_plausible, None);
+        assert_eq!(basis, "NO_UNIQUE_STRONGEST_HYPOTHESIS");
+    }
+
+    #[tokio::test]
+    async fn citation_verifications_are_bound_and_correlation_stays_unverified() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let evidence = seed_evidence(
+            &pool,
+            incident,
+            started + ChronoDuration::minutes(1),
+            "METRIC_SNAPSHOT",
+            "agent",
+            "SOURCE_ATTESTED",
+        )
+        .await;
+        record_invocation(
+            &pool,
+            InvocationRecord {
+                run_id: run,
+                sequence: 1,
+                attempt: 1,
+                tool: TOOL_GET_INCIDENT,
+                arguments: &json!({}),
+                outcome: "OK",
+                error_code: None,
+                error_detail: None,
+                predicate: Some(PREDICATE_INCIDENT_READ),
+                scope_actor: Some(owner),
+                result_body: Some(r#"{"items":[]}"#),
+                result_bytes: Some(12),
+                result_digest: Some(&sha256_hex(br#"{"items":[]}"#)),
+                result_retention: None,
+                evidence_refs: &[evidence],
+                started_at: Utc::now(),
+                finished_at: Utc::now(),
+                duration_ms: 1,
+            },
+        )
+        .await
+        .unwrap();
+        let stored_invocation: Uuid = sqlx::query_scalar(
+            "SELECT invocation_id FROM kernel.investigation_tool_invocations WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+        let proposed = ProposedHypothesis {
+            statement: "CPU saturation caused the latency".to_string(),
+            stance: "SUPPORTED".to_string(),
+            confidence: "HIGH".to_string(),
+            reasoning: "a test hypothesis grounded in a real evidence row".to_string(),
+            uncertainty: None,
+            gap_codes: Vec::new(),
+            supporting: vec![evidence],
+            contradicting: Vec::new(),
+        };
+        let mut invocation_by_evidence = HashMap::new();
+        invocation_by_evidence.insert(evidence, stored_invocation);
+        let hypothesis_id =
+            record_hypothesis(&pool, run, 1, "TEST_FIXTURE", &proposed, &invocation_by_evidence)
+                .await
+                .expect("the hypothesis is recordable");
+        record_citation_verifications(
+            &pool,
+            run,
+            hypothesis_id,
+            &proposed,
+            &invocation_by_evidence,
+        )
+        .await
+        .expect("the two verification rows are recordable");
+
+        let verifications = load_verifications(&pool, run).await.unwrap();
+        assert_eq!(verifications.len(), 2);
+        assert!(verifications
+            .iter()
+            .all(|verification| verification.actual_observation.is_some()));
+        assert_eq!(
+            verifications
+                .iter()
+                .filter(|verification| verification.result == "SUPPORTS")
+                .count(),
+            1
+        );
+        assert_eq!(
+            verifications
+                .iter()
+                .filter(|verification| verification.result == "INCONCLUSIVE")
+                .count(),
+            1
+        );
+
+        let hypotheses = load_hypotheses(&pool, run).await.unwrap();
+        let (assessments, most_plausible, basis) =
+            assess_hypotheses(&hypotheses, &verifications);
+        assert_eq!(assessments[0].state, "CORRELATED");
+        assert_eq!(most_plausible, Some(hypothesis_id));
+        assert_eq!(basis, "TEMPORAL_CORRELATION_ONLY");
+
+        cleanup(&pool, &[owner]).await;
     }
 
     #[tokio::test]

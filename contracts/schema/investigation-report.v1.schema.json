@@ -18,6 +18,9 @@
     "hypotheses",
     "evidenceGaps",
     "verifications",
+    "assessments",
+    "mostPlausibleHypothesisId",
+    "rankingBasis",
     "limitations",
     "isHumanVerdict"
   ],
@@ -26,7 +29,7 @@
     "runId": { "type": "string", "format": "uuid" },
     "incidentId": { "type": "string", "format": "uuid" },
     "status": {
-      "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED"]
+      "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED", "STOPPED"]
     },
     "stopReason": { "type": ["string", "null"] },
     "adapter": { "enum": ["TEST_FIXTURE", "HTTP_OPENAI_COMPATIBLE"] },
@@ -66,6 +69,43 @@
     },
     "evidenceGaps": { "type": "array", "items": { "type": "object" } },
     "verifications": { "type": "array", "items": { "type": "object" } },
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hypothesisId",
+          "state",
+          "basis",
+          "supportingEvidenceCount",
+          "contradictingEvidenceCount",
+          "verifiedBy",
+          "limitationCode",
+          "limitations"
+        ],
+        "properties": {
+          "hypothesisId": { "type": "string", "format": "uuid" },
+          "state": { "enum": ["UNVERIFIED", "UNSUPPORTED", "CORRELATED", "VERIFIED"] },
+          "basis": {
+            "enum": [
+              "NO_CITATIONS",
+              "FAILED_VERIFICATION",
+              "VERIFICATION_MISSING",
+              "TEMPORAL_CORRELATION_ONLY",
+              "DIRECT_VERIFICATION"
+            ]
+          },
+          "supportingEvidenceCount": { "type": "integer", "minimum": 0 },
+          "contradictingEvidenceCount": { "type": "integer", "minimum": 0 },
+          "verifiedBy": { "type": ["string", "null"], "format": "uuid" },
+          "limitationCode": { "type": ["string", "null"] },
+          "limitations": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "mostPlausibleHypothesisId": { "type": ["string", "null"], "format": "uuid" },
+    "rankingBasis": { "type": "string" },
     "limitations": { "type": ["string", "null"] },
     "isHumanVerdict": { "const": false }
   }

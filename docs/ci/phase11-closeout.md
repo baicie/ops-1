@@ -8,18 +8,18 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | deliverable | artifact | state |
 |---|---|---|
 | Updated capability matrix | `docs/roadmap/phase11-capability-matrix.md` | present; reconciled with TASK-62/63/64/66 |
-| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity) | present |
+| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking) | present |
 | Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json` | present; METRIC only |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
-| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md` | present; transport + evidence write, no live run |
+| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
-| RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; projection, not an RCA engine |
-| Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; no replay baseline |
+| RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
+| Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; labelled offline replay runner and 12-case no-answer control |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 with gaps/verifications at head `24064942`; other states not captured |
-| Real Telemetry Evidence | — | **NONE**; no real Zabbix |
-| Real Model Evidence | — | **NONE**; no real credential or call |
-| Evaluation Baseline | `scripts/ci/eval-golden.mjs` | scorer present; **no baseline number** |
-| Security Report | matrix §Provider Risks, TASK-67/66 docs | partial; no live boundary run |
+| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-run-summary.json` | **REAL_TELEMETRY_VERIFIED**: real Zabbix 7.0.32 Event, real `history.get`, attested Evidence, live `query_metrics` evidence, deterministic investigation, human verdict, 1440/390 capture |
+| Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
+| Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` | scorer/replay present; **only a structural no-answer control and one fixture-only failure; no RCA quality baseline** |
+| Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
 
 ## Layered verdicts
@@ -32,25 +32,35 @@ staging run `47300204745` used the new digest path and was denied by GHCR
 `code VERIFIED / staging FAILED / release BLOCKED`. TASK-56/57 remain
 `BLOCKED_AUTH`; **RELEASE = NO_GO**.
 
-### OBSERVABILITY_READINESS — **NOT READY**
+### OBSERVABILITY_READINESS — **PARTIAL**
 
-The Zabbix metric collector, host/item inventory, bounded `history.get`, SSRF
-controls and v2 attestation exist and pass their fixture/OCI tests. **No real Zabbix
-server was contacted**, no trigger/event ingestion exists, and TASK-70's real Golden
-Path is not run. Fixture success is not observability readiness.
+The real Zabbix Golden Path has now run against Zabbix 7.0.32. The recorded run
+produced a real problem Event, a real `history.get` containing the controlled
+saturation, a Kernel-verified `SOURCE_ATTESTED` Evidence row, a live
+`query_metrics` call that wrote a second attested Evidence row, a deterministic
+investigation, an operator verdict/closure, and 1440/390 browser captures. See
+`artifacts/phase11/task70-real-zabbix-3b2f49b0/`.
+
+The fault is a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill, not a physical CPU
+measurement. Automatic Zabbix trigger-to-Event ingestion, a real model and
+two-node instance failover remain open; this is real collection and transport,
+not production observability readiness.
 
 ### INVESTIGATION_READINESS — **PARTIAL, NOT READY**
 
 Implemented and tested: Incident/Evidence/Human Verdict authority; bounded
 InvestigationRun; hypotheses/citations; TASK-62 gaps/verifications/report snapshots;
 TASK-64 source-native entities and bounded topology; TASK-67 gated query tool,
-plugin transport and shared Evidence writer; TASK-71 corpus/scorer.
+plugin transport and shared Evidence writer; TASK-71 corpus/scorer/replay runner.
 
-Missing: TASK-65 harness refactor (the no-progress slice was withdrawn after it broke
-established budget acceptance), TASK-68's actual causal ranking/verification engine,
-TASK-69's workspace UX, a live query Gateway/plugin boundary run, and any evaluated
-baseline. The 52/52 local investigation tests and green `g12-acceptance` prove the
-existing paths, not the missing ones.
+Now implemented and verified: TASK-65's budget-safe no-progress stop (`STOPPED` /
+`NO_PROGRESS`), TASK-68's bound correlation/direct verification and deterministic
+`CORRELATED` candidate ranking, and a live `query_metrics` boundary run against real
+Zabbix through a deterministic HTTP provider.
+
+Still missing: TASK-69's full workspace UX (the panel is embedded in Incident Detail),
+automatic Zabbix trigger ingestion, a real-model RCA run, a second source, and an
+evaluation baseline with reviewed ground truth.
 
 ### REAL_MODEL_READINESS — **BLOCKED**
 
@@ -65,11 +75,14 @@ fixed only the unbounded body and the missing-usage-as-zero defects.
 - Query Gateway entity scope is not enforced beyond source workspace/incident.
 - QueryResult is relayed plugin JSON; it is not normalized into the contracted
   series/point/usage shape.
-- No HTTP entity routes, no Zabbix host/item sync, no topology UI.
-- No replay runner, no golden baseline; ground truth is `DRAFT`.
+- No HTTP entity routes, no automatic Zabbix trigger-to-Event ingestion, and no
+  topology UI.
+- The replay runner consumes labelled structured records; it does not start the
+  Kernel or a provider. The only twelve-case output is a no-answer structural
+  control, not a golden quality baseline; ground truth is `DRAFT`.
 - No TASK-72 connector; Prometheus is only a candidate.
-- No two-node automation rebind; no real-model acceptance; no new Phase 11 UI
-  screenshots.
+- No two-node automation rebind; no real-model acceptance. TASK-69 screenshots
+  exist for the panel states, but the standalone Investigation Workspace is not built.
 
 ## Bottom line
 
@@ -84,12 +97,12 @@ On PR #309, the following workflows completed **success** on that head:
 all pass. `full TypeScript lifecycle` was still running when this line was
 written; it is the only check not yet concluded.
 
-Green CI does not change any verdict below: the real Zabbix path and a real model
-run are still absent, which is what `NOT READY` and `BLOCKED` name.
+Green CI does not change the remaining verdicts: the real model run is still absent,
+and the automatic Event path and real RCA quality baseline are still incomplete.
 
-**Phase 11 is not complete and is not release-ready.** The branch has real contracts,
-additive migrations, bounded budgets, a query transport, a deterministic report
-projection and a golden corpus with a deterministic scorer. It does not have a real
-telemetry Golden Path, a real model result, a completed harness/RCA engine, a
-workspace UX, a second source, or an evaluation baseline. The Roadmap Scope Gate is
-unchanged, and this branch does not enter the 0.1.0 release line.
+**Phase 11 is not complete and is not release-ready.** The branch now has a real
+Zabbix telemetry Golden Path, a live bounded query transport, deterministic RCA
+candidate ranking and a real selection of UI captures. It does not have a real model
+result, automatic trigger ingestion, a completed workspace UX, a second source, or a
+real RCA evaluation baseline. The Roadmap Scope Gate is unchanged, and this branch
+does not enter the 0.1.0 release line.

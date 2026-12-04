@@ -9,6 +9,8 @@ import { useToast } from '@opsweave/ui/Ui';
 import {
   VERDICT_SAFETY_KEY,
   adapterBadgeKey,
+  assessmentStateKey,
+  assessmentTone,
   canCancel,
   canReview,
   cancelInvestigation,
@@ -491,6 +493,33 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
             </ul>
           )}
 
+          <h3>{t('investigations.assessment.title')}</h3>
+          {current.assessments.length === 0 ? (
+            <p className="muted small" data-testid="investigation-assessments-empty">{t('investigations.assessment.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-assessments">
+              {current.assessments.map((assessment) => {
+                const hypothesis = current.hypotheses.find((item) => item.hypothesisId === assessment.hypothesisId);
+                return (
+                  <li key={assessment.hypothesisId} data-state={assessment.state} data-testid="investigation-assessment">
+                    <div className="record-line">
+                      <Badge variant={variantFor(assessmentTone(assessment.state))} data-testid="investigation-assessment-state">
+                        {t(assessmentStateKey(assessment.state))}
+                      </Badge>
+                      <strong>{hypothesis ? hypothesis.statement : assessment.hypothesisId}</strong>
+                    </div>
+                    {assessment.limitations ? (
+                      <p className="investigation-caveat" data-testid="investigation-assessment-limitation">{assessment.limitations}</p>
+                    ) : null}
+                    <p className="muted small" data-testid="investigation-assessment-basis">
+                      {t('investigations.assessment.rankingBasis', { basis: current.rankingBasis })}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
           <h3>{t('investigations.verifications.title')}</h3>
           {current.verifications.length === 0 ? (
             <p className="muted small" data-testid="investigation-verifications-empty">{t('investigations.verifications.empty')}</p>
@@ -509,6 +538,11 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
                     <strong>{verification.question}</strong>
                   </div>
                   <p className="muted small">{t('investigations.verifications.expected', { observation: verification.expectedObservation })}</p>
+                  {verification.actualObservation ? (
+                    <p className="muted small" data-testid="investigation-verification-actual">
+                      {t('investigations.verifications.actual', { observation: verification.actualObservation })}
+                    </p>
+                  ) : null}
                   <p className="muted small" data-testid="investigation-verification-evidence">
                     {t('investigations.verifications.cited', { count: verification.actualEvidenceRefs.length })}
                   </p>

@@ -389,22 +389,23 @@ async fn resolve_source_route(
     workspace_id: Uuid,
     source_ref: Uuid,
 ) -> AppResult<PluginRoute> {
-    type RouteRow = (String, Uuid, String, String, i64, String, Option<String>);
+    type RouteRow = (String, Uuid, String, String, i64, String, String);
     let row: Option<RouteRow> = sqlx::query_as(
-        "SELECT n.data_endpoint, i.id, i.plugin_id, i.version, i.activation_revision,
-                n.data_token,
-                (SELECT s.plugin_id FROM kernel.telemetry_sources s
-                  WHERE s.source_id=$3 AND s.workspace_id=$4 AND s.state='READY')
+        "SELECT n.data_endpoint, i.id, d.plugin_id, d.version, d.generation,
+                n.data_token, s.plugin_id
            FROM kernel.telemetry_sources s
-           JOIN kernel.plugin_instances i ON i.plugin_id = s.plugin_id
+           JOIN kernel.plugin_deployments d ON d.plugin_id = s.plugin_id
+           JOIN kernel.plugin_instances i ON i.deployment_id = d.id
            JOIN kernel.nodes n ON n.id = i.node_id
           WHERE s.source_id=$3
             AND s.workspace_id=$4
             AND s.state='READY'
-            AND i.status='READY'
+            AND d.status='ACTIVE'
+            AND i.state='READY'
+            AND i.desired_action='START'
             AND n.revoked_at IS NULL
             AND n.status='READY'
-            AND n.last_seen_at > now() - make_interval(secs => $5)
+            AND n.last_seen_at > now() - ($5 || ' seconds')::interval
           ORDER BY i.slot
           LIMIT 1",
     )
@@ -429,7 +430,7 @@ async fn resolve_source_route(
             "no READY telemetry source and plugin instance serve this workspace",
         ));
     };
-    if source_plugin.as_deref() != Some(plugin_id.as_str()) {
+    if source_plugin != plugin_id {
         return Err(AppError::conflict(
             "QUERY_SOURCE_PLUGIN_MISMATCH",
             "the source and the serving instance disagree about the plugin",

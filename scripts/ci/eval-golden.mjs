@@ -192,8 +192,17 @@ export function scoreRun(run, golden) {
  */
 export function aggregate(scores) {
   const mean = (key) => {
-    const values = scores.map((s) => s[key]).filter((v) => typeof v === 'number');
-    return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
+    // Booleans are measurements too. The first version filtered to `typeof v ===
+    // 'number'`, so rootCauseAccuracy and correctAbstention silently became null
+    // even though every per-case score carried a real boolean. A summary that
+    // drops the two headline metrics is worse than no summary: it looks like "not
+    // measured" when the evidence was in fact present.
+    const values = scores
+      .map((s) => s[key])
+      .filter((v) => typeof v === 'number' || typeof v === 'boolean');
+    return values.length === 0
+      ? null
+      : values.reduce((a, b) => a + Number(b), 0) / values.length;
   };
   return {
     cases: scores.length,

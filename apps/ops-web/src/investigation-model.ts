@@ -17,7 +17,8 @@ export type InvestigationStatus =
   | 'FAILED'
   | 'CANCELLED'
   | 'EXPIRED'
-  | 'BUDGET_EXHAUSTED';
+  | 'BUDGET_EXHAUSTED'
+  | 'STOPPED';
 
 export type HypothesisStance = 'SUPPORTED' | 'CONTRADICTED' | 'UNCERTAIN' | 'CONFLICTED';
 export type Confidence = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -141,10 +142,22 @@ export interface InvestigationVerification {
   invocationId: string;
   question: string;
   expectedObservation: string;
+  actualObservation: string | null;
   actualEvidenceRefs: string[];
   result: 'SUPPORTS' | 'CONTRADICTS' | 'INCONCLUSIVE' | 'UNAVAILABLE';
   limitations: string | null;
   createdAt: string;
+}
+
+export interface HypothesisAssessment {
+  hypothesisId: string;
+  state: 'UNVERIFIED' | 'UNSUPPORTED' | 'CORRELATED' | 'VERIFIED';
+  basis: 'NO_CITATIONS' | 'FAILED_VERIFICATION' | 'VERIFICATION_MISSING' | 'TEMPORAL_CORRELATION_ONLY' | 'DIRECT_VERIFICATION';
+  supportingEvidenceCount: number;
+  contradictingEvidenceCount: number;
+  verifiedBy: string | null;
+  limitationCode: string | null;
+  limitations: string | null;
 }
 
 export interface InvestigationRun {
@@ -175,6 +188,9 @@ export interface InvestigationRun {
   hypotheses: InvestigationHypothesis[];
   evidenceGaps: InvestigationEvidenceGap[];
   verifications: InvestigationVerification[];
+  assessments: HypothesisAssessment[];
+  mostPlausibleHypothesisId: string | null;
+  rankingBasis: string;
   toolInvocations: InvestigationInvocation[];
   review: InvestigationReview | null;
 }
@@ -199,6 +215,7 @@ function statusKeyOf(status: InvestigationStatus): MessageKey {
     case 'CANCELLED': return 'investigations.status.CANCELLED';
     case 'EXPIRED': return 'investigations.status.EXPIRED';
     case 'BUDGET_EXHAUSTED': return 'investigations.status.budgetExhausted';
+    case 'STOPPED': return 'investigations.status.stopped';
   }
 }
 
@@ -222,6 +239,7 @@ export function stopReasonKey(reason: string | null): MessageKey {
     case 'PROVIDER_ERROR': return 'investigations.stopReason.providerError';
     case 'INTERNAL_ERROR': return 'investigations.stopReason.internalError';
     case 'REFUSED': return 'investigations.stopReason.REFUSED';
+    case 'NO_PROGRESS': return 'investigations.stopReason.noProgress';
     default: return 'investigations.stopReason.none';
   }
 }
@@ -297,6 +315,25 @@ export function verificationTone(result: string): 'neutral' | 'positive' | 'warn
     case 'CONTRADICTS': return 'negative';
     case 'INCONCLUSIVE': return 'warning';
     case 'UNAVAILABLE': return 'warning';
+    default: return 'neutral';
+  }
+}
+
+export function assessmentStateKey(state: string): MessageKey {
+  switch (state) {
+    case 'UNVERIFIED': return 'investigations.assessment.UNVERIFIED';
+    case 'UNSUPPORTED': return 'investigations.assessment.UNSUPPORTED';
+    case 'CORRELATED': return 'investigations.assessment.CORRELATED';
+    case 'VERIFIED': return 'investigations.assessment.VERIFIED';
+    default: return 'investigations.assessment.UNVERIFIED';
+  }
+}
+
+export function assessmentTone(state: string): 'neutral' | 'positive' | 'warning' | 'negative' {
+  switch (state) {
+    case 'VERIFIED': return 'positive';
+    case 'CORRELATED': return 'warning';
+    case 'UNSUPPORTED': return 'negative';
     default: return 'neutral';
   }
 }

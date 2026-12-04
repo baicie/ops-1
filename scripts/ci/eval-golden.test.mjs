@@ -100,6 +100,23 @@ test('a citation with a non-uuid evidence id is counted as unknown', () => {
   assert.equal(gate.ok, false);
 });
 
+test('aggregate keeps boolean metrics instead of turning them into null', () => {
+  const golden = byId.get('gc1:cpu-saturation');
+  const wrong = scoreRun(run(), golden);
+  const correct = scoreRun(run({
+    hypotheses: [{
+      statement: 'CPU saturation on app-1 caused the latency',
+      reasoning: 'cpu.utilization was high',
+      stance: 'SUPPORTED',
+      supportingEvidence: [{ evidenceId: uuid, role: 'SUPPORTING' }],
+      contradictingEvidence: [],
+    }],
+  }), golden);
+  const summary = aggregate([wrong, correct]);
+  assert.equal(summary.rootCauseAccuracy, 0.5);
+  assert.equal(summary.correctAbstention, 0.5);
+});
+
 test('an unexpected refusal is an authorization violation', () => {
   const golden = byId.get('gc1:cpu-saturation');
   const result = scoreRun(run({

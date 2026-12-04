@@ -1,11 +1,14 @@
 # TASK-70: real Zabbix AI Ops Golden Path — execution plan
 
-Status: **NOT RUN. This is the runnable recipe, not a result.**
+Status: **RUN. `REAL_TELEMETRY_VERIFIED` against Zabbix 7.0.32.** The runnable
+runner is `tests/ci/task70_real_zabbix.sh`; the workflow is
+`.github/workflows/phase11-real-zabbix.yml`; the result is recorded in
+`docs/ci/phase11-task-70-real-zabbix-runner.md` and the committed proof bundle
+`artifacts/phase11/task70-real-zabbix-3b2f49b0/`.
 
-The environment this branch was developed in has no Docker daemon and no reachable
-Zabbix server, so the real path cannot be executed here. Everything below names what
-must exist and what must be observed; nothing in this file is evidence that any step
-ran.
+The fault was a labelled controlled trapper drill, not a physical CPU fault. The
+run used real Zabbix Event/history and a deterministic HTTP provider for the
+live `query_metrics` selection; no real model was called.
 
 ## Prerequisites (all required)
 

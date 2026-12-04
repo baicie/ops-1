@@ -101,11 +101,24 @@ function run() {
       invocationId: '00000000-0000-4000-8000-000000000050',
       question: 'Did CPU stay above 90% for the whole window?',
       expectedObservation: 'cpu.utilization above 90 for 8 minutes',
+      actualObservation: 'The recorded invocation returned one CPU snapshot.',
       actualEvidenceRefs: [EVIDENCE],
       result: 'SUPPORTS',
       limitations: null,
       createdAt: '2026-12-04T00:00:00Z',
     }],
+    assessments: [{
+      hypothesisId: '00000000-0000-4000-8000-000000000020',
+      state: 'CORRELATED',
+      basis: 'TEMPORAL_CORRELATION_ONLY',
+      supportingEvidenceCount: 1,
+      contradictingEvidenceCount: 0,
+      verifiedBy: '00000000-0000-4000-8000-000000000040',
+      limitationCode: 'CORRELATION_NOT_CAUSATION',
+      limitations: 'The cited evidence is associated with the hypothesis, but association is not causation.',
+    }],
+    mostPlausibleHypothesisId: '00000000-0000-4000-8000-000000000020',
+    rankingBasis: 'TEMPORAL_CORRELATION_ONLY',
     toolInvocations: [{
       invocationId: '00000000-0000-4000-8000-000000000050',
       sequence: 1, attempt: 1, tool: 'query_metrics', arguments: {},
@@ -156,7 +169,11 @@ for (const viewport of [
     );
     expect(tones).toEqual(['OPEN', 'UNAVAILABLE', 'RESOLVED']);
 
+    await expect(page.getByTestId('investigation-assessments')).toBeVisible();
+    await expect(page.getByTestId('investigation-assessment-state')).toHaveText(/correlated/i);
+    await expect(page.getByTestId('investigation-assessment-limitation')).toContainText('association is not causation');
     await expect(page.getByTestId('investigation-verification-result')).toHaveText(/supports/i);
+    await expect(page.getByTestId('investigation-verification-actual')).toBeVisible();
     await expect(page.locator('[data-testid=investigation-run] [data-testid=investigation-fixture-notice]')).toBeVisible();
 
     fs.mkdirSync(OUT, { recursive: true });

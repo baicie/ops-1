@@ -4,6 +4,7 @@ import {
   TOOL_NAMES,
   VERDICT_SAFETY_KEY,
   adapterBadgeKey,
+  assessmentStateKey,
   canCancel,
   canReview,
   citationsOf,
@@ -84,6 +85,9 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     hypotheses: [],
     evidenceGaps: [],
     verifications: [],
+    assessments: [],
+    mostPlausibleHypothesisId: null,
+    rankingBasis: 'NO_SUPPORTED_HYPOTHESIS',
     toolInvocations: [],
     review: null,
     ...overrides,
@@ -104,6 +108,7 @@ describe('the closed vocabularies map onto real message keys', () => {
       'CANCELLED',
       'EXPIRED',
       'BUDGET_EXHAUSTED',
+      'STOPPED',
     ]) {
       expect(keyExists(statusKey(status))).toBe(true);
     }
@@ -120,6 +125,7 @@ describe('the closed vocabularies map onto real message keys', () => {
       'PROVIDER_ERROR',
       'INTERNAL_ERROR',
       'REFUSED',
+      'NO_PROGRESS',
     ]) {
       expect(keyExists(stopReasonKey(reason))).toBe(true);
     }
@@ -154,6 +160,12 @@ describe('the closed vocabularies map onto real message keys', () => {
   it('covers every invocation outcome', () => {
     for (const outcome of ['OK', 'REFUSED', 'ERROR', 'TIMEOUT', 'BUDGET_EXHAUSTED']) {
       expect(keyExists(outcomeKey(outcome))).toBe(true);
+    }
+  });
+
+  it('covers every evidence-assessment state the kernel can return', () => {
+    for (const state of ['UNVERIFIED', 'UNSUPPORTED', 'CORRELATED', 'VERIFIED']) {
+      expect(keyExists(assessmentStateKey(state))).toBe(true);
     }
   });
 
