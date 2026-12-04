@@ -86,9 +86,7 @@ def get_or_create_host_group(client: Client, token: str, name: str) -> str:
     return first_id(client.call("hostgroup.create", {"name": name}, token), "groupids")
 
 
-def discover_frontend_address(
-    client: Client, token: str, args_trapper_host: str
-) -> str | None:
+def discover_frontend_address(client: Client, token: str) -> str | None:
     """Return the address Zabbix observes for history.push, before the real item exists.
 
     Zabbix checks the trapper allow-list against the FRONTEND process that
@@ -127,22 +125,34 @@ def discover_frontend_address(
         # source address; wait for the configuration syncer and for that row.
         last = None
         for _ in range(30):
+            started = int(time.time_ns())
             pushed = client.call(
                 "history.push",
-                [{"itemid": item_id, "value": "1", "clock": int(time.time())}],
+                [
+                    {
+                        "itemid": item_id,
+                        "value": "1",
+                        "clock": started // 1_000_000_000,
+                        "ns": started % 1_000_000_000,
+                    }
+                ],
                 token,
             )
             rows = pushed.get("data") if isinstance(pushed, dict) else None
             last = rows[0].get("error") if rows else None
             if not last:
                 # `history.push` is accepted before the value is written. Wait until
-                # the frontend's own audit row names this item, instead of reading a
-                # stale row from an earlier probe.
+                # the history-sync audit row produced by THIS push appears; matching
+                # only "history.processed" could return the address of an earlier
+                # probe, which is exactly the stale-evidence mistake the caller is
+                # meant to avoid.
+                earliest = started // 1_000_000_000 - 1
                 for _ in range(30):
                     audits = client.call(
                         "auditlog.get",
                         {
                             "output": ["ip", "clock", "details", "action", "resourcetype", "resourceid"],
+                            "time_from": earliest,
                             "sortfield": ["clock", "auditid"],
                             "sortorder": "DESC",
                             "limit": 40,
@@ -156,6 +166,7 @@ def discover_frontend_address(
                             address
                             and address not in ("127.0.0.1", "::1")
                             and "history.processed" in details
+                            and int(row.get("clock") or 0) >= started // 1_000_000_000
                         ):
                             return address
                     time.sleep(1)
@@ -391,7 +402,7 @@ def main() -> int:
     admin_id = str(me[0]["userid"])
 
     group_id = get_or_create_host_group(client, session, "OpsWeave TASK-70")
-    observed_frontend = discover_frontend_address(client, session, args.trapper_host)
+    observed_frontend = discover_frontend_address(client, session)
     host_id = get_or_create_host(client, session, args.host_name, group_id)
     item_key = "task70_cpu_saturation"
     item_id = get_or_create_item(
