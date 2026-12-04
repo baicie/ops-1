@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/telemetry-query.v1.schema.json",
+  "title": "Bounded Telemetry Query v1",
+  "description": "QuerySpec the investigation gateway accepts and QueryResult it may return. Only METRIC has a backend in Phase 11.",
+  "oneOf": [
+    { "$ref": "#/$defs/QuerySpec" },
+    { "$ref": "#/$defs/QueryResult" }
+  ],
+  "$defs": {
+    "EntityRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityType", "nativeId"],
+      "properties": {
+        "entityType": { "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+        "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "QuerySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queryId",
+        "investigationRunId",
+        "incidentId",
+        "sourceRef",
+        "signalKind",
+        "entityRefs",
+        "metricRefs",
+        "from",
+        "to",
+        "aggregation",
+        "resolutionSeconds",
+        "maxSeries",
+        "maxPoints",
+        "maxBytes",
+        "deadlineMs",
+        "purpose"
+      ],
+      "properties": {
+        "queryId": { "type": "string", "format": "uuid" },
+        "investigationRunId": { "type": "string", "format": "uuid" },
+        "incidentId": { "type": "string", "format": "uuid" },
+        "sourceRef": { "type": "string", "format": "uuid" },
+        "signalKind": { "enum": ["METRIC", "LOG", "TRACE", "EVENT", "TOPOLOGY"] },
+        "entityRefs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/EntityRef" }
+        },
+        "metricRefs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "from": { "type": "string", "format": "date-time" },
+        "to": { "type": "string", "format": "date-time" },
+        "aggregation": { "enum": ["RAW", "AVG", "MIN", "MAX"] },
+        "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+        "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 },
+        "deadlineMs": { "type": "integer", "minimum": 100, "maximum": 30000 },
+        "purpose": { "type": "string", "minLength": 3, "maxLength": 200 }
+      }
+    },
+    "QueryPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observedAt", "value"],
+      "properties": {
+        "observedAt": { "type": "string", "format": "date-time" },
+        "value": {
+          "type": ["number", "null"],
+          "description": "A real 0 is 0; null means no observation was obtained."
+        }
+      }
+    },
+    "QuerySeries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metricRef", "outcome", "points"],
+      "properties": {
+        "metricRef": { "type": "string" },
+        "outcome": {
+          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT"]
+        },
+        "points": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/QueryPoint" }
+        },
+        "detail": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "QueryUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queries", "outboundCalls", "series", "points", "bytes"],
+      "properties": {
+        "queries": { "type": "integer", "minimum": 0 },
+        "outboundCalls": { "type": "integer", "minimum": 0 },
+        "series": { "type": "integer", "minimum": 0 },
+        "points": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "QueryResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queryId",
+        "sourceRef",
+        "queryFingerprint",
+        "effectiveTimeRange",
+        "requestedBounds",
+        "effectiveBounds",
+        "outcome",
+        "series",
+        "observations",
+        "warnings",
+        "truncation",
+        "observedAt",
+        "evidenceRef",
+        "payloadDigest",
+        "usage"
+      ],
+      "properties": {
+        "queryId": { "type": "string", "format": "uuid" },
+        "sourceRef": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "effectiveTimeRange": {
+          "type": "object",
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" }
+          }
+        },
+        "requestedBounds": { "type": "object" },
+        "effectiveBounds": { "type": "object" },
+        "outcome": {
+          "enum": [
+            "VERIFIED",
+            "EMPTY",
+            "NO_DATA",
+            "PARTIAL",
+            "UNKNOWN",
+            "UNAVAILABLE",
+            "TIMEOUT",
+            "UNSUPPORTED",
+            "REFUSED",
+            "BUDGET_EXHAUSTED",
+            "TRANSPORT_NOT_WIRED"
+          ]
+        },
+        "series": { "type": "array", "items": { "$ref": "#/$defs/QuerySeries" } },
+        "observations": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "truncation": {
+          "type": "object",
+          "required": ["truncated", "reason"],
+          "properties": {
+            "truncated": { "type": "boolean" },
+            "reason": { "type": ["string", "null"] }
+          }
+        },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "evidenceRef": { "type": ["string", "null"], "format": "uuid" },
+        "payloadDigest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+        "usage": { "$ref": "#/$defs/QueryUsage" }
+      }
+    }
+  }
+}
