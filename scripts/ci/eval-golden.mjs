@@ -187,6 +187,49 @@ export function scoreRun(run, golden) {
 }
 
 /**
+ * Check that every cited Evidence id exists in the Kernel record the run names.
+ *
+ * The scorer above can only check id shape. This function is fed a map from
+ * evidence id to the incident id the Kernel stored it under; a citation with no
+ * row, or a row under another incident, is an unknown citation. The live harness
+ * builds that map with a database readback, so the evaluation cannot pass on a
+ * well-formed id that does not exist.
+ */
+export function readbackCitations(report, evidenceIncident) {
+  const known = evidenceIncident instanceof Map
+    ? evidenceIncident
+    : new Map(Object.entries(evidenceIncident ?? {}));
+  const checked = [];
+  for (const score of report.scores ?? []) {
+    const run = (report.runs ?? []).find((entry) => entry.caseId === score.caseId)?.run;
+    if (!run) continue;
+    for (const hypothesis of run.hypotheses ?? []) {
+      for (const citation of [
+        ...(hypothesis.supportingEvidence ?? []),
+        ...(hypothesis.contradictingEvidence ?? []),
+      ]) {
+        const id = String(citation.evidenceId ?? '');
+        checked.push({
+          caseId: score.caseId,
+          evidenceId: id,
+          exists: known.has(id),
+          sameIncident: known.get(id) === run.incidentId,
+        });
+      }
+    }
+  }
+  const missing = checked.filter((entry) => !entry.exists).length;
+  const foreign = checked.filter((entry) => entry.exists && !entry.sameIncident).length;
+  return {
+    citationCount: checked.length,
+    missing,
+    foreign,
+    ok: missing === 0 && foreign === 0,
+    checked,
+  };
+}
+
+/**
  * Aggregate a list of per-case scores. A null metric (e.g. counter-evidence on a
  * case that has none) is excluded from the mean rather than counted as 0 or 1.
  */

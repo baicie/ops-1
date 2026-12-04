@@ -137,7 +137,7 @@ not a quality claim about a model.
 
 ## Live replay through the existing harness
 
-`tests/acceptance/golden_corpus_live.sh` performs the five steps the earlier
+`tests/acceptance/golden_corpus_live.sh` performs the six steps the earlier
 version of this note named as missing:
 
 1. creates one disposable incident per corpus case from `incidentFixture`;
@@ -145,7 +145,9 @@ version of this note named as missing:
    `OPERATOR_ASSERTED` trust and the fixture's outcome in the stored bytes;
 3. starts one `AUTO` investigation through the public HTTP route;
 4. exports every returned `InvestigationRun`; and
-5. scores all twelve with `eval-golden.mjs` and `replay-golden.mjs`.
+5. reads every cited Evidence id back from `kernel.incident_evidence` and checks
+   that it belongs to the same incident; and
+6. scores all twelve with `eval-golden.mjs` and `replay-golden.mjs`.
 
 The live baseline was produced on a throw-away PostgreSQL/Kernel pair:
 
@@ -163,7 +165,10 @@ quality claim: NONE
 ```
 
 The evidence bundle is
-`artifacts/phase11/golden-corpus-live-2881ade3/replay-bundle.json`. It is labelled
+`artifacts/phase11/golden-corpus-live-2881ade3/replay-bundle.json`. The committed
+bundle records `citationReadback: {citationCount: 14, missing: 0, foreign: 0,
+ok: true}`; all 14 cited Evidence rows were read back from the Kernel in the same
+incident. The bundle is labelled
 `RECORDED_INVESTIGATION_RUN`, but every run's adapter is `TEST_FIXTURE`; it is not
 a model result. The runner is wired into `tests/ci/g12_acceptance_ci.sh` and the
 `g12-acceptance` workflow, so a future change to the corpus or investigator must
@@ -189,7 +194,8 @@ dataset, and the live scorer still runs in the same deterministic job.
 - Ground truth for the cases is marked `DRAFT`; it has not been reviewed by a
   second human, and the fault-injection drill references are placeholders to be
   bound to real drill records.
-- The scorer checks citation id *shape*; proving the id exists requires the Kernel
-  readback that the acceptance harness must perform during replay.
+- The deterministic scorer checks citation id *shape*. The live runner separately
+  reads every cited id back from the Kernel and fails if a row is missing or belongs
+  to another incident.
 - The live runner uses the deterministic fixture provider. A real-model run and
   real multi-source evaluation remain separate gates.

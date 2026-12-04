@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  scoreRun, aggregate, safetyGate, mentions, hypothesisText,
+  scoreRun, aggregate, safetyGate, mentions, hypothesisText, readbackCitations,
 } from './eval-golden.mjs';
 
 const corpus = JSON.parse(readFileSync('tests/acceptance/golden-corpus/cases.json', 'utf8'));
@@ -166,4 +166,35 @@ test('the scorer is literal and case-insensitive, not fuzzy', () => {
   assert.equal(mentions('CPU Saturation on app-1', 'cpu saturation'), true);
   assert.equal(mentions('cpu saturation', 'database deadlock'), false);
   assert.equal(hypothesisText(run({ hypotheses: [{ statement: 'a', reasoning: 'b' }] })), 'a b');
+});
+
+test('a syntactically valid evidence id that the Kernel does not hold is a missing citation', () => {
+  const incident = '22222222-2222-4222-8222-222222222222';
+  const report = {
+    runs: [{
+      caseId: 'gc1:cpu-saturation',
+      run: run({
+        incidentId: incident,
+        hypotheses: [{
+          statement: 'CPU saturation on app-1', stance: 'SUPPORTED', reasoning: 'cpu high',
+          supportingEvidence: [{ evidenceId: uuid, role: 'SUPPORTING' }],
+          contradictingEvidence: [],
+        }],
+      }),
+    }],
+    scores: [{ caseId: 'gc1:cpu-saturation' }],
+  };
+  const missing = readbackCitations(report, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.missing, 1);
+
+  const foreign = readbackCitations(report, {
+    [uuid]: '33333333-3333-4333-8333-333333333333',
+  });
+  assert.equal(foreign.ok, false);
+  assert.equal(foreign.foreign, 1);
+
+  const real = readbackCitations(report, { [uuid]: incident });
+  assert.equal(real.ok, true);
+  assert.equal(real.citationCount, 1);
 });

@@ -160,15 +160,63 @@ json.dump(records, open(sys.argv[2], 'w'), indent=2, sort_keys=True)
 json.dump(raw, open(sys.argv[3], 'w'), indent=2, sort_keys=True)
 print(f"{len(records)} run record(s) written")
 PY
-ok "all runs use TEST_FIXTURE; no unexpected refusal was observed"
+python3 - "$WORK/run-records.jsonl" "$WORK/cited-evidence.json" <<'PY'
+import json, sys
+cited = {}
+for line in open(sys.argv[1]):
+    item = json.loads(line)
+    run = item['run']
+    for hypothesis in run.get('hypotheses') or []:
+        for citation in (hypothesis.get('supportingEvidence') or []) + (hypothesis.get('contradictingEvidence') or []):
+            cited[str(citation.get('evidenceId'))] = run['incidentId']
+json.dump(cited, open(sys.argv[2], 'w'), indent=2, sort_keys=True)
+print(f"{len(cited)} cited evidence id(s) recorded for Kernel readback")
+PY
+READBACK_SQL="$(python3 - "$WORK/cited-evidence.json" <<'PY'
+import json, sys
+cited = json.load(open(sys.argv[1]))
+if not cited:
+    raise SystemExit('no citations were recorded for Kernel readback')
+ids = ','.join("'" + value.replace("'", "''") + "'::uuid" for value in cited)
+print(f"SELECT evidence_id::text || '|' || incident_id::text FROM kernel.incident_evidence WHERE evidence_id IN ({ids})")
+PY
+)"
+if ! psql "$DB" -Atc "$READBACK_SQL" > "$WORK/cited-evidence.rows"; then
+  echo "the Kernel evidence readback could not be executed" >&2
+  exit 1
+fi
+python3 - "$WORK/cited-evidence.json" "$WORK/cited-evidence.rows" "$WORK/citation-readback.json" <<'PY'
+import json, sys
+cited = json.load(open(sys.argv[1]))
+rows = {}
+for line in open(sys.argv[2]):
+    evidence, incident = line.strip().split('|', 1)
+    rows[evidence] = incident
+missing = sorted(evidence for evidence in cited if evidence not in rows)
+foreign = sorted(evidence for evidence, incident in cited.items() if evidence in rows and rows[evidence] != incident)
+if missing:
+    raise SystemExit(f"cited evidence ids that do not exist in the Kernel: {missing}")
+if foreign:
+    raise SystemExit(f"cited evidence ids from another incident: {foreign}")
+report = {
+    'citationCount': len(cited),
+    'missing': len(missing),
+    'foreign': len(foreign),
+    'ok': len(missing) == 0 and len(foreign) == 0,
+}
+json.dump(report, open(sys.argv[3], 'w'), indent=2, sort_keys=True)
+print(f"{len(cited)} citation(s) exist in the Kernel and belong to their run's incident")
+PY
+ok "all runs use TEST_FIXTURE; no unexpected refusal; every citation read back from the Kernel"
 
 step "deterministic scoring"
 node scripts/ci/eval-golden.mjs --corpus "$CORPUS" \
   --run "$WORK/raw-runs.json" --json > "$WORK/score.json"
-python3 - "$WORK/score.json" "$RUNS_FILE" "$RESULT_FILE" <<'PY'
+python3 - "$WORK/score.json" "$RUNS_FILE" "$RESULT_FILE" "$WORK/citation-readback.json" <<'PY'
 import json, sys
 score = json.load(open(sys.argv[1]))
 records = json.load(open(sys.argv[2]))
+readback = json.load(open(sys.argv[4]))
 bundle = {
   'schemaVersion': '1',
   'replayId': 'task71-live-test-fixture',
@@ -181,6 +229,7 @@ bundle = {
   'runs': [{'caseId': row['goldenCaseId'], 'run': row['run']} for row in records],
   'summary': score['summary'],
   'safetyGate': score['safetyGate'],
+  'citationReadback': readback,
 }
 json.dump(bundle, open(sys.argv[3], 'w'), indent=2, sort_keys=True)
 print(json.dumps(score['summary'], indent=2, sort_keys=True))
