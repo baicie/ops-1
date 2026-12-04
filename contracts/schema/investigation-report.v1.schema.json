@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/investigation-report.v1.schema.json",
+  "title": "Investigation RCA Report v1",
+  "description": "A deterministic projection of a finished InvestigationRun. It is not a Human Verdict and adds no fact that is not already stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "incidentId",
+    "status",
+    "stopReason",
+    "adapter",
+    "synthetic",
+    "startedAt",
+    "finishedAt",
+    "hypotheses",
+    "evidenceGaps",
+    "verifications",
+    "limitations",
+    "isHumanVerdict"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "opsweave.investigation-report/v1" },
+    "runId": { "type": "string", "format": "uuid" },
+    "incidentId": { "type": "string", "format": "uuid" },
+    "status": {
+      "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED"]
+    },
+    "stopReason": { "type": ["string", "null"] },
+    "adapter": { "enum": ["TEST_FIXTURE", "HTTP_OPENAI_COMPATIBLE"] },
+    "synthetic": { "type": "boolean" },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hypothesisId",
+          "ordinal",
+          "statement",
+          "stance",
+          "confidence",
+          "reasoning",
+          "uncertainty",
+          "gapCodes",
+          "supportingEvidenceIds",
+          "contradictingEvidenceIds"
+        ],
+        "properties": {
+          "hypothesisId": { "type": "string", "format": "uuid" },
+          "ordinal": { "type": "integer", "minimum": 1 },
+          "statement": { "type": "string" },
+          "stance": { "enum": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"] },
+          "confidence": { "enum": ["HIGH", "MEDIUM", "LOW"] },
+          "reasoning": { "type": "string" },
+          "uncertainty": { "type": ["string", "null"] },
+          "gapCodes": { "type": "array", "items": { "type": "string" } },
+          "supportingEvidenceIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+          "contradictingEvidenceIds": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+        }
+      }
+    },
+    "evidenceGaps": { "type": "array", "items": { "type": "object" } },
+    "verifications": { "type": "array", "items": { "type": "object" } },
+    "limitations": { "type": ["string", "null"] },
+    "isHumanVerdict": { "const": false }
+  }
+}

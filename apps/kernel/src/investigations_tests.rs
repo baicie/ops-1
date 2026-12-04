@@ -2233,6 +2233,45 @@ mod tests {
         run_marker_cleanup(&pool, owner).await;
     }
 
+    #[tokio::test]
+    async fn a_report_snapshot_is_deterministic_and_written_once() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        seed_hypothesis(&pool, run).await;
+
+        let view = load_run(&pool, incident, run, false).await.unwrap();
+        let (first, first_digest) = build_report_snapshot(&view);
+        let (second, second_digest) = build_report_snapshot(&view);
+        assert_eq!(first, second, "the projection must be deterministic");
+        assert_eq!(first_digest, second_digest);
+        assert!(first_digest.starts_with("sha256:"));
+        assert_eq!(first["isHumanVerdict"], false);
+        assert_eq!(first["schemaVersion"], "opsweave.investigation-report/v1");
+
+        persist_report_snapshot(&pool, run, &first, &first_digest)
+            .await
+            .unwrap();
+        persist_report_snapshot(&pool, run, &second, &second_digest)
+            .await
+            .expect("a second write is idempotent, not a conflict");
+        let count: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.investigation_report_snapshots WHERE run_id=$1")
+                .bind(run)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 1, "one snapshot per run");
+        let stored = load_report_snapshot(&pool, run).await.unwrap().unwrap();
+        assert_eq!(stored.content_digest, first_digest);
+
+        run_marker_cleanup(&pool, owner).await;
+    }
+
     async fn run_marker_cleanup(pool: &PgPool, owner: Uuid) {
         cleanup(pool, &[owner]).await;
     }
