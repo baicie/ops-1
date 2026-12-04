@@ -486,6 +486,18 @@ jobs:
       # without one, even when the receipt says `verificationState: VERIFIED`.
       - name: A receipt cannot claim a level its evidence does not prove
         run: node --test tests/ci/receipt-states.test.mjs
+      # TASK-60: source, build and artifact identity are separate facts. These
+      # counterfactuals drive the real builder/verifier: two builds of one commit
+      # differ, a tag is refused, a missing digest is UNAVAILABLE, a multi-platform
+      # index checks the selected manifest/config, and a bundle mismatch blocks
+      # FULL_DEPLOYMENT without pretending the platform image failed.
+      - name: Immutable release artifact identity
+        run: node --test scripts/lib/release-artifact.test.mjs
+      # TASK-58C: STAGING_ACCEPTED needs the host's report, not the receipt's
+      # description of it. Missing generation/active revision is UNAVAILABLE, not
+      # an invented success.
+      - name: Staging deployment readback
+        run: node --test scripts/lib/staging-readback.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
       #
       # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's
