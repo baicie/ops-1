@@ -9,6 +9,9 @@ import {
   citationsOf,
   confidenceKey,
   gapCodeKey,
+  gapReasonKey,
+  gapStatusKey,
+  gapTone,
   invocationErrorKey,
   isSynthetic,
   outcomeKey,
@@ -16,6 +19,8 @@ import {
   statusKey,
   stopReasonKey,
   toolKey,
+  verificationResultKey,
+  verificationTone,
   type InvestigationHypothesis,
   type InvestigationRun,
 } from './investigation-model';
@@ -77,6 +82,8 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     finishedAt: '2026-10-31T08:00:01Z',
     deadlineAt: '2026-10-31T08:00:30Z',
     hypotheses: [],
+    evidenceGaps: [],
+    verifications: [],
     toolInvocations: [],
     review: null,
     ...overrides,
@@ -166,6 +173,37 @@ describe('the closed vocabularies map onto real message keys', () => {
     }
     for (const confidence of ['HIGH', 'MEDIUM', 'LOW']) {
       expect(keyExists(confidenceKey(confidence))).toBe(true);
+    }
+  });
+});
+
+describe('TASK-69 gap and verification display', () => {
+  it('keeps UNKNOWN, NO_DATA and UNAVAILABLE as different reasons', () => {
+    const unknown = gapReasonKey('UNKNOWN');
+    const noData = gapReasonKey('NO_DATA');
+    const unavailable = gapReasonKey('SOURCE_UNAVAILABLE');
+    expect(new Set([unknown, noData, unavailable]).size).toBe(3);
+    for (const key of [unknown, noData, unavailable]) expect(key in en).toBe(true);
+  });
+
+  it('gives a resolved gap and an unavailable source different tones', () => {
+    expect(gapTone('RESOLVED')).toBe('positive');
+    expect(gapTone('UNAVAILABLE')).toBe('negative');
+    expect(gapTone('BUDGET_EXHAUSTED')).toBe('warning');
+  });
+
+  it('maps every gap status to an existing message key', () => {
+    for (const status of ['OPEN', 'QUERYING', 'RESOLVED', 'UNAVAILABLE', 'REFUSED', 'BUDGET_EXHAUSTED']) {
+      const key = gapStatusKey(status);
+      expect(key in en, `${status} -> ${key}`).toBe(true);
+    }
+  });
+
+  it('does not let a contradicting verification look like support', () => {
+    expect(verificationTone('SUPPORTS')).toBe('positive');
+    expect(verificationTone('CONTRADICTS')).toBe('negative');
+    for (const result of ['SUPPORTS', 'CONTRADICTS', 'INCONCLUSIVE', 'UNAVAILABLE']) {
+      expect(verificationResultKey(result) in en).toBe(true);
     }
   });
 });
