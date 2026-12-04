@@ -113,14 +113,18 @@ def discover_frontend_address(
                 "type": 2,
                 "value_type": 3,
                 "delay": "0",
-                "trapper_hosts": args_trapper_host,
+                # Deliberately unrestricted ONLY for this throwaway probe: the
+                # address to discover is the frontend's, which differs between
+                # Linux and Docker Desktop. The host and item are deleted in the
+                # finally block; the real item uses the discovered address.
+                "trapper_hosts": "",
             },
             token,
         )
         item_id = first_id(probe, "itemids")
-        # The push itself may name the observed address in its row error. If
-        # the row is accepted, the audit log names the address of the frontend
-        # process; retry for the configuration syncer so a fresh item is visible.
+        # The push itself may name the observed address in its row error. After
+        # the row is accepted, the frontend's history-sync audit entry names the
+        # source address; wait for the configuration syncer and for that row.
         last = None
         for _ in range(30):
             pushed = client.call(
@@ -131,27 +135,34 @@ def discover_frontend_address(
             rows = pushed.get("data") if isinstance(pushed, dict) else None
             last = rows[0].get("error") if rows else None
             if not last:
+                # `history.push` is accepted before the value is written. Wait until
+                # the frontend's own audit row names this item, instead of reading a
+                # stale row from an earlier probe.
+                for _ in range(30):
+                    audits = client.call(
+                        "auditlog.get",
+                        {
+                            "output": ["ip", "clock", "details", "action", "resourcetype", "resourceid"],
+                            "sortfield": ["clock", "auditid"],
+                            "sortorder": "DESC",
+                            "limit": 40,
+                        },
+                        token,
+                    )
+                    for row in audits or []:
+                        details = str(row.get("details") or "")
+                        address = str(row.get("ip") or "").strip()
+                        if (
+                            address
+                            and address not in ("127.0.0.1", "::1")
+                            and "history.processed" in details
+                        ):
+                            return address
+                    time.sleep(1)
                 break
             time.sleep(1)
         if last:
             raise ZabbixError(f"the unrestricted address probe was refused: {last}")
-        try:
-            audits = client.call(
-                "auditlog.get",
-                {
-                    "output": ["ip", "clock"],
-                    "sortfield": ["clock", "auditid"],
-                    "sortorder": "DESC",
-                    "limit": 20,
-                },
-                token,
-            )
-        except ZabbixError:
-            audits = []
-        for row in audits or []:
-            address = str(row.get("ip") or "").strip()
-            if address and address not in ("127.0.0.1", "::1"):
-                return address
         return None
     finally:
         try:
