@@ -406,6 +406,95 @@ components:
         isHumanVerdict:
           type: boolean
           enum: [false]
+    EntityReference:
+      type: object
+      additionalProperties: false
+      required: [entityId, entityType, displayName, sourceRef, nativeId]
+      properties:
+        entityId: { type: string, format: uuid }
+        entityType:
+          type: string
+          enum: [HOST, SERVICE, APPLICATION, INSTANCE]
+        displayName: { type: string, minLength: 1, maxLength: 300 }
+        sourceRef: { type: string, minLength: 1, maxLength: 200 }
+        nativeId: { type: string, minLength: 1, maxLength: 300 }
+        attributes:
+          type: object
+          additionalProperties: true
+    EvidenceGap:
+      type: object
+      additionalProperties: false
+      required:
+        - gapId
+        - hypothesisId
+        - requiredSignal
+        - entityRefs
+        - timeFrom
+        - timeTo
+        - reasonCode
+        - priority
+        - status
+        - resolvedByEvidenceIds
+        - createdAt
+        - updatedAt
+      properties:
+        gapId: { type: string, format: uuid }
+        hypothesisId: { type: [string, 'null'], format: uuid }
+        requiredSignal: { type: string, minLength: 3, maxLength: 200 }
+        entityRefs:
+          type: array
+          items: { $ref: '#/components/schemas/EntityReference' }
+        timeFrom: { type: [string, 'null'], format: date-time }
+        timeTo: { type: [string, 'null'], format: date-time }
+        reasonCode: { type: string, pattern: '^[A-Z][A-Z0-9_]{2,63}$' }
+        priority: { type: integer, minimum: 1, maximum: 5 }
+        status:
+          type: string
+          enum: [OPEN, QUERYING, RESOLVED, UNAVAILABLE, REFUSED, BUDGET_EXHAUSTED]
+        resolvedByEvidenceIds:
+          type: array
+          items: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Verification:
+      type: object
+      additionalProperties: false
+      required:
+        - verificationId
+        - hypothesisId
+        - invocationId
+        - question
+        - expectedObservation
+        - actualEvidenceRefs
+        - result
+        - limitations
+        - createdAt
+      properties:
+        verificationId: { type: string, format: uuid }
+        hypothesisId: { type: string, format: uuid }
+        invocationId: { type: string, format: uuid }
+        question: { type: string, minLength: 8, maxLength: 1000 }
+        expectedObservation: { type: string, minLength: 3, maxLength: 2000 }
+        actualEvidenceRefs:
+          type: array
+          items: { type: string, format: uuid }
+        result:
+          type: string
+          enum: [SUPPORTS, CONTRADICTS, INCONCLUSIVE, UNAVAILABLE]
+        limitations: { type: [string, 'null'], maxLength: 2000 }
+        createdAt: { type: string, format: date-time }
+    ReportSnapshot:
+      type: object
+      additionalProperties: false
+      required: [snapshotId, contentDigest, snapshot, createdAt]
+      properties:
+        snapshotId: { type: string, format: uuid }
+        contentDigest: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+        snapshot:
+          type: object
+          additionalProperties: true
+          description: The exact rendered report a human reviewed.
+        createdAt: { type: string, format: date-time }
     InvestigationRun:
       type: object
       required:
@@ -431,6 +520,9 @@ components:
         - finishedAt
         - deadlineAt
         - hypotheses
+        - evidenceGaps
+        - verifications
+        - reportSnapshot
         - toolInvocations
         - review
       properties:
@@ -513,6 +605,23 @@ components:
         hypotheses:
           type: array
           items: { $ref: '#/components/schemas/Hypothesis' }
+        evidenceGaps:
+          type: array
+          description: |
+            What the investigation could not observe. A gap is not Evidence and must never be
+            rendered as an observed fact. Only the backend changes its status.
+          items: { $ref: '#/components/schemas/EvidenceGap' }
+        verifications:
+          type: array
+          description: |
+            A verification cites the real tool invocation that produced the observation and the
+            Kernel-verified Evidence ids it returned. SUPPORTS/CONTRADICTS cannot exist without
+            at least one evidence ref.
+          items: { $ref: '#/components/schemas/Verification' }
+        reportSnapshot:
+          oneOf:
+            - $ref: '#/components/schemas/ReportSnapshot'
+            - type: 'null'
         toolInvocations:
           type: array
           items: { $ref: '#/components/schemas/ToolInvocation' }

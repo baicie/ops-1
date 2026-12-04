@@ -1705,4 +1705,160 @@ mod tests {
 
         cleanup(&pool, &[owner]).await;
     }
+
+    // -----------------------------------------------------------------------
+    // TASK-62: gaps, verifications and report snapshots are additive objects,
+    // and the database refuses cross-run/cross-incident references.
+    // -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn a_gap_can_only_be_resolved_by_evidence_from_its_run_incident() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let other_incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let hypothesis = seed_hypothesis(&pool, run).await;
+        let own_evidence = seed_evidence(&pool, incident, started, "LOG_EXCERPT", "test", "UNVERIFIED").await;
+        let foreign_evidence =
+            seed_evidence(&pool, other_incident, started, "LOG_EXCERPT", "test", "UNVERIFIED").await;
+
+        let good = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_evidence_gaps
+                 (gap_id, run_id, hypothesis_id, required_signal, reason_code, status,
+                  resolved_by_evidence_ids)
+             VALUES ($1,$2,$3,'metric.cpu.util','NO_EVIDENCE_ROWS','RESOLVED',$4)",
+        )
+        .bind(good)
+        .bind(run)
+        .bind(hypothesis)
+        .bind(SqlJson(vec![own_evidence]))
+        .execute(&pool)
+        .await
+        .expect("own-incident evidence is a valid resolution");
+
+        let error = sqlx::query(
+            "INSERT INTO kernel.investigation_evidence_gaps
+                 (gap_id, run_id, hypothesis_id, required_signal, reason_code, status,
+                  resolved_by_evidence_ids)
+             VALUES ($1,$2,$3,'metric.cpu.util','NO_EVIDENCE_ROWS','RESOLVED',$4)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .bind(hypothesis)
+        .bind(SqlJson(vec![foreign_evidence]))
+        .execute(&pool)
+        .await
+        .expect_err("evidence from another incident must not resolve a gap");
+        assert!(
+            error.to_string().contains("outside its run incident"),
+            "expected the gap guard, got: {error}"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_verification_must_name_an_invocation_from_the_same_run() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let other_run = seed_run(&pool, incident, owner).await;
+        let hypothesis = seed_hypothesis(&pool, run).await;
+        let evidence = seed_evidence(&pool, incident, started, "LOG_EXCERPT", "test", "UNVERIFIED").await;
+        for (sequence, run_id) in [(1_i32, run), (1_i32, other_run)] {
+            sqlx::query(
+                "INSERT INTO kernel.investigation_tool_invocations
+                     (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                      error_code, authorization_predicate, started_at, finished_at, duration_ms)
+                 VALUES ($1,$2,$3,1,'get_incident','{}'::jsonb,'OK',NULL,'INCIDENT_READ_PREDICATE',
+                         now(), now(), 1)",
+            )
+            .bind(Uuid::new_v4())
+            .bind(run_id)
+            .bind(sequence)
+            .execute(&pool)
+            .await
+            .expect("seed invocation");
+        }
+        let other_invocation: Uuid = sqlx::query_scalar(
+            "SELECT invocation_id FROM kernel.investigation_tool_invocations WHERE run_id=$1",
+        )
+        .bind(other_run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+        let error = sqlx::query(
+            "INSERT INTO kernel.investigation_verifications
+                 (verification_id, run_id, hypothesis_id, invocation_id, question,
+                  expected_observation, actual_evidence_refs, result)
+             VALUES ($1,$2,$3,$4,'did cpu stay below the threshold?',
+                     'cpu below 80 percent',$5,'SUPPORTS')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .bind(hypothesis)
+        .bind(other_invocation)
+        .bind(SqlJson(vec![evidence]))
+        .execute(&pool)
+        .await
+        .expect_err("an invocation from another run must not verify this hypothesis");
+        assert!(
+            error.to_string().contains("same run"),
+            "expected the verification guard, got: {error}"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_report_snapshot_is_one_per_run_and_requires_a_digest() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+
+        sqlx::query(
+            "INSERT INTO kernel.investigation_report_snapshots
+                 (snapshot_id, run_id, snapshot, content_digest)
+             VALUES ($1,$2,'{\"summary\":\"test\"}'::jsonb,$3)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .bind(format!("sha256:{}", "a".repeat(64)))
+        .execute(&pool)
+        .await
+        .expect("a valid snapshot");
+
+        let duplicate = sqlx::query(
+            "INSERT INTO kernel.investigation_report_snapshots
+                 (snapshot_id, run_id, snapshot, content_digest)
+             VALUES ($1,$2,'{\"summary\":\"second\"}'::jsonb,$3)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .bind(format!("sha256:{}", "b".repeat(64)))
+        .execute(&pool)
+        .await
+        .expect_err("one report snapshot per run");
+        assert!(
+            duplicate.to_string().contains("duplicate key")
+                || duplicate.to_string().contains("unique"),
+            "expected the one-per-run constraint, got: {duplicate}"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
 }
