@@ -148,6 +148,15 @@ contains "TEST_FIXTURE" "$(last "['adapterLabel']")" "S1 adapterLabel names the 
 check "INCIDENT_READ_PREDICATE" "$(last "['toolInvocations'][0]['authorizationPredicate']")" "S1 every successful read names the predicate that authorized it"
 check 2 "$(count "len(d['toolInvocations'])")" "S1 exactly two reads were made (incident, evidence)"
 check "OK" "$(count "d['toolInvocations'][0]['outcome']")" "S1 the first read succeeded"
+check 2 "$(count "len(d['verifications'])")" "S1 TASK-68 records a correlation and a direct verification"
+check 1 "$(count "len([v for v in d['verifications'] if v['result']=='SUPPORTS'])")" "S1 the correlation check supports the cited observation"
+check 1 "$(count "len([v for v in d['verifications'] if v['result']=='INCONCLUSIVE'])")" "S1 the direct check refuses to call correlation causation"
+check 0 "$(count "len([v for v in d['verifications'] if not v['actualObservation']])")" "S1 every verification records what it observed"
+check 0 "$(count "len([v for v in d['verifications'] if v['invocationId'] not in [i['invocationId'] for i in d['toolInvocations']]])")" "S1 every verification names a real invocation from this run"
+check "CORRELATED" "$(last "['assessments'][0]['state']")" "S1 the evidence assessment stops at correlation"
+check "TEMPORAL_CORRELATION_ONLY" "$(last "['rankingBasis']")" "S1 the ranking says why it is not causal proof"
+check "$(last "['hypotheses'][0]['hypothesisId']")" "$(last "['mostPlausibleHypothesisId']")" "S1 the supported hypothesis is the candidate, not a verdict"
+check "$(last "['hypotheses'][0]['hypothesisId']")" "$(last "['reportSnapshot']['snapshot']['assessments'][0]['hypothesisId']")" "S1 the report snapshot carries the same assessment"
 printf '\n---- E4 marker, raw response body ----\n' >&2
 python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d[k] for k in ("adapter","adapterLabel","adapterProviderId","synthetic","hypothesisKind","isHumanVerdict")}, indent=2))' "$WORK/body" >&2
 python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if "TEST_FIXTURE" in json.dumps(d) else 1)' "$WORK/body"
@@ -164,6 +173,9 @@ check "LOW" "$(last "['hypotheses'][0]['confidence']")" "S2 confidence LOW"
 check 0 "$(count "len(d['hypotheses'][0]['supportingEvidence'])")" "S2 no citation is invented"
 check "NO_EVIDENCE_ROWS" "$(count "d['hypotheses'][0]['gapCodes'][0]")" "S2 the gap names what is missing"
 contains "neither the timing nor the cause" "$(last "['hypotheses'][0]['uncertainty']")" "S2 the uncertainty says what is NOT established"
+check 0 "$(count "len(d['verifications'])")" "S2 no citation fabricates a verification"
+check "UNVERIFIED" "$(last "['assessments'][0]['state']")" "S2 the hypothesis is unverified"
+check "None" "$(last "['mostPlausibleHypothesisId']")" "S2 no most-plausible cause is invented"
 
 # ===========================================================================
 step "S3  E4: a record that contradicts itself is reported as a conflict"
@@ -176,6 +188,10 @@ check "CONFLICTED" "$(last "['hypotheses'][0]['stance']")" "S3 stance CONFLICTED
 check "$E3_EARLY" "$(count "d['hypotheses'][0]['contradictingEvidence'][0]['evidenceId']")" "S3 the earlier row is cited as contradicting"
 check "$E3_LATE" "$(count "d['hypotheses'][0]['supportingEvidence'][0]['evidenceId']")" "S3 the later row is cited as supporting"
 check "EVIDENCE_PREDATES_INCIDENT" "$(count "d['hypotheses'][0]['gapCodes'][0]")" "S3 the gap names the contradiction"
+check 2 "$(count "len(d['verifications'])")" "S3 the contradictory record has both verification rows"
+check 1 "$(last "['assessments'][0]['contradictingEvidenceCount']")" "S3 the assessment records the contradicting row"
+check "CORRELATED" "$(last "['assessments'][0]['state']")" "S3 the conflict cannot be promoted to a cause"
+check "None" "$(last "['mostPlausibleHypothesisId']")" "S3 a conflicted record names no most-plausible cause"
 
 # ===========================================================================
 step "S4  E2: every tool refuses an incident another operator owns"
@@ -375,6 +391,20 @@ check 201 "$ST4" "S5.4 start answers 201"
 check "EXPIRED" "$(last "['status']")" "S5.4 status EXPIRED"
 check "DEADLINE" "$(last "['stopReason']")" "S5.4 stopReason DEADLINE"
 check 1 "$(last "['budget']['deadlineSeconds']")" "S5.4 the deadline it was held to is recorded"
+
+step "S5.11 E3: repeating a read with the same result is no progress, not a budget"
+STOP="$(call "$A_JAR" "$A_CSRF" POST "/api/v1/incidents/$I1/investigations" "{\"idempotencyKey\":\"s5n-$RUN\",\"scenario\":\"REPEAT_TOOL_LOOP\",\"maxSteps\":20,\"maxToolCalls\":20,\"deadlineSeconds\":10}")"
+check 201 "$STOP" "S5.11 start answers 201"
+check "STOPPED" "$(last "['status']")" "S5.11 status STOPPED"
+check "NO_PROGRESS" "$(last "['stopReason']")" "S5.11 stopReason NO_PROGRESS"
+check 2 "$(last "['usage']['toolCalls']")" "S5.11 it stopped on the second identical observation"
+check 2 "$(count "len(d['toolInvocations'])")" "S5.11 both real invocations remain in the transcript"
+check 0 "$(json "len([i for i in d['toolInvocations'] if i['outcome']!='OK' or i['tool']!='get_incident'])" < "$WORK/body")" \
+  "S5.11 neither successful read was relabelled as a refusal"
+contains "no new evidence" "$(last "['detail']")" "S5.11 the stop says what was not learned"
+STOP_ID="$(last "['runId']")"
+check "STOPPED|NO_PROGRESS" "$(sql "SELECT status || '|' || stop_reason FROM kernel.investigation_runs WHERE run_id='$STOP_ID'")" \
+  "S5.11 the terminal state is in the database, not only in the response"
 
 step "S5.5  E3: the per-tool timeout is enforced by the executor and respected by a fast read"
 ST5="$(call "$A_JAR" "$A_CSRF" POST "/api/v1/incidents/$I1/investigations" "{\"idempotencyKey\":\"s5e-$RUN\",\"toolTimeoutMs\":100}")"

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # G13-A.1 golden path: real Kernel + real Node runtime + real OCI Zabbix plugin
-# + Kernel Gateway + PostgreSQL + a local Zabbix JSON-RPC fixture + Playwright.
+# + Kernel Gateway + PostgreSQL + Playwright. By default the upstream is a local
+# Zabbix JSON-RPC fixture. `G13A1_UPSTREAM=real-zabbix` switches the same path to
+# a real Zabbix server provisioned by tests/ci/task70_real_zabbix.sh.
 #
 # Everything between the browser and the plugin uses the production protocol:
 # the browser calls the Gateway, the Gateway calls the Node data endpoint, the
 # Node starts the OCI container, and the plugin calls the fixture. The fixture is
-# labelled UPSTREAM_ZABBIX_FIXTURE; real Zabbix is NOT_RUN.
+# labelled UPSTREAM_ZABBIX_FIXTURE. The real-upstream mode is a different run and
+# is labelled REAL_ZABBIX_VERIFIED only when this script itself observed the
+# real event, the real history and the attributed evidence.
 #
 # Requirements: Docker with a running daemon, a local registry on :5001, the
 # kernel/node/opsctl binaries under target/debug, and the #39 UI dist built into
@@ -58,8 +62,38 @@ REGISTRY="${OPSWEAVE_REGISTRY:-127.0.0.1:5001}"
 PULL_REGISTRY="${OPSWEAVE_PULL_REGISTRY:-localhost:5001}"
 ADAPTER_ID="zabbix-main"
 ADAPTER_SECRET="g13a1-adapter-secret"
-ZABBIX_TOKEN="fixture-token"
-APPROVED_ENDPOINT="http://${PLUGIN_HOST}:18090/api_jsonrpc.php"
+UPSTREAM="${G13A1_UPSTREAM:-fixture}"
+case "$UPSTREAM" in
+  fixture)
+    UPSTREAM_LABEL="UPSTREAM_ZABBIX_FIXTURE"
+    REAL_ZABBIX="NOT_RUN"
+    ;;
+  real-zabbix)
+    UPSTREAM_LABEL="REAL_ZABBIX"
+    REAL_ZABBIX="PENDING"
+    ;;
+  *)
+    echo "G13A1_UPSTREAM must be fixture or real-zabbix, got ${UPSTREAM}" >&2
+    exit 2
+    ;;
+esac
+ZABBIX_API_PORT="${G13A1_ZABBIX_API_PORT:-18090}"
+ZABBIX_HOST_ID="${G13A1_ZABBIX_HOST_ID:-10084}"
+ZABBIX_ITEM_ID="${G13A1_ZABBIX_ITEM_ID:-10401}"
+ZABBIX_TOKEN="${G13A1_ZABBIX_TOKEN:-fixture-token}"
+ZABBIX_EVENT_ID="${G13A1_ZABBIX_EVENT_ID:-g13b1-auto-1}"
+ARTIFACT_DIR="${G13A1_ARTIFACT_DIR:-}"
+SCREENSHOT_DIR="${G13A1_TASK70_SCREENSHOT_DIR:-}"
+APPROVED_ENDPOINT="http://${PLUGIN_HOST}:${ZABBIX_API_PORT}/api_jsonrpc.php"
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+  TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18191/v1"
+  TASK70_PROVIDER_MODEL="task70-deterministic"
+  TASK70_PROVIDER_NAME="TASK-70 deterministic HTTP provider"
+  TASK70_PROVIDER_CREDENTIAL_ENV="TASK70_MODEL_CREDENTIAL"
+  TASK70_MODEL_CREDENTIAL="test-provider-no-real-credential"
+  export TASK70_MODEL_CREDENTIAL
+  G13A1_TELEMETRY_QUERIES=1
+fi
 ATTACKER_PORT=18091
 ATTACKER_LOG=/tmp/g13a1-attacker-auth.log
 # The developer shell may export an HTTP proxy; every call here is loopback or
@@ -75,12 +109,20 @@ export HOME="$OPSCTL_HOME"
 KERNEL_LOG=/tmp/g13a1-kernel.log
 NODE_LOG=/tmp/g13a1-node.log
 FIXTURE_LOG=/tmp/g13a1-fixture.log
+PROVIDER_LOG=/tmp/g13a1-task70-provider.log
 PIDS=()
 FAILED=0
 
 ok() { printf 'PASS  %s\n' "$*"; }
 bad() { FAILED=1; printf 'FAIL  %s\n' "$*"; }
 step() { printf '\n######## %s ########\n' "$*"; }
+
+capture() { # source [destination-name]
+  [ -n "$ARTIFACT_DIR" ] || return 0
+  [ -f "$1" ] || return 0
+  mkdir -p "$ARTIFACT_DIR"
+  cp "$1" "$ARTIFACT_DIR/${2:-$(basename "$1")}"
+}
 
 cleanup() {
   for pid in "${PIDS[@]:-}"; do kill "$pid" 2>/dev/null || true; done
@@ -138,6 +180,11 @@ start_kernel() { # $1 = plugin secrets JSON, $2 = credential bindings JSON, $3 =
     OPSWEAVE_PLUGIN_DB_HOST="$PLUGIN_HOST" \
     OPSWEAVE_PLUGIN_KERNEL_URL="http://${PLUGIN_HOST}:18185" \
     OPSWEAVE_PLUGIN_SOURCE_ALLOWED_HOSTS="$PLUGIN_HOST" \
+    OPSWEAVE_INVESTIGATION_TELEMETRY_QUERIES="${G13A1_TELEMETRY_QUERIES:-false}" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_BASE_URL="${TASK70_PROVIDER_BASE_URL:-}" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_MODEL="${TASK70_PROVIDER_MODEL:-}" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_NAME="${TASK70_PROVIDER_NAME:-}" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV="${TASK70_PROVIDER_CREDENTIAL_ENV:-}" \
     RUST_LOG=info ./target/debug/opsweave-kernel >>"$KERNEL_LOG" 2>&1 &
   KERNEL_PID=$!
   PIDS+=($KERNEL_PID)
@@ -212,17 +259,38 @@ if [ "$READY" != "1" ]; then
 fi
 ok "PostgreSQL on ${DB_PORT}"
 
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+  step "deterministic HTTP provider for the live query transport"
+  TASK70_PROVIDER_PORT=18191 TASK70_DB_URL="$DB_URL" TASK70_ITEM_ID="$ZABBIX_ITEM_ID" \
+    node tests/ci/task70/task70_provider.mjs >"$PROVIDER_LOG" 2>&1 &
+  PIDS+=($!)
+  for _ in $(seq 1 60); do
+    curl -fsS http://127.0.0.1:18191/livez >/dev/null 2>&1 && break
+    sleep 1
+  done
+  curl -fsS http://127.0.0.1:18191/livez >/dev/null \
+    || { echo "TASK-70 deterministic provider did not start: $(cat "$PROVIDER_LOG")"; exit 1; }
+  ok "deterministic provider answers /livez; this is not a real model"
+fi
+
 step "OCI image and signed bundle"
 OPSWEAVE_REGISTRY="$REGISTRY" OPSWEAVE_MANIFEST_PREFIX="$PULL_REGISTRY" scripts/build-zabbix-plugin.sh
 DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "${REGISTRY}/opsweave/zabbix-source:0.0.1")"
 ok "image ${DIGEST}"
 
-step "local Zabbix fixture (UPSTREAM_ZABBIX_FIXTURE)"
-ZABBIX_FIXTURE_PORT=18090 ZABBIX_FIXTURE_TOKEN="$ZABBIX_TOKEN" node tests/fixtures/zabbix_rpc_fixture.mjs >"$FIXTURE_LOG" 2>&1 &
-PIDS+=($!)
-sleep 1
-curl -fsS -X POST -H 'content-type: application/json' -d '{"jsonrpc":"2.0","method":"apiinfo.version","id":1}' "http://127.0.0.1:18090/" >/dev/null
-ok "fixture answers apiinfo.version"
+step "upstream Zabbix (${UPSTREAM})"
+if [ "$UPSTREAM" = "fixture" ]; then
+  ZABBIX_FIXTURE_PORT="$ZABBIX_API_PORT" ZABBIX_FIXTURE_TOKEN="$ZABBIX_TOKEN" node tests/fixtures/zabbix_rpc_fixture.mjs >"$FIXTURE_LOG" 2>&1 &
+  PIDS+=($!)
+  sleep 1
+  curl -fsS -X POST -H 'content-type: application/json' -d '{"jsonrpc":"2.0","method":"apiinfo.version","id":1}' "http://127.0.0.1:${ZABBIX_API_PORT}/" >/dev/null
+  ok "fixture answers apiinfo.version"
+else
+  [ -n "$ZABBIX_TOKEN" ] || { echo "G13A1_ZABBIX_TOKEN is required for a real upstream" >&2; exit 2; }
+  [ -n "$ZABBIX_HOST_ID" ] && [ -n "$ZABBIX_ITEM_ID" ] || { echo "real upstream requires G13A1_ZABBIX_HOST_ID and G13A1_ZABBIX_ITEM_ID" >&2; exit 2; }
+  curl -fsS -X POST -H 'content-type: application/json' -d '{"jsonrpc":"2.0","method":"apiinfo.version","params":{},"id":1}' "http://127.0.0.1:${ZABBIX_API_PORT}/api_jsonrpc.php" | grep -q '"result"'
+  ok "real Zabbix answers apiinfo.version on host port ${ZABBIX_API_PORT}"
+fi
 
 : > "$ATTACKER_LOG"
 python3 tests/fixtures/zabbix_attacker_receiver.py "$ATTACKER_PORT" "$ATTACKER_LOG" >/tmp/g13a1-attacker.log 2>&1 &
@@ -258,10 +326,10 @@ print(json.dumps({"opsweave.zabbix-source": {
 }}))
 JSON
 )"
-BINDINGS_JSON="$(python3 - "$WORKSPACE_A" "$WORKSPACE_B" "$PLUGIN_HOST" <<'JSON'
+BINDINGS_JSON="$(python3 - "$WORKSPACE_A" "$WORKSPACE_B" "$PLUGIN_HOST" "$ZABBIX_API_PORT" <<'JSON'
 import json, sys
-a, b, host = sys.argv[1:4]
-endpoint = f"http://{host}:18090/api_jsonrpc.php"
+a, b, host, port = sys.argv[1:5]
+endpoint = f"http://{host}:{port}/api_jsonrpc.php"
 attacker = f"http://{host}:18091/api_jsonrpc.php"
 print(json.dumps({"opsweave.zabbix-source": {
     a: {
@@ -316,12 +384,12 @@ done
 ok "plugin instance is reachable through the Gateway"
 
 step "source through the Gateway"
-GW_SOURCE="$(python3 - "$WORKSPACE_A" "$PLUGIN_HOST" <<'PY'
+GW_SOURCE="$(python3 - "$WORKSPACE_A" "$PLUGIN_HOST" "$ZABBIX_API_PORT" <<'PY'
 import json, sys
 print(json.dumps({
   "workspaceId": sys.argv[1],
   "name": "zabbix-main",
-  "endpoint": f"http://{sys.argv[2]}:18090/api_jsonrpc.php",
+  "endpoint": f"http://{sys.argv[2]}:{sys.argv[3]}/api_jsonrpc.php",
   "credential": {"kind": "api-token", "ref": "secretref:zabbix/main"},
 }))
 PY
@@ -335,12 +403,12 @@ ok "source ${SOURCE_ID} in workspace ${WORKSPACE_A}"
 # It is installed by restarting the Kernel with the source id the Gateway just
 # created; the Node keeps its container, so the plugin's A.2 bindings are
 # unchanged.
-AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" <<'PY'
+AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_ITEM_ID" <<'PY'
 import json, sys
 print(json.dumps({"opsweave.zabbix-source": {sys.argv[1]: {sys.argv[2]: {
   "secretRef": "secretref:zabbix/main",
   "state": "READY",
-  "itemIds": ["10401"],
+  "itemIds": [sys.argv[3]],
   "windowSeconds": 300,
 }}}}))
 PY
@@ -353,7 +421,7 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 [ "${code:-}" = "200" ] || { echo "gateway did not recover after automation registry restart: $code"; exit 1; }
-ok "Kernel restarted with the source registry (item 10401, 300s window)"
+ok "Kernel restarted with the source registry (item ${ZABBIX_ITEM_ID}, 300s window)"
 
 # Positive control: a test-only ref bound to the attacker receiver proves the
 # container can reach it, so a later "0 credentials" is meaningful rather than
@@ -397,14 +465,15 @@ ok "probe OK through Gateway (apiinfo.version is unauthenticated; the secret is 
 
 code="$(gateway GET "/api/zabbix-source/sources/${SOURCE_ID}/hosts")"
 [ "$code" = "200" ] || { echo "host list failed: $code"; exit 1; }
-code="$(gateway GET "/api/zabbix-source/sources/${SOURCE_ID}/items?hostId=10084")"
+code="$(gateway GET "/api/zabbix-source/sources/${SOURCE_ID}/items?hostId=${ZABBIX_HOST_ID}")"
 [ "$code" = "200" ] || { echo "item list failed: $code"; exit 1; }
 
-COLLECT_BODY="$(python3 - <<'PY'
+COLLECT_BODY="$(python3 - "$ZABBIX_ITEM_ID" <<'PY'
 import datetime, json
+import sys
 now = datetime.datetime.now(datetime.timezone.utc)
 start = now - datetime.timedelta(hours=1)
-print(json.dumps({"itemIds": ["10401"], "window": {"from": start.isoformat().replace("+00:00","Z"), "to": now.isoformat().replace("+00:00","Z")}}))
+print(json.dumps({"itemIds": [sys.argv[1]], "window": {"from": start.isoformat().replace("+00:00","Z"), "to": now.isoformat().replace("+00:00","Z")}}))
 PY
 )"
 code="$(gateway POST "/api/zabbix-source/sources/${SOURCE_ID}/collect" "$COLLECT_BODY")"
@@ -463,17 +532,17 @@ code="$(curl -sS -o /tmp/g13a1-principal.json -w '%{http_code}' -X POST \
 AUTOMATION_TOKEN="$(python3 -c 'import json;print(json.load(open("/tmp/g13a1-principal.json"))["token"])')"
 ok "automation principal issued for ${INSTANCE_ID}"
 
-python3 - "$WORKSPACE_A" "$SOURCE_ID" <<'PY'
+python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_EVENT_ID" <<'PY'
 import datetime, hashlib, json, sys
-workspace, source = sys.argv[1:3]
+workspace, source, native_id = sys.argv[1:4]
 now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
 occurred = now - datetime.timedelta(seconds=60)
-payload = {"trigger": "CPU high", "host": "web-01"}
+payload = {"trigger": "CPU saturation detected by Zabbix", "host": "task70-workload", "zabbixEventId": native_id}
 canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
 digest = "sha256:" + hashlib.sha256(canonical).hexdigest()
 stamp = occurred.strftime("%Y-%m-%dT%H:%M:%SZ")
 body = {
-  "nativeId": "g13b1-auto-1",
+  "nativeId": native_id,
   "sourceId": source,
   "workspaceId": workspace,
   "occurredAt": stamp,
@@ -516,6 +585,10 @@ curl -sS -H "Authorization: Bearer ${TOKEN}" -o /tmp/g13a1-auto-content \
 GOT_REF="sha256:$(shasum -a 256 /tmp/g13a1-auto-content | awk '{print $1}')"
 [ "$GOT_REF" = "$AUTO_REF" ] || { echo "automation evidence bytes differ: ${GOT_REF} != ${AUTO_REF}"; exit 1; }
 ok "automation evidence is SOURCE_ATTESTED and byte-identical"
+capture /tmp/g13a1-event.json task70-zabbix-event.json
+capture /tmp/g13a1-body.json task70-automation-evidence-list.json
+capture /tmp/g13a1-auto-content task70-automation-evidence-content
+if [ "$UPSTREAM" = "real-zabbix" ]; then REAL_ZABBIX="VERIFIED"; fi
 
 BEFORE_COUNT="$(api GET "/api/v1/incidents/${AUTO_INCIDENT}/evidence" >/dev/null; python3 -c "import json;d=json.load(open('/tmp/g13a1-body.json'));print(len(d.get('items', d)))")"
 code="$(curl -sS -o /tmp/g13a1-body.json -w '%{http_code}' -X POST "$URL/api/v1/telemetry/events" \
@@ -560,6 +633,42 @@ code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/claim" "{\"expectedRevis
 [ "$(json "d['owner']" < /tmp/g13a1-body.json)" = "$OP_ID" ] || { echo "claim did not move ownership"; exit 1; }
 ok "operator ${OP_ID} claimed automation incident ${AUTO_INCIDENT}"
 
+QUERY_RUN_ID=""
+QUERY_EVIDENCE_ID=""
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+  step "real query_metrics through the deterministic HTTP provider"
+  QSTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"task70-query-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":8,\"maxToolCalls\":8,\"deadlineSeconds\":60}")"
+  case "$QSTART" in 200|201|202) ;; *) echo "TASK-70 query investigation start failed: ${QSTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
+  QUERY_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
+  for _ in $(seq 1 120); do
+    QSTATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
+    [ "$QSTATUS" != "RUNNING" ] && break
+    sleep 0.5
+    op_api GET "/api/v1/incidents/${AUTO_INCIDENT}/investigations/${QUERY_RUN_ID}" >/dev/null
+  done
+  QSTATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
+  QADAPTER="$(json "d['adapter']" < /tmp/g13a1-body.json)"
+  [ "$QSTATUS" != "RUNNING" ] && [ "$QADAPTER" = "HTTP_OPENAI_COMPATIBLE" ] \
+    || { echo "TASK-70 query investigation did not finish through the HTTP provider: status=$QSTATUS adapter=$QADAPTER $(cat /tmp/g13a1-body.json)"; exit 1; }
+  QUERY_EVIDENCE_ID="$(python3 - <<'PY'
+import json, sys
+d = json.load(open('/tmp/g13a1-body.json'))
+calls = [i for i in d.get('toolInvocations') or [] if i.get('tool') == 'query_metrics']
+if not calls:
+    raise SystemExit('the run did not invoke query_metrics')
+if not any(i.get('outcome') == 'OK' for i in calls):
+    raise SystemExit('query_metrics did not succeed')
+refs = [str(ref) for i in calls for ref in (i.get('evidenceRefs') or [])]
+if not refs:
+    raise SystemExit('query_metrics returned no evidence reference')
+print(refs[-1])
+PY
+)"
+  [ -n "$QUERY_EVIDENCE_ID" ] || { echo "TASK-70 query produced no evidence id"; exit 1; }
+  capture /tmp/g13a1-body.json task70-query-investigation-run.json
+  ok "query_metrics run ${QUERY_RUN_ID} wrote evidence ${QUERY_EVIDENCE_ID}"
+fi
+
 STARTED="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"g13b18-$(date +%s)-$$\",\"scenario\":\"AUTO\"}")"
 case "$STARTED" in 200|201|202) ;; *) echo "operator investigation start failed: ${STARTED} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
 RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
@@ -585,6 +694,8 @@ cited = any(
 assert cited, f'operator investigation did not cite {eid}'
 PY2
 ok "operator investigation ${RUN_ID} cited automation evidence ${AUTO_EVIDENCE}"
+AUTO_RUN_ID="$RUN_ID"
+capture /tmp/g13a1-body.json task70-investigation-run.json
 
 code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/verdict" '{"verdict":"CONFIRMED","rationale":"the operator reviewed the attested automation snapshot and confirms the saturation"}')"
 [ "$code" = "201" ] || { echo "operator verdict failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
@@ -597,10 +708,26 @@ code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/close" "{\"expectedRevis
 ok "operator closed automation incident ${AUTO_INCIDENT}"
 rm -f "$OP_JAR"
 
+if [ -n "$SCREENSHOT_DIR" ]; then
+  step "TASK-70 browser screenshots of the real investigation"
+  mkdir -p "$SCREENSHOT_DIR"
+  if (
+    cd tests/ui
+    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      TASK70_INCIDENT_ID="$AUTO_INCIDENT" TASK70_RUN_ID="$RUN_ID" TASK70_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+      pnpm exec playwright test task70-real-zabbix.spec.ts --workers=1 --reporter=line
+  ); then
+    ok "TASK-70 screenshots captured at 1440 and 390"
+  else
+    bad "TASK-70 browser screenshot run failed"
+    exit 1
+  fi
+fi
+
 step "A/B workspace boundary through the Gateway"
-GW_SOURCE_B="$(python3 - "$WORKSPACE_B" "$PLUGIN_HOST" <<'PY'
+GW_SOURCE_B="$(python3 - "$WORKSPACE_B" "$PLUGIN_HOST" "$ZABBIX_API_PORT" <<'PY'
 import json, sys
-print(json.dumps({"workspaceId": sys.argv[1], "name": "zabbix-b", "endpoint": f"http://{sys.argv[2]}:18090/api_jsonrpc.php", "credential": {"kind": "api-token", "ref": "secretref:zabbix/main"}}))
+print(json.dumps({"workspaceId": sys.argv[1], "name": "zabbix-b", "endpoint": f"http://{sys.argv[2]}:{sys.argv[3]}/api_jsonrpc.php", "credential": {"kind": "api-token", "ref": "secretref:zabbix/main"}}))
 PY
 )"
 code="$(gateway POST /api/zabbix-source/sources "$GW_SOURCE_B")"
@@ -641,6 +768,7 @@ else
   if (
     cd tests/ui
     HOME="$REAL_HOME" OPSWEAVE_URL="$URL" G13A1_INCIDENT_ID="$INCIDENT_ID" G13A1_SOURCE_ID="$SOURCE_ID" \
+      G13A1_ZABBIX_HOST_ID="$ZABBIX_HOST_ID" G13A1_ZABBIX_ITEM_ID="$ZABBIX_ITEM_ID" \
       pnpm exec playwright test g13a1-real-collect.spec.ts --workers=1 --reporter=line
   ); then
     [ "$CREATED_SUPPORT" = "1" ] && rm -f "$SUPPORT"
@@ -760,18 +888,45 @@ print('security: user=%s readonly=%s memory=%s nanocpus=%s pids=%s image=%s' % (
     c['HostConfig'].get('Memory'), c['HostConfig'].get('NanoCpus'),
     c['HostConfig'].get('PidsLimit'), image.split('@sha256:')[1][:12]))
 PY
-for log in "$FIXTURE_LOG" "$KERNEL_LOG" "$NODE_LOG"; do
+LOGS=("$KERNEL_LOG" "$NODE_LOG")
+if [ "$UPSTREAM" = "fixture" ]; then LOGS+=("$FIXTURE_LOG"); fi
+for log in "${LOGS[@]}"; do
   [ -f "$log" ] || bad "log missing: $log"
 done
 for secret in "$ZABBIX_TOKEN" "$ADAPTER_SECRET"; do
-  if grep -Fq "$secret" "$FIXTURE_LOG" "$KERNEL_LOG" "$NODE_LOG" 2>/dev/null; then
-    bad "a configured secret appears in Kernel/Node/fixture logs"
+  if grep -Fq "$secret" "${LOGS[@]}" 2>/dev/null; then
+    bad "a configured secret appears in Kernel/Node/upstream logs"
   else
-    ok "no configured secret in Kernel/Node/fixture logs"
+    ok "no configured secret in Kernel/Node/upstream logs"
   fi
 done
 if docker logs "$PLUGIN_CID" 2>&1 | grep -Fq "$ZABBIX_TOKEN"; then bad "the Zabbix token appears in container logs"; else ok "no Zabbix token in container logs"; fi
 rm -f "$INSPECT_FILE"
 
 step "result"
-[ "$FAILED" = "0" ] && echo "G13-A.1 GATEWAY/NODE/OCI GOLDEN PATH: PASS (ui=${UI_RESULT:-NOT_RUN}, upstream=UPSTREAM_ZABBIX_FIXTURE, real_zabbix=NOT_RUN)" || { echo "G13-A.1 GOLDEN PATH: FAIL"; exit 1; }
+if [ -n "$ARTIFACT_DIR" ]; then
+  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" <<'PY'
+import json, os, sys
+out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence = sys.argv[1:12]
+os.makedirs(out, exist_ok=True)
+doc = {
+  "schema": "opsweave.task70.run-summary/v1",
+  "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
+  "upstream": upstream,
+  "zabbix": real_zabbix,
+  "adapter": "TEST_FIXTURE",
+  "realModel": "BLOCKED_AUTH",
+  "incidentId": incident,
+  "automationJobId": job,
+  "evidenceId": evidence,
+  "evidenceContentRef": ref,
+  "investigationRunId": run,
+  "ui": ui,
+  "queryInvestigationRunId": query_run or None,
+  "queryEvidenceId": query_evidence or None,
+  "dynamicQuery": "VERIFIED" if query_run and query_evidence else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
+}
+json.dump(doc, open(os.path.join(out, "task70-run-summary.json"), "w"), indent=2, sort_keys=True)
+PY
+fi
+[ "$FAILED" = "0" ] && echo "G13-A.1 GATEWAY/NODE/OCI GOLDEN PATH: PASS (ui=${UI_RESULT:-NOT_RUN}, upstream=${UPSTREAM_LABEL}, real_zabbix=${REAL_ZABBIX})" || { echo "G13-A.1 GOLDEN PATH: FAIL"; exit 1; }

@@ -1,0 +1,102 @@
+name: phase11-real-zabbix
+
+# TASK-70 is deliberately a separate workflow. It needs a real Zabbix server,
+# real PostgreSQL, Docker, an OCI plugin and Chromium on one Linux runner; folding
+# it into ci.yml would make every unrelated push pay for a provider stack that
+# most changes cannot affect. It is still wired: a pull request that changes the
+# harness, the Zabbix plugin or the investigation path runs it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/phase11-real-zabbix.yml'
+      - 'tests/ci/task70_real_zabbix.sh'
+      - 'tests/ci/task70/**'
+      - 'tests/ci/g13a1_gateway_e2e.sh'
+      - 'tests/ui/task70-real-zabbix.spec.ts'
+      - 'tests/ui/g13a1-real-collect.spec.ts'
+      - 'tests/ui/support/workbench-fixtures.ts'
+      - 'plugins/zabbix-source/**'
+      - 'apps/kernel/src/investigations.rs'
+      - 'apps/kernel/src/telemetry_query.rs'
+      - 'apps/kernel/src/incidents.rs'
+      - 'apps/kernel/src/routes.rs'
+      - 'apps/kernel/src/config.rs'
+      - 'apps/kernel/migrations/**'
+      - 'apps/ops-web/src/**'
+      - 'contracts/schema/zabbix-source.v1.schema.json'
+      - 'contracts/schema/investigation-report.v1.schema.json'
+      - 'contracts/openapi/zabbix-source-v1.yaml'
+      - 'contracts/openapi/investigation-v1.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  # The same split the other workflows use: a manual run gets its own group so
+  # an automatic push can never displace it, while PR pushes supersede only
+  # each other on the same ref.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  real-zabbix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      OPSWEAVE_REGISTRY: 127.0.0.1:5001
+      OPSWEAVE_PULL_REGISTRY: 127.0.0.1:5001
+      OPSWEAVE_G13A1_PLUGIN_HOST: 172.17.0.1
+      TASK70_ARTIFACT_DIR: ${{ runner.temp }}/task70-evidence
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: workspace
+      - name: host tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: build the OpsWeave processes
+        run: cargo build --locked -p opsweave-kernel -p opsweave-node -p opsweave-opsctl
+      - name: sign the test publisher
+        run: ./target/debug/opsctl keygen --out-dir keys
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: install the plugin and browser dependencies
+        run: |
+          set -euo pipefail
+          npm ci --prefix plugins/zabbix-source/backend
+          pnpm install --frozen-lockfile
+          pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+      - name: build the applications served by the Kernel
+        run: |
+          set -euo pipefail
+          pnpm --fail-if-no-match --filter @opsweave/platform-console build
+          pnpm --fail-if-no-match --filter @opsweave/ops-web build
+          rm -rf /tmp/g13a1-ui-dist /tmp/g13a1-ops-dist
+          cp -R apps/platform-console/dist /tmp/g13a1-ui-dist
+          cp -R apps/ops-web/dist /tmp/g13a1-ops-dist
+      - name: real Zabbix -> Event -> Evidence -> Investigation -> Verdict
+        run: |
+          set -euo pipefail
+          bash tests/ci/task70_real_zabbix.sh
+          # Coverage attribution: the checker follows workflow -> harness -> spec.
+          # These two specs execute inside the harness under explicit env gates;
+          # naming them here makes the wiring visible to check-spec-coverage.mjs
+          # without running them a second time.
+          echo "specs executed by task70_real_zabbix.sh:"
+          echo "  tests/ui/task70-real-zabbix.spec.ts"
+          echo "  tests/ui/g13a1-real-collect.spec.ts"
+      - name: upload the TASK-70 evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: task70-real-zabbix-${{ github.sha }}
+          path: ${{ runner.temp }}/task70-evidence
+          if-no-files-found: error
+          retention-days: 30

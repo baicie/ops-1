@@ -221,7 +221,7 @@ components:
         deadlineSeconds: { type: integer, minimum: 1, maximum: 300, default: 30 }
         scenario:
           type: string
-          enum: [AUTO, PACED_TOOL_LOOP, BUDGET_TOOL_CALLS, RELATED_CONTEXT, CROSS_SCOPE_PROBE]
+          enum: [AUTO, PACED_TOOL_LOOP, BUDGET_TOOL_CALLS, REPEAT_TOOL_LOOP, RELATED_CONTEXT, CROSS_SCOPE_PROBE]
           description: |
             A deterministic fixture script. Refused for any provider that is not the test
             fixture, so a scenario can never steer a real model.
@@ -472,6 +472,7 @@ components:
         - invocationId
         - question
         - expectedObservation
+        - actualObservation
         - actualEvidenceRefs
         - result
         - limitations
@@ -482,6 +483,7 @@ components:
         invocationId: { type: string, format: uuid }
         question: { type: string, minLength: 8, maxLength: 1000 }
         expectedObservation: { type: string, minLength: 3, maxLength: 2000 }
+        actualObservation: { type: [string, 'null'], maxLength: 2000 }
         actualEvidenceRefs:
           type: array
           items: { type: string, format: uuid }
@@ -490,6 +492,31 @@ components:
           enum: [SUPPORTS, CONTRADICTS, INCONCLUSIVE, UNAVAILABLE]
         limitations: { type: [string, 'null'], maxLength: 2000 }
         createdAt: { type: string, format: date-time }
+    HypothesisAssessment:
+      type: object
+      additionalProperties: false
+      required:
+        - hypothesisId
+        - state
+        - basis
+        - supportingEvidenceCount
+        - contradictingEvidenceCount
+        - verifiedBy
+        - limitationCode
+        - limitations
+      properties:
+        hypothesisId: { type: string, format: uuid }
+        state: { type: string, enum: [UNVERIFIED, UNSUPPORTED, CORRELATED, VERIFIED] }
+        basis:
+          type: string
+          enum: [NO_CITATIONS, FAILED_VERIFICATION, VERIFICATION_MISSING, TEMPORAL_CORRELATION_ONLY, DIRECT_VERIFICATION]
+        supportingEvidenceCount: { type: integer, minimum: 0 }
+        contradictingEvidenceCount: { type: integer, minimum: 0 }
+        verifiedBy: { type: [string, 'null'], format: uuid }
+        limitationCode:
+          type: [string, 'null']
+          enum: [NO_EVIDENCE, VERIFICATION_CONTRADICTS, UNVERIFIED_EVIDENCE, CORRELATION_NOT_CAUSATION, CONTRADICTING_EVIDENCE, null]
+        limitations: { type: [string, 'null'], maxLength: 2000 }
     ReportSnapshot:
       type: object
       additionalProperties: false
@@ -529,6 +556,9 @@ components:
         - hypotheses
         - evidenceGaps
         - verifications
+        - assessments
+        - mostPlausibleHypothesisId
+        - rankingBasis
         - reportSnapshot
         - toolInvocations
         - review
@@ -537,7 +567,7 @@ components:
         incidentId: { type: string, format: uuid }
         status:
           type: string
-          enum: [RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED, EXPIRED, BUDGET_EXHAUSTED]
+          enum: [RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED, EXPIRED, BUDGET_EXHAUSTED, STOPPED]
           description: |
             What the run may claim. Read with `stopReason`, not on its own.
 
@@ -553,6 +583,11 @@ components:
             answered, and the answer stated no hypothesis. There is no conclusion to record, so
             the run is not a successful diagnosis - but it is also not a transport failure, and
             the transcript still holds every read it made.
+
+            STOPPED with stopReason NO_PROGRESS means the investigator repeated an observation
+            it had already made without new evidence, a resolved gap, a contradiction, or a
+            newly unavailable signal. It is not a budget exhaustion: the run stopped because
+            spending more of the budget on the same question would not have produced a fact.
 
             This is not "every run must find something". A run with no evidence rows still
             writes one UNCERTAIN hypothesis carrying the NO_EVIDENCE_ROWS gap code: that is a
@@ -602,6 +637,7 @@ components:
             - PROVIDER_ERROR
             - INTERNAL_ERROR
             - REFUSED
+            - NO_PROGRESS
             - null
         detail: { type: [string, 'null'] }
         cancelRequestedAt: { type: [string, 'null'], format: date-time }
@@ -625,6 +661,11 @@ components:
             Kernel-verified Evidence ids it returned. SUPPORTS/CONTRADICTS cannot exist without
             at least one evidence ref.
           items: { $ref: '#/components/schemas/Verification' }
+        assessments:
+          type: array
+          items: { $ref: '#/components/schemas/HypothesisAssessment' }
+        mostPlausibleHypothesisId: { type: [string, 'null'], format: uuid }
+        rankingBasis: { type: string }
         reportSnapshot:
           oneOf:
             - $ref: '#/components/schemas/ReportSnapshot'

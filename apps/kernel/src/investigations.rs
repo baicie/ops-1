@@ -57,7 +57,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::types::Json as SqlJson;
 use sqlx::{FromRow, PgPool};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -168,6 +168,7 @@ const SCENARIOS: &[&str] = &[
     "CROSS_SCOPE_PROBE",
     "PACED_TOOL_LOOP",
     "BUDGET_TOOL_CALLS",
+    "REPEAT_TOOL_LOOP",
     "RELATED_CONTEXT",
 ];
 
@@ -214,7 +215,7 @@ const TRANSCRIPT_EVIDENCE_MAX_ROWS: usize = 40;
 /// total deadline observable in an acceptance run: a fixture that answered instantly
 /// would make "the operator cancelled it" untestable rather than tested. It changes no
 /// fixture output.
-const FIXTURE_PACING: Duration = Duration::from_millis(15);
+const FIXTURE_PACING: Duration = Duration::from_millis(250);
 /// Deterministic usage accounting for the fixture: prompt is a fixed base plus a
 /// per-evidence-row charge, completion is fixed. Recorded as a measurement of the
 /// fixture, never presented as a model's usage.
@@ -297,7 +298,7 @@ pub struct UsageView {
     pub token_accounting: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CitationView {
     pub evidence_id: Uuid,
@@ -309,7 +310,7 @@ pub struct CitationView {
     pub invocation_id: Option<Uuid>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HypothesisView {
     pub hypothesis_id: Uuid,
@@ -356,10 +357,38 @@ pub struct VerificationView {
     pub invocation_id: Uuid,
     pub question: String,
     pub expected_observation: String,
+    pub actual_observation: Option<String>,
     pub actual_evidence_refs: Vec<Uuid>,
     pub result: String,
     pub limitations: Option<String>,
     pub created_at: DateTime<Utc>,
+}
+
+/// How much the record supports a stated hypothesis.
+///
+/// This is a deterministic statement about evidence shape, never a probability and never a
+/// substitute for a Human Verdict. Correlation is not causation, so `CORRELATED` is the
+/// strongest verdict available unless a verification row cites a completed query/evidence
+/// escalation bound to the same hypothesis.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HypothesisAssessmentView {
+    pub hypothesis_id: Uuid,
+    /// UNVERIFIED, UNSUPPORTED, CORRELATED or VERIFIED.
+    pub state: String,
+    /// The rule that produced the state, in a closed vocabulary:
+    /// NO_CITATIONS, FAILED_VERIFICATION, VERIFICATION_MISSING,
+    /// TEMPORAL_CORRELATION_ONLY, DIRECT_VERIFICATION.
+    pub basis: String,
+    pub supporting_evidence_count: i64,
+    pub contradicting_evidence_count: i64,
+    /// The verification that raised this hypothesis above correlation, if any.
+    pub verified_by: Option<Uuid>,
+    /// Why the state is not stronger, in a stable machine-readable code:
+    /// NO_EVIDENCE, EVIDENCE_BEFORE_INCIDENT, UNVERIFIED_EVIDENCE,
+    /// CORRELATION_NOT_CAUSATION, VERIFICATION_CONTRADICTS, GAP_OPEN, or null.
+    pub limitation_code: Option<String>,
+    pub limitations: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -445,6 +474,14 @@ pub struct InvestigationRunView {
     pub evidence_gaps: Vec<EvidenceGapView>,
     /// What a real tool invocation established about a hypothesis.
     pub verifications: Vec<VerificationView>,
+    /// What the stored record, not the model, says about each hypothesis.
+    pub assessments: Vec<HypothesisAssessmentView>,
+    /// The single most plausible cause, only when it is the strongest assessed hypothesis
+    /// and no other hypothesis has equal or stronger support. Null when the record does not
+    /// justify one.
+    pub most_plausible_hypothesis_id: Option<Uuid>,
+    /// The rule used to rank hypotheses (or to decline to).
+    pub ranking_basis: String,
     /// The exact report a human reviewed, if one was produced.
     pub report_snapshot: Option<ReportSnapshotView>,
     pub tool_invocations: Vec<InvocationView>,
@@ -1433,6 +1470,82 @@ impl Transcript {
     }
 }
 
+/// One observation the investigator has already made.
+///
+/// "No progress" is not "the model called the same tool twice". A repeated query is
+/// progress if the source returned a new payload or new evidence. The fingerprint
+/// therefore covers the canonical arguments and the observed result, not just the tool
+/// name. Failures are observations too: retrying the same refused read adds no fact.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+struct ObservationFingerprint {
+    tool: String,
+    arguments_digest: String,
+    observation: String,
+}
+
+impl ObservationFingerprint {
+    fn success(tool: &str, arguments: &Value, result_digest: &str, evidence_refs: &[Uuid]) -> Self {
+        let mut refs: Vec<String> = evidence_refs.iter().map(Uuid::to_string).collect();
+        refs.sort();
+        Self {
+            tool: tool.to_string(),
+            arguments_digest: canonical_arguments_digest(arguments),
+            observation: format!("OK:{result_digest}:{}", refs.join(",")),
+        }
+    }
+
+    fn failure(tool: &str, arguments: &Value, outcome: &str, code: &str) -> Self {
+        Self {
+            tool: tool.to_string(),
+            arguments_digest: canonical_arguments_digest(arguments),
+            observation: format!("{outcome}:{code}"),
+        }
+    }
+}
+
+/// JSON object key order is not part of a request's meaning. Normalising it keeps the
+/// same query from looking new merely because a provider serialised its keys differently.
+fn canonical_json(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, value)| (key.clone(), canonical_json(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(canonical_json).collect()),
+        other => other.clone(),
+    }
+}
+
+fn canonical_arguments_digest(arguments: &Value) -> String {
+    sha256_hex(canonical_json(arguments).to_string().as_bytes())
+}
+
+/// Remember one observation and say whether it taught the run anything.
+///
+/// New evidence starts a new evidence epoch: after it arrives, an earlier read may be
+/// asked again because its meaning can have changed. Repeating an observation without
+/// any new evidence, payload, refusal or failure is the no-progress condition.
+fn observation_adds_information(
+    observed: &mut HashSet<ObservationFingerprint>,
+    evidence_seen: &mut HashSet<Uuid>,
+    fingerprint: ObservationFingerprint,
+    evidence_refs: &[Uuid],
+) -> bool {
+    let has_new_evidence = evidence_refs
+        .iter()
+        .any(|evidence_id| !evidence_seen.contains(evidence_id));
+    if !has_new_evidence && observed.contains(&fingerprint) {
+        return false;
+    }
+    if has_new_evidence {
+        observed.clear();
+        evidence_seen.extend(evidence_refs.iter().copied());
+    }
+    observed.insert(fingerprint);
+    true
+}
+
 fn fixture_usage(transcript: &Transcript) -> (i64, i64) {
     let prompt = FIXTURE_PROMPT_BASE_TOKENS
         + FIXTURE_PROMPT_TOKENS_PER_EVIDENCE * transcript.evidence.len() as i64;
@@ -1474,6 +1587,24 @@ fn probe_calls(probe: Probe) -> Vec<(String, Value)> {
     ]
 }
 
+/// Calls used by the budget/deadline scenarios. They are deliberately distinct:
+/// those scenarios exist to prove which bound stopped the run, so they must not be
+/// mistaken for the no-progress condition this phase also adds.
+fn budget_calls(index: usize) -> (String, Value) {
+    match index % 4 {
+        0 => (TOOL_GET_INCIDENT.to_string(), serde_json::json!({})),
+        1 => (TOOL_GET_TIMELINE.to_string(), serde_json::json!({})),
+        2 => (
+            TOOL_GET_RELATED.to_string(),
+            json!({ "sourceId": "incident_index" }),
+        ),
+        _ => (
+            TOOL_LIST_EVIDENCE.to_string(),
+            json!({ "limit": 1 + (index / 4) % TOOL_EVIDENCE_MAX_ROWS }),
+        ),
+    }
+}
+
 fn fixture_decide(transcript: &Transcript, scenario: &str) -> ModelDecision {
     if scenario == "CROSS_SCOPE_PROBE" {
         let calls = probe_calls(transcript.probe.unwrap_or(Probe {
@@ -1490,13 +1621,21 @@ fn fixture_decide(transcript: &Transcript, scenario: &str) -> ModelDecision {
             },
         };
     }
-    if scenario == "BUDGET_TOOL_CALLS" || scenario == "PACED_TOOL_LOOP" {
-        // Never finalises: the tool-call budget, the deadline or a cancellation is what
-        // has to stop this run.
+    if scenario == "REPEAT_TOOL_LOOP" {
+        // The same successful read, with the same result, over and over. The run
+        // must stop at the second observation instead of spending its whole budget
+        // asking a question whose answer it already has.
         return ModelDecision::ToolCall {
             tool: TOOL_GET_INCIDENT.to_string(),
             arguments: json!({}),
         };
+    }
+    if scenario == "BUDGET_TOOL_CALLS" || scenario == "PACED_TOOL_LOOP" {
+        // Never finalises: the tool-call budget, the deadline or a cancellation is what
+        // has to stop this run. The calls differ so the no-progress guard does not
+        // pre-empt the bound under test.
+        let (tool, arguments) = budget_calls(transcript.invoked.len());
+        return ModelDecision::ToolCall { tool, arguments };
     }
     if transcript.incident.is_none() {
         return ModelDecision::ToolCall {
@@ -2865,6 +3004,8 @@ async fn load_run(
     let hypotheses = load_hypotheses(db, run_id).await?;
     let evidence_gaps = load_evidence_gaps(db, run_id).await?;
     let verifications = load_verifications(db, run_id).await?;
+    let (assessments, most_plausible_hypothesis_id, ranking_basis) =
+        assess_hypotheses(&hypotheses, &verifications);
     let report_snapshot = load_report_snapshot(db, run_id).await?;
     let invocations = load_invocations(db, run_id).await?;
     let review = load_review(db, run_id).await?;
@@ -2919,6 +3060,9 @@ async fn load_run(
         hypotheses,
         evidence_gaps,
         verifications,
+        assessments,
+        most_plausible_hypothesis_id,
+        ranking_basis: ranking_basis.to_string(),
         report_snapshot,
         tool_invocations: invocations,
         review,
@@ -3068,6 +3212,7 @@ struct VerificationRow {
     invocation_id: Uuid,
     question: String,
     expected_observation: String,
+    actual_observation: Option<String>,
     actual_evidence_refs: SqlJson<Vec<Uuid>>,
     result: String,
     limitations: Option<String>,
@@ -3077,7 +3222,8 @@ struct VerificationRow {
 async fn load_verifications(db: &PgPool, run_id: Uuid) -> AppResult<Vec<VerificationView>> {
     let rows = sqlx::query_as::<_, VerificationRow>(
         "SELECT verification_id, hypothesis_id, invocation_id, question,
-                expected_observation, actual_evidence_refs, result, limitations, created_at
+                expected_observation, actual_observation, actual_evidence_refs,
+                result, limitations, created_at
            FROM kernel.investigation_verifications
           WHERE run_id=$1
           ORDER BY created_at, verification_id",
@@ -3093,12 +3239,168 @@ async fn load_verifications(db: &PgPool, run_id: Uuid) -> AppResult<Vec<Verifica
             invocation_id: row.invocation_id,
             question: row.question,
             expected_observation: row.expected_observation,
+            actual_observation: row.actual_observation,
             actual_evidence_refs: row.actual_evidence_refs.0,
             result: row.result,
             limitations: row.limitations,
             created_at: row.created_at,
         })
         .collect())
+}
+
+/// The deterministic evidence assessment behind the report's candidate ranking.
+///
+/// The model's confidence is preserved as its own claim, but it is not used as a
+/// probability. A cause can reach `VERIFIED` only through a direct verification row whose
+/// evidence was returned by the same run and whose trust the Kernel established.
+fn assess_hypotheses(
+    hypotheses: &[HypothesisView],
+    verifications: &[VerificationView],
+) -> (Vec<HypothesisAssessmentView>, Option<Uuid>, &'static str) {
+    fn score(state: &str) -> u8 {
+        match state {
+            "VERIFIED" => 2,
+            "CORRELATED" => 1,
+            _ => 0,
+        }
+    }
+    fn is_direct(verification: &VerificationView) -> bool {
+        verification.question.starts_with("Direct observation:")
+    }
+
+    let mut assessments = Vec::with_capacity(hypotheses.len());
+    for hypothesis in hypotheses {
+        let hypothesis_verifications: Vec<&VerificationView> = verifications
+            .iter()
+            .filter(|verification| verification.hypothesis_id == hypothesis.hypothesis_id)
+            .collect();
+        let direct_support = hypothesis_verifications
+            .iter()
+            .copied()
+            .find(|verification| is_direct(verification) && verification.result == "SUPPORTS");
+        let direct_contradiction = hypothesis_verifications
+            .iter()
+            .copied()
+            .find(|verification| is_direct(verification) && verification.result == "CONTRADICTS");
+        let correlation_support = hypothesis_verifications
+            .iter()
+            .copied()
+            .find(|verification| !is_direct(verification) && verification.result == "SUPPORTS");
+        let support_count = hypothesis.supporting_evidence.len() as i64;
+        let contradiction_count = hypothesis.contradicting_evidence.len() as i64;
+        let verified_trust = hypothesis.supporting_evidence.iter().any(|citation| {
+            matches!(
+                citation.verified_trust.as_str(),
+                "SOURCE_ATTESTED" | "OPERATOR_ASSERTED"
+            )
+        });
+
+        let (state, basis, verified_by, limitation_code, limitations) = if support_count == 0
+            && contradiction_count == 0
+        {
+            (
+                    "UNVERIFIED",
+                    "NO_CITATIONS",
+                    None,
+                    Some("NO_EVIDENCE"),
+                    Some(
+                        "The hypothesis has no cited observation; it states uncertainty or an ungrounded claim."
+                            .to_string(),
+                    ),
+                )
+        } else if direct_support.is_some() && contradiction_count == 0 && verified_trust {
+            (
+                    "VERIFIED",
+                    "DIRECT_VERIFICATION",
+                    direct_support.map(|verification| verification.verification_id),
+                    None,
+                    Some(
+                        "The cited evidence was returned by a recorded invocation and its trust was established by the Kernel. This verifies the observation, not an unobserved causal counterfactual."
+                            .to_string(),
+                    ),
+                )
+        } else if direct_contradiction.is_some() {
+            (
+                    "UNSUPPORTED",
+                    "FAILED_VERIFICATION",
+                    direct_contradiction.map(|verification| verification.verification_id),
+                    Some("VERIFICATION_CONTRADICTS"),
+                    Some(
+                        "A direct verification did not support the hypothesis; the contrary or inconclusive result stands."
+                            .to_string(),
+                    ),
+                )
+        } else if correlation_support.is_some() || support_count > 0 {
+            (
+                    "CORRELATED",
+                    if correlation_support.is_some() {
+                        "TEMPORAL_CORRELATION_ONLY"
+                    } else {
+                        "VERIFICATION_MISSING"
+                    },
+                    correlation_support.map(|verification| verification.verification_id),
+                    Some(if contradiction_count > 0 {
+                        "CONTRADICTING_EVIDENCE"
+                    } else if !verified_trust {
+                        "UNVERIFIED_EVIDENCE"
+                    } else {
+                        "CORRELATION_NOT_CAUSATION"
+                    }),
+                    Some(
+                        "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism."
+                            .to_string(),
+                    ),
+                )
+        } else {
+            (
+                "UNSUPPORTED",
+                "FAILED_VERIFICATION",
+                None,
+                Some("CONTRADICTING_EVIDENCE"),
+                Some("The stored record contradicts the hypothesis.".to_string()),
+            )
+        };
+
+        assessments.push(HypothesisAssessmentView {
+            hypothesis_id: hypothesis.hypothesis_id,
+            state: state.to_string(),
+            basis: basis.to_string(),
+            supporting_evidence_count: support_count,
+            contradicting_evidence_count: contradiction_count,
+            verified_by,
+            limitation_code: limitation_code.map(str::to_string),
+            limitations,
+        });
+    }
+
+    let mut ranked: Vec<&HypothesisAssessmentView> = assessments
+        .iter()
+        .filter(|assessment| {
+            score(&assessment.state) > 0
+                && assessment.contradicting_evidence_count == 0
+                && assessment.supporting_evidence_count > 0
+        })
+        .collect();
+    ranked.sort_by_key(|assessment| std::cmp::Reverse(score(&assessment.state)));
+    let most_plausible = match ranked.as_slice() {
+        [] => None,
+        [only] => Some(only.hypothesis_id),
+        [best, second, ..] if score(&best.state) > score(&second.state) => Some(best.hypothesis_id),
+        _ => None,
+    };
+    let ranking_basis = if most_plausible.is_none() && !ranked.is_empty() {
+        "NO_UNIQUE_STRONGEST_HYPOTHESIS"
+    } else if ranked
+        .first()
+        .is_some_and(|assessment| assessment.state == "VERIFIED")
+    {
+        "DIRECT_VERIFICATION"
+    } else if ranked.is_empty() {
+        "NO_SUPPORTED_HYPOTHESIS"
+    } else {
+        "TEMPORAL_CORRELATION_ONLY"
+    };
+    (assessments, most_plausible, ranking_basis)
 }
 
 #[derive(Debug, FromRow)]
@@ -3171,6 +3473,9 @@ pub fn build_report_snapshot(view: &InvestigationRunView) -> (Value, String) {
         "hypotheses": hypotheses,
         "evidenceGaps": view.evidence_gaps,
         "verifications": view.verifications,
+        "assessments": view.assessments,
+        "mostPlausibleHypothesisId": view.most_plausible_hypothesis_id,
+        "rankingBasis": view.ranking_basis,
         "limitations": view.detail,
         "isHumanVerdict": false
     });
@@ -3347,6 +3652,7 @@ async fn record_invocation(db: &PgPool, record: InvocationRecord<'_>) -> AppResu
 /// database is doing its job. Anything else is an internal fault. G12 H (P1) split them
 /// because they used to arrive as one `?`, which turned the guard's refusal into a 500 and
 /// left the run stuck in RUNNING with nobody to finish it.
+#[derive(Debug)]
 enum HypothesisRefusal {
     /// The guard refused a citation: the hypothesis cited evidence from another incident.
     CitationOutOfScope { evidence_id: Uuid },
@@ -3382,7 +3688,7 @@ async fn record_hypothesis(
     adapter_kind: &str,
     proposed: &ProposedHypothesis,
     invocation_by_evidence: &HashMap<Uuid, Uuid>,
-) -> Result<(), HypothesisRefusal> {
+) -> Result<Uuid, HypothesisRefusal> {
     let hypothesis_id = Uuid::new_v4();
     let statement = proposed.statement.trim();
     if statement.chars().count() < 12 {
@@ -3439,6 +3745,97 @@ async fn record_hypothesis(
     tx.commit()
         .await
         .map_err(|error| HypothesisRefusal::Internal(error.into()))?;
+    Ok(hypothesis_id)
+}
+
+/// Record the two verification steps TASK-68 requires for a hypothesis with citations.
+///
+/// Both rows are bound to a real invocation that returned a cited row. The temporal row
+/// may support "these observations co-occur"; the direct row is deliberately
+/// `INCONCLUSIVE` because a read of pre-existing telemetry cannot establish a
+/// counterfactual or a causal mechanism. A future tool that performs a controlled
+/// verification can add a direct row with a stronger result without changing this rule.
+async fn record_citation_verifications(
+    db: &PgPool,
+    run_id: Uuid,
+    hypothesis_id: Uuid,
+    proposed: &ProposedHypothesis,
+    invocation_by_evidence: &HashMap<Uuid, Uuid>,
+) -> AppResult<()> {
+    let supporting: Vec<(Uuid, Uuid)> = proposed
+        .supporting
+        .iter()
+        .filter_map(|evidence_id| {
+            invocation_by_evidence
+                .get(evidence_id)
+                .copied()
+                .map(|invocation_id| (*evidence_id, invocation_id))
+        })
+        .collect();
+    let contradicting: Vec<(Uuid, Uuid)> = proposed
+        .contradicting
+        .iter()
+        .filter_map(|evidence_id| {
+            invocation_by_evidence
+                .get(evidence_id)
+                .copied()
+                .map(|invocation_id| (*evidence_id, invocation_id))
+        })
+        .collect();
+    let Some((_, invocation_id)) = supporting.first().or_else(|| contradicting.first()) else {
+        return Ok(());
+    };
+    let evidence_refs: Vec<Uuid> = supporting
+        .iter()
+        .chain(contradicting.iter())
+        .map(|(evidence_id, _)| *evidence_id)
+        .collect();
+    let (statement, _) = truncate_chars(proposed.statement.trim(), 800);
+    let actual_observation = format!(
+        "Invocation {} returned {} evidence row(s) cited as supporting and {} cited as contradicting.",
+        invocation_id,
+        supporting.len(),
+        contradicting.len()
+    );
+    let temporal_question =
+        format!("Correlation check: do the cited rows co-occur with {statement}");
+    let direct_question =
+        format!("Direct observation: does the cited evidence establish {statement}");
+    let rows = [
+        (
+            temporal_question,
+            "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "SUPPORTS",
+            "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+        ),
+        (
+            direct_question,
+            "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "INCONCLUSIVE",
+            "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+        ),
+    ];
+    for (question, expected_observation, result, limitations) in rows {
+        sqlx::query(
+            "INSERT INTO kernel.investigation_verifications
+                 (verification_id, run_id, hypothesis_id, invocation_id, question,
+                  expected_observation, actual_observation, actual_evidence_refs,
+                  result, limitations)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run_id)
+        .bind(hypothesis_id)
+        .bind(invocation_id)
+        .bind(question)
+        .bind(expected_observation)
+        .bind(&actual_observation)
+        .bind(SqlJson(evidence_refs.clone()))
+        .bind(result)
+        .bind(limitations)
+        .execute(db)
+        .await?;
+    }
     Ok(())
 }
 
@@ -3523,6 +3920,8 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
     };
     let mut sequence: i32 = 0;
     let mut invocation_by_evidence: HashMap<Uuid, Uuid> = HashMap::new();
+    let mut observed: HashSet<ObservationFingerprint> = HashSet::new();
+    let mut evidence_seen: HashSet<Uuid> = HashSet::new();
     let mut written_hypotheses = 0i64;
 
     loop {
@@ -3727,6 +4126,36 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                                 },
                             )
                             .await?;
+                            let progress = ObservationFingerprint::success(
+                                &tool,
+                                &arguments,
+                                &digest,
+                                &result.evidence_refs,
+                            );
+                            if !observation_adds_information(
+                                &mut observed,
+                                &mut evidence_seen,
+                                progress,
+                                &result.evidence_refs,
+                            ) {
+                                spent.hypotheses = written_hypotheses;
+                                return finish_run(
+                                    db,
+                                    run_id,
+                                    incident_id,
+                                    input.requested_by,
+                                    &RunOutcome {
+                                        status: "STOPPED",
+                                        stop_reason: "NO_PROGRESS",
+                                        detail: Some(format!(
+                                            "the investigator repeated the same read with the same result; no new evidence, gap, contradiction or unavailable signal was added, so it stopped after {} step(s) instead of spending the remaining budget on the question it had already answered",
+                                            spent.steps
+                                        )),
+                                    },
+                                    spent,
+                                )
+                                .await;
+                            }
                             let invocation_id: Uuid = sqlx::query_scalar(
                                 "SELECT invocation_id FROM kernel.investigation_tool_invocations
                                   WHERE run_id=$1 AND sequence=$2 AND attempt=$3",
@@ -3779,6 +4208,36 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                                 persist_progress(db, run_id, spent).await?;
                                 continue;
                             }
+                            let progress = ObservationFingerprint::failure(
+                                &tool,
+                                &arguments,
+                                failure.outcome,
+                                failure.code,
+                            );
+                            if !observation_adds_information(
+                                &mut observed,
+                                &mut evidence_seen,
+                                progress,
+                                &[],
+                            ) {
+                                spent.hypotheses = written_hypotheses;
+                                return finish_run(
+                                    db,
+                                    run_id,
+                                    incident_id,
+                                    input.requested_by,
+                                    &RunOutcome {
+                                        status: "STOPPED",
+                                        stop_reason: "NO_PROGRESS",
+                                        detail: Some(format!(
+                                            "the investigator repeated the same read and received the same {} {}; no new fact or newly unavailable signal was learned, so it stopped after {} step(s) instead of spending the remaining budget on the same refusal",
+                                            failure.outcome, failure.code, spent.steps
+                                        )),
+                                    },
+                                    spent,
+                                )
+                                .await;
+                            }
                             transcript.absorb_invocation(&tool, failure.outcome, None);
                             break;
                         }
@@ -3804,28 +4263,32 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     )
                     .await
                     {
-                        Ok(()) => {
+                        Ok(hypothesis_id) => {
                             written_hypotheses += 1;
+                            record_citation_verifications(
+                                db,
+                                run_id,
+                                hypothesis_id,
+                                proposed,
+                                &invocation_by_evidence,
+                            )
+                            .await?;
                             for code in proposed.gap_codes.iter().take(GAP_CODES_PER_HYPOTHESIS) {
                                 gap_ordinal += 1;
                                 let gap_id = Uuid::new_v4();
-                                // The hypothesis id is read back by ordering, because
-                                // `record_hypothesis` owns the id it inserted.
                                 sqlx::query(
                                     "INSERT INTO kernel.investigation_evidence_gaps
                                          (gap_id, run_id, hypothesis_id, required_signal,
                                           reason_code, priority, status)
-                                     SELECT $1, $2, h.hypothesis_id, $3, $4, $5, 'OPEN'
-                                       FROM kernel.investigation_hypotheses h
-                                      WHERE h.run_id=$2 AND h.ordinal=$6
+                                     VALUES ($1,$2,$3,$4,$5,$6,'OPEN')
                                      ON CONFLICT DO NOTHING",
                                 )
                                 .bind(gap_id)
                                 .bind(run_id)
+                                .bind(hypothesis_id)
                                 .bind(code.clone())
                                 .bind(code.clone())
                                 .bind(gap_ordinal.min(5))
-                                .bind(written_hypotheses as i32)
                                 .execute(db)
                                 .await?;
                             }

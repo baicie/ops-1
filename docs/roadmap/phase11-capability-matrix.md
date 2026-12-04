@@ -30,7 +30,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 1 | Incident lifecycle and deduplication | `PARTIAL` | Real lifecycle and claim tests; event-ingest contract gaps remain. |
 | 2 | Evidence append, content digest, attestation | `REAL_VERIFIED` | Recorded HTTP/PostgreSQL acceptance: trusted evidence 51/0, content 84/0. |
 | 3 | Telemetry event ingest | `PARTIAL` | Real PostgreSQL concurrency tests and a real Kernel/Node/OCI fixture path; schema/idempotency gaps remain. |
-| 4 | Zabbix collector | `FIXTURE_ONLY` | Real OCI plugin and socket tests against a local Zabbix JSON-RPC fixture; `REAL_ZABBIX_VERIFIED=NOT_RUN`. |
+| 4 | Zabbix collector | `REAL_TELEMETRY_VERIFIED` | Real Zabbix 7.0.32 Event, `history.get` and attested Evidence on 2026-12-05; a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill. Automatic trigger-to-Event ingestion remains missing. |
 | 5 | Automatic collection and Evidence effect | `FIXTURE_ONLY` | Real job/lease/effect path, but the Event is test-injected and the Zabbix upstream is a fixture. |
 | 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; every accepted answer is from `TEST_FIXTURE`. |
 | 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, and the new EvidenceGap/Verification persistence + contract exist; hypothesis generation remains the deterministic fixture and no tool writes gaps/verifications yet. |
@@ -40,7 +40,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; no late-provider-response proof. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
 | 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests and responsive matrix; standalone route remains a placeholder. |
-| 14 | Fault evaluation dataset | `NOT_IMPLEMENTED` | Scenario scripts exist; no corpus, ground truth, replay, or scoring artifact. |
+| 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer and labelled offline replay runner exist; only a no-answer control and one fixture-only failure are recorded, so there is no real RCA quality baseline. |
 
 ## Implementation progress since the audit
 
@@ -51,7 +51,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
 | TASK-66 provider slice | `17a59a86` | 256 KiB provider body bound; missing usage becomes `UNKNOWN`, never zero; UI renders unknown; unit + real local HTTP counterfactuals | six of eight provider risks remain (output-token cap, budget overshoot, tool_calls protocol, 429 recovery, late response after cancel, error redaction); no real model call |
 | TASK-68 RCA report | `7773db13` | deterministic `opsweave.investigation-report/v1` projection with sha256 digest, persisted once per run; determinism/idempotency test | no causal ranking or verification engine; no live run has produced a snapshot |
-| TASK-71 golden eval | `859a814a` | 12-case corpus, `golden-case/v1` schema, deterministic scorer + 10 counterfactuals, wired into CI | no replay run, no quality baseline; ground truth DRAFT |
+| TASK-71 golden eval | `859a814a` | 12-case corpus, `golden-case/v1` schema, deterministic scorer + 10 counterfactuals, wired into CI; offline replay runner and 12-case no-answer control add coverage/safety checks | no real evaluation run and no quality baseline; ground truth DRAFT; replay does not start the Kernel or a provider |
 | TASK-72 second source | `a26eb20c` | evaluation + connector contract only | DEFERRED behind TASK-70; no connector, no real Prometheus/Nebula access |
 | TASK-73 closeout | `a26eb20c` | layered readiness with explicit gaps | PLATFORM NOT READY, OBSERVABILITY NOT READY, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED |
 
@@ -247,14 +247,19 @@ unchanged.
   collect/attestation and cross-workspace refusal are in
   `plugins/zabbix-source/backend/server.test.mjs:566`; real-PostgreSQL storage and retention
   tests are in `plugins/zabbix-source/backend/storage.test.mjs:68`.
-- **Acceptance evidence.** The real OCI plugin is exercised through Node/Gateway against a
-  local Zabbix JSON-RPC fixture (`tests/ci/g13a1_gateway_e2e.sh:305`); the release receipt
-  records `zabbix-plugin` and `g13a1-gateway` success
-  (`docs/ci/evidence/release-receipt-cfdf33e5.json:37`). `REAL_ZABBIX_VERIFIED` is
-  `NOT_RUN`; the audited status record says the local fake only proves plugin state
-  machines, not real Zabbix response shapes (`docs/design/zabbix-source/IMPLEMENTATION-STATUS.md:304`).
-- **Missing behavior.** No `problem.get` or `event.get` path was found in the audited plugin:
-  it collects item history, not Zabbix trigger events. The contract's security schemes name
+- **Acceptance evidence.** The contract-only audit was superseded on 2026-12-05 by a real
+  Zabbix 7.0.32 run. `tests/ci/task70_real_zabbix.sh` started an isolated Zabbix stack,
+  provisioned a real host/item/trigger, pushed a controlled trapper baseline and
+  saturation, and drove the existing Kernel/Node/OCI/plugin path. The committed summary
+  `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-run-summary.json` records
+  `zabbix=VERIFIED`, `realTelemetry=REAL_TELEMETRY_VERIFIED`, real event `8`, seven
+  `history.get` rows, and a live `query_metrics` invocation that wrote Evidence
+  `4f57aab7-...`. The fault is labelled `CONTROLLED_TRAPPER_TELEMETRY`, not a physical CPU
+  sample.
+- **Missing behavior.** No `problem.get` or `event.get` ingestion path exists in the plugin:
+  the TASK-70 run injected the Event through the existing ingest API after confirming the
+  real Zabbix problem event. Automatic trigger-to-Event acquisition is still missing. The
+  contract's security schemes name
   cookie and workload bearer only, while automation requests use
   `x-opsweave-automation-context` (`contracts/openapi/zabbix-source-v1.yaml:44`). The plugin
   also permits an empty filtered `itemIds` list to reach `collect`
@@ -663,11 +668,11 @@ the HTTP model-provider capability is `BLOCKED` on them.
 
 | # | Risk | Current code observation | Phase 11 requirement |
 |---|---|---|---|
-| 1 | Provider response body has no byte cap | `http_decide` calls `response.text()` (`apps/kernel/src/investigations.rs:1540`); no provider body limit is applied. | Add a bounded streaming read and stable oversized-response failure. |
-| 2 | Missing usage is recorded as zero tokens | `usage.prompt_tokens` and `usage.completion_tokens` fall back to `unwrap_or(0)` (`apps/kernel/src/investigations.rs:1562`). | Distinguish `REPORTED`, `ESTIMATED`, and `UNKNOWN`; zero is not unknown. |
-| 3 | Per-call output-token limit is absent | The request sets model, temperature, and response format, but no output-token ceiling (`apps/kernel/src/investigations.rs:1517`). | Include a provider-enforced output bound and record it on the run. |
+| 1 | Provider response body has no byte cap | Fixed in TASK-66: the adapter now reads `PROVIDER_RESPONSE_MAX_BYTES` (256 KiB) before parsing and returns `MODEL_RESPONSE_TOO_LARGE` (`apps/kernel/src/investigations.rs` `http_decide_with`). | Verified by a real local HTTP counterfactual. |
+| 2 | Missing usage is recorded as zero tokens | Fixed in TASK-66: `usage_from_provider` returns `UNKNOWN` when either counter is absent, and the run persists `tokenAccounting=UNKNOWN`; zero remains a measured value only. | Verified by unit and HTTP counterfactual tests. |
+| 3 | Per-call output-token limit is absent | The request sets model, temperature, and response format, but no output-token ceiling. | Include a provider-enforced output bound and record it on the run. |
 | 4 | One response can exceed the run token budget | The loop checks the budget only at the next turn boundary (`apps/kernel/src/investigations.rs:2961`); the schema deliberately permits one-turn overshoot (`apps/kernel/migrations/0020_g12_ai_investigator.sql:186`). | Keep the measured overshoot, but bound it with risks 1 and 3; do not clamp the recorded number. |
-| 5 | Standard `tool_calls` is neither parsed nor explicitly rejected | The adapter requires `choices[0].message.content` and parses JSON from it (`apps/kernel/src/investigations.rs:1551`); sends `tools` but does not read `tool_calls`. | Choose one protocol, test it against a real HTTP stub, and reject the other explicitly. |
+| 5 | Standard `tool_calls` is neither parsed nor explicitly rejected | The adapter requires `choices[0].message.content` and parses JSON from it; sends `tools` but does not read `tool_calls`. | Choose one protocol, test it against a real HTTP stub, and reject the other explicitly. |
 | 6 | HTTP 429 has no deadline-aware recovery | Any non-success becomes `MODEL_REQUEST_FAILED` immediately (`apps/kernel/src/investigations.rs:1541`). | Retry only within the remaining deadline and a recorded retry budget, or fail with a stable code. |
 | 7 | A late response after cancellation can write a hypothesis | Cancellation is checked only at the top of the loop; a provider `FINAL` returned afterward is persisted at `apps/kernel/src/investigations.rs:3176`. | Re-check cancellation after the provider turn and before any hypothesis or terminal success write. |
 | 8 | Provider error text can contain secrets or sensitive URLs | `MODEL_REQUEST_FAILED` stores `error.to_string()` and the run detail persists the failure message (`apps/kernel/src/investigations.rs:3029`); no redaction is applied at this seam. | Redact secrets and sensitive endpoints before audit/detail persistence. |
