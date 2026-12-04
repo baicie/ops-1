@@ -858,7 +858,10 @@ jobs:
       - name: investigation panel at 1440 and 390
         env:
           OPSWEAVE_TASK69_OUT: ${{ github.workspace }}/artifacts/task69
-        run: pnpm --filter @opsweave/ui-tests exec playwright test --config task69-visual.config.ts
+        # Named by basename: tests/ci/check-spec-coverage.mjs attributes a spec to
+        # a workflow by the file name in the command, and a config-only invocation
+        # would leave it NOT_REFERENCED.
+        run: pnpm --filter @opsweave/ui-tests exec playwright test task69-panel.spec.ts --config task69-visual.config.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -2041,6 +2044,9 @@ jobs:
       - g13b14-claim
       - g13b16-effect
       - g13b17-principal
+      # TASK-69: a failed screenshot job must block a merge, so the gate reads it
+      # like every other job rather than leaving it outside the DAG.
+      - task69-panel-screenshots
     # `artifact-budget` was removed from this list when its step folded into
     # `spec-coverage`; the suite is still represented, by `spec-coverage`.
     steps:
