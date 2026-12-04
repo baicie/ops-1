@@ -46,6 +46,37 @@ export const LEVELS = Object.freeze([
 /** The levels this module can ever award. PRODUCTION_APPROVED is deliberately absent. */
 export const MACHINE_PROVABLE = Object.freeze(['CODE_CERTIFIED', 'ARTIFACT_VERIFIED', 'STAGING_ACCEPTED']);
 
+const DIGEST_RE = /^sha256:[a-f0-9]{64}$/;
+
+/**
+ * A receipt reference may name bytes (`repo@sha256:...`) or a bare digest.
+ * `repo:sha` is a tag lookup and is refused: a later build can move it, which
+ * is the TASK-60 defect. A missing reference is accepted only when the receipt
+ * separately records `expectedImageDigest`, because that is still digest-first.
+ */
+function judgeArtifactReference(art) {
+  const reference = art.reference;
+  if (reference === undefined || reference === null || reference === '') {
+    return art.expectedImageDigest
+      ? { ok: true, digest: art.expectedImageDigest, why: null }
+      : { ok: false, digest: null, why: 'artifactEvidence has neither a digest reference nor expectedImageDigest' };
+  }
+  if (typeof reference !== 'string') {
+    return { ok: false, digest: null, why: `artifactEvidence.reference is ${typeof reference}, not a string` };
+  }
+  if (DIGEST_RE.test(reference)) return { ok: true, digest: reference, why: null };
+  const at = reference.lastIndexOf('@');
+  if (at > 0 && DIGEST_RE.test(reference.slice(at + 1))) {
+    return { ok: true, digest: reference.slice(at + 1), why: null };
+  }
+  return {
+    ok: false,
+    digest: null,
+    why: `artifactEvidence.reference ${JSON.stringify(reference)} is a tag or is malformed; `
+      + 'a frozen candidate must be referenced by sha256 digest, not by a mutable tag',
+  };
+}
+
 /**
  * How far can this receipt's evidence take it?
  *
@@ -57,9 +88,18 @@ export const MACHINE_PROVABLE = Object.freeze(['CODE_CERTIFIED', 'ARTIFACT_VERIF
  *        `{ state, observedIndexDigest, observedManifestDigest, observedPlatform }`.
  *        REQUIRED for ARTIFACT_VERIFIED - without it the receipt would be grading its
  *        own homework, which is the defect the brief names.
+ * @param {(deployment: object, business: object) => Promise<object>} [opts.deploymentReader]
+ *        re-reads the live deployment/business API. Receives `deploymentEvidence`
+ *        and `businessEvidence`; returns
+ *        `{ state, servedCommit, imageDigest, activeRevisionId, generation, businessResult }`.
+ *        REQUIRED for STAGING_ACCEPTED for the same reason.
  * @returns {Promise<{level: string, reached: string[], refused: object[], reasons: string[]}>}
  */
-export async function highestProvableLevel(receipt, { codeEstablished, registryReader = null } = {}) {
+export async function highestProvableLevel(receipt, {
+  codeEstablished,
+  registryReader = null,
+  deploymentReader = null,
+} = {}) {
   const reached = [];
   const refused = [];
 
@@ -74,8 +114,15 @@ export async function highestProvableLevel(receipt, { codeEstablished, registryR
     refused.push({ level: 'ARTIFACT_VERIFIED', why: 'no artifactEvidence block: nothing about a registry was recorded' });
   } else if (art.verificationState !== 'VERIFIED') {
     refused.push({ level: 'ARTIFACT_VERIFIED', why: `artifactEvidence.verificationState is ${JSON.stringify(art.verificationState)}, not VERIFIED` });
+  } else if (!judgeArtifactReference(art).ok) {
+    refused.push({ level: 'ARTIFACT_VERIFIED', why: judgeArtifactReference(art).why });
   } else if (!art.expectedImageDigest) {
     refused.push({ level: 'ARTIFACT_VERIFIED', why: 'artifactEvidence.expectedImageDigest is missing: there was nothing to verify against' });
+  } else if (judgeArtifactReference(art).digest && art.expectedImageDigest !== judgeArtifactReference(art).digest) {
+    refused.push({
+      level: 'ARTIFACT_VERIFIED',
+      why: `artifactEvidence.reference names ${judgeArtifactReference(art).digest} but expectedImageDigest is ${art.expectedImageDigest}`,
+    });
   } else if (!registryReader) {
     // THE IMPORTANT ONE. A receipt that only checks its own fields can be forged by
     // writing VERIFIED into it. The elevation requires a reader, and the caller has
@@ -116,21 +163,83 @@ export async function highestProvableLevel(receipt, { codeEstablished, registryR
   if (reached.includes('ARTIFACT_VERIFIED')) {
     const dep = receipt.deploymentEvidence;
     const bus = receipt.businessEvidence;
+    const bundle = receipt.bundleEvidence;
     if (!dep) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'no deploymentEvidence block' });
     } else if (!bus) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'no businessEvidence block: a deployment that was never exercised is not an acceptance' });
+    } else if (!bundle) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'no bundleEvidence block: a platform image is not proof that plugin bundles were verified' });
+    } else if (bundle.state !== 'VERIFIED') {
+      refused.push({ level: 'STAGING_ACCEPTED', why: `bundleEvidence.state is ${JSON.stringify(bundle.state)}, not VERIFIED` });
+    } else if (!Array.isArray(bundle.bundles) || bundle.bundles.length === 0) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence has no bundles: there is nothing that could have been verified' });
+    } else if (!Array.isArray(art.pluginBundleDigests) || art.pluginBundleDigests.length === 0) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'artifactEvidence records no pluginBundleDigests to verify the bundle evidence against' });
+    } else if (bundle.bundles.some((entry) => !entry || !DIGEST_RE.test(entry.digest ?? '') || entry.observedDigest !== entry.digest)) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence contains a bundle whose digest was not observed to match' });
+    } else if (bundle.bundles.some((entry) => {
+      const expected = art.pluginBundleDigests.find((candidate) => candidate.bundleId === entry.bundleId);
+      return !expected || expected.digest !== entry.digest;
+    })) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence contains a bundle identity the artifact manifest did not freeze' });
+    } else if (art.verificationScope !== 'FULL_DEPLOYMENT') {
+      refused.push({ level: 'STAGING_ACCEPTED', why: `artifactEvidence.verificationScope is ${JSON.stringify(art.verificationScope)}, not FULL_DEPLOYMENT` });
     } else if (dep.servedCommit !== receipt.subject?.sha) {
       refused.push({
         level: 'STAGING_ACCEPTED',
         why: `the deployment serves ${JSON.stringify(dep.servedCommit)}, not the certified commit ${receipt.subject?.sha}`,
       });
+    } else if (dep.imageDigest && dep.imageDigest !== art.expectedImageDigest) {
+      refused.push({
+        level: 'STAGING_ACCEPTED',
+        why: `the deployment ran ${dep.imageDigest}, not the verified artifact ${art.expectedImageDigest}`,
+      });
     } else if (!dep.activeRevisionId || !dep.generation) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'deploymentEvidence is missing activeRevisionId or generation' });
     } else if (!bus.observedResult || !bus.expectedResult) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'businessEvidence is missing expectedResult or observedResult' });
+    } else if (!deploymentReader) {
+      // THE SAME DEFECT AS THE ARTIFACT. A deploymentEvidence block is a
+      // document the writer controls; the host, its active revision and the
+      // business response have to be read from the running system.
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'no deployment reader was supplied, so the recorded deployment and business result were not independently re-checked' });
     } else {
-      reached.push('STAGING_ACCEPTED');
+      let readback;
+      try {
+        readback = await deploymentReader(dep, bus);
+      } catch (error) {
+        readback = { state: 'UNAVAILABLE', reason: String(error.message || error) };
+      }
+      if (!readback || readback.state !== 'VERIFIED') {
+        refused.push({
+          level: 'STAGING_ACCEPTED',
+          why: `the independent deployment readback returned ${readback?.state ?? 'UNKNOWN'}`
+            + `${readback?.reason ? `: ${readback.reason}` : ''}`,
+        });
+      } else {
+        const mismatches = [];
+        if (readback.servedCommit !== dep.servedCommit) {
+          mismatches.push(`served commit ${readback.servedCommit} != ${dep.servedCommit}`);
+        }
+        if (readback.imageDigest !== dep.imageDigest) {
+          mismatches.push(`image ${readback.imageDigest} != ${dep.imageDigest}`);
+        }
+        if (String(readback.activeRevisionId) !== String(dep.activeRevisionId)) {
+          mismatches.push(`active revision ${readback.activeRevisionId} != ${dep.activeRevisionId}`);
+        }
+        if (String(readback.generation) !== String(dep.generation)) {
+          mismatches.push(`generation ${readback.generation} != ${dep.generation}`);
+        }
+        if (readback.businessResult !== bus.observedResult) {
+          mismatches.push('business response differs from the recorded observation');
+        }
+        if (mismatches.length) {
+          refused.push({ level: 'STAGING_ACCEPTED', why: `the independent deployment readback disagrees: ${mismatches.join('; ')}` });
+        } else {
+          reached.push('STAGING_ACCEPTED');
+        }
+      }
     }
   }
 
@@ -151,14 +260,18 @@ export async function highestProvableLevel(receipt, { codeEstablished, registryR
  * answered the same question with a fixed list and therefore could not tell a receipt
  * with registry evidence from one without it.
  */
-export async function checkClaimedState(receipt, { codeEstablished, registryReader = null } = {}) {
+export async function checkClaimedState(receipt, {
+  codeEstablished,
+  registryReader = null,
+  deploymentReader = null,
+} = {}) {
   const claimed = receipt.state;
   if (claimed === undefined) return [];
   if (!LEVELS.includes(claimed)) {
     return [`receipt.state is ${JSON.stringify(claimed)}, which is not one of ${LEVELS.join(', ')}`];
   }
 
-  const provable = await highestProvableLevel(receipt, { codeEstablished, registryReader });
+  const provable = await highestProvableLevel(receipt, { codeEstablished, registryReader, deploymentReader });
   const problems = [];
 
   const claimIndex = LEVELS.indexOf(claimed);

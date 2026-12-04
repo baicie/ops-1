@@ -33,3 +33,15 @@
 - `evidenceRefs` and `humanVerdict` on an incident are **derived at read time** from `kernel.incident_evidence` / `kernel.incident_verdicts` and are never stored columns, so a client must not treat them as writable inputs.
 
 These are design contracts. The Kernel/API implementation must be verified separately; schema presence is not evidence that an endpoint or authorization rule exists.
+
+## Phase 10 release artifact identity
+
+- `schema/release-artifact.v1.schema.json` — immutable release artifact manifest:
+  source identity (`repository`, `commitSha`, `gitTreeSha`), build identity
+  (`workflowId`, `runId`, `runAttempt`, `buildConfiguration`, `targetPlatform`,
+  `buildInputsFingerprint`) and artifact identity (`imageIndexDigest`, platform
+  manifest/config digests, plugin bundle digests). `candidateId` is derived
+  from those fields; a tag is never the artifact identity.
+- Decision record: [ADR-032](../docs/adr/ADR-032-immutable-release-artifact-identity.md).
+- The example's digests are syntax samples. They are not evidence that any
+  registry object exists.

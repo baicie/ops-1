@@ -145,6 +145,19 @@ The write happens once, followed immediately by the A–H readback above.
 
 # TASK-56 — the registry credential
 
+## Update 2026-12-04 — run `47266593180`
+
+The nightly still fails on both blockers at once. Read from the run's
+`staging-deploy` artifact:
+
+```
+ghcr.io/baicie/opsweave: denied: denied
+freeSlotsTotal=0  instancesTotal=4
+```
+
+No credential was provisioned, no capacity was changed, and no deployment was
+attempted. The state remains **BLOCKED_AUTH**.
+
 ## What is true right now
 
 Measured on the staging host, run `46230116161`:
@@ -224,6 +237,14 @@ unnoticed.
 ---
 
 # TASK-57 — the staging capacity decision
+
+## Update 2026-12-04 — run `47266593180`
+
+The capacity shape is unchanged from the table below: four instances, zero free
+slots, three `ACTIVE` and one `DEGRADED` deployment protected by ADR-030 E1. No
+node was added and no demo plugin was stopped. The state remains
+**BLOCKED_AUTH**; Option C (staging stays at 4/4 and the release is not accepted
+there) is the only outcome actually observed.
 
 ## What is true right now
 

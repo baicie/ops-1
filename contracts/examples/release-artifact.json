@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1",
+  "candidateId": "ra1:0000000000000000000000000000000000000000000000000000000000000000",
+  "source": {
+    "repository": "baicie/ops-1",
+    "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "gitTreeSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "build": {
+    "workflowId": ".github/workflows/staging-preview.yml",
+    "runId": "123456789",
+    "runAttempt": 1,
+    "buildConfiguration": "staging-runtime",
+    "targetPlatform": "linux/amd64",
+    "buildInputsFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "artifact": {
+    "registryRepository": "ghcr.io/baicie/opsweave",
+    "imageIndexDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "platformManifests": [
+      {
+        "platform": "linux/amd64",
+        "manifestDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "configDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    ],
+    "pluginBundleDigests": [
+      {
+        "bundleId": "ops-bundle",
+        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    ]
+  },
+  "verificationEvidence": [
+    {
+      "scope": "PLATFORM_ARTIFACT",
+      "state": "VERIFIED",
+      "evidenceRef": "registry-readback/example",
+      "observedAt": "2026-12-04T00:00:00Z"
+    }
+  ],
+  "frozenAt": "2026-12-04T00:00:00Z"
+}

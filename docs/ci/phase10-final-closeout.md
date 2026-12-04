@@ -368,9 +368,10 @@ run artifact, not overwritten into the tracked UI baseline.
 - The snapshot is built and verified locally but **no workflow publishes it**.
 - No cost measurement for cold bootstrap, snapshot transfer or cache hit rate.
 - SHA tags are **not immutable**: the nightly `staging-preview` rebuilt `ea4bbcd3` and
-  changed its tag digest `7596e464…` → `1c6059e0…`. The registry adapter reports the
-  mismatch, and release evidence must name the digest; changing the build reuse policy
-  is a separate reviewed change.
+  changed its tag digest `7596e464…` → `1c6059e0…`. TASK-60 now adds a digest-first
+  contract, deploy flag and workflow split, but the change is **not yet in a CI run**
+  and the old tag remains mutable until it merges. Release evidence must still name
+  the digest.
 - 103 mutable actions remain unpinned. TASK-43C pinned the 27 in
   `staging-preview.yml` — the only workflow holding `packages: write` — which moved the
   detector from 130 to 103. That is a **detection count**, not 130 fixed.
@@ -432,3 +433,28 @@ has never been executed.
 
 No overall percentage is given, because the brief is explicit that one number must not
 cover states that are not comparable.
+
+## 16. TASK-60 / TASK-58C amendment — 2026-12-04
+
+This section records work that is **not** part of the `cfdf33e5` candidate and does
+not change its verdict. It is stated separately so a reader cannot mistake local code
+for a new acceptance.
+
+| item | status | evidence | what remains |
+|---|---|---|---|
+| TASK-60 immutable artifact contract | **implemented locally; not in CI** | `contracts/schema/release-artifact.v1.schema.json`, ADR-032, `scripts/lib/release-artifact.mjs`; 9/9 local artifact tests; 54/54 receipt tests; 37/37 deploy harness | commit, PR, exact-SHA CI run; a new candidate built after TASK-56/57 |
+| digest-pinned staging deploy | **implemented locally; not deployed** | `deploy-staging.sh --digest`; local `RepoDigests` check; `repository@sha256:...` written to staging.env; digest mismatch counterfactual rejects | real host pull and `STAGING_ACCEPTED` |
+| nightly build/verify split | **implemented locally; not run** | `staging-preview.yml` schedule resolves an existing digest; a new artifact requires `build_new_artifact=true` or `candidate_digest` | first live Actions run |
+| TASK-58C independent deployment readback | **implemented; cannot reach STAGING_ACCEPTED** | `deploymentReader` is now required for `STAGING_ACCEPTED`; `scripts/lib/staging-readback.mjs` reads `deploy-staging.sh --status --json`; 4/4 local readback tests | host status does not yet record `generation` / `active_revision_id`, and no deployment serves the candidate |
+| TASK-56 registry credential | **BLOCKED_AUTH** | run `47266593180`: `denied: denied`; no credential provisioned | package `read:packages` machine identity at `/srv/opsweave-staging/ghcr.token` |
+| TASK-57 capacity | **BLOCKED_AUTH** | run `47266593180`: `freeSlotsTotal=0`, `instancesTotal=4` | an authorised node or explicit Hello-demo stop |
+
+The final receipt `docs/ci/evidence/release-receipt-cfdf33e5.json` is left unchanged.
+It still records `artifactEvidence.reference` as the SHA tag and `bundleDigest: null`;
+rewriting it would make a historical document describe bytes nobody verified. A future
+candidate gets a new receipt with a digest reference and separate platform/bundle
+scopes.
+
+**RELEASE = NO_GO (unchanged).** TASK-60 removes a code-level way to deploy the wrong
+bytes; it does not supply the registry permission or the staging slot, and it has not
+been exercised by CI or by a staging deployment.

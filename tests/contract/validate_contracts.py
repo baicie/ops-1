@@ -52,6 +52,7 @@ def main() -> int:
         "deployment.json": "deployment.v1.schema.json",
         "log-event.json": "log-event.v1.schema.json",
         "frontend-asset-index.json": "frontend-asset-index.v1.schema.json",
+        "release-artifact.json": "release-artifact.v1.schema.json",
     }
     for example, schema in mapping.items():
         validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema)
