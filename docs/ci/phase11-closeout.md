@@ -15,7 +15,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; labelled offline replay runner and 12-case no-answer control |
-| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 with gaps/verifications at head `24064942`; other states not captured |
+| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 for gaps, verifications and assessments, plus loading/empty/failed/cancelled/long-timeline states; dark-theme and additional mobile states still incomplete |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47390070786` (SHA `8e8791d7`); `artifacts/phase11/task70-real-zabbix-linux-8e8791d7/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` | scorer/replay present; **only a structural no-answer control and one fixture-only failure; no RCA quality baseline** |
@@ -23,6 +23,31 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Known Limitations | this document, §Known limitations | present |
 
 ## Layered verdicts
+
+### RCA_QUALITY — **NOT ESTABLISHED**
+
+The deterministic scorer can evaluate a structured run, and the 12-case corpus plus
+offline replay boundary are wired into CI. The only recorded twelve-case result is a
+`STRUCTURED_REPORT_FIXTURE` no-answer control: root accuracy `0`, correct abstention
+`0.4167`, authorization violations `0`, and `qualityClaim: NONE`. One real
+fixture-only Kernel run also scored `root=false`. Neither number is a model-quality
+baseline, and the ground truth remains `DRAFT` with no second human review.
+
+### PRODUCT_ACCEPTANCE — **PARTIAL**
+
+The scenario acceptance on this branch now covers a real Zabbix event through
+Evidence, dynamic query, deterministic investigation, operator verdict and closure,
+plus 1440/390 browser captures. It does not cover a real-model investigation, an
+automatically acquired Zabbix trigger, a complete standalone Investigation
+Workspace, or a second telemetry source. See the product limitations below.
+
+### RELEASE_STATUS — **NO_GO**
+
+`PLATFORM_READINESS` is blocked on TASK-56/57 (`BLOCKED_AUTH`, GHCR denied for the
+digest-pinned staging image). Track B is not on the release line: the Roadmap Scope
+Gate is unchanged, and the Phase 11 branch remains a research/product-incubation
+branch rather than a 0.1.0 release candidate.
+
 
 ### PLATFORM_READINESS — **NOT READY for release**
 
