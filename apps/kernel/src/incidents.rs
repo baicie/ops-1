@@ -31,6 +31,7 @@ use axum::response::Response;
 use axum::Json;
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
+use opsweave_contracts::Role;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -757,6 +758,54 @@ pub(crate) async fn append_automation_evidence(
             actor_id: principal_id,
             automation_job_id: Some(lease.job_id),
             lease: Some(lease),
+        },
+        incident_id,
+        payload,
+    )
+    .await?;
+    Ok(view.evidence_id)
+}
+
+/// The investigation's path into the same evidence writer.
+///
+/// The collection was produced by the source plugin and carries that plugin's
+/// v2 attestation. This function re-uses the user-scoped writer, so the same
+/// attestation, digest and incident-state checks apply. The actor is the
+/// investigation's scope user, and the audit row says the write came from an
+/// investigation.
+pub(crate) async fn append_investigation_evidence(
+    state: &AppState,
+    scope_user_id: Uuid,
+    incident_id: Uuid,
+    evidence: serde_json::Value,
+) -> AppResult<Uuid> {
+    let role: Option<String> = sqlx::query_scalar("SELECT role FROM kernel.users WHERE id=$1")
+        .bind(scope_user_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(role) = role else {
+        return Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            "SCOPE_IDENTITY_UNAVAILABLE",
+            "the account this investigation runs as no longer exists",
+        ));
+    };
+    let role: Role = role
+        .parse()
+        .map_err(|_| AppError::forbidden("the investigation account role is not recognised"))?;
+    let caller = DataScope::resolve_for(&state.db, scope_user_id, role).await?;
+    let payload: CreateEvidenceRequest = serde_json::from_value(evidence).map_err(|error| {
+        AppError::bad_request(format!("investigation evidence is not valid: {error}"))
+    })?;
+    let (_, view) = insert_evidence_as(
+        &state.db,
+        &state.config.evidence_adapters,
+        caller,
+        EvidenceActor {
+            actor_type: "USER",
+            actor_id: scope_user_id,
+            automation_job_id: None,
+            lease: None,
         },
         incident_id,
         payload,
