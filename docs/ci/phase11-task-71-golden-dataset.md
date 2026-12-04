@@ -53,11 +53,35 @@ is an authorization violation while a PERMISSION_DENIED case expects its refusal
 contradiction must be cited or the run must abstain; missing usage yields `null`
 cost, not zero.
 
+## First real baseline (2026-12-04)
+
+A real kernel (`target/debug/opsweave-kernel`) was started against PostgreSQL
+`opsweave_eval`; a workspace and membership were created through the API, an incident
+and one `OPERATOR_ASSERTED` evidence row were written, and the **test fixture provider**
+ran a bounded investigation over HTTP. The returned `InvestigationRun` was scored with
+`scripts/ci/eval-golden.mjs`:
+
+```
+gc1:cpu-saturation  root=false  recall=0.00  precision=1.00  coverage=0.00
+                    unsupported=0.00  abstain=true  tools=2  authz=0
+1 case; root accuracy null; recall 0; authz 0; unknown evidence ids 0
+```
+
+`root accuracy null` is the aggregate mean over one boolean, not a pass. The run
+reported `SUCCEEDED` with one `SUPPORTED` hypothesis, but its statement was about the
+*shape of the record* ("N evidence rows, none contradicting"), not a CPU cause; the
+corpus expects a cause. The scorer therefore says the fixture does not answer this
+case, which is the correct outcome and the first evidence that the metric is not
+vacuous. `abstain=true` reflects that this hypothesis has no `CONTRADICTED`/`SUPPORTED`
+match against the corpus's causes.
+
+This is `FIXTURE_ONLY`: no real Zabbix and no model. It is a harness/dataset baseline,
+not a quality claim about a model.
+
 ## Not claimed
 
-- No investigation run has been replayed against these cases, so
-  `rootCauseAccuracy`, recall and the other quality metrics have **no baseline
-  value**.
+- Only one case has a baseline, and that baseline is a **failure to answer** it.
+  The other eleven cases have no run.
 - Ground truth for the cases is marked `DRAFT`; it has not been reviewed by a
   second human, and the fault-injection drill references are placeholders to be
   bound to real drill records.
