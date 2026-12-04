@@ -17,12 +17,24 @@ This is a status record, not a certification.
 | TASK-64 entity core | `b61c76eb` | migration 0040, source-native identity, bounded subgraph, 1 DB test |
 | TASK-66 provider slice | `71c34afc` | 256 KiB body bound, UNKNOWN usage, 3 counterfactuals including a real local HTTP provider |
 | TASK-67 tool + transport | `a97e3323`, `a5a70c0b`, `97546b54` | gated `query_metrics`, plugin collect/attestation, shared evidence writer |
+| TASK-65 no-progress stop | `b21842ce` | `STOPPED`/`NO_PROGRESS` status, repeated-read key, migration/contract/UI/i18n |
 
 Local verification at this head: `cargo clippy -p opsweave-kernel --all-targets --
 -D warnings` clean; `investigations::tests::` 52/52 on a fresh PostgreSQL; contract
 validation 20 schemas; i18n validator OK.
 
 ## CI at this head
+
+> **Heads after this record.** `97546b54` was followed by `4e376adb` (this status
+> file), `b21842ce` (TASK-65 no-progress stop) and later commits. On the later head
+> `b21842ce`, `rust`, `contracts`, `web`, `web-unit`, `platform-only`,
+> `platform-image-build`, `quality-faults`, `conformance`, `legacy-regression` and the
+> g13 suites passed; `full TypeScript lifecycle` and
+> `runtime-conformance` failed **only** in `verify-dependency-manifest` with
+> `could not resolve the dependency set for plugins/hello-java/pom.xml (or it exceeded
+> 600s)`, a Maven network timeout. `golden-path`, `linux-runtime`, `acceptance` and
+> `ci-gate` were still running. The exact per-head results are in the PR checks, not
+> in this sentence.
 
 `rust`, `contracts`, `web`, `web-unit`, `platform-only`, `platform-image-build`,
 `runtime-image-build`, all four `g13` suites, `quality-faults`, `legacy-regression`,
