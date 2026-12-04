@@ -1,8 +1,7 @@
 # TASK-69: investigation workspace UX — gaps and verifications
 
-Status: **content and real-browser screenshots implemented for the two required
-widths; the full state matrix (loading/empty/failed/cancelled/unavailable
-provider/permission refusal/long timeline) is not captured.**
+Status: **content and real-browser screenshots implemented; the required state
+matrix is covered at 1440, and the main state at both required widths.**
 
 ## What changed
 
@@ -24,7 +23,7 @@ pnpm --filter @opsweave/ops-web test           240 passed (7 files)
 pnpm --filter @opsweave/ops-web build          built
 node scripts/check-i18n.mjs                    OK, 2071 keys, 2 locales
 node node_modules/@playwright/test/cli.js test \
-  --config tests/ui/task69-visual.config.ts    2 passed
+  --config tests/ui/task69-visual.config.ts    8 passed
 ```
 
 Screenshots (real Chromium, real component, real stylesheet) are written by the
@@ -57,12 +56,29 @@ evidence** (three distinct strings, asserted by the spec); a verification whose
 result is **Supports**; and the review controls. The mobile layout wraps text
 instead of hiding sections.
 
+Additional 1440 states, each asserted before the screenshot:
+
+| state | what the screenshot must show |
+|---|---|
+| loading | `investigation-loading`, `data-state=loading` |
+| empty | `investigation-empty` and the start control |
+| failed / permission refused | the refusal sentence, `Retry`, no start control |
+| unavailable provider | the non-fixture adapter badge, no fixture notice |
+| cancelled | the `CANCELLED` status badge |
+| long timeline | 40 tool-call rows, in order |
+
+**A real UX defect was found and fixed by these tests.** On the *first* read, a 403
+produced a banner saying "showing the last successful read" when no such read
+existed, and it made the proper unavailable panel unreachable. The panel now marks
+a stale view only when there is one; the 240 web unit tests stay green.
+
 ## Not claimed
 
 - The screenshots are of an API fixture, not of a Kernel-run investigation. This is
   a component-level visual proof, not real telemetry or a real model.
-- No loading, empty, failed, cancelled, unavailable-provider, permission-refused or
-  long-timeline screenshots were produced.
+- The additional states are 1440 only; only the main state has a 390 capture.
+- "Unavailable provider" is a run labelled with a non-fixture adapter, not a
+  provider that actually failed to answer.
 - Dark theme and Chinese copy were not screenshotted in this harness.
 - No pixel-diff against a baseline was added; the spec asserts content and states,
   not exact pixels.

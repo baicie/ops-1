@@ -144,7 +144,15 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
       // is exactly what just failed.
       // Re-stated on every failure: a banner that kept the first error would name the wrong
       // reason for the second one, and the reader would act on a stale diagnosis.
-      setStale({ code, at: lastGoodAt.current ?? new Date().toISOString() });
+      //
+      // A FIRST read has no earlier rows to keep. Saying "showing the last successful read"
+      // when none exists is false, and it also made the unavailable panel unreachable: this
+      // branch must only mark a stale view when there is a view.
+      if (lastGoodAt.current !== null) {
+        setStale({ code, at: lastGoodAt.current });
+      } else {
+        setStale(null);
+      }
     }
   }, [incidentId]);
 

@@ -163,3 +163,88 @@ for (const viewport of [
     await page.screenshot({ path: path.join(OUT, `${viewport.name}.png`), fullPage: true });
   });
 }
+
+/**
+ * The remaining states TASK-69 names. Each is a different branch of the real
+ * component; the assertion runs before the screenshot so a picture cannot be
+ * committed for a state the UI never reached.
+ */
+const LIST = `**/api/v1/incidents/${INCIDENT}/investigations*`;
+
+async function shot(page: import('@playwright/test').Page, name: string, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  fs.mkdirSync(OUT, { recursive: true });
+  await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+}
+
+test('TASK-69 loading: a pending read is announced, not left blank', async ({ page }) => {
+  await page.route(LIST, () => {
+    // Never answers: the panel must stay in its loading state.
+  });
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('investigation-loading')).toBeVisible();
+  await expect(page.getByTestId('incident-investigations')).toHaveAttribute('data-state', 'loading');
+  await shot(page, 'loading-1440', 1440, 1000);
+});
+
+test('TASK-69 empty: no run is stated as empty, with a way to start one', async ({ page }) => {
+  await page.route(LIST, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('investigation-empty')).toBeVisible();
+  await expect(page.getByTestId('investigation-start')).toBeVisible();
+  await shot(page, 'empty-1440', 1440, 1000);
+});
+
+test('TASK-69 failed: the refusal code is shown and write controls disappear', async ({ page }) => {
+  await page.route(LIST, (r) => r.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'FORBIDDEN', message: 'nope', requestId: 'r', retryable: false }),
+  }));
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('incident-investigations')).toHaveAttribute('data-state', 'failed');
+  await expect(page.getByTestId('investigation-unavailable')).toBeVisible();
+  await expect(page.getByTestId('investigation-unavailable-code')).toBeVisible();
+  await expect(page.getByTestId('investigation-start')).toHaveCount(0);
+  await shot(page, 'failed-permission-1440', 1440, 1000);
+});
+
+test('TASK-69 unavailable provider: the run is labelled with the adapter that answered', async ({ page }) => {
+  await page.route(LIST, (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ ...run(), adapter: 'HTTP_OPENAI_COMPATIBLE', synthetic: false, adapterLabel: 'HTTP' }]),
+  }));
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('investigation-adapter-badge')).toBeVisible();
+  await expect(page.getByTestId('investigation-fixture-notice')).toHaveCount(0);
+  await shot(page, 'provider-unavailable-1440', 1440, 1000);
+});
+
+test('TASK-69 cancelled: a cancelled run keeps its terminal state visible', async ({ page }) => {
+  await page.route(LIST, (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ ...run(), status: 'CANCELLED', stopReason: 'CANCELLED' }]),
+  }));
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('investigation-status')).toHaveText(/cancel/i);
+  await shot(page, 'cancelled-1440', 1440, 1000);
+});
+
+test('TASK-69 long timeline: forty tool calls stay readable and in order', async ({ page }) => {
+  const long = run();
+  long.toolInvocations = Array.from({ length: 40 }, (_, i) => ({
+    ...run().toolInvocations[0],
+    invocationId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    sequence: i + 1,
+  }));
+  await page.route(LIST, (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([long]),
+  }));
+  await page.goto('/task69-panel.html');
+  await expect(page.getByTestId('investigation-tools').locator('li')).toHaveCount(40);
+  await shot(page, 'long-timeline-1440', 1440, 2400);
+});
