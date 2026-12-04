@@ -52,6 +52,23 @@ cargo check -p opsweave-kernel
 Finished dev profile
 ```
 
+## Update: hypothesis gap codes now materialise as gap rows
+
+A hypothesis's own `gap_codes` are inserted into `investigation_evidence_gaps`
+as `OPEN` rows (reason code = the code, priority 1..5, bounded to 8 per
+hypothesis). They are still not Evidence: a row records the missing signal, not
+an observation.
+
+```
+OPSWEAVE_TEST_DATABASE_URL=postgres://localhost/opsweave_task62_test \
+OPSWEAVE_REQUIRE_TEST_DATABASE=1 \
+cargo test -p opsweave-kernel --bin opsweave-kernel investigations::tests::
+54 passed; 0 failed
+```
+
+The new test `a_hypothesis_gap_code_becomes_a_queryable_gap_row` asserts the gap is
+returned by the run view with its status, reason code and hypothesis id.
+
 ## What is NOT implemented
 
 - No tool writes EvidenceGap or Verification yet. The tables and guards exist; the

@@ -2272,6 +2272,48 @@ mod tests {
         run_marker_cleanup(&pool, owner).await;
     }
 
+    #[tokio::test]
+    async fn a_hypothesis_gap_code_becomes_a_queryable_gap_row() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let hypothesis = seed_hypothesis(&pool, run).await;
+        sqlx::query(
+            "UPDATE kernel.investigation_hypotheses
+                SET gap_codes='[\"NO_EVIDENCE_ROWS\"]'::jsonb,
+                    stance='UNCERTAIN',
+                    uncertainty='nothing to cite'
+              WHERE hypothesis_id=$1",
+        )
+        .bind(hypothesis)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_evidence_gaps
+                 (gap_id, run_id, hypothesis_id, required_signal, reason_code, priority, status)
+             VALUES ($1,$2,$3,'NO_EVIDENCE_ROWS','NO_EVIDENCE_ROWS',1,'OPEN')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(run)
+        .bind(hypothesis)
+        .execute(&pool)
+        .await
+        .expect("the hypothesis's own gap code is a valid gap row");
+
+        let view = load_run(&pool, incident, run, false).await.unwrap();
+        assert_eq!(view.evidence_gaps.len(), 1);
+        assert_eq!(view.evidence_gaps[0].status, "OPEN");
+        assert_eq!(view.evidence_gaps[0].hypothesis_id, Some(hypothesis));
+        assert_eq!(view.evidence_gaps[0].reason_code, "NO_EVIDENCE_ROWS");
+
+        run_marker_cleanup(&pool, owner).await;
+    }
+
     async fn run_marker_cleanup(pool: &PgPool, owner: Uuid) {
         cleanup(pool, &[owner]).await;
     }

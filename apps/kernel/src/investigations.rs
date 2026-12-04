@@ -82,6 +82,11 @@ const TOOL_GET_TIMELINE: &str = "get_incident_timeline";
 const TOOL_GET_RELATED: &str = "get_related_context";
 const TOOL_QUERY_METRICS: &str = "query_metrics";
 
+/// At most this many EvidenceGap rows are materialised per hypothesis. The
+/// hypothesis schema already bounds its own gap-code list; this keeps a single
+/// run's gap rows bounded even if a provider sends a longer list.
+const GAP_CODES_PER_HYPOTHESIS: usize = 8;
+
 /// The complete tool surface. A call naming anything else is refused before it can
 /// reach a query.
 const TOOL_NAMES: &[&str] = &[
@@ -3783,6 +3788,11 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
             }
             ModelDecision::Final { hypotheses } => {
                 let adapter_kind = adapter.kind();
+                // TASK-62: each code a hypothesis states becomes a real EvidenceGap row,
+                // so `evidenceGaps` is a record of what the run said it lacked rather
+                // than an always-empty array. A gap is still not Evidence: it carries
+                // the code and the hypothesis it belongs to, never an observation.
+                let mut gap_ordinal = 0i32;
                 for proposed in hypotheses.iter().take(TOOL_HYPOTHESIS_MAX) {
                     match record_hypothesis(
                         db,
@@ -3794,7 +3804,32 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     )
                     .await
                     {
-                        Ok(()) => written_hypotheses += 1,
+                        Ok(()) => {
+                            written_hypotheses += 1;
+                            for code in proposed.gap_codes.iter().take(GAP_CODES_PER_HYPOTHESIS) {
+                                gap_ordinal += 1;
+                                let gap_id = Uuid::new_v4();
+                                // The hypothesis id is read back by ordering, because
+                                // `record_hypothesis` owns the id it inserted.
+                                sqlx::query(
+                                    "INSERT INTO kernel.investigation_evidence_gaps
+                                         (gap_id, run_id, hypothesis_id, required_signal,
+                                          reason_code, priority, status)
+                                     SELECT $1, $2, h.hypothesis_id, $3, $4, $5, 'OPEN'
+                                       FROM kernel.investigation_hypotheses h
+                                      WHERE h.run_id=$2 AND h.ordinal=$6
+                                     ON CONFLICT DO NOTHING",
+                                )
+                                .bind(gap_id)
+                                .bind(run_id)
+                                .bind(code.clone())
+                                .bind(code.clone())
+                                .bind(gap_ordinal.min(5))
+                                .bind(written_hypotheses as i32)
+                                .execute(db)
+                                .await?;
+                            }
+                        }
                         // The database refused the conclusion itself. That is a definite
                         // refusal with a stable code, not a kernel fault: the run ends
                         // REFUSED, says which code, and keeps every read it recorded. The
