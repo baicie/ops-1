@@ -4,7 +4,7 @@ Status: **RUN. `REAL_TELEMETRY_VERIFIED` against Zabbix 7.0.32.** The runnable
 runner is `tests/ci/task70_real_zabbix.sh`; the workflow is
 `.github/workflows/phase11-real-zabbix.yml`; the result is recorded in
 `docs/ci/phase11-task-70-real-zabbix-runner.md` and the committed proof bundle
-`artifacts/phase11/task70-real-zabbix-3b2f49b0/`.
+`artifacts/phase11/task70-real-zabbix-linux-6f101332/`.
 
 The fault was a labelled controlled trapper drill, not a physical CPU fault. The
 run used real Zabbix Event/history and a deterministic HTTP provider for the
@@ -53,7 +53,8 @@ live `query_metrics` selection; no real model was called.
 - `FIXTURE_ONLY`: steps 3–9 ran against a fixture upstream. This is what the current
   branch can prove.
 - `REAL_TELEMETRY_VERIFIED`: steps 1–3 and 7–8 ran against a real Zabbix server, with
-  a deterministic provider.
+  a deterministic provider. The dynamic query must return the controlled sample in
+  its evidence body; an empty `OK` does not qualify.
 - `REAL_MODEL_VERIFIED`: step 9's hypotheses were produced by a real model, on real
   telemetry.
 - `END_TO_END_REAL_VERIFIED`: all of the above plus steps 10 in a real browser.
