@@ -3436,6 +3436,10 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
     };
     let mut sequence: i32 = 0;
     let mut invocation_by_evidence: HashMap<Uuid, Uuid> = HashMap::new();
+    // The last successful read, so a model that asks the same question twice with
+    // no new evidence is stopped rather than allowed to spend the whole budget on
+    // one repeated query. `None` means no read has succeeded yet.
+    let mut last_read: Option<(String, String, usize)> = None;
     let mut written_hypotheses = 0i64;
 
     loop {
@@ -3607,6 +3611,56 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     let finished_at = Utc::now();
                     match outcome {
                         Ok(result) => {
+                            let progress_key = (
+                                tool.clone(),
+                                sha256_hex(arguments.to_string().as_bytes()),
+                                result.evidence_refs.len(),
+                            );
+                            if last_read.as_ref() == Some(&progress_key) {
+                                record_invocation(
+                                    db,
+                                    InvocationRecord {
+                                        run_id,
+                                        sequence,
+                                        attempt: attempt as i32,
+                                        tool: &tool,
+                                        arguments: &arguments,
+                                        outcome: "REFUSED",
+                                        error_code: Some("NO_PROGRESS"),
+                                        error_detail: Some(
+                                            "the same tool call returned the same result with no new evidence; a repeated query is not progress",
+                                        ),
+                                        predicate: Some(GATE_PRE_ARGUMENT),
+                                        scope_actor: None,
+                                        result_body: None,
+                                        result_bytes: None,
+                                        result_digest: None,
+                                        result_retention: None,
+                                        evidence_refs: &[],
+                                        started_at,
+                                        finished_at,
+                                        duration_ms,
+                                    },
+                                )
+                                .await?;
+                                spent.hypotheses = written_hypotheses;
+                                return finish_run(
+                                    db,
+                                    run_id,
+                                    incident_id,
+                                    input.requested_by,
+                                    &RunOutcome {
+                                        status: "STOPPED",
+                                        stop_reason: "NO_PROGRESS",
+                                        detail: Some(
+                                            "the investigator repeated an identical read with no new evidence; it was stopped instead of spending the remaining budget on the same question".to_string(),
+                                        ),
+                                    },
+                                    spent,
+                                )
+                                .await;
+                            }
+                            last_read = Some(progress_key);
                             let body = result.payload.to_string();
                             let digest = sha256_hex(body.as_bytes());
                             // The exact bytes, kept when they fit, so the digest next to

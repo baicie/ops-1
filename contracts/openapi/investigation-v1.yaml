@@ -537,7 +537,7 @@ components:
         incidentId: { type: string, format: uuid }
         status:
           type: string
-          enum: [RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED, EXPIRED, BUDGET_EXHAUSTED]
+          enum: [RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED, EXPIRED, BUDGET_EXHAUSTED, STOPPED]
           description: |
             What the run may claim. Read with `stopReason`, not on its own.
 
