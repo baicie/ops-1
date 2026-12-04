@@ -2206,10 +2206,26 @@ mod tests {
             true,
             scope,
             TOOL_QUERY_METRICS,
-            &json!({}),
+            &json!({
+                "incidentId": incident,
+                "investigationRunId": Uuid::new_v4(),
+                "queryId": Uuid::new_v4(),
+                "sourceRef": Uuid::new_v4(),
+                "signalKind": "METRIC",
+                "metricRefs": ["item-1"],
+                "from": "2026-12-04T00:00:00Z",
+                "to": "2026-12-04T00:05:00Z",
+                "aggregation": "RAW",
+                "resolutionSeconds": 60,
+                "maxSeries": 1,
+                "maxPoints": 10,
+                "maxBytes": 1024,
+                "deadlineMs": 2000,
+                "purpose": "check cpu"
+            }),
         )
         .await
-        .expect_err("the declared tool has no transport in this build");
+        .expect_err("the declared tool validates its arguments before any transport");
         assert_eq!(failure.code, "QUERY_TRANSPORT_NOT_WIRED");
 
         run_marker_cleanup(&pool, owner).await;

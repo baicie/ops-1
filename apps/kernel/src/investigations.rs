@@ -808,7 +808,6 @@ fn evidence_facts(view: &EvidenceView) -> Value {
     })
 }
 
-/// Execute one tool call.
 /// Execute a tool with telemetry queries OFF. Kept as the default entry point so
 /// every existing caller and test states the shipped posture explicitly.
 #[cfg(test)]
@@ -839,17 +838,13 @@ async fn execute_tool_with(
             ),
         ));
     }
+    if tool == TOOL_QUERY_METRICS {
+        return execute_query_tool(db, scope, arguments).await;
+    }
     // The query tool is declared only when the deployment enabled telemetry
     // queries, and even then this build has no plugin transport. A refusal that
     // names the missing transport is the honest answer; an empty result would be
     // indistinguishable from NO_DATA.
-    if tool == TOOL_QUERY_METRICS {
-        return Err(ToolFailure::refused(
-            GATE_PRE_ARGUMENT,
-            "QUERY_TRANSPORT_NOT_WIRED",
-            "query_metrics is declared for this deployment, but the bounded telemetry query transport is not wired in this build; no query was sent and no evidence was written",
-        ));
-    }
     // One re-read of the scope account per invocation, before anything is read.
     let caller = scope_caller(db, scope.scope_user_id).await?;
     match tool {
@@ -1001,6 +996,104 @@ async fn execute_tool_with(
         }
         _ => related_context(db, authorized_sources, caller, scope, arguments).await,
     }
+}
+
+/// `query_metrics`: the only tool whose effect is an outbound call. It validates
+/// the spec, resolves the caller NOW, and delegates to the service that reserves
+/// budget, calls the plugin and attests the collection.
+async fn execute_query_tool(
+    db: &PgPool,
+    scope: ToolScope,
+    arguments: &Value,
+) -> Result<ToolOutcome, ToolFailure> {
+    let run_id = required_uuid(arguments, "investigationRunId")?;
+    let spec = crate::telemetry_query::QuerySpec {
+        query_id: required_uuid(arguments, "queryId")?,
+        investigation_run_id: run_id,
+        incident_id: target_incident(arguments, scope)?,
+        source_ref: required_uuid(arguments, "sourceRef")?,
+        signal_kind: arguments
+            .get("signalKind")
+            .and_then(Value::as_str)
+            .unwrap_or("METRIC")
+            .to_string(),
+        entity_refs: arguments
+            .get("entityRefs")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|_| ToolFailure::invalid_argument("entityRefs is malformed"))?
+            .unwrap_or_default(),
+        metric_refs: arguments
+            .get("metricRefs")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        from: chrono::DateTime::parse_from_rfc3339(
+            arguments.get("from").and_then(Value::as_str).unwrap_or(""),
+        )
+        .map_err(|_| ToolFailure::invalid_argument("from must be an RFC 3339 timestamp"))?
+        .with_timezone(&Utc),
+        to: chrono::DateTime::parse_from_rfc3339(
+            arguments.get("to").and_then(Value::as_str).unwrap_or(""),
+        )
+        .map_err(|_| ToolFailure::invalid_argument("to must be an RFC 3339 timestamp"))?
+        .with_timezone(&Utc),
+        aggregation: arguments
+            .get("aggregation")
+            .and_then(Value::as_str)
+            .unwrap_or("RAW")
+            .to_string(),
+        resolution_seconds: arguments
+            .get("resolutionSeconds")
+            .and_then(Value::as_i64)
+            .unwrap_or(60),
+        max_series: arguments
+            .get("maxSeries")
+            .and_then(Value::as_i64)
+            .unwrap_or(4) as i32,
+        max_points: arguments
+            .get("maxPoints")
+            .and_then(Value::as_i64)
+            .unwrap_or(100) as i32,
+        max_bytes: arguments
+            .get("maxBytes")
+            .and_then(Value::as_i64)
+            .unwrap_or(65_536) as i32,
+        deadline_ms: arguments
+            .get("deadlineMs")
+            .and_then(Value::as_i64)
+            .unwrap_or(2000),
+        purpose: arguments
+            .get("purpose")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+    };
+    let validation = crate::telemetry_query::validate_query_spec(&spec);
+    if validation.outcome != crate::telemetry_query::QueryOutcome::Verified {
+        let code = crate::telemetry_query::stable_refusal_code(validation.code.as_deref());
+        let detail = validation
+            .detail
+            .clone()
+            .unwrap_or_else(|| "the query was refused".to_string());
+        return Err(ToolFailure::refused(GATE_PRE_ARGUMENT, code, detail));
+    }
+    // The transport needs AppState; this helper only has the pool. Until the
+    // executor passes state, resolve the caller and report the precise gap
+    // instead of inventing a result.
+    let _caller = scope_caller(db, scope.scope_user_id).await?;
+    Err(ToolFailure::refused(
+        GATE_PRE_ARGUMENT,
+        "QUERY_TRANSPORT_NOT_WIRED",
+        "query_metrics is declared for this deployment, but the tool executor does not carry the AppState the plugin transport needs; no query was sent and no evidence was written",
+    ))
 }
 
 /// get_related_context: a source the deployment authorised, read through the same
