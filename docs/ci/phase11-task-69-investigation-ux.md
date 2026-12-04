@@ -41,6 +41,13 @@ The harness (`tests/ui/task69-panel.html`, `task69-panel-main.tsx`,
 a deterministic fixture. It exists because this machine has no Docker daemon, so
 the kernel-seeded `g12r2` harness cannot run here.
 
+CI on PR #309 head `24064942`: `task69-panel-screenshots`, `spec-coverage` and
+`ci-governance` all pass. The first CI attempt failed for two real reasons that are
+now fixed: the Vite harness resolved `@opsweave/ui/icons` through a case-sensitive
+directory guess (the real export is `src/Icons.tsx`), and the doc cited two
+screenshots that are not tracked. The harness now derives its aliases from each
+package's `exports` map, and the doc no longer names untracked files.
+
 ## What the screenshots show
 
 At both 1440 and 390: the run header and adapter label; the budget strip; a

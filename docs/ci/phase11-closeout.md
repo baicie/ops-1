@@ -15,7 +15,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; projection, not an RCA engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; no replay baseline |
-| UI Acceptance Evidence | existing `g12r2` Playwright evidence | **no new Phase 11 UI evidence** |
+| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 with gaps/verifications at head `24064942`; other states not captured |
 | Real Telemetry Evidence | — | **NONE**; no real Zabbix |
 | Real Model Evidence | — | **NONE**; no real credential or call |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` | scorer present; **no baseline number** |
