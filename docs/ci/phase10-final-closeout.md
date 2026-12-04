@@ -477,5 +477,18 @@ This is the expected TASK-56 blocker reached through the new path. It is **not**
 TASK-60 regression: no rebuild of an existing candidate and no tag rewrite occurred in
 this run, and the failure is a package permission.
 
+The post-merge `main verification` run `47300203696` (attempt 1) then reported exactly
+the split this phase introduced:
+
+```
+codeVerdict:    VERIFIED
+stagingVerdict: FAILED
+releaseVerdict: BLOCKED
+```
+
+Its exit code 1 is the staging failure, not a code failure: `ci.yml`,
+`data-foundation.yml`, `platform-linux-acceptance.yml`, `runtime-conformance.yml` and
+`typed-pipeline-contracts.yml` all succeeded on `e6c49837`.
+
 **Not claimed:** a successful staging acceptance, `STAGING_ACCEPTED`, or any capacity
 change. The host still serves `63ef2451` and the release remains **NO_GO**.
