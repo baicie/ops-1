@@ -124,6 +124,24 @@ match against the corpus's causes.
 This is `FIXTURE_ONLY`: no real Zabbix and no model. It is a harness/dataset baseline,
 not a quality claim about a model.
 
+## Replaying the corpus through the existing harness
+
+The offline boundary is deliberately separate from the harness. A live replay of
+the other 11 cases requires a runner that:
+
+1. creates one disposable incident per corpus case from `incidentFixture`;
+2. writes the `telemetryFixtures` through the existing Evidence API, preserving
+   `NO_DATA`/`UNKNOWN`/`UNAVAILABLE` labels rather than storing empty values;
+3. starts one `AUTO` investigation through the existing HTTP route;
+4. exports the returned `InvestigationRun` to the exact run shape `scoreRun`
+   accepts; and
+5. submits all 12 results to `replay-golden.mjs` as one labelled bundle.
+
+That runner is **not implemented**. The single `gc1:cpu-saturation` fixture run
+recorded above is the only live Kernel result, and it is a failure to answer.
+Without the runner there is no 12-case evaluation baseline, no model result, and
+no basis for an RCA accuracy threshold.
+
 ## Not claimed
 
 - Only one case has a baseline, and that baseline is a **failure to answer** it.
