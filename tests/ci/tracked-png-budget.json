@@ -14,7 +14,7 @@
   ],
   "$howToRegenerate": "node tests/ci/check-tracked-png-budget.mjs --print-manifest",
   "totals": {
-    "maxFiles": 414,
+    "maxFiles": 416,
     "maxBytes": 71554236
   },
   "directories": {
@@ -116,6 +116,10 @@
     "artifacts/phase11/task70-real-zabbix-linux-8e8791d7/screenshots": {
       "maxFiles": 2,
       "note": "The committed TASK-70 Linux proof bundle: one real operator view at 1440 and one at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-d2796d98/screenshots": {
+      "maxFiles": 2,
+      "note": "The final TASK-70 Linux proof bundle: one real operator view at 1440 and one at 390."
     }
   },
   "knownMissingDocReferences": [

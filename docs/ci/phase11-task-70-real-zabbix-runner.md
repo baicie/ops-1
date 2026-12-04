@@ -159,11 +159,11 @@ the independent-environment evidence:
 
 ```
 workflow  phase11-real-zabbix
-run       47390070786
+run       47396510658
 attempt   1
-head      8e8791d7
+head      d2796d98
 job       real-zabbix  success
-artifact  15869696512  task70-real-zabbix-ebdd6c9c6980665617a2babf3c88617fd0149953
+artifact  15876111089  task70-real-zabbix-f02efb7e6cd5002e01bf327a751f4b1ac859b4cb
 ```
 
 That artifact records:
@@ -173,18 +173,17 @@ realTelemetry            REAL_TELEMETRY_VERIFIED
 dynamicQuery             VERIFIED
 modelAdapter             HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                BLOCKED_AUTH
-zabbix 7.0.32 host 10684 item 50741 trigger 25227 event 1
-query run 2cbc8509-efed-4fa0-960d-1be492f80824
-query evidence 24f346fc-85ad-4646-a9de-5a81cf60439b
+zabbix 7.0.32 event 6
+query run 649beecb-f6e5-4508-9b9d-00f398a904a3
+query evidence 0d85f264-8d96-4299-999b-3e0aa48d6019
 ```
 
-Later runs were cancelled by superseding commits and are not evidence. A run on
-the current head is pending. The committed Linux bundle remains the `8e8791d7`
-pass.
+Earlier Linux runs were cancelled by superseding commits and are not evidence.
+The committed Linux bundle is the `d2796d98` pass above.
 
 The Linux artifact is committed under
-`artifacts/phase11/task70-real-zabbix-linux-8e8791d7/`; the earlier macOS bundle
-is retained as a separate environment record.
+`artifacts/phase11/task70-real-zabbix-linux-d2796d98/`; the earlier `8e8791d7`
+and macOS bundles are retained as separate environment records.
 
 ## Known gaps
 
