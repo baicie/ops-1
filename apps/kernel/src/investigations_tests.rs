@@ -2048,4 +2048,105 @@ mod tests {
             .execute(&pool)
             .await;
     }
+
+    // -----------------------------------------------------------------------
+    // TASK-66: provider response bound and honest token accounting.
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn a_missing_usage_counter_is_unknown_not_zero() {
+        assert_eq!(
+            usage_from_provider(None, None),
+            (0, 0, TokenAccounting::Unknown)
+        );
+        assert_eq!(
+            usage_from_provider(Some(12), None),
+            (12, 0, TokenAccounting::Unknown)
+        );
+        assert_eq!(
+            usage_from_provider(None, Some(7)),
+            (0, 7, TokenAccounting::Unknown)
+        );
+        assert_eq!(
+            usage_from_provider(Some(12), Some(7)),
+            (12, 7, TokenAccounting::Reported)
+        );
+    }
+
+    struct ProviderFixture {
+        _handle: tokio::task::JoinHandle<()>,
+        base_url: String,
+    }
+
+    async fn spawn_provider(body: String) -> ProviderFixture {
+        use axum::routing::post;
+        let app = axum::Router::new().route(
+            "/chat/completions",
+            post(move || {
+                let body = body.clone();
+                async move { ([("content-type", "application/json")], body) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.ok();
+        });
+        ProviderFixture {
+            _handle: handle,
+            base_url: format!("http://{address}"),
+        }
+    }
+
+    fn http_adapter(base_url: &str) -> Adapter {
+        Adapter::Http {
+            base_url: base_url.to_string(),
+            model_id: "test-model".to_string(),
+            credential_env_var: "OPSWEAVE_TASK66_TEST_KEY".to_string(),
+        }
+    }
+
+    fn final_decision() -> String {
+        serde_json::json!({
+            "choices": [{
+                "message": {
+                    "content": "{\"action\":\"FINAL\",\"hypotheses\":[]}"
+                }
+            }]
+        })
+        .to_string()
+    }
+
+    #[tokio::test]
+    async fn an_answer_without_usage_is_recorded_as_unknown() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_provider(final_decision()).await;
+        let http = reqwest::Client::new();
+        let turn = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect("the fixture answers valid JSON");
+        assert_eq!(turn.token_accounting, TokenAccounting::Unknown);
+        assert_eq!((turn.prompt_tokens, turn.completion_tokens), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn an_oversized_provider_answer_is_refused_before_parsing() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_provider("x".repeat(PROVIDER_RESPONSE_MAX_BYTES + 1)).await;
+        let http = reqwest::Client::new();
+        let failure = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect_err("an answer over the byte bound must not be parsed");
+        assert_eq!(failure.code, "MODEL_RESPONSE_TOO_LARGE");
+    }
 }

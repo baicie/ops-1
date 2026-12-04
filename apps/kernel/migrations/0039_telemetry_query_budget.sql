@@ -30,6 +30,11 @@ ALTER TABLE kernel.investigation_runs
     ADD COLUMN IF NOT EXISTS query_evidence_bytes_used integer NOT NULL DEFAULT 0
         CHECK (query_evidence_bytes_used >= 0);
 
+-- TASK-66: a missing provider usage counter is not a measured zero.
+ALTER TABLE kernel.investigation_runs
+    ADD COLUMN IF NOT EXISTS token_accounting text NOT NULL DEFAULT 'REPORTED'
+        CHECK (token_accounting IN ('REPORTED', 'UNKNOWN'));
+
 ALTER TABLE kernel.investigation_runs
     DROP CONSTRAINT IF EXISTS investigation_query_count_check,
     ADD CONSTRAINT investigation_query_count_check CHECK (
