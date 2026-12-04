@@ -73,6 +73,20 @@ fixed only the unbounded body and the missing-usage-as-zero defects.
 
 ## Bottom line
 
+### Gate state at head `3a111c41`
+
+On PR #309, the following workflows completed **success** on that head:
+`ci.yml`, `runtime-conformance.yml` (attempt 2; attempt 1 hit the Maven
+`dependency:list` 600 s timeout that has intermittently affected other runs),
+`data-foundation.yml`, `g12-acceptance.yml`, `platform-linux-acceptance.yml` and
+`reliability.yml`. Inside `ci.yml`, `task69-panel-screenshots`, `spec-coverage`,
+`ci-governance`, `acceptance`, `golden-path`, `legacy-regression` and `ci-gate`
+all pass. `full TypeScript lifecycle` was still running when this line was
+written; it is the only check not yet concluded.
+
+Green CI does not change any verdict below: the real Zabbix path and a real model
+run are still absent, which is what `NOT READY` and `BLOCKED` name.
+
 **Phase 11 is not complete and is not release-ready.** The branch has real contracts,
 additive migrations, bounded budgets, a query transport, a deterministic report
 projection and a golden corpus with a deterministic scorer. It does not have a real
