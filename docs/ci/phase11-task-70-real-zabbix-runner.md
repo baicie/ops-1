@@ -1,8 +1,8 @@
 # TASK-70 real-Zabbix runner
 
-Status: **executed on 2026-12-05 against real Zabbix 7.0.32 on this host.**
-The proof bundle is committed under
-`artifacts/phase11/task70-real-zabbix-3b2f49b0/`. This is a
+Status: **executed on GitHub Actions Linux against real Zabbix 7.0.32 at
+`6f101332`.** The exact-SHA proof bundle is committed under
+`artifacts/phase11/task70-real-zabbix-linux-6f101332/`. This is a
 `REAL_TELEMETRY_VERIFIED` run, not a real-model run.
 
 ## What runs
@@ -29,7 +29,9 @@ measurement. The record does not turn the trapper value into a CPU claim.
 
 ## The recorded run
 
-Measured values from `task70-run-summary.json`:
+Measured values from
+`artifacts/phase11/task70-real-zabbix-linux-6f101332/task70-run-summary.json`
+(workflow run `47431981219`, attempt 1, head `6f101332`):
 
 ```text
 upstream                  real-zabbix
@@ -38,22 +40,22 @@ realTelemetry             REAL_TELEMETRY_VERIFIED
 modelAdapter              HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                 BLOCKED_AUTH
 dynamicQuery              VERIFIED
-incidentId                3e52c22a-9bde-4fb4-a493-4147f03cc70b
-investigationRunId        de6e3460-1cd7-491d-a654-69602919ae42
-queryInvestigationRunId   8f102217-0588-4173-869b-83325982be9a
-queryEvidenceId           4f57aab7-b284-4dfb-b4e4-bbf1256c3901
+incidentId                4553665e-97e5-4703-890a-c1f8ace1371e
+investigationRunId        bba10116-30c9-4456-b5a1-555384e11bff
+queryInvestigationRunId   e8506f0a-a48f-477e-b7f7-85dc889e7f0e
+queryEvidenceId           eda26f75-1105-46f9-8a70-36da136a1fe3
 ui                        PASS (1440 and 390)
 ```
 
-The real Zabbix event was id `5`; the provisioned item `50740` returned seven
-`history.get` rows, including `91`, `96` and `97` above the trigger threshold.
-The query investigation ran through the real HTTP provider and the live
-`query_metrics` transport, and returned:
+The real Zabbix event was id `18`; the provisioned item `50741` returned seven
+`history.get` rows, `12, 18, 21, 19, 91, 96, 97`, with the last three above the
+trigger threshold. The query investigation ran through the real HTTP provider
+and the live `query_metrics` transport, and returned:
 
 ```text
 get_incident     OK
 list_evidence    OK
-query_metrics    OK  evidenceRefs=[4f57aab7-...]
+query_metrics    OK  evidenceRefs=[eda26f75-...]
 ```
 
 The summary's dynamic-query evidence is not the same claim as a real model.
@@ -85,6 +87,11 @@ The wrapper writes `TASK70_ARTIFACT_DIR` and uploads it from Actions:
   exact content bytes;
 - `task70-investigation-run.json`: the run, hypotheses, invocations, budget,
   evidence gaps, verifications and report snapshot digest;
+- `task70-query-investigation-run.json`: the live dynamic-query run, including
+  its `query_metrics` invocation and evidence reference;
+- `task70-query-evidence-content`: the exact values returned by the plugin for
+  the dynamic query, used to prove it was a real sample rather than an empty
+  `OK`;
 - `screenshots/task70-real-zabbix-1440.png` and
   `screenshots/task70-real-zabbix-390.png`: the real operator view;
 - Zabbix Compose status/images/log and Docker version.
@@ -102,6 +109,9 @@ investigation. The latter is an HTTP provider, not a real model.
 - `REAL_TELEMETRY_VERIFIED` requires the real Zabbix event, real `history.get`
   rows, and one attributed `SOURCE_ATTESTED` Evidence row. The runner asserts
   those before emitting a passing summary.
+- `dynamicQuery: VERIFIED` requires a successful `query_metrics` invocation,
+  its evidence id, and an evidence body whose sample values include the
+  controlled saturation. An empty or unrelated `OK` is not accepted.
 - `REAL_MODEL_VERIFIED` is **not** claimed. The query investigation adapter is
   `HTTP_OPENAI_COMPATIBLE`, but the provider behind it is a deterministic test
   service; no real model credential is present.
@@ -154,16 +164,17 @@ address is appended to the isolated test item's allow-list. If the audit address
 is unavailable, the fixed candidate list is still used as a fallback.
 
 The committed proof bundle initially recorded the macOS/Docker Desktop run. The
-Linux path failed once and then passed after the address-discovery fix. This is
-the independent-environment evidence:
+Linux path failed once and then passed after the address-discovery fix. That
+earlier Linux run is retained as `d2796d98`; the exact-HEAD rerun below is the
+current acceptance record:
 
 ```
 workflow  phase11-real-zabbix
-run       47396510658
+run       47431981219
 attempt   1
-head      d2796d98
+head      6f101332
 job       real-zabbix  success
-artifact  15876111089  task70-real-zabbix-f02efb7e6cd5002e01bf327a751f4b1ac859b4cb
+artifact  task70-real-zabbix-6f101332c86e0af6438de281b7e2e5d65530c403
 ```
 
 That artifact records:
@@ -173,17 +184,18 @@ realTelemetry            REAL_TELEMETRY_VERIFIED
 dynamicQuery             VERIFIED
 modelAdapter             HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                BLOCKED_AUTH
-zabbix 7.0.32 event 6
-query run 649beecb-f6e5-4508-9b9d-00f398a904a3
-query evidence 0d85f264-8d96-4299-999b-3e0aa48d6019
+zabbix 7.0.32 event 18
+query run e8506f0a-a48f-477e-b7f7-85dc889e7f0e
+query evidence eda26f75-1105-46f9-8a70-36da136a1fe3
+query samples 12, 18, 21, 19, 91, 96, 97
 ```
 
 Earlier Linux runs were cancelled by superseding commits and are not evidence.
-The committed Linux bundle is the `d2796d98` pass above.
+The committed exact-HEAD Linux bundle is the `6f101332` pass above.
 
 The Linux artifact is committed under
-`artifacts/phase11/task70-real-zabbix-linux-d2796d98/`; the earlier `8e8791d7`
-and macOS bundles are retained as separate environment records.
+`artifacts/phase11/task70-real-zabbix-linux-6f101332/`; the earlier `d2796d98`,
+`8e8791d7` and macOS bundles are retained as separate environment records.
 
 ## Known gaps
 

@@ -666,6 +666,21 @@ PY
 )"
   [ -n "$QUERY_EVIDENCE_ID" ] || { echo "TASK-70 query produced no evidence id"; exit 1; }
   capture /tmp/g13a1-body.json task70-query-investigation-run.json
+  curl -sS -H "Authorization: Bearer ${TOKEN}" -o /tmp/g13a1-query-content \
+    "$URL/api/v1/incidents/${AUTO_INCIDENT}/evidence/${QUERY_EVIDENCE_ID}/content"
+  python3 - /tmp/g13a1-query-content "$ZABBIX_ITEM_ID" <<'PY'
+import json, sys
+path, item = sys.argv[1:3]
+d = json.load(open(path))
+assert d.get('outcome') == 'OK', f"query evidence outcome is {d.get('outcome')!r}, not OK"
+series = [s for s in d.get('series') or [] if s.get('itemId') == item]
+assert series, f'query evidence has no series for item {item}'
+samples = [s for s in series[0].get('samples') or [] if s.get('value') is not None]
+assert samples, 'query evidence has no real samples'
+values = [s['value'] for s in samples]
+assert max(values) >= 90, f'query evidence does not contain the controlled saturation: {values}'
+PY
+  capture /tmp/g13a1-query-content task70-query-evidence-content
   ok "query_metrics run ${QUERY_RUN_ID} wrote evidence ${QUERY_EVIDENCE_ID}"
 fi
 
@@ -909,6 +924,16 @@ if [ -n "$ARTIFACT_DIR" ]; then
 import json, os, sys
 out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence = sys.argv[1:12]
 os.makedirs(out, exist_ok=True)
+query_content = os.path.join(out, 'task70-query-evidence-content')
+query_samples = None
+if query_run and query_evidence and os.path.exists(query_content):
+    body = json.load(open(query_content))
+    query_samples = [
+        sample
+        for series in body.get('series') or []
+        for sample in series.get('samples') or []
+        if sample.get('value') is not None
+    ]
 doc = {
   "schema": "opsweave.task70.run-summary/v1",
   "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -924,7 +949,8 @@ doc = {
   "ui": ui,
   "queryInvestigationRunId": query_run or None,
   "queryEvidenceId": query_evidence or None,
-  "dynamicQuery": "VERIFIED" if query_run and query_evidence else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
+  "querySamples": query_samples,
+  "dynamicQuery": "VERIFIED" if query_run and query_evidence and query_samples else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
 }
 json.dump(doc, open(os.path.join(out, "task70-run-summary.json"), "w"), indent=2, sort_keys=True)
 PY
