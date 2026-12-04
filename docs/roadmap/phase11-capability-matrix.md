@@ -252,7 +252,7 @@ unchanged.
   provisioned a real host/item/trigger, pushed a controlled trapper baseline and
   saturation, and drove the existing Kernel/Node/OCI/plugin path. The committed summary
   `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-run-summary.json` records
-  `zabbix=VERIFIED`, `realTelemetry=REAL_TELEMETRY_VERIFIED`, real event `8`, seven
+  `zabbix=VERIFIED`, `realTelemetry=REAL_TELEMETRY_VERIFIED`, real event `5`, seven
   `history.get` rows, and a live `query_metrics` invocation that wrote Evidence
   `4f57aab7-...`. The fault is labelled `CONTROLLED_TRAPPER_TELEMETRY`, not a physical CPU
   sample.
