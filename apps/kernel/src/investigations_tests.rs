@@ -2406,6 +2406,28 @@ mod tests {
         assert_eq!(bodies[0]["max_tokens"], 128);
     }
 
+    #[tokio::test]
+    async fn the_provider_request_is_capped_by_the_run_remaining_tokens() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_capturing_provider().await;
+        let http = reqwest::Client::new();
+        http_decide_with(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            false,
+            std::time::Duration::from_secs(5),
+            31,
+        )
+        .await
+        .expect("the provider answers a valid decision");
+        let bodies = fixture.bodies.as_ref().unwrap().lock().unwrap();
+        assert_eq!(
+            bodies[0]["max_tokens"], 31,
+            "a call cannot ask for more completion tokens than the run has left"
+        );
+    }
+
     async fn spawn_status_provider(status: u16) -> ProviderFixture {
         use axum::routing::post;
         let app = axum::Router::new().route(
