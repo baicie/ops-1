@@ -308,6 +308,47 @@ pub struct HypothesisView {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct EvidenceGapView {
+    pub gap_id: Uuid,
+    pub hypothesis_id: Option<Uuid>,
+    pub required_signal: String,
+    /// Entity references the gap needs. This is a reference, not an observed fact.
+    pub entity_refs: Value,
+    pub time_from: Option<DateTime<Utc>>,
+    pub time_to: Option<DateTime<Utc>>,
+    pub reason_code: String,
+    pub priority: i16,
+    pub status: String,
+    pub resolved_by_evidence_ids: Vec<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerificationView {
+    pub verification_id: Uuid,
+    pub hypothesis_id: Uuid,
+    pub invocation_id: Uuid,
+    pub question: String,
+    pub expected_observation: String,
+    pub actual_evidence_refs: Vec<Uuid>,
+    pub result: String,
+    pub limitations: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportSnapshotView {
+    pub snapshot_id: Uuid,
+    pub content_digest: String,
+    pub snapshot: Value,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InvocationView {
     pub invocation_id: Uuid,
     pub sequence: i32,
@@ -376,6 +417,12 @@ pub struct InvestigationRunView {
     pub finished_at: Option<DateTime<Utc>>,
     pub deadline_at: DateTime<Utc>,
     pub hypotheses: Vec<HypothesisView>,
+    /// What the run could not observe. A gap is not Evidence.
+    pub evidence_gaps: Vec<EvidenceGapView>,
+    /// What a real tool invocation established about a hypothesis.
+    pub verifications: Vec<VerificationView>,
+    /// The exact report a human reviewed, if one was produced.
+    pub report_snapshot: Option<ReportSnapshotView>,
     pub tool_invocations: Vec<InvocationView>,
     pub review: Option<ReviewView>,
 }
@@ -2449,6 +2496,9 @@ async fn load_run(
             AppError::not_found("no investigation run with this id belongs to this incident")
         })?;
     let hypotheses = load_hypotheses(db, run_id).await?;
+    let evidence_gaps = load_evidence_gaps(db, run_id).await?;
+    let verifications = load_verifications(db, run_id).await?;
+    let report_snapshot = load_report_snapshot(db, run_id).await?;
     let invocations = load_invocations(db, run_id).await?;
     let review = load_review(db, run_id).await?;
     // Rounded UP: deadline_at is computed a few microseconds before the row's
@@ -2499,6 +2549,9 @@ async fn load_run(
         finished_at: row.finished_at,
         deadline_at: row.deadline_at,
         hypotheses,
+        evidence_gaps,
+        verifications,
+        report_snapshot,
         tool_invocations: invocations,
         review,
     })
@@ -2592,6 +2645,117 @@ async fn load_hypotheses(db: &PgPool, run_id: Uuid) -> AppResult<Vec<HypothesisV
         });
     }
     Ok(out)
+}
+
+#[derive(Debug, FromRow)]
+struct EvidenceGapRow {
+    gap_id: Uuid,
+    hypothesis_id: Option<Uuid>,
+    required_signal: String,
+    entity_refs: SqlJson<Value>,
+    time_from: Option<DateTime<Utc>>,
+    time_to: Option<DateTime<Utc>>,
+    reason_code: String,
+    priority: i16,
+    status: String,
+    resolved_by_evidence_ids: SqlJson<Vec<Uuid>>,
+    created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+}
+
+async fn load_evidence_gaps(db: &PgPool, run_id: Uuid) -> AppResult<Vec<EvidenceGapView>> {
+    let rows = sqlx::query_as::<_, EvidenceGapRow>(
+        "SELECT gap_id, hypothesis_id, required_signal, entity_refs, time_from, time_to,
+                reason_code, priority, status, resolved_by_evidence_ids, created_at, updated_at
+           FROM kernel.investigation_evidence_gaps
+          WHERE run_id=$1
+          ORDER BY priority, created_at, gap_id",
+    )
+    .bind(run_id)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| EvidenceGapView {
+            gap_id: row.gap_id,
+            hypothesis_id: row.hypothesis_id,
+            required_signal: row.required_signal,
+            entity_refs: row.entity_refs.0,
+            time_from: row.time_from,
+            time_to: row.time_to,
+            reason_code: row.reason_code,
+            priority: row.priority,
+            status: row.status,
+            resolved_by_evidence_ids: row.resolved_by_evidence_ids.0,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+        .collect())
+}
+
+#[derive(Debug, FromRow)]
+struct VerificationRow {
+    verification_id: Uuid,
+    hypothesis_id: Uuid,
+    invocation_id: Uuid,
+    question: String,
+    expected_observation: String,
+    actual_evidence_refs: SqlJson<Vec<Uuid>>,
+    result: String,
+    limitations: Option<String>,
+    created_at: DateTime<Utc>,
+}
+
+async fn load_verifications(db: &PgPool, run_id: Uuid) -> AppResult<Vec<VerificationView>> {
+    let rows = sqlx::query_as::<_, VerificationRow>(
+        "SELECT verification_id, hypothesis_id, invocation_id, question,
+                expected_observation, actual_evidence_refs, result, limitations, created_at
+           FROM kernel.investigation_verifications
+          WHERE run_id=$1
+          ORDER BY created_at, verification_id",
+    )
+    .bind(run_id)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| VerificationView {
+            verification_id: row.verification_id,
+            hypothesis_id: row.hypothesis_id,
+            invocation_id: row.invocation_id,
+            question: row.question,
+            expected_observation: row.expected_observation,
+            actual_evidence_refs: row.actual_evidence_refs.0,
+            result: row.result,
+            limitations: row.limitations,
+            created_at: row.created_at,
+        })
+        .collect())
+}
+
+#[derive(Debug, FromRow)]
+struct ReportSnapshotRow {
+    snapshot_id: Uuid,
+    content_digest: String,
+    snapshot: SqlJson<Value>,
+    created_at: DateTime<Utc>,
+}
+
+async fn load_report_snapshot(db: &PgPool, run_id: Uuid) -> AppResult<Option<ReportSnapshotView>> {
+    let row = sqlx::query_as::<_, ReportSnapshotRow>(
+        "SELECT snapshot_id, content_digest, snapshot, created_at
+           FROM kernel.investigation_report_snapshots
+          WHERE run_id=$1",
+    )
+    .bind(run_id)
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| ReportSnapshotView {
+        snapshot_id: row.snapshot_id,
+        content_digest: row.content_digest,
+        snapshot: row.snapshot.0,
+        created_at: row.created_at,
+    }))
 }
 
 #[derive(Debug, FromRow)]
