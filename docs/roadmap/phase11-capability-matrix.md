@@ -33,14 +33,27 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 4 | Zabbix collector | `FIXTURE_ONLY` | Real OCI plugin and socket tests against a local Zabbix JSON-RPC fixture; `REAL_ZABBIX_VERIFIED=NOT_RUN`. |
 | 5 | Automatic collection and Evidence effect | `FIXTURE_ONLY` | Real job/lease/effect path, but the Event is test-injected and the Zabbix upstream is a fixture. |
 | 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; every accepted answer is from `TEST_FIXTURE`. |
-| 7 | Hypothesis and supporting/contradicting evidence | `FIXTURE_ONLY` | Schema and citation guards are real; hypothesis generation is the deterministic fixture. |
+| 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, and the new EvidenceGap/Verification persistence + contract exist; hypothesis generation remains the deterministic fixture and no tool writes gaps/verifications yet. |
 | 8 | Human review and incident verdict | `REAL_VERIFIED` | Recorded real-HTTP review/verdict acceptance; review cannot create a verdict. |
 | 9 | HTTP model provider | `BLOCKED` | Adapter exists; no real model credential or call. |
-| 10 | Agent budget | `IMPLEMENTED` | Budget overruns exercised against real HTTP; token accounting is not provider-verified. |
+| 10 | Agent budget | `PARTIAL` | Run budgets and the new per-run telemetry-query budget reservation exist; the query tool itself is not wired, and token accounting is now explicit UNKNOWN vs REPORTED but still not provider-verified end to end. |
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; no late-provider-response proof. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
 | 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests and responsive matrix; standalone route remains a placeholder. |
 | 14 | Fault evaluation dataset | `NOT_IMPLEMENTED` | Scenario scripts exist; no corpus, ground truth, replay, or scoring artifact. |
+
+## Implementation progress since the audit
+
+| task | commit | what actually landed | what remains |
+|---|---|---|---|
+| TASK-62 domain contract | `8d6246a8` | `EvidenceGap`, `Verification`, `ReportSnapshot` schema + additive migration 0038 + same-run/same-incident guards + run view loaders; 51/51 investigation tests on a fresh PostgreSQL | no tool writes gaps/verifications; no automatic report snapshot |
+| TASK-63 query core | `813f218f` | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), UNSUPPORTED for non-METRIC | no `query_metrics` tool, plugin transport, QueryResult normalization, or Evidence write |
+| TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
+| TASK-66 provider slice | `17a59a86` | 256 KiB provider body bound; missing usage becomes `UNKNOWN`, never zero; UI renders unknown; unit + real local HTTP counterfactuals | six of eight provider risks remain (output-token cap, budget overshoot, tool_calls protocol, 429 recovery, late response after cancel, error redaction); no real model call |
+
+These are implementation facts, not a release certification. The branch remains a
+research branch and does not enter the 0.1.0 release line; the Roadmap Scope Gate is
+unchanged.
 
 ## 1. Incident Lifecycle and Deduplication
 
@@ -377,10 +390,11 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
   (`tests/acceptance/g12_ai_investigator.sh:125`); the recorded run is 199/0
   (`docs/acceptance/g12-post-merge-hardening.md:149`). The hypotheses are fixture-generated,
   not model-generated.
-- **Missing behavior.** Real-model hypothesis generation is blocked. There is no
-  verification-step or report artifact separate from the hypothesis/citation set. The
-  fixture can state only one hypothesis per run (`apps/kernel/src/investigations.rs:1230`);
-  the provider parser permits up to five (`apps/kernel/src/investigations.rs:187`).
+- **Missing behavior.** Real-model hypothesis generation is blocked. TASK-62 added the
+  `EvidenceGap`, `Verification` and `ReportSnapshot` objects (migration 0038, run view
+  loaders), but no tool writes them and no report snapshot is generated yet. The fixture
+  can state only one hypothesis per run (`apps/kernel/src/investigations.rs:1230`); the
+  provider parser permits up to five (`apps/kernel/src/investigations.rs:187`).
 - **Reuse strategy.** Reuse the hypothesis/citation schema and state the citation rule as the
   Phase 11 non-negotiable: a model may propose, but only persisted Evidence ids from the same
   incident can support or contradict. Add verification/report artifacts rather than a second
@@ -496,9 +510,11 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
   (`docs/acceptance/g12-post-merge-hardening.md:149`). The token spend is fixture-computed,
   not provider-reported.
 - **Missing behavior.** A real provider can exceed the token budget by a whole response
-  because no per-request output-token bound is sent; missing provider usage is recorded as
-  zero rather than `UNKNOWN`; a single response body is unbounded. These are provider risks,
-  not budget-limit omissions in the loop.
+  because no per-request output-token bound is sent. TASK-66 now bounds the response body at
+  256 KiB and records missing usage as `UNKNOWN`, never zero; the remaining token-budget
+  overshoot, `tool_calls` protocol, 429 recovery, late-response-after-cancel and error
+  redaction risks are still open. TASK-63 adds a separate per-run telemetry-query budget,
+  but the query tool is not wired.
 - **Reuse strategy.** Keep the budget columns and pre-operation checks. Add provider-level
   request/response bounds and an explicit usage accounting state before treating the token
   budget as a paid-model control.
