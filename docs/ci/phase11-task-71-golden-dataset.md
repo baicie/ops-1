@@ -169,6 +169,13 @@ a model result. The runner is wired into `tests/ci/g12_acceptance_ci.sh` and the
 `g12-acceptance` workflow, so a future change to the corpus or investigator must
 exercise the live path.
 
+The live replay runs AFTER the browser suite in that harness. It creates twelve
+real incidents, and an early version ran before the G11 filter spec; the
+"MINOR + INVESTIGATING" filter that the spec expected to be empty then found a
+corpus incident and failed. That was test isolation, not a product defect. Moving
+the replay after the browser fixtures preserves both: the G11 spec keeps its own
+dataset, and the live scorer still runs in the same deterministic job.
+
 ## Not claimed
 
 - The live 12-case baseline is entirely `TEST_FIXTURE`; root accuracy is 0 and
