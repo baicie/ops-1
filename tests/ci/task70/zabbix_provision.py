@@ -86,7 +86,9 @@ def get_or_create_host_group(client: Client, token: str, name: str) -> str:
     return first_id(client.call("hostgroup.create", {"name": name}, token), "groupids")
 
 
-def discover_frontend_address(client: Client, token: str) -> str | None:
+def discover_frontend_address(
+    client: Client, token: str, args_trapper_host: str
+) -> str | None:
     """Return the address Zabbix observes for history.push, before the real item exists.
 
     Zabbix checks the trapper allow-list against the FRONTEND process that
@@ -111,7 +113,9 @@ def discover_frontend_address(client: Client, token: str) -> str | None:
                 "type": 2,
                 "value_type": 3,
                 "delay": "0",
-                "trapper_hosts": "",
+                "trapper_hosts": ",".join(
+                    dict.fromkeys([args_trapper_host, "127.0.0.1", "172.17.0.1"])
+                ),
             },
             token,
         )
@@ -378,7 +382,7 @@ def main() -> int:
     admin_id = str(me[0]["userid"])
 
     group_id = get_or_create_host_group(client, session, "OpsWeave TASK-70")
-    observed_frontend = discover_frontend_address(client, session)
+    observed_frontend = discover_frontend_address(client, session, args.trapper_host)
     host_id = get_or_create_host(client, session, args.host_name, group_id)
     item_key = "task70_cpu_saturation"
     item_id = get_or_create_item(
