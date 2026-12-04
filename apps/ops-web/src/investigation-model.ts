@@ -17,8 +17,7 @@ export type InvestigationStatus =
   | 'FAILED'
   | 'CANCELLED'
   | 'EXPIRED'
-  | 'BUDGET_EXHAUSTED'
-  | 'STOPPED';
+  | 'BUDGET_EXHAUSTED';
 
 export type HypothesisStance = 'SUPPORTED' | 'CONTRADICTED' | 'UNCERTAIN' | 'CONFLICTED';
 export type Confidence = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -166,7 +165,6 @@ function statusKeyOf(status: InvestigationStatus): MessageKey {
     case 'CANCELLED': return 'investigations.status.CANCELLED';
     case 'EXPIRED': return 'investigations.status.EXPIRED';
     case 'BUDGET_EXHAUSTED': return 'investigations.status.budgetExhausted';
-    case 'STOPPED': return 'investigations.status.stopped';
   }
 }
 

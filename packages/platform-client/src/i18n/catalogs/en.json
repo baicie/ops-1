@@ -878,7 +878,6 @@
   "investigations.status.RUNNING": "Running",
   "investigations.status.SUCCEEDED": "Answered",
   "investigations.status.budgetExhausted": "Stopped at a budget",
-  "investigations.status.stopped": "Stopped: the same read was repeated with no new evidence",
   "investigations.tool.queryMetrics": "Query bounded metric telemetry",
   "investigations.stopReason.CANCELLED": "cancelled by an operator",
   "investigations.stopReason.DEADLINE": "stopped at the total deadline",

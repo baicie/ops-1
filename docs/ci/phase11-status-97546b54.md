@@ -17,7 +17,7 @@ This is a status record, not a certification.
 | TASK-64 entity core | `b61c76eb` | migration 0040, source-native identity, bounded subgraph, 1 DB test |
 | TASK-66 provider slice | `71c34afc` | 256 KiB body bound, UNKNOWN usage, 3 counterfactuals including a real local HTTP provider |
 | TASK-67 tool + transport | `a97e3323`, `a5a70c0b`, `97546b54` | gated `query_metrics`, plugin collect/attestation, shared evidence writer |
-| TASK-65 no-progress stop | `b21842ce` | `STOPPED`/`NO_PROGRESS` status, repeated-read key, migration/contract/UI/i18n |
+| TASK-65 no-progress stop | withdrawn | the first implementation stopped the fixture's intentional budget loops; reverted and recorded as a gap |
 
 Local verification at this head: `cargo clippy -p opsweave-kernel --all-targets --
 -D warnings` clean; `investigations::tests::` 52/52 on a fresh PostgreSQL; contract
@@ -26,8 +26,9 @@ validation 20 schemas; i18n validator OK.
 ## CI at this head
 
 > **Heads after this record.** `97546b54` was followed by `4e376adb` (this status
-> file), `b21842ce` (TASK-65 no-progress stop) and later commits. On the later head
-> `b21842ce`, `rust`, `contracts`, `web`, `web-unit`, `platform-only`,
+> file), `b21842ce` (TASK-65 no-progress stop, since withdrawn after it broke the
+> established budget acceptance cases) and later commits. On the later head
+> `a7da414e`, `rust`, `contracts`, `web-unit`, `platform-only`,
 > `platform-image-build`, `quality-faults`, `conformance`, `legacy-regression` and the
 > g13 suites passed; `full TypeScript lifecycle` and
 > `runtime-conformance` failed **only** in `verify-dependency-manifest` with
