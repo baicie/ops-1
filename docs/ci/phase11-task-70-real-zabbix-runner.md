@@ -201,6 +201,15 @@ The Linux artifact is committed under
 (pre-strict query assertion), `d2796d98`, `8e8791d7` and macOS bundles are
 retained as separate environment records.
 
+After the standalone investigation route and provider-discovery endpoint landed,
+the PR's exact-head real-Zabbix job also passed at `3c9e93d9` (run
+`47436573490`, attempt 1; uploaded artifact ID `15894993586`). Its summary again
+recorded `realTelemetry=REAL_TELEMETRY_VERIFIED`, `dynamicQuery=VERIFIED`,
+`realModel=BLOCKED_AUTH`, and the seven samples `12, 18, 21, 19, 91, 96, 97`.
+The committed bundle remains the `8c0b64cc` proof; the later run is the
+post-UI regression check and is retained as a CI artifact rather than copied into
+the repository.
+
 ## Known gaps
 
 - No real model credential and no real model call.
