@@ -33,11 +33,11 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 4 | Zabbix collector | `REAL_TELEMETRY_VERIFIED` | Real Zabbix 7.0.32 Event, `history.get` and attested Evidence on 2026-12-05; a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill. Automatic trigger-to-Event ingestion remains missing. |
 | 5 | Automatic collection and Evidence effect | `FIXTURE_ONLY` | Real job/lease/effect path, but the Event is test-injected and the Zabbix upstream is a fixture. |
 | 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; every accepted answer is from `TEST_FIXTURE`. |
-| 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, and the new EvidenceGap/Verification persistence + contract exist; hypothesis generation remains the deterministic fixture and no tool writes gaps/verifications yet. |
+| 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, EvidenceGap/Verification persistence, bound verification and deterministic candidate ranking exist; hypothesis generation remains the deterministic fixture. |
 | 8 | Human review and incident verdict | `REAL_VERIFIED` | Recorded real-HTTP review/verdict acceptance; review cannot create a verdict. |
 | 9 | HTTP model provider | `BLOCKED` | Adapter exists; no real model credential or call. |
-| 10 | Agent budget | `PARTIAL` | Run budgets and the new per-run telemetry-query budget reservation exist; the query tool itself is not wired, and token accounting is now explicit UNKNOWN vs REPORTED but still not provider-verified end to end. |
-| 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; no late-provider-response proof. |
+| 10 | Agent budget | `PARTIAL` | Run budgets, the per-run telemetry-query budget, and a live query run exist; the provider-backed token budget is hardened but never exercised against a real model. |
+| 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; the FINAL path re-checks cancellation before any hypothesis write, with a DB-backed counterfactual. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
 | 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests and responsive matrix; standalone route remains a placeholder. |
 | 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer, offline boundary and live Kernel replay exist. The committed live baseline is TEST_FIXTURE only (root accuracy 0, citation coverage 0.3333); no model/real-source RCA quality baseline. |
@@ -46,11 +46,11 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 
 | task | commit | what actually landed | what remains |
 |---|---|---|---|
-| TASK-62 domain contract | `8d6246a8` | `EvidenceGap`, `Verification`, `ReportSnapshot` schema + additive migration 0038 + same-run/same-incident guards + run view loaders; 51/51 investigation tests on a fresh PostgreSQL | no tool writes gaps/verifications; no automatic report snapshot |
+| TASK-62 domain contract | `8d6246a8` | `EvidenceGap`, `Verification`, `ReportSnapshot` schema + additive migration 0038 + same-run/same-incident guards + run view loaders; hypothesis gap codes and cited evidence now materialise Gaps/Verifications; 68/68 investigation tests on a fresh PostgreSQL | no operator-authored gap editing; no cascade beyond the run |
 | TASK-63 query core | `813f218f` | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), UNSUPPORTED for non-METRIC | no `query_metrics` tool, plugin transport, QueryResult normalization, or Evidence write |
 | TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
 | TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap also capped by remaining run tokens; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | all eight listed provider-hardening risks have code/counterfactual coverage; no real model call, so `REAL_MODEL_VERIFIED` remains unclaimed |
-| TASK-68 RCA report | `7773db13` | deterministic `opsweave.investigation-report/v1` projection with sha256 digest, persisted once per run; determinism/idempotency test | no causal ranking or verification engine; no live run has produced a snapshot |
+| TASK-68 RCA report | `7773db13` + current branch | deterministic `opsweave.investigation-report/v1` projection with sha256 digest; bound correlation/direct verification; deterministic `CORRELATED` candidate ranking; persisted once per run | no counterfactual/intervention engine beyond direct observation; no model-quality RCA |
 | TASK-71 golden eval | `859a814a` + current branch | 12-case corpus, `golden-case/v1` schema, deterministic scorer + counterfactuals, offline replay boundary, live Kernel replay through the 12 cases, and a committed TEST_FIXTURE baseline | baseline is fixture-only (root accuracy 0, citation coverage 0.3333); no model or real-source quality baseline; ground truth DRAFT |
 | TASK-72 second source | `a26eb20c` | evaluation + connector contract only | relevant evaluation gate is met by the real TASK-70 run; no connector, no real Prometheus/Nebula access, so still deferred |
 | TASK-73 closeout | `a26eb20c` | layered readiness with explicit gaps | PLATFORM NOT READY, OBSERVABILITY NOT READY, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED |
@@ -399,11 +399,10 @@ unchanged.
   (`tests/acceptance/g12_ai_investigator.sh:125`); the recorded run is 199/0
   (`docs/acceptance/g12-post-merge-hardening.md:149`). The hypotheses are fixture-generated,
   not model-generated.
-- **Missing behavior.** Real-model hypothesis generation is blocked. TASK-62 added the
-  `EvidenceGap`, `Verification` and `ReportSnapshot` objects (migration 0038, run view
-  loaders), but no tool writes them and no report snapshot is generated yet. The fixture
-  can state only one hypothesis per run (`apps/kernel/src/investigations.rs:1230`); the
-  provider parser permits up to five (`apps/kernel/src/investigations.rs:187`).
+- **Missing behavior.** Real-model hypothesis generation is blocked. The live fixture now
+  writes `EvidenceGap`, bound `Verification`, deterministic assessments, and a persisted
+  `ReportSnapshot`; TASK-69 renders them. The fixture can state only one hypothesis per run;
+  the provider parser permits up to five.
 - **Reuse strategy.** Reuse the hypothesis/citation schema and state the citation rule as the
   Phase 11 non-negotiable: a model may propose, but only persisted Evidence ids from the same
   incident can support or contradict. Add verification/report artifacts rather than a second
@@ -639,23 +638,25 @@ unchanged.
   incident labels, ground truth, deterministic replay, and a way to score an investigation
   or RCA without the evaluated model supplying its own answer. The roadmap currently states
   this as missing (`docs/roadmap/0.1.0-original-vision-gap-analysis.md:24`).
-- **Implementation.** No dataset table, loader, fixture corpus, ground-truth schema, replay
-  runner, or scoring artifact exists in the audited tree. The only scenario vocabulary is the
-  deterministic fixture enum (`apps/kernel/src/investigations.rs:146`), which drives
-  `AUTO`, `CROSS_SCOPE_PROBE`, `PACED_TOOL_LOOP`, `BUDGET_TOOL_CALLS`, and
-  `RELATED_CONTEXT`.
+- **Implementation.** `contracts/schema/golden-case.v1.schema.json` and the 12-case
+  `tests/acceptance/golden-corpus/cases.json` define the corpus; `scripts/ci/eval-golden.mjs`
+  scores a run deterministically; `scripts/ci/replay-golden.mjs` validates labelled replay
+  bundles; `tests/acceptance/golden_corpus_live.sh` creates each incident and
+  `OPERATOR_ASSERTED` Evidence through the public API and runs the existing
+  `TEST_FIXTURE` investigator over all twelve cases.
 - **API contract.** There is no dataset or evaluation endpoint in
   `contracts/openapi/investigation-v1.yaml`.
-- **Persistence.** No evaluation, ground-truth, or corpus table exists in the migrations
-  directory.
+- **Persistence.** The corpus and baseline are versioned files, not a new evaluation table.
+  The runs they score are ordinary `investigation_runs` and `incident_evidence` rows.
 - **Authorization.** Not applicable; no dataset object exists.
-- **Tests.** `tests/acceptance/g12_ai_investigator.sh` is an acceptance script, not a dataset:
-  it creates incidents and evidence at runtime and asserts fixture behaviour. It is useful
-  regression evidence but cannot score a model or replay a labelled fault corpus.
-- **Acceptance evidence.** None for this capability. Phase 6 records "golden incident case"
-  as `NOT_RUN` (`docs/engineering/phase6-report.md:100`).
-- **Missing behavior.** Ground truth, provenance, train/test separation, replay inputs,
-  scoring rules, and a harness that does not let the evaluated model generate the answer.
+- **Tests.** The live replay script is wired into `g12_acceptance_ci.sh`; it asserts that
+  every run is `TEST_FIXTURE`, that no unexpected refusal occurred, and that the safety gate
+  has zero authorization violations and zero unknown evidence ids.
+- **Acceptance evidence.** `artifacts/phase11/golden-corpus-live-2881ade3/replay-bundle.json`
+  records 12/12 coverage, root accuracy `0`, citation coverage `0.3333`, correct abstention
+  `0.5833`, authorization violations `0`, and `qualityClaim: NONE`.
+- **Missing behavior.** A real-model run, reviewed ground truth (all cases are `DRAFT`), and
+  a real-source evaluation. The current baseline is `TEST_FIXTURE` only.
 - **Reuse strategy.** Build the dataset on existing Incident/Evidence/InvestigationRun/
   Verdict records and their digests. Do not create a second incident or evidence authority;
   the corpus should reference existing Kernel objects and store only evaluation metadata.
@@ -664,18 +665,19 @@ unchanged.
 
 The brief's eight provider risks appear under TASK-66 "真实源码需要核查的风险"
 (spec lines 1084-1093), not inside TASK-61's 14-capability list. They are listed here because
-the HTTP model-provider capability is `BLOCKED` on them.
+the HTTP model-provider capability remains `BLOCKED` on external credentials even though the
+eight code-level safeguards are now covered.
 
 | # | Risk | Current code observation | Phase 11 requirement |
 |---|---|---|---|
 | 1 | Provider response body has no byte cap | Fixed in TASK-66: the adapter now reads `PROVIDER_RESPONSE_MAX_BYTES` (256 KiB) before parsing and returns `MODEL_RESPONSE_TOO_LARGE` (`apps/kernel/src/investigations.rs` `http_decide_with`). | Verified by a real local HTTP counterfactual. |
 | 2 | Missing usage is recorded as zero tokens | Fixed in TASK-66: `usage_from_provider` returns `UNKNOWN` when either counter is absent, and the run persists `tokenAccounting=UNKNOWN`; zero remains a measured value only. | Verified by unit and HTTP counterfactual tests. |
-| 3 | Per-call output-token limit is absent | The request sets model, temperature, and response format, but no output-token ceiling. | Include a provider-enforced output bound and record it on the run. |
-| 4 | One response can exceed the run token budget | The loop checks the budget only at the next turn boundary (`apps/kernel/src/investigations.rs:2961`); the schema deliberately permits one-turn overshoot (`apps/kernel/migrations/0020_g12_ai_investigator.sql:186`). | Keep the measured overshoot, but bound it with risks 1 and 3; do not clamp the recorded number. |
-| 5 | Standard `tool_calls` is neither parsed nor explicitly rejected | The adapter requires `choices[0].message.content` and parses JSON from it; sends `tools` but does not read `tool_calls`. | Choose one protocol, test it against a real HTTP stub, and reject the other explicitly. |
-| 6 | HTTP 429 has no deadline-aware recovery | Any non-success becomes `MODEL_REQUEST_FAILED` immediately (`apps/kernel/src/investigations.rs:1541`). | Retry only within the remaining deadline and a recorded retry budget, or fail with a stable code. |
-| 7 | A late response after cancellation can write a hypothesis | Cancellation is checked only at the top of the loop; a provider `FINAL` returned afterward is persisted at `apps/kernel/src/investigations.rs:3176`. | Re-check cancellation after the provider turn and before any hypothesis or terminal success write. |
-| 8 | Provider error text can contain secrets or sensitive URLs | `MODEL_REQUEST_FAILED` stores `error.to_string()` and the run detail persists the failure message (`apps/kernel/src/investigations.rs:3029`); no redaction is applied at this seam. | Redact secrets and sensitive endpoints before audit/detail persistence. |
+| 3 | Per-call output-token limit is absent | Fixed: `max_tokens` is configured and sent on every request. | Verified by a capturing-provider counterfactual. |
+| 4 | One response can exceed the run token budget | Fixed for the request side: `max_tokens` is capped by the run's remaining token budget. The provider-reported usage can still exceed the budget and is recorded honestly; the schema has no clamp. | Verified by a remaining-budget counterfactual. |
+| 5 | Standard `tool_calls` is neither parsed nor explicitly rejected | Fixed: `choices[0].message.tool_calls` is refused with `MODEL_TOOL_CALLS_NOT_SUPPORTED`; the JSON Decision Protocol remains the only accepted form. | Verified by a real local HTTP counterfactual. |
+| 6 | HTTP 429 has no deadline-aware recovery | Fixed: at most two retries with fixed 250/500 ms waits, only when the remaining deadline can hold the wait; `Retry-After` is ignored. | Verified by two real HTTP counterfactuals. |
+| 7 | A late response after cancellation can write a hypothesis | Fixed: the `FINAL` branch re-reads cancellation after the provider answers and before any hypothesis write. | Verified by a DB-backed cancellation fixture. |
+| 8 | Provider error text can contain secrets or sensitive URLs | Fixed: transport/stream errors are fixed sentences and non-success uses only the numeric status. | Verified by the 429 failure-message assertion. |
 
 These are review findings and test requirements, not evidence that a real provider has
 already exhibited them. The fact that no real provider has been run is itself the reason they
