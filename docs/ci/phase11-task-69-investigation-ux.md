@@ -1,12 +1,15 @@
 # TASK-69: investigation workspace UX — gaps and verifications
 
 Status: **content and real-browser screenshots implemented; the required state
-matrix is covered at 1440, and the main state at both required widths.**
+matrix is covered at 1440, and the main state at both required widths, both
+themes and both locales.**
 
 ## What changed
 
-- The Investigation Run view now renders two sections it was missing:
-  **Evidence gaps** (status, required signal, reason, priority, resolution count)
+- The Investigation Run view now renders an **Incident context** strip (incident
+  id, run count, answering-adapter availability) plus the two sections it was
+  missing: **Evidence gaps** (status, required signal, reason, priority,
+  resolution count)
   and **Verifications** (question, expected observation, cited evidence count,
   limitations, result).
 - Gap statuses have distinct message keys and tones: `OPEN`, `QUERYING`,
@@ -19,11 +22,10 @@ matrix is covered at 1440, and the main state at both required widths.**
 
 ```
 pnpm --filter @opsweave/ops-web typecheck      clean
-pnpm --filter @opsweave/ops-web test           240 passed (7 files)
-pnpm --filter @opsweave/ops-web build          built
-node scripts/check-i18n.mjs                    OK, 2071 keys, 2 locales
-node node_modules/@playwright/test/cli.js test \
-  --config tests/ui/task69-visual.config.ts    8 passed
+pnpm --filter @opsweave/ops-web test           242 passed (7 files)
+node scripts/check-i18n.mjs                    OK, 2087 keys, 2 locales
+pnpm --filter @opsweave/ui-tests exec playwright test \
+  task69-panel.spec.ts --config task69-visual.config.ts 12 passed
 ```
 
 Screenshots (real Chromium, real component, real stylesheet) are written by the
@@ -67,6 +69,13 @@ Additional 1440 states, each asserted before the screenshot:
 | cancelled | the `CANCELLED` status badge |
 | long timeline | 40 tool-call rows, in order |
 
+The theme/locale matrix adds eight captures: the main state at 1440 and 390 in
+light/dark and en/zh-CN. The first matrix produced byte-identical "dark" and
+"light" images because the harness page pins `data-theme="light"` and the injected
+pre-navigation script did not survive the app's first paint. The spec now sets the
+attribute after navigation; the inspected pixels are `#0d1015` (dark) and
+`#f4f5f7` (light).
+
 **A real UX defect was found and fixed by these tests.** On the *first* read, a 403
 produced a banner saying "showing the last successful read" when no such read
 existed, and it made the proper unavailable panel unreachable. The panel now marks
@@ -76,9 +85,10 @@ a stale view only when there is one; the 240 web unit tests stay green.
 
 - The screenshots are of an API fixture, not of a Kernel-run investigation. This is
   a component-level visual proof, not real telemetry or a real model.
-- The additional states are 1440 only; only the main state has a 390 capture.
+- The additional non-matrix states are 1440 only; the main state has 390 captures.
 - "Unavailable provider" is a run labelled with a non-fixture adapter, not a
   provider that actually failed to answer.
-- Dark theme and Chinese copy were not screenshotted in this harness.
+- The theme/locale matrix uses the component harness, not a kernel-seeded
+  incident; the real-Kernel view is captured separately by TASK-70.
 - No pixel-diff against a baseline was added; the spec asserts content and states,
   not exact pixels.

@@ -288,10 +288,24 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
 
   return (
     <section className={cn('panel', className)} data-testid="incident-investigations" data-region="ai" data-runs={runs.length} data-state={state} data-stale={stale ? 'true' : 'false'}>
-      <div className="panel-head">
+      <div className="panel-head investigation-context" data-testid="investigation-context">
         <div>
           <h2>{t('investigations.title')}</h2>
           <p>{t('investigations.description')}</p>
+          <dl className="investigation-context-facts" data-testid="investigation-context-facts">
+            <div>
+              <dt>{t('investigations.context.incident')}</dt>
+              <dd className="mono">{incidentId.slice(0, 8)}</dd>
+            </div>
+            <div>
+              <dt>{t('investigations.context.coverage')}</dt>
+              <dd>{t('investigations.context.coverageValue', { runs: runs.length })}</dd>
+            </div>
+            <div>
+              <dt>{t('investigations.context.availability')}</dt>
+              <dd>{t('investigations.context.availabilityValue')}</dd>
+            </div>
+          </dl>
         </div>
         <div className="inline-actions">
           {writable ? (
