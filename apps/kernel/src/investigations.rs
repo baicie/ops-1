@@ -80,6 +80,7 @@ const TOOL_LIST_EVIDENCE: &str = "list_evidence";
 const TOOL_READ_EVIDENCE: &str = "read_evidence";
 const TOOL_GET_TIMELINE: &str = "get_incident_timeline";
 const TOOL_GET_RELATED: &str = "get_related_context";
+const TOOL_QUERY_METRICS: &str = "query_metrics";
 
 /// The complete tool surface. A call naming anything else is refused before it can
 /// reach a query.
@@ -90,6 +91,20 @@ const TOOL_NAMES: &[&str] = &[
     TOOL_GET_TIMELINE,
     TOOL_GET_RELATED,
 ];
+
+/// The tools the model is TOLD about. A tool that has no backend must not be
+/// advertised: the model would call it, spend a step, and learn nothing. So
+/// `query_metrics` is declared and executable only when the deployment has
+/// enabled telemetry queries AND the transport exists; until TASK-67 lands the
+/// transport is absent, so it stays out of the catalogue and a call is refused
+/// with a stable code rather than executed.
+fn exposed_tools(telemetry_queries_enabled: bool) -> Vec<&'static str> {
+    let mut tools = TOOL_NAMES.to_vec();
+    if telemetry_queries_enabled {
+        tools.push(TOOL_QUERY_METRICS);
+    }
+    tools
+}
 
 /// Which authorization gate decided one tool invocation, as the invocation row records it.
 ///
@@ -794,6 +809,9 @@ fn evidence_facts(view: &EvidenceView) -> Value {
 }
 
 /// Execute one tool call.
+/// Execute a tool with telemetry queries OFF. Kept as the default entry point so
+/// every existing caller and test states the shipped posture explicitly.
+#[cfg(test)]
 async fn execute_tool(
     db: &PgPool,
     authorized_sources: &[String],
@@ -801,12 +819,35 @@ async fn execute_tool(
     tool: &str,
     arguments: &Value,
 ) -> Result<ToolOutcome, ToolFailure> {
-    if !TOOL_NAMES.contains(&tool) {
+    execute_tool_with(db, authorized_sources, false, scope, tool, arguments).await
+}
+
+async fn execute_tool_with(
+    db: &PgPool,
+    authorized_sources: &[String],
+    telemetry_queries_enabled: bool,
+    scope: ToolScope,
+    tool: &str,
+    arguments: &Value,
+) -> Result<ToolOutcome, ToolFailure> {
+    let exposed = exposed_tools(telemetry_queries_enabled);
+    if !exposed.contains(&tool) {
         return Err(ToolFailure::refused(GATE_PRE_TOOL_ALLOWLIST, "TOOL_NOT_AVAILABLE",
             format!(
-                "{tool} is not one of the five read tools this investigator has ({}); the investigator cannot invent one",
-                TOOL_NAMES.join(", ")
+                "{tool} is not one of the read tools this investigator has ({}); the investigator cannot invent one",
+                exposed.join(", ")
             ),
+        ));
+    }
+    // The query tool is declared only when the deployment enabled telemetry
+    // queries, and even then this build has no plugin transport. A refusal that
+    // names the missing transport is the honest answer; an empty result would be
+    // indistinguishable from NO_DATA.
+    if tool == TOOL_QUERY_METRICS {
+        return Err(ToolFailure::refused(
+            GATE_PRE_ARGUMENT,
+            "QUERY_TRANSPORT_NOT_WIRED",
+            "query_metrics is declared for this deployment, but the bounded telemetry query transport is not wired in this build; no query was sent and no evidence was written",
         ));
     }
     // One re-read of the scope account per invocation, before anything is read.
@@ -1502,9 +1543,16 @@ fn fixture_hypothesis(transcript: &Transcript) -> ProposedHypothesis {
 }
 
 /// The JSON schema of every tool, handed to a real model and published in the contract.
+/// The shipped catalogue: the five read tools. A caller that wants the optional
+/// query declaration asks for it explicitly.
+#[cfg(test)]
 fn tool_catalog() -> Value {
-    json!([
-        {
+    tool_catalog_with(false)
+}
+
+fn tool_catalog_with(telemetry_queries_enabled: bool) -> Value {
+    let mut tools = vec![
+        json!({
             "name": TOOL_GET_INCIDENT,
             "description": "Read the incident this investigation is about: title, severity, status, source, times, evidence count and whether a human verdict exists.",
             "arguments": {
@@ -1512,8 +1560,8 @@ fn tool_catalog() -> Value {
                 "additionalProperties": false,
                 "properties": { "incidentId": { "type": "string", "format": "uuid" } }
             }
-        },
-        {
+        }),
+        json!({
             "name": TOOL_LIST_EVIDENCE,
             "description": "List the evidence rows of the incident with their claimed and verified trust. Returns at most 25 rows and says when it truncated.",
             "arguments": {
@@ -1524,8 +1572,8 @@ fn tool_catalog() -> Value {
                     "limit": { "type": "integer", "minimum": 1, "maximum": 25 }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": TOOL_READ_EVIDENCE,
             "description": "Read one evidence row and, when the Kernel stored bytes for it, up to 4000 characters of its content with the digest the Kernel verified.",
             "arguments": {
@@ -1537,8 +1585,8 @@ fn tool_catalog() -> Value {
                     "evidenceId": { "type": "string", "format": "uuid" }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": TOOL_GET_TIMELINE,
             "description": "Read the incident's audit trail, oldest first, at most 100 events.",
             "arguments": {
@@ -1549,8 +1597,8 @@ fn tool_catalog() -> Value {
                     "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": TOOL_GET_RELATED,
             "description": "Read a related-context source that this deployment authorised. With nothing configured it refuses with SOURCE_UNAVAILABLE rather than returning an empty page.",
             "arguments": {
@@ -1562,16 +1610,71 @@ fn tool_catalog() -> Value {
                     "sourceId": { "type": "string", "enum": ["incident_index"] }
                 }
             }
-        }
-    ])
+        }),
+    ];
+    if telemetry_queries_enabled {
+        tools.push(json!({
+            "name": TOOL_QUERY_METRICS,
+            "description": "Query bounded METRIC telemetry from an authorised source. This build declares the tool but has no transport, so it refuses with QUERY_TRANSPORT_NOT_WIRED instead of returning an empty series.",
+            "arguments": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["sourceRef", "metricRefs", "from", "to", "purpose"],
+                "properties": {
+                    "sourceRef": { "type": "string", "format": "uuid" },
+                    "signalKind": { "type": "string", "enum": ["METRIC"] },
+                    "metricRefs": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+                    },
+                    "entityRefs": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["entityType", "nativeId"],
+                            "properties": {
+                                "entityType": { "type": "string", "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+                                "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            }
+                        }
+                    },
+                    "from": { "type": "string", "format": "date-time" },
+                    "to": { "type": "string", "format": "date-time" },
+                    "aggregation": { "type": "string", "enum": ["RAW", "AVG", "MIN", "MAX"] },
+                    "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+                    "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+                    "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+                    "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 },
+                    "deadlineMs": { "type": "integer", "minimum": 100, "maximum": 30000 },
+                    "purpose": { "type": "string", "minLength": 3, "maxLength": 200 }
+                }
+            }
+        }));
+    }
+    Value::Array(tools)
 }
 
 const SYSTEM_PROMPT: &str = "You are a read-only incident investigator. You may call exactly the five tools you are given. You must never state a conclusion that is not supported by an evidence id you actually received from a tool. When the evidence is insufficient, return a FINAL answer with stance UNCERTAIN and at least one gap code. When two evidence rows disagree, return stance CONFLICTED and cite both sides. You cannot write, cannot execute commands and cannot sign a verdict.";
 
+#[cfg(test)]
 async fn http_decide(
     http: &reqwest::Client,
     adapter: &Adapter,
     transcript: &Transcript,
+    remaining: Duration,
+) -> Result<ModelTurn, ModelFailure> {
+    http_decide_with(http, adapter, transcript, false, remaining).await
+}
+
+async fn http_decide_with(
+    http: &reqwest::Client,
+    adapter: &Adapter,
+    transcript: &Transcript,
+    telemetry_queries_enabled: bool,
     remaining: Duration,
 ) -> Result<ModelTurn, ModelFailure> {
     let Adapter::Http {
@@ -1608,7 +1711,7 @@ async fn http_decide(
             { "role": "system", "content": SYSTEM_PROMPT },
             { "role": "user", "content": prompt.to_string() },
         ],
-        "tools": tool_catalog(),
+        "tools": tool_catalog_with(telemetry_queries_enabled),
     });
     let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
     let response = http
@@ -1807,6 +1910,7 @@ async fn decide_turn(
     http: &reqwest::Client,
     transcript: &Transcript,
     scenario: &str,
+    telemetry_queries_enabled: bool,
     timeout: Duration,
     remaining: Duration,
 ) -> Result<ModelTurn, ModelFailure> {
@@ -1821,19 +1925,20 @@ async fn decide_turn(
                 token_accounting: TokenAccounting::Reported,
             })
         }
-        Adapter::Http { .. } => {
-            tokio::time::timeout(budget, http_decide(http, adapter, transcript, budget))
-                .await
-                .unwrap_or_else(|_| {
-                    Err(ModelFailure {
-                        code: "MODEL_TIMEOUT",
-                        message: format!(
-                            "the provider did not answer inside {} ms",
-                            budget.as_millis()
-                        ),
-                    })
-                })
-        }
+        Adapter::Http { .. } => tokio::time::timeout(
+            budget,
+            http_decide_with(http, adapter, transcript, telemetry_queries_enabled, budget),
+        )
+        .await
+        .unwrap_or_else(|_| {
+            Err(ModelFailure {
+                code: "MODEL_TIMEOUT",
+                message: format!(
+                    "the provider did not answer inside {} ms",
+                    budget.as_millis()
+                ),
+            })
+        }),
     }
 }
 
@@ -3259,6 +3364,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
             &state.http,
             &transcript,
             &scenario,
+            config.investigation_telemetry_queries,
             budget.tool_timeout,
             remaining(&budget),
         )
@@ -3320,9 +3426,10 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     let began = Instant::now();
                     let outcome = run_bounded(
                         budget.tool_timeout,
-                        execute_tool(
+                        execute_tool_with(
                             db,
                             &config.investigation_related_sources,
+                            config.investigation_telemetry_queries,
                             scope,
                             &tool,
                             &arguments,
