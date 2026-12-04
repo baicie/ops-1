@@ -839,6 +839,31 @@ jobs:
   # the Event -> Job -> collect half needs Node/OCI/Zabbix and has its own gates.
   # Without this job the acceptance script would be a file nothing runs - the defect
   # tests/ci/check-spec-coverage.mjs exists to refuse.
+  # TASK-69: the investigation panel's gap/verification sections, measured in a
+  # real browser at 1440 and 390. It mounts the shipped component inside the
+  # shipped providers and routes only the two API responses, so it needs no
+  # kernel and no database; the assertions are about states and copy, and the
+  # screenshots it stores are evidence rather than a pixel baseline.
+  task69-panel-screenshots:
+    if: ${{ needs.scope.outputs.web == 'true' }}
+    needs: [scope]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+      - name: investigation panel at 1440 and 390
+        env:
+          OPSWEAVE_TASK69_OUT: ${{ github.workspace }}/artifacts/task69
+        run: pnpm --filter @opsweave/ui-tests exec playwright test --config task69-visual.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: task69-panel-screenshots
+          path: artifacts/task69
   g13b14-claim:
     if: ${{ needs.scope.outputs.acceptance == 'true' }}
     needs: [scope]
