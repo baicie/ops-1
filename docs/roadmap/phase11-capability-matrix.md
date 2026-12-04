@@ -52,7 +52,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | one provider risk remains: the documented single-turn token-budget overshoot; no real model call |
 | TASK-68 RCA report | `7773db13` | deterministic `opsweave.investigation-report/v1` projection with sha256 digest, persisted once per run; determinism/idempotency test | no causal ranking or verification engine; no live run has produced a snapshot |
 | TASK-71 golden eval | `859a814a` | 12-case corpus, `golden-case/v1` schema, deterministic scorer + 10 counterfactuals, wired into CI; offline replay runner and 12-case no-answer control add coverage/safety checks | no real evaluation run and no quality baseline; ground truth DRAFT; replay does not start the Kernel or a provider |
-| TASK-72 second source | `a26eb20c` | evaluation + connector contract only | DEFERRED behind TASK-70; no connector, no real Prometheus/Nebula access |
+| TASK-72 second source | `a26eb20c` | evaluation + connector contract only | relevant evaluation gate is met by the real TASK-70 run; no connector, no real Prometheus/Nebula access, so still deferred |
 | TASK-73 closeout | `a26eb20c` | layered readiness with explicit gaps | PLATFORM NOT READY, OBSERVABILITY NOT READY, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED |
 
 These are implementation facts, not a release certification. The branch remains a
