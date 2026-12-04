@@ -113,9 +113,7 @@ def discover_frontend_address(
                 "type": 2,
                 "value_type": 3,
                 "delay": "0",
-                "trapper_hosts": ",".join(
-                    dict.fromkeys([args_trapper_host, "127.0.0.1", "172.17.0.1"])
-                ),
+                "trapper_hosts": args_trapper_host,
             },
             token,
         )
