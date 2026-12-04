@@ -154,16 +154,16 @@ address is appended to the isolated test item's allow-list. If the audit address
 is unavailable, the fixed candidate list is still used as a fallback.
 
 The committed proof bundle initially recorded the macOS/Docker Desktop run. The
-Linux path failed once, was fixed, then passed again after the address-discovery
-change:
+Linux path failed once and then passed after the address-discovery fix. This is
+the independent-environment evidence:
 
 ```
 workflow  phase11-real-zabbix
-run       47393925358
+run       47390070786
 attempt   1
-head      456a12be
+head      8e8791d7
 job       real-zabbix  success
-artifact  15871118289  task70-real-zabbix-39f6dfa77939d003530e4a993bdbe0aa07ade844
+artifact  15869696512  task70-real-zabbix-ebdd6c9c6980665617a2babf3c88617fd0149953
 ```
 
 That artifact records:
@@ -173,14 +173,14 @@ realTelemetry            REAL_TELEMETRY_VERIFIED
 dynamicQuery             VERIFIED
 modelAdapter             HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                BLOCKED_AUTH
-zabbix 7.0.32 event 14 host 10684 item 50741
-query run ca092586-fc1d-474a-805a-75536267b841
-query evidence c45d0065-304f-4d19-a62a-16d268f775ec
+zabbix 7.0.32 host 10684 item 50741 trigger 25227 event 1
+query run 2cbc8509-efed-4fa0-960d-1be492f80824
+query evidence 24f346fc-85ad-4646-a9de-5a81cf60439b
 ```
 
-The earlier successful Linux run, `47390070786` at `8e8791d7`, is retained in the
-committed bundle as the first independent-environment pass. The later run proves
-the address-discovery correction on the same Linux path.
+Later runs were cancelled by superseding commits and are not evidence. A run on
+the current head is pending. The committed Linux bundle remains the `8e8791d7`
+pass.
 
 The Linux artifact is committed under
 `artifacts/phase11/task70-real-zabbix-linux-8e8791d7/`; the earlier macOS bundle
