@@ -148,14 +148,39 @@ history.push kept refusing 50740: ["Client IP is not in item's allowed hosts lis
 The cause is that Zabbix evaluates the trapper allow-list against the frontend
 process that executes `history.push`, and Linux Docker chooses a different
 network than Docker Desktop. Provisioning now creates a throwaway unrestricted
-probe item before the real item, reads the frontend's own audit `ip`, deletes the
-probe, and adds that observed address to the isolated test item. If the audit
-address is unavailable, the real item uses the Compose subnet derived from
-`zabbix-web` rather than a fixed `172.25.0.1`.
+probe item before the real item, pushes one sample, and reads the frontend's own
+audit `ip`; the probe host and item are deleted immediately. The observed
+address is appended to the isolated test item's allow-list. If the audit address
+is unavailable, the fixed candidate list is still used as a fallback.
 
-The committed proof bundle is the macOS/Docker Desktop run. The Linux path must
-pass its own workflow run before `OBSERVABILITY_READINESS` can cite Linux
-evidence; a local pass is not a substitute for the runner.
+The committed proof bundle initially recorded the macOS/Docker Desktop run. The
+Linux path failed once, was fixed, and then passed its own workflow run. That
+Linux pass is the independent-environment evidence:
+
+```
+workflow  phase11-real-zabbix
+run       47390070786
+attempt   1
+head      8e8791d7
+job       real-zabbix  success
+artifact  15869696512  task70-real-zabbix-ebdd6c9c6980665617a2babf3c88617fd0149953
+```
+
+That artifact records:
+
+```
+realTelemetry            REAL_TELEMETRY_VERIFIED
+dynamicQuery             VERIFIED
+modelAdapter             HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
+realModel                BLOCKED_AUTH
+zabbix 7.0.32 host 10684 item 50741 trigger 25227 event 1
+query run 2cbc8509-efed-4fa0-960d-1be492f80824
+query evidence 24f346fc-85ad-4646-a9de-5a81cf60439b
+```
+
+The Linux artifact is committed under
+`artifacts/phase11/task70-real-zabbix-linux-8e8791d7/`; the earlier macOS bundle
+is retained as a separate environment record.
 
 ## Known gaps
 

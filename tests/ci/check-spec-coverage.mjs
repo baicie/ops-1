@@ -582,10 +582,9 @@ const commandsByWorkflow = new Map(workflows.map((name) => [name, workflowComman
  * skip variable and runs the script unconditionally, which is stronger than the
  * textual guess.
  *
- * Each dependency remains explicit: the SCRIPT the workflow actually invokes,
- * the exact spec, and the outer harness invocation a human can verify. The
- * wrapper's delegation to `g13a1_gateway_e2e.sh` is inside the script body;
- * `check-wired-tests`/the shell coverage graph enforce that the script itself is
+ * Each dependency remains explicit: the SCRIPT the workflow actually invokes
+ * and the exact spec. The wrapper's delegation to `g13a1_gateway_e2e.sh` is
+ * inside the script body; the shell coverage graph enforces that the script is
  * reachable, while this map records the indirect spec edge the textual guard
  * cannot see.
  */

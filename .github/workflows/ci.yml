@@ -1467,6 +1467,15 @@ jobs:
           cargo build -q --locked -p opsweave-kernel --no-default-features
           mkdir -p /tmp/p001/data
 
+          # The test suites above already wrote users into `opsweave`, so the
+          # bootstrap step would correctly skip creating an administrator and the
+          # probe's login would fail for a test-isolation reason, not a product
+          # one. Give the boot probe its own empty database.
+          psql 'postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable' \
+            -v ON_ERROR_STOP=1 \
+            -c 'DROP DATABASE IF EXISTS opsweave_platform_only' \
+            -c 'CREATE DATABASE opsweave_platform_only' >/dev/null
+
           # Generated, exported, and never printed. It has to be a shell variable
           # rather than a per-command prefix: a prefix applies only to that one
           # command, so the later login read would see it unset (and `set -u`
@@ -1477,7 +1486,7 @@ jobs:
           export OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PASSWORD"
           export OPSWEAVE_BIND=127.0.0.1:19081 \
                  OPSWEAVE_DATA_DIR=/tmp/p001/data \
-                 DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave?sslmode=disable' \
+                 DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave_platform_only?sslmode=disable' \
                  OPSWEAVE_WEB_DIST=apps/platform-console/dist
           ./target/debug/opsweave-kernel > /tmp/p001/kernel.log 2>&1 &
           echo $! > /tmp/p001/kernel.pid
@@ -1519,9 +1528,14 @@ jobs:
           # The registered application the binary cannot serve must not be
           # advertised. Login first: the registry read requires a session.
           jar=/tmp/p001/jar
-          curl -sS -c "$jar" -X POST -H 'content-type: application/json' \
+          login_status=$(curl -sS -o /tmp/p001/login.json -w '%{http_code}' \
+            -c "$jar" -X POST -H 'content-type: application/json' \
             -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" \
-            "$B/api/v1/auth/login" >/dev/null || fail "the bootstrap admin could not sign in"
+            "$B/api/v1/auth/login")
+          [ "$login_status" = "200" ] \
+            || fail "the bootstrap admin could not sign in (HTTP $login_status)"
+          grep -q 'opsweave_session' "$jar" \
+            || fail "login returned no opsweave_session cookie"
           apps=$(curl -sS -b "$jar" "$B/api/v1/applications")
           case "$apps" in
             *opsweave.ops*) fail "opsweave.ops is advertised by a platform-only build: $apps" ;;
