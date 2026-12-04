@@ -1,9 +1,8 @@
 # TASK-71: golden fault dataset and deterministic RCA evaluation
 
-Status: **corpus, schema, deterministic scorer and offline replay runner
-implemented. One real Kernel fixture-only run (a failure to answer) and one
-twelve-case structural no-answer control exist; neither is a real RCA quality
-baseline.**
+Status: **corpus, schema, deterministic scorer, offline replay boundary and a
+live 12-case Kernel replay implemented.** The live baseline is `TEST_FIXTURE`
+only: it exercises the harness and dataset, not model quality.
 
 ## What this adds
 
@@ -28,6 +27,10 @@ baseline.**
 - `tests/acceptance/golden-corpus/replay/no-answer-control.json`: a
   `STRUCTURED_REPORT_FIXTURE` bundle containing one no-answer record for each of
   the twelve cases. It exercises the replay/scorer path only.
+- `tests/acceptance/golden_corpus_live.sh`: a live runner that creates one
+  disposable incident and labelled Evidence per corpus case through public HTTP,
+  starts the existing `TEST_FIXTURE` investigation, exports twelve real
+  `InvestigationRun` records, and scores the resulting bundle.
 - `scripts/ci/eval-golden.test.mjs` and
   `scripts/ci/replay-golden.test.mjs`: scorer and replay counterfactuals, wired
   into the `ci-governance` job.
@@ -68,7 +71,7 @@ array is refused.
 
 ```
 node --test scripts/ci/eval-golden.test.mjs scripts/ci/replay-golden.test.mjs
-18 tests, 18 pass
+19 tests, 19 pass
 
 node scripts/ci/replay-golden.mjs \
   --corpus tests/acceptance/golden-corpus/cases.json \
@@ -78,6 +81,14 @@ task71-no-answer-control [STRUCTURED_REPORT_FIXTURE]
 root accuracy 0; correct abstention 0.4166666666666667;
 authz violations 0; unknown evidence ids 0
 quality claim: NONE
+
+OPSWEAVE_URL=... OPSWEAVE_DATABASE_URL=... \
+OPSWEAVE_ADMIN_EMAIL=... OPSWEAVE_ADMIN_PASSWORD=... \
+  tests/acceptance/golden_corpus_live.sh
+12 corpus cases; 12 live runs; 0 missing
+root accuracy 0; correct abstention 0.5833333333333334;
+authz violations 0; unknown evidence ids 0
+quality claim: NONE (TEST_FIXTURE)
 
 python3 -c '...validate each corpus case against the schema...'
 cases: 12 errors: 0
@@ -124,28 +135,47 @@ match against the corpus's causes.
 This is `FIXTURE_ONLY`: no real Zabbix and no model. It is a harness/dataset baseline,
 not a quality claim about a model.
 
-## Replaying the corpus through the existing harness
+## Live replay through the existing harness
 
-The offline boundary is deliberately separate from the harness. A live replay of
-the other 11 cases requires a runner that:
+`tests/acceptance/golden_corpus_live.sh` performs the five steps the earlier
+version of this note named as missing:
 
 1. creates one disposable incident per corpus case from `incidentFixture`;
-2. writes the `telemetryFixtures` through the existing Evidence API, preserving
-   `NO_DATA`/`UNKNOWN`/`UNAVAILABLE` labels rather than storing empty values;
-3. starts one `AUTO` investigation through the existing HTTP route;
-4. exports the returned `InvestigationRun` to the exact run shape `scoreRun`
-   accepts; and
-5. submits all 12 results to `replay-golden.mjs` as one labelled bundle.
+2. writes the telemetry fixture summaries through the public Evidence API with
+   `OPERATOR_ASSERTED` trust and the fixture's outcome in the stored bytes;
+3. starts one `AUTO` investigation through the public HTTP route;
+4. exports every returned `InvestigationRun`; and
+5. scores all twelve with `eval-golden.mjs` and `replay-golden.mjs`.
 
-That runner is **not implemented**. The single `gc1:cpu-saturation` fixture run
-recorded above is the only live Kernel result, and it is a failure to answer.
-Without the runner there is no 12-case evaluation baseline, no model result, and
-no basis for an RCA accuracy threshold.
+The live baseline was produced on a throw-away PostgreSQL/Kernel pair:
+
+```
+12 corpus cases; 12 scored; 0 missing
+root accuracy 0
+top-k recall 0
+citation precision 1.0
+citation coverage 0.3333
+correct abstention 0.5833
+tool-call efficiency 0.2292
+authz violations 0
+unknown evidence ids 0
+quality claim: NONE
+```
+
+The evidence bundle is
+`artifacts/phase11/golden-corpus-live-2881ade3/replay-bundle.json`. It is labelled
+`RECORDED_INVESTIGATION_RUN`, but every run's adapter is `TEST_FIXTURE`; it is not
+a model result. The runner is wired into `tests/ci/g12_acceptance_ci.sh` and the
+`g12-acceptance` workflow, so a future change to the corpus or investigator must
+exercise the live path.
 
 ## Not claimed
 
-- Only one case has a baseline, and that baseline is a **failure to answer** it.
-  The other eleven cases have no run.
+- The live 12-case baseline is entirely `TEST_FIXTURE`; root accuracy is 0 and
+  citation coverage is 0.3333. It is a harness/dataset result, not a statement
+  that a model cannot answer the cases.
+- The corpus fixtures are `OPERATOR_ASSERTED` replay inputs; they are not a real
+  Zabbix/APM export.
 - The twelve-case no-answer bundle is a structural control, not an evaluation.
   Its `root accuracy 0` and its abstention count describe absent answers, not a
   model's behaviour.
@@ -154,6 +184,5 @@ no basis for an RCA accuracy threshold.
   bound to real drill records.
 - The scorer checks citation id *shape*; proving the id exists requires the Kernel
   readback that the acceptance harness must perform during replay.
-- The replay runner consumes structured records; it does not start the Kernel,
-  seed Zabbix, or call a provider. Wiring it to the live harness remains work for
-  TASK-70.
+- The live runner uses the deterministic fixture provider. A real-model run and
+  real multi-source evaluation remain separate gates.

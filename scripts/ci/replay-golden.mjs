@@ -175,15 +175,17 @@ export function replayCorpus(corpus, replay) {
   }
   const summary = aggregate(scores);
   const gate = safetyGate(summary);
+  const recordedRuns = replay.evidenceClass === 'RECORDED_INVESTIGATION_RUN';
   return {
     schemaVersion: '1',
     replayId: replay.replayId,
     evidenceClass: replay.evidenceClass,
     provenance: replay.provenance,
-    evaluationKind: 'OFFLINE_STRUCTURED_REPLAY',
+    evaluationKind: recordedRuns ? 'RECORDED_RUN_REPLAY' : 'OFFLINE_STRUCTURED_REPLAY',
     qualityClaim: 'NONE',
-    qualityClaimReason:
-      'This is an offline replay of labelled inputs. It is not a model or telemetry run, and it does not establish RCA quality.',
+    qualityClaimReason: recordedRuns
+      ? 'This is a replay of recorded investigation runs. It is not a model-quality claim, and no independent human review establishes RCA quality.'
+      : 'This is an offline replay of labelled inputs. It is not a model or telemetry run, and it does not establish RCA quality.',
     coverage: {
       corpusCases: corpus.cases.length,
       replayRecords: replay.records.size,

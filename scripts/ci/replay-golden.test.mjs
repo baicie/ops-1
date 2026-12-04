@@ -49,6 +49,21 @@ test('the labelled control replays all twelve cases and makes no quality claim',
   assert.equal(report.safetyGate.ok, true);
 });
 
+test('recorded runs are labelled a recorded replay, not an offline fixture replay', () => {
+  const data = bundle({
+    replayId: 'recorded-replay',
+    evidenceClass: 'RECORDED_INVESTIGATION_RUN',
+  });
+  const path = writeBundle('recorded.json', data);
+  const result = runCli(path);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.evaluationKind, 'RECORDED_RUN_REPLAY');
+  assert.equal(report.qualityClaim, 'NONE');
+  assert.match(report.qualityClaimReason, /recorded investigation runs/);
+  assert.doesNotMatch(report.qualityClaimReason, /offline replay/);
+});
+
 test('an incomplete replay is refused unless the caller says it is partial', () => {
   const data = bundle();
   data.runs = data.runs.slice(0, 2);

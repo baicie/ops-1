@@ -18,7 +18,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 for gaps, verifications and assessments, plus loading/empty/failed/cancelled/long-timeline states; dark-theme and additional mobile states still incomplete |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47396510658` (SHA `d2796d98`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-d2796d98/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
-| Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` | scorer/replay present; **only a structural no-answer control and one fixture-only failure; no RCA quality baseline** |
+| Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0; no model quality baseline |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
 
@@ -26,12 +26,13 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 
 ### RCA_QUALITY — **NOT ESTABLISHED**
 
-The deterministic scorer can evaluate a structured run, and the 12-case corpus plus
-offline replay boundary are wired into CI. The only recorded twelve-case result is a
-`STRUCTURED_REPORT_FIXTURE` no-answer control: root accuracy `0`, correct abstention
-`0.4167`, authorization violations `0`, and `qualityClaim: NONE`. One real
-fixture-only Kernel run also scored `root=false`. Neither number is a model-quality
-baseline, and the ground truth remains `DRAFT` with no second human review.
+The deterministic scorer can evaluate a structured run, and the 12-case corpus,
+offline replay boundary and live Kernel replay are wired into CI. The live
+12-case `TEST_FIXTURE` baseline scores root accuracy `0`, correct abstention
+`0.5833`, citation coverage `0.3333`, authorization violations `0`, and
+`qualityClaim: NONE`. The structural no-answer control scores abstention
+`0.4167`. Neither is a model-quality baseline, and the ground truth remains
+`DRAFT` with no second human review.
 
 ### PRODUCT_ACCEPTANCE — **PARTIAL**
 
@@ -107,9 +108,9 @@ token-budget overshoot, which is recorded as a measurement, not hidden by a clam
   series/point/usage shape.
 - No HTTP entity routes, no automatic Zabbix trigger-to-Event ingestion, and no
   topology UI.
-- The replay runner consumes labelled structured records; it does not start the
-  Kernel or a provider. The only twelve-case output is a no-answer structural
-  control, not a golden quality baseline; ground truth is `DRAFT`.
+- The live replay runner exercises the real Kernel and deterministic
+  `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
+  not a golden quality result; ground truth is `DRAFT`.
 - No TASK-72 connector; Prometheus is only a candidate.
 - No two-node automation rebind; no real-model acceptance. TASK-69 screenshots
   exist for the panel states, but the standalone Investigation Workspace is not built.
