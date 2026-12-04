@@ -271,6 +271,10 @@ pub struct UsageView {
     pub total_tokens: i64,
     pub cost_micros: i64,
     pub cost_basis: String,
+    /// REPORTED when every provider turn supplied usage counters; UNKNOWN when
+    /// at least one omitted them. UNKNOWN means the token and cost numbers are a
+    /// lower bound, not that the run was free.
+    pub token_accounting: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -1124,11 +1128,46 @@ struct ProposedHypothesis {
     contradicting: Vec<Uuid>,
 }
 
+#[derive(Debug)]
 struct ModelTurn {
     decision: ModelDecision,
     prompt_tokens: i64,
     completion_tokens: i64,
+    /// REPORTED when the provider supplied both counters, UNKNOWN otherwise.
+    /// A missing counter is not zero: zero is a measurement, absence is not.
+    token_accounting: TokenAccounting,
 }
+
+/// A missing usage counter is not zero.
+///
+/// The provider may omit `/usage` entirely, or supply only one side. Treating
+/// absence as 0 turns "we do not know" into "it cost nothing", which is the same
+/// class of lie as reporting an unobserved metric as 0. This returns the numbers
+/// (0 is the only representable placeholder) plus the fact that they are a lower
+/// bound, which the run persists and exposes.
+fn usage_from_provider(
+    prompt: Option<i64>,
+    completion: Option<i64>,
+) -> (i64, i64, TokenAccounting) {
+    match (prompt, completion) {
+        (Some(prompt), Some(completion)) => (prompt, completion, TokenAccounting::Reported),
+        (Some(prompt), None) => (prompt, 0, TokenAccounting::Unknown),
+        (None, Some(completion)) => (0, completion, TokenAccounting::Unknown),
+        (None, None) => (0, 0, TokenAccounting::Unknown),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TokenAccounting {
+    Reported,
+    Unknown,
+}
+
+/// A provider answer larger than this is refused before it is parsed. The limit
+/// is a hard guard against a provider that streams an unbounded body into the
+/// kernel's heap; it is separate from the run's token budget, which is measured
+/// after the answer arrives.
+const PROVIDER_RESPONSE_MAX_BYTES: usize = 256 * 1024;
 
 #[derive(Debug)]
 struct ModelFailure {
@@ -1584,7 +1623,38 @@ async fn http_decide(
             message: error.to_string(),
         })?;
     let status = response.status();
-    let text = response.text().await.unwrap_or_default();
+    // A BOUNDED READ. `response.text()` accepts whatever the provider sends; a
+    // 500 MB body would be allocated before the token budget was ever consulted.
+    // The cap is a byte guard, not a token estimate.
+    if let Some(length) = response.content_length() {
+        if length > PROVIDER_RESPONSE_MAX_BYTES as u64 {
+            return Err(ModelFailure {
+                code: "MODEL_RESPONSE_TOO_LARGE",
+                message: format!(
+                    "the provider announced {length} bytes, more than the {PROVIDER_RESPONSE_MAX_BYTES}-byte response bound"
+                ),
+            });
+        }
+    }
+    let mut stream = response.bytes_stream();
+    let mut body = Vec::with_capacity(PROVIDER_RESPONSE_MAX_BYTES.min(16 * 1024));
+    use futures::StreamExt;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|error| ModelFailure {
+            code: "MODEL_REQUEST_FAILED",
+            message: error.to_string(),
+        })?;
+        if body.len() + chunk.len() > PROVIDER_RESPONSE_MAX_BYTES {
+            return Err(ModelFailure {
+                code: "MODEL_RESPONSE_TOO_LARGE",
+                message: format!(
+                    "the provider body exceeded the {PROVIDER_RESPONSE_MAX_BYTES}-byte response bound"
+                ),
+            });
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let text = String::from_utf8_lossy(&body);
     if !status.is_success() {
         return Err(ModelFailure {
             code: "MODEL_REQUEST_FAILED",
@@ -1606,18 +1676,19 @@ async fn http_decide(
         code: "MODEL_RESPONSE_INVALID",
         message: format!("the model's answer was not the JSON this kernel requires: {error}"),
     })?;
-    let prompt_tokens = parsed
+    let prompt = parsed
         .pointer("/usage/prompt_tokens")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let completion_tokens = parsed
+        .and_then(Value::as_i64);
+    let completion = parsed
         .pointer("/usage/completion_tokens")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
+        .and_then(Value::as_i64);
+    let (prompt_tokens, completion_tokens, token_accounting) =
+        usage_from_provider(prompt, completion);
     Ok(ModelTurn {
         decision: parse_model_decision(&decision)?,
         prompt_tokens,
         completion_tokens,
+        token_accounting,
     })
 }
 
@@ -1747,6 +1818,7 @@ async fn decide_turn(
                 decision: fixture_decide(transcript, scenario),
                 prompt_tokens: prompt,
                 completion_tokens: completion,
+                token_accounting: TokenAccounting::Reported,
             })
         }
         Adapter::Http { .. } => {
@@ -1792,6 +1864,9 @@ struct Spent {
     /// How the cost was derived. Decided once, by the adapter that answered, so a
     /// fixture cannot claim a price and a model cannot pretend it answered for free.
     cost_basis: &'static str,
+    /// True once any provider turn lacked a usage counter. The run's token and cost
+    /// numbers are then a lower bound, not a complete measurement.
+    usage_unknown: bool,
 }
 
 impl Spent {
@@ -1835,7 +1910,8 @@ async fn finish_run(
             SET status=$2, stop_reason=$3, detail=$4, finished_at=clock_timestamp(),
                 steps_used=$5, tool_calls_used=$6, retries_used=$7,
                 prompt_tokens=$8, completion_tokens=$9, tokens_used=$10,
-                hypotheses_used=$11, cost_micros=$12, cost_basis=$13
+                hypotheses_used=$11, cost_micros=$12, cost_basis=$13,
+                token_accounting=$14
           WHERE run_id=$1",
     )
     .bind(run_id)
@@ -1851,6 +1927,11 @@ async fn finish_run(
     .bind(spent.hypotheses)
     .bind(spent.cost_micros)
     .bind(spent.cost_basis)
+    .bind(if spent.usage_unknown {
+        "UNKNOWN"
+    } else {
+        "REPORTED"
+    })
     .execute(&mut *tx)
     .await?;
     audit::record_in_tx(
@@ -1910,7 +1991,8 @@ async fn persist_progress(db: &PgPool, run_id: Uuid, spent: Spent) -> AppResult<
         "UPDATE kernel.investigation_runs
             SET steps_used=$2, tool_calls_used=$3, retries_used=$4,
                 prompt_tokens=$5, completion_tokens=$6, tokens_used=$7,
-                hypotheses_used=$8, cost_micros=$9
+                hypotheses_used=$8, cost_micros=$9,
+                token_accounting=CASE WHEN $10 THEN 'UNKNOWN' ELSE token_accounting END
           WHERE run_id=$1",
     )
     .bind(run_id)
@@ -1922,6 +2004,7 @@ async fn persist_progress(db: &PgPool, run_id: Uuid, spent: Spent) -> AppResult<
     .bind(spent.tokens())
     .bind(spent.hypotheses)
     .bind(spent.cost_micros)
+    .bind(spent.usage_unknown)
     .execute(db)
     .await?;
     Ok(())
@@ -2445,6 +2528,7 @@ struct RunRow {
     tokens_used: i64,
     cost_micros: i64,
     cost_basis: String,
+    token_accounting: String,
     hypotheses_used: i64,
     stop_reason: Option<String>,
     detail: Option<String>,
@@ -2461,7 +2545,7 @@ const RUN_SELECT: &str = "SELECT r.run_id, r.incident_id, r.idempotency_key, r.s
        r.max_steps, r.max_tool_calls, r.tool_timeout_ms, r.max_retries,
        r.token_budget, r.deadline_at, r.steps_used, r.tool_calls_used,
        r.retries_used, r.prompt_tokens, r.completion_tokens, r.tokens_used,
-       r.cost_micros, r.cost_basis, r.hypotheses_used, r.stop_reason, r.detail,
+       r.cost_micros, r.cost_basis, r.token_accounting, r.hypotheses_used, r.stop_reason, r.detail,
        r.cancel_requested_at, r.cancel_requested_by, r.started_at, r.finished_at,
        (r.status = 'RUNNING' AND r.deadline_at < clock_timestamp()) AS stale,
        p.model_id AS provider_model_id
@@ -2540,6 +2624,7 @@ async fn load_run(
             total_tokens: row.tokens_used,
             cost_micros: row.cost_micros,
             cost_basis: row.cost_basis,
+            token_accounting: row.token_accounting,
         },
         stop_reason: row.stop_reason,
         detail: row.detail,
@@ -3202,6 +3287,9 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
         };
         spent.prompt_tokens += turn.prompt_tokens;
         spent.completion_tokens += turn.completion_tokens;
+        if turn.token_accounting == TokenAccounting::Unknown {
+            spent.usage_unknown = true;
+        }
 
         match turn.decision {
             ModelDecision::ToolCall { tool, arguments } => {

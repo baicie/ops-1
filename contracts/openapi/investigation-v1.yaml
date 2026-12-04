@@ -256,7 +256,7 @@ components:
         deadlineSeconds: { type: integer }
     Usage:
       type: object
-      required: [steps, toolCalls, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis]
+      required: [steps, toolCalls, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis, tokenAccounting]
       properties:
         steps: { type: integer }
         toolCalls: { type: integer }
@@ -275,6 +275,13 @@ components:
         costBasis:
           type: string
           enum: [NO_COST, TEST_FIXTURE_NO_COST, CONFIGURED_PRICE, PROVIDER_REPORTED]
+        tokenAccounting:
+          type: string
+          enum: [REPORTED, UNKNOWN]
+          description: |
+            UNKNOWN means at least one provider turn omitted a usage counter. The token and
+            cost numbers are then a lower bound, not a measurement, and must not be rendered
+            as "free" or "zero usage".
     Citation:
       type: object
       required: [evidenceId, role, kind, verifiedTrust, collectedAt, contentStatus, invocationId]

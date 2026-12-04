@@ -67,6 +67,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
       totalTokens: 180,
       costMicros: 0,
       costBasis: 'TEST_FIXTURE_NO_COST',
+      tokenAccounting: 'REPORTED',
     },
     stopReason: 'FINAL_ANSWER',
     detail: null,

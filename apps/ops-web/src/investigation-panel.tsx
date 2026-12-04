@@ -384,8 +384,11 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
           <dl className="investigation-meta" data-testid="investigation-meta">
             <div><dt>{t('investigations.metric.steps')}</dt><dd className="mono">{current.usage.steps} / {current.budget.maxSteps}</dd></div>
             <div><dt>{t('investigations.metric.calls')}</dt><dd className="mono">{current.usage.toolCalls} / {current.budget.maxToolCalls}</dd></div>
-            <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.totalTokens} / {current.budget.tokenBudget}</dd></div>
-            <div><dt>{t('investigations.metric.cost')}</dt><dd>{t(costKey(current.usage.costBasis))}</dd></div>
+            <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.tokenAccounting === 'UNKNOWN'
+              ? t('investigations.metric.tokensUnknown', { budget: current.budget.tokenBudget })
+              : `${current.usage.totalTokens} / ${current.budget.tokenBudget}`}</dd></div>
+            <div><dt>{t('investigations.metric.cost')}</dt><dd>{t(current.usage.tokenAccounting === 'UNKNOWN'
+              ? 'investigations.cost.usageUnknown' : costKey(current.usage.costBasis))}</dd></div>
             <div><dt>{t('investigations.field.deadline')}</dt><dd><span title={current.deadlineAt}>{ageMessage(locale, current.deadlineAt)}</span></dd></div>
             <div><dt>{t('investigations.field.retries')}</dt><dd className="mono">{current.usage.retries} / {current.budget.maxRetries}</dd></div>
             <div><dt>{t('investigations.field.toolTimeout')}</dt><dd className="mono">{current.budget.toolTimeoutMs}</dd></div>

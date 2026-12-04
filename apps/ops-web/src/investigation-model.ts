@@ -102,6 +102,7 @@ export interface InvestigationUsage {
   totalTokens: number;
   costMicros: number;
   costBasis: 'NO_COST' | 'TEST_FIXTURE_NO_COST' | 'CONFIGURED_PRICE' | 'PROVIDER_REPORTED';
+  tokenAccounting: 'REPORTED' | 'UNKNOWN';
 }
 
 export interface InvestigationReview {
