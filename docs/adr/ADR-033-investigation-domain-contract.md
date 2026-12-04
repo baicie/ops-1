@@ -74,6 +74,18 @@ run、hypothesis、evidence 仍是权威；snapshot 只是当时渲染的不可�
 `0038_investigation_domain_contract.sql` 只新建表和触发器，不修改已有列，不重写旧行。
 旧 run 在读取时得到空 gaps/verifications 和 `reportSnapshot: null`。
 
+### D7 — Provider discovery is an identity contract, not a health probe
+
+`GET /api/v1/investigation-providers` 只返回调用者可以选择的 provider identity：
+`providerId`、`kind`、`displayName`、`enabled`、`isDefault`，以及部署默认值是否
+可用。它要求与启动调查相同的 operator/admin 权限，并刻意不返回 `base_url`、
+`model_id` 或 `credential_env_var`。浏览器不得内置 provider 列表，也不得用
+“列表里有这一项”推断提供方健康：`enabled` 只表示启动路由可以解析该 provider，
+真实可达性仍由启动请求及其稳定错误码回答。
+
+该路由读取既有 `investigation_model_providers` 表和部署配置，不新增表，也不在
+GET 中隐式创建 provider 行。
+
 ## 后果
 
 - GET investigation run 现在返回 `evidenceGaps`、`verifications`、`reportSnapshot`；

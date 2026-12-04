@@ -402,6 +402,10 @@ pub fn build(state: AppState) -> Router {
             // writes to the incident, and the review route concludes nothing
             // about it (ADR-G12-004 section 2).
             .route(
+                "/api/v1/investigation-providers",
+                get(investigations::list_investigation_providers),
+            )
+            .route(
                 "/api/v1/incidents/{incident_id}/investigations",
                 get(investigations::list_investigations).post(investigations::start_investigation),
             )

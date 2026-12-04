@@ -11,12 +11,12 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking) | present |
 | Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json` | present; METRIC only |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
-| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
+| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
-| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states at 1440; main state also at 390; light/dark and en/zh-CN matrix |
-| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47396510658` (SHA `d2796d98`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-d2796d98/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
+| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states at 1440; main state also at 390; light/dark and en/zh-CN matrix |
+| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47434249249` (SHA `8c0b64cc`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
@@ -39,8 +39,9 @@ offline replay boundary and live Kernel replay are wired into CI. The live
 The scenario acceptance on this branch now covers a real Zabbix event through
 Evidence, dynamic query, deterministic investigation, operator verdict and closure,
 plus 1440/390 browser captures. It does not cover a real-model investigation, an
-automatically acquired Zabbix trigger, a complete standalone Investigation
-Workspace, or a second telemetry source. See the product limitations below.
+automatically acquired Zabbix trigger, a second telemetry source, or an explicit
+evidence-gap-to-query sequence. The standalone Investigation Workspace is now
+implemented. See the product limitations below.
 
 ### RELEASE_STATUS — **NO_GO**
 
@@ -61,20 +62,19 @@ staging run `47300204745` used the new digest path and was denied by GHCR
 ### OBSERVABILITY_READINESS — **PARTIAL**
 
 The real Zabbix Golden Path has now run against Zabbix 7.0.32 on a GitHub Actions
-Linux runner (`47396510658`, attempt 1, exact SHA `d2796d98`). The recorded run
+Linux runner (`47434249249`, attempt 1, exact SHA `8c0b64cc`). The recorded run
 produced a real problem Event, a real `history.get` containing the controlled
 saturation, a Kernel-verified `SOURCE_ATTESTED` Evidence row, a live
-`query_metrics` call that wrote a second attested Evidence row, a deterministic
-investigation, an operator verdict/closure, and 1440/390 browser captures. See
-`artifacts/phase11/task70-real-zabbix-linux-d2796d98/`. A macOS Docker Desktop
-run of the same path is also committed under
-`artifacts/phase11/task70-real-zabbix-3b2f49b0/`; the Linux run is the
-independent-environment proof.
+`query_metrics` call that wrote a second attested Evidence row with seven real
+samples, a deterministic investigation, an operator verdict/closure, and 1440/390
+browser captures. See `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/`.
+Earlier Linux and macOS bundles remain separate environment records.
 
 The fault is a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill, not a physical CPU
-measurement. Automatic Zabbix trigger-to-Event ingestion, a real model and
-two-node instance failover remain open; this is real collection and transport,
-not production observability readiness.
+measurement. The run does not materialise an explicit `EvidenceGap` before the
+query, and automatic Zabbix trigger-to-Event ingestion, a real model and two-node
+instance failover remain open; this is real collection and transport, not
+production observability readiness.
 
 ### INVESTIGATION_READINESS — **PARTIAL, NOT READY**
 
@@ -88,9 +88,10 @@ Now implemented and verified: TASK-65's budget-safe no-progress stop (`STOPPED` 
 `CORRELATED` candidate ranking, and a live `query_metrics` boundary run against real
 Zabbix through a deterministic HTTP provider.
 
-Still missing: TASK-69's standalone `/app/investigations` workspace (the panel is embedded in Incident Detail),
-automatic Zabbix trigger ingestion, a real-model RCA run, a second source, and an
-evaluation baseline with reviewed ground truth.
+Still missing: an explicit evidence-gap-to-query sequence in the live
+investigation, automatic Zabbix trigger ingestion, a real-model RCA run, a second
+source, and an evaluation baseline with reviewed ground truth. The standalone
+`/app/investigations` workspace now exists and reuses the shipped panel.
 
 ### REAL_MODEL_READINESS — **BLOCKED**
 
@@ -114,7 +115,8 @@ result.
   not a golden quality result; ground truth is `DRAFT`.
 - No TASK-72 connector; Prometheus is only a candidate.
 - No two-node automation rebind; no real-model acceptance. TASK-69 screenshots
-  exist for the panel states, but the standalone Investigation Workspace is not built.
+  exist for the panel states, and the standalone Investigation Workspace now
+  reuses the same panel.
 
 ## Bottom line
 

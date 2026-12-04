@@ -19,6 +19,7 @@ import { IncidentDetailPage } from './IncidentDetail';
 import { ObservabilityPage } from './Observability';
 import { ObservabilityEntityPage } from './ObservabilityEntity';
 import { SourcesPage } from './Sources';
+import { InvestigationsPage } from './Investigations';
 
 function Splash() {
   const t = useT();
@@ -83,7 +84,8 @@ export function App() {
                       <Route path="home" element={<WorkspaceHomePage />} />
                       <Route path="incidents" element={<IncidentsPage />} />
                       <Route path="incidents/:incidentId" element={<IncidentDetailPage />} />
-                      <Route path="investigations" element={<SurfaceNotYetPage capability="investigations" />} />
+                      <Route path="investigations" element={<InvestigationsPage />} />
+                      <Route path="investigations/:incidentId" element={<InvestigationsPage />} />
                       <Route path="observability" element={<ObservabilityPage />} />
                       <Route path="observability/nodes/:nodeId" element={<ObservabilityEntityPage />} />
                       <Route path="resources" element={<SurfaceNotYetPage capability="resources" />} />

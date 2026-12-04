@@ -4,7 +4,7 @@ Status: **RUN. `REAL_TELEMETRY_VERIFIED` against Zabbix 7.0.32.** The runnable
 runner is `tests/ci/task70_real_zabbix.sh`; the workflow is
 `.github/workflows/phase11-real-zabbix.yml`; the result is recorded in
 `docs/ci/phase11-task-70-real-zabbix-runner.md` and the committed proof bundle
-`artifacts/phase11/task70-real-zabbix-linux-6f101332/`.
+`artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/`.
 
 The fault was a labelled controlled trapper drill, not a physical CPU fault. The
 run used real Zabbix Event/history and a deterministic HTTP provider for the
@@ -73,8 +73,11 @@ live `query_metrics` selection; no real model was called.
 
 ## Current gap
 
-The transport and the evidence write exist in code (`execute_metric_query`,
-`append_investigation_evidence`), and they have unit/DB coverage, but **no live
-Kernel + plugin run has exercised them**. Until that run produces the captures above,
-TASK-70 stays `NOT RUN` and the closeout's `OBSERVABILITY_READINESS` stays
-`NOT READY`.
+The transport and the evidence write now have a live Kernel + plugin run at exact
+SHA `8c0b64cc` (run `47434249249`, attempt 1). The run proves a real Zabbix
+Event/history, a live `query_metrics` call, real samples and a verified evidence
+body. It does **not** yet record an explicit `EvidenceGap` row before the query:
+both investigation records contain zero gaps. It also remains
+`REAL_MODEL_READINESS = BLOCKED_AUTH`. Those two facts keep the golden path from
+being a complete `END_TO_END_REAL_VERIFIED` claim, even though the telemetry and
+dynamic-query label is supported.

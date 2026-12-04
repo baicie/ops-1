@@ -5,7 +5,9 @@ import { ageMessage } from '@opsweave/platform-client/age';
 import { cn } from '@opsweave/ui/utils';
 import { Badge, type BadgeVariant } from '@opsweave/ui/badge';
 import { Button } from '@opsweave/ui/button';
-import { useToast } from '@opsweave/ui/Ui';
+import { Field, useToast } from '@opsweave/ui/Ui';
+import { Input } from '@opsweave/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@opsweave/ui/select';
 import {
   VERDICT_SAFETY_KEY,
   adapterBadgeKey,
@@ -22,6 +24,7 @@ import {
   gateKey,
   invocationErrorKey,
   isSynthetic,
+  listInvestigationProviders,
   listInvestigations,
   outcomeKey,
   outcomeTone,
@@ -37,6 +40,7 @@ import {
   startInvestigation,
   type InvestigationCitation,
   type InvestigationHypothesis,
+  type InvestigationProvider,
   type InvestigationRun,
   type ReviewDecision,
 } from './investigation-model';
@@ -82,6 +86,12 @@ function variantFor(tone: 'neutral' | 'positive' | 'warning' | 'negative'): Badg
 
 const REVIEW_NOTE_MIN = 10;
 const REVIEW_NOTE_MAX = 2000;
+const START_LIMITS = {
+  maxSteps: 8,
+  maxToolCalls: 12,
+  tokenBudget: 20_000,
+  deadlineSeconds: 30,
+} as const;
 
 export function InvestigationPanel({ incidentId, canOperate, className }: { incidentId: string; canOperate: boolean; className?: string }) {
   const t = useT();
@@ -97,6 +107,13 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const [note, setNote] = React.useState('');
   const [openCitation, setOpenCitation] = React.useState<string | null>(null);
   const [citationBody, setCitationBody] = React.useState<CitationBody>(null);
+  const [providers, setProviders] = React.useState<InvestigationProvider[]>([]);
+  const [providerId, setProviderId] = React.useState('');
+  const [providerState, setProviderState] = React.useState<'loading' | 'ready' | 'failed'>('loading');
+  const [maxSteps, setMaxSteps] = React.useState(String(START_LIMITS.maxSteps));
+  const [maxToolCalls, setMaxToolCalls] = React.useState(String(START_LIMITS.maxToolCalls));
+  const [tokenBudget, setTokenBudget] = React.useState(String(START_LIMITS.tokenBudget));
+  const [deadlineSeconds, setDeadlineSeconds] = React.useState(String(START_LIMITS.deadlineSeconds));
 
   // The identity of the reads in flight. A response is applied only when the incident it was
   // issued for, the run it belongs to and the citation a reader opened are still the same
@@ -173,6 +190,35 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
     void refresh();
   }, [incidentId, refresh]);
 
+  React.useEffect(() => {
+    if (!canOperate) {
+      setProviders([]);
+      setProviderId('');
+      setProviderState('ready');
+      return;
+    }
+    let live = true;
+    setProviderState('loading');
+    listInvestigationProviders()
+      .then((payload) => {
+        if (!live) return;
+        const enabled = payload.items.filter((provider) => provider.enabled);
+        setProviders(enabled);
+        const selected = enabled.find((provider) => provider.providerId === payload.defaultProviderId)
+          ?? enabled.find((provider) => provider.isDefault)
+          ?? enabled[0];
+        setProviderId(selected?.providerId ?? '');
+        setProviderState(enabled.length > 0 ? 'ready' : 'failed');
+      })
+      .catch(() => {
+        if (!live) return;
+        setProviders([]);
+        setProviderId('');
+        setProviderState('failed');
+      });
+    return () => { live = false; };
+  }, [canOperate]);
+
   // A different run is a different set of citations: content opened for one run must not stay
   // under another, even though both belong to the same incident.
   React.useEffect(() => {
@@ -183,12 +229,28 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const current = runs.find((run) => run.runId === selected) ?? null;
   // Everything that writes is gated on the last read having succeeded.
   const writable = canOperate && stale === null && state !== 'failed';
+  const limits = {
+    maxSteps: Number(maxSteps),
+    maxToolCalls: Number(maxToolCalls),
+    tokenBudget: Number(tokenBudget),
+    deadlineSeconds: Number(deadlineSeconds),
+  };
+  const limitsValid = Number.isInteger(limits.maxSteps) && limits.maxSteps >= 1 && limits.maxSteps <= 200
+    && Number.isInteger(limits.maxToolCalls) && limits.maxToolCalls >= 1 && limits.maxToolCalls <= 500
+    && Number.isInteger(limits.tokenBudget) && limits.tokenBudget >= 1 && limits.tokenBudget <= 4_000_000
+    && Number.isInteger(limits.deadlineSeconds) && limits.deadlineSeconds >= 1 && limits.deadlineSeconds <= 300;
+  const providerReady = !canOperate || providerState === 'ready';
 
   async function onStart() {
+    if (!limitsValid || !providerReady) return;
     const issuedAt = epoch.current;
     setBusy('start');
     try {
-      const run = await startInvestigation(incidentId, { idempotencyKey: crypto.randomUUID() });
+      const run = await startInvestigation(incidentId, {
+        idempotencyKey: crypto.randomUUID(),
+        ...(providerId ? { providerId } : {}),
+        ...limits,
+      });
       if (epoch.current !== issuedAt) return;
       setRuns((previous) => [run, ...previous.filter((item) => item.runId !== run.runId)]);
       setSelected(run.runId);
@@ -309,7 +371,7 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
         </div>
         <div className="inline-actions">
           {writable ? (
-            <Button variant="default" data-testid="investigation-start" disabled={busy !== null} onClick={onStart}>
+            <Button variant="default" data-testid="investigation-start" disabled={busy !== null || !limitsValid || !providerReady} onClick={onStart}>
               {busy === 'start' ? t('investigations.action.starting') : t('investigations.action.start')}
             </Button>
           ) : null}
@@ -318,6 +380,50 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
           </Button>
         </div>
       </div>
+
+      {writable ? (
+        <details className="investigation-start-options pad" data-testid="investigation-start-options">
+          <summary>{t('investigations.options.title')}</summary>
+          <p className="muted small">{t('investigations.options.description')}</p>
+          <div className="form-stack">
+            <Field label={t('investigations.field.provider')} htmlFor="investigation-provider">
+              {providerState === 'loading' ? (
+                <p className="muted small" aria-busy="true" data-testid="investigation-provider-loading">{t('investigations.options.loading')}</p>
+              ) : providerState === 'failed' ? (
+                <p className="muted small" data-testid="investigation-provider-unavailable">{t('investigations.options.unavailable')}</p>
+              ) : (
+                <Select value={providerId} onValueChange={setProviderId}>
+                  <SelectTrigger id="investigation-provider" data-testid="investigation-provider" aria-label={t('investigations.field.provider')}>
+                    <SelectValue placeholder={t('investigations.options.providerPlaceholder')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map((provider) => (
+                      <SelectItem key={provider.providerId} value={provider.providerId} data-testid={'investigation-provider-option-' + provider.providerId}>
+                        {provider.displayName}{provider.isDefault ? ' · ' + t('investigations.options.default') : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+            <div className="investigation-limit-grid">
+              <Field label={t('investigations.options.maxSteps')} htmlFor="investigation-max-steps">
+                <Input id="investigation-max-steps" data-testid="investigation-max-steps" type="number" min={1} max={200} value={maxSteps} onChange={(event) => setMaxSteps(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.maxToolCalls')} htmlFor="investigation-max-tool-calls">
+                <Input id="investigation-max-tool-calls" data-testid="investigation-max-tool-calls" type="number" min={1} max={500} value={maxToolCalls} onChange={(event) => setMaxToolCalls(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.tokenBudget')} htmlFor="investigation-token-budget">
+                <Input id="investigation-token-budget" data-testid="investigation-token-budget" type="number" min={1} max={4_000_000} value={tokenBudget} onChange={(event) => setTokenBudget(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.deadlineSeconds')} htmlFor="investigation-deadline-seconds">
+                <Input id="investigation-deadline-seconds" data-testid="investigation-deadline-seconds" type="number" min={1} max={300} value={deadlineSeconds} onChange={(event) => setDeadlineSeconds(event.target.value)} />
+              </Field>
+            </div>
+            {!limitsValid ? <p className="inline-error" role="alert" data-testid="investigation-limits-invalid">{t('investigations.options.invalid')}</p> : null}
+          </div>
+        </details>
+      ) : null}
 
       <p className="muted small pad investigation-safety" data-testid="investigation-verdict-untouched">
         {t(VERDICT_SAFETY_KEY)}

@@ -21,6 +21,26 @@ servers:
 security:
   - cookieSession: []
 paths:
+  /investigation-providers:
+    get:
+      operationId: listInvestigationProviders
+      summary: The providers this caller may select for a new investigation.
+      description: |
+        A provider row is an identity, not a credential. This response deliberately omits
+        the endpoint, the model id and the credential-variable name: a browser selects a
+        provider id and the Kernel resolves the rest.
+
+        Starts require the operator role, so this discovery route does the same. A viewer
+        receives 403 rather than a list it could never use.
+      responses:
+        '200':
+          description: Enabled providers, the configured default, and whether the default is usable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestigationProviderList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /incidents/{incidentId}/investigations:
     parameters:
       - $ref: '#/components/parameters/incidentId'
@@ -192,7 +212,50 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+    Forbidden:
+      description: The caller may not select or start an investigation provider.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
   schemas:
+    InvestigationProvider:
+      type: object
+      additionalProperties: false
+      required: [providerId, kind, displayName, enabled, isDefault]
+      properties:
+        providerId:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_.-]{2,63}$'
+        kind:
+          type: string
+          enum: [TEST_FIXTURE, HTTP_OPENAI_COMPATIBLE]
+        displayName:
+          type: string
+          minLength: 3
+          maxLength: 120
+        enabled:
+          type: boolean
+        isDefault:
+          type: boolean
+    InvestigationProviderList:
+      type: object
+      additionalProperties: false
+      required: [defaultProviderId, defaultUsable, items]
+      properties:
+        defaultProviderId:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_.-]{2,63}$'
+        defaultUsable:
+          type: boolean
+          description: |
+            False when the configured default is absent, disabled, or structurally
+            incomplete. The start route will refuse it; the UI must not present a
+            default that cannot run.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationProvider'
     ErrorBody:
       type: object
       required: [code, message, requestId, retryable]

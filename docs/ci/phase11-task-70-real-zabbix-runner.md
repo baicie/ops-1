@@ -1,8 +1,8 @@
 # TASK-70 real-Zabbix runner
 
 Status: **executed on GitHub Actions Linux against real Zabbix 7.0.32 at
-`6f101332`.** The exact-SHA proof bundle is committed under
-`artifacts/phase11/task70-real-zabbix-linux-6f101332/`. This is a
+`8c0b64cc`.** The exact-SHA proof bundle is committed under
+`artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/`. This is a
 `REAL_TELEMETRY_VERIFIED` run, not a real-model run.
 
 ## What runs
@@ -30,8 +30,8 @@ measurement. The record does not turn the trapper value into a CPU claim.
 ## The recorded run
 
 Measured values from
-`artifacts/phase11/task70-real-zabbix-linux-6f101332/task70-run-summary.json`
-(workflow run `47431981219`, attempt 1, head `6f101332`):
+`artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-run-summary.json`
+(workflow run `47434249249`, attempt 1, head `8c0b64cc`):
 
 ```text
 upstream                  real-zabbix
@@ -40,14 +40,14 @@ realTelemetry             REAL_TELEMETRY_VERIFIED
 modelAdapter              HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                 BLOCKED_AUTH
 dynamicQuery              VERIFIED
-incidentId                4553665e-97e5-4703-890a-c1f8ace1371e
-investigationRunId        bba10116-30c9-4456-b5a1-555384e11bff
-queryInvestigationRunId   e8506f0a-a48f-477e-b7f7-85dc889e7f0e
-queryEvidenceId           eda26f75-1105-46f9-8a70-36da136a1fe3
+incidentId                4f56878a-badd-42ab-8b1e-f8c2635fa725
+investigationRunId        aa841e8c-ae1a-4caa-a7a5-2ce348189664
+queryInvestigationRunId   0ae81060-6f5f-425a-b10d-4b0b6be0a338
+queryEvidenceId           e565ddc2-8440-41d5-8545-1a8dae6922d6
 ui                        PASS (1440 and 390)
 ```
 
-The real Zabbix event was id `18`; the provisioned item `50741` returned seven
+The real Zabbix event was id `6`; the provisioned item `50741` returned seven
 `history.get` rows, `12, 18, 21, 19, 91, 96, 97`, with the last three above the
 trigger threshold. The query investigation ran through the real HTTP provider
 and the live `query_metrics` transport, and returned:
@@ -55,10 +55,13 @@ and the live `query_metrics` transport, and returned:
 ```text
 get_incident     OK
 list_evidence    OK
-query_metrics    OK  evidenceRefs=[eda26f75-...]
+query_metrics    OK  evidenceRefs=[e565ddc2-...]
 ```
 
 The summary's dynamic-query evidence is not the same claim as a real model.
+The run also did not materialise an explicit `EvidenceGap` row before the query;
+that remains a Golden Path limitation even though the query and evidence write
+are real.
 The provider is deterministic; `REAL_MODEL_READINESS` remains `BLOCKED_AUTH`.
 
 `tests/ci/g13a1_gateway_e2e.sh` is reused rather than copied. It runs the existing
@@ -170,11 +173,11 @@ current acceptance record:
 
 ```
 workflow  phase11-real-zabbix
-run       47431981219
+run       47434249249
 attempt   1
-head      6f101332
+head      8c0b64cc
 job       real-zabbix  success
-artifact  task70-real-zabbix-6f101332c86e0af6438de281b7e2e5d65530c403
+artifact  task70-real-zabbix-8c0b64cc44575c60c150d548723afed01acca6dd
 ```
 
 That artifact records:
@@ -184,22 +187,24 @@ realTelemetry            REAL_TELEMETRY_VERIFIED
 dynamicQuery             VERIFIED
 modelAdapter             HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER
 realModel                BLOCKED_AUTH
-zabbix 7.0.32 event 18
-query run e8506f0a-a48f-477e-b7f7-85dc889e7f0e
-query evidence eda26f75-1105-46f9-8a70-36da136a1fe3
+zabbix 7.0.32 event 6
+query run 0ae81060-6f5f-425a-b10d-4b0b6be0a338
+query evidence e565ddc2-8440-41d5-8545-1a8dae6922d6
 query samples 12, 18, 21, 19, 91, 96, 97
 ```
 
 Earlier Linux runs were cancelled by superseding commits and are not evidence.
-The committed exact-HEAD Linux bundle is the `6f101332` pass above.
+The committed exact-HEAD Linux bundle is the `8c0b64cc` pass above.
 
 The Linux artifact is committed under
-`artifacts/phase11/task70-real-zabbix-linux-6f101332/`; the earlier `d2796d98`,
-`8e8791d7` and macOS bundles are retained as separate environment records.
+`artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/`; the earlier `6f101332`
+(pre-strict query assertion), `d2796d98`, `8e8791d7` and macOS bundles are
+retained as separate environment records.
 
 ## Known gaps
 
 - No real model credential and no real model call.
+- No explicit `EvidenceGap` row precedes the live query in the recorded run.
 - The deterministic provider selects `query_metrics`; that proves transport and
   evidence writing, not model judgement.
 - The trapper fault is a controlled telemetry drill, not a physical CPU fault.

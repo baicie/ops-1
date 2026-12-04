@@ -117,6 +117,25 @@ export interface InvestigationReview {
 }
 
 /**
+ * A provider identity the Kernel says this caller may select. Endpoint, model id and
+ * credential-variable name are deliberately absent: the browser chooses an id, and the
+ * Kernel resolves the rest.
+ */
+export interface InvestigationProvider {
+  providerId: string;
+  kind: AdapterKind;
+  displayName: string;
+  enabled: boolean;
+  isDefault: boolean;
+}
+
+export interface InvestigationProviderList {
+  defaultProviderId: string;
+  defaultUsable: boolean;
+  items: InvestigationProvider[];
+}
+
+/**
  * TASK-62/69: a gap is what the investigation could NOT observe. It is not
  * Evidence, so the panel renders its status, never a fabricated observation.
  */
@@ -197,6 +216,7 @@ export interface InvestigationRun {
 
 export interface StartInvestigationInput {
   idempotencyKey?: string;
+  providerId?: string;
   scenario?: string;
   maxSteps?: number;
   maxToolCalls?: number;
@@ -527,6 +547,10 @@ export function listInvestigations(incidentId: string): Promise<InvestigationRun
   );
 }
 
+export function listInvestigationProviders(): Promise<InvestigationProviderList> {
+  return api.get<InvestigationProviderList>('/api/v1/investigation-providers');
+}
+
 export function getInvestigation(incidentId: string, runId: string): Promise<InvestigationRun> {
   return api.get<InvestigationRun>(
     '/api/v1/incidents/' +
@@ -542,6 +566,7 @@ export function startInvestigation(
 ): Promise<InvestigationRun> {
   const body: Record<string, unknown> = { idempotencyKey: input.idempotencyKey };
   const optional = [
+    'providerId',
     'scenario',
     'maxSteps',
     'maxToolCalls',
