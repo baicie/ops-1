@@ -40,8 +40,18 @@ const artifactClaim = (overrides = {}) => ({
 
 const fullChain = () => ({
   subject: { repository: 'baicie/ops-1', sha: SHA },
-  artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
-  deploymentEvidence: { servedCommit: SHA, generation: 3, activeRevisionId: 'rev-1' },
+  artifactEvidence: {
+    expectedImageDigest: D(1),
+    reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+    verificationState: 'VERIFIED',
+    verificationScope: 'FULL_DEPLOYMENT',
+    pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(2) }],
+  },
+  bundleEvidence: {
+    state: 'VERIFIED',
+    bundles: [{ bundleId: 'ops-bundle', digest: D(2), observedDigest: D(2) }],
+  },
+  deploymentEvidence: { servedCommit: SHA, generation: 3, activeRevisionId: 'rev-1', imageDigest: D(1) },
   businessEvidence: { expectedResult: '{"ok":true}', observedResult: '{"ok":true}' },
   state: 'STAGING_ACCEPTED',
 });
@@ -49,6 +59,16 @@ const fullChain = () => ({
 /** A reader that answers with whatever the case is testing. */
 const readerSaying = (state, digest = D(1)) => async () => ({
   state, observedIndexDigest: digest, observedManifestDigest: digest, observedPlatform: 'linux/amd64',
+});
+
+const deploymentSaying = (over = {}) => async () => ({
+  state: 'VERIFIED',
+  servedCommit: SHA,
+  imageDigest: D(1),
+  activeRevisionId: 'rev-1',
+  generation: 3,
+  businessResult: '{"ok":true}',
+  ...over,
 });
 
 // ---------------------------------------------------------------------------
@@ -160,7 +180,9 @@ test('the index digest is accepted as well as the platform manifest digest', asy
 test('staging is refused when the deployment serves a DIFFERENT commit', async () => {
   const r = fullChain();
   r.deploymentEvidence.servedCommit = 'b'.repeat(40);
-  const out = await highestProvableLevel(r, { codeEstablished: true, registryReader: readerSaying('VERIFIED') });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
+  });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
   assert.ok(out.refused.some((x) => /serves .* not the certified commit/.test(x.why)));
 });
@@ -168,21 +190,33 @@ test('staging is refused when the deployment serves a DIFFERENT commit', async (
 test('staging is refused without a business request', async () => {
   const r = fullChain();
   delete r.businessEvidence;
-  const out = await highestProvableLevel(r, { codeEstablished: true, registryReader: readerSaying('VERIFIED') });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
+  });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
   assert.ok(out.refused.some((x) => /never exercised/.test(x.why)));
+});
+
+test('staging is refused without an independent deployment read', async () => {
+  const out = await highestProvableLevel(fullChain(), {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: null,
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((x) => /no deployment reader/.test(x.why)));
 });
 
 test('an old generation or missing revision is refused', async () => {
   const r = fullChain();
   delete r.deploymentEvidence.generation;
-  const out = await highestProvableLevel(r, { codeEstablished: true, registryReader: readerSaying('VERIFIED') });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
+  });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
 });
 
 test('the full chain with every block correct does reach STAGING_ACCEPTED', async () => {
   const out = await highestProvableLevel(fullChain(), {
-    codeEstablished: true, registryReader: readerSaying('VERIFIED'),
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
   });
   assert.equal(out.level, 'STAGING_ACCEPTED');
 });
@@ -194,7 +228,7 @@ test('the full chain with every block correct does reach STAGING_ACCEPTED', asyn
 test('PRODUCTION_APPROVED can never be awarded, and the refusal is recorded', async () => {
   assert.ok(!MACHINE_PROVABLE.includes('PRODUCTION_APPROVED'));
   const out = await highestProvableLevel(fullChain(), {
-    codeEstablished: true, registryReader: readerSaying('VERIFIED'),
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
   });
   assert.notEqual(out.level, 'PRODUCTION_APPROVED');
   assert.ok(out.refused.some((r) => r.level === 'PRODUCTION_APPROVED' && /human approval/.test(r.why)));
@@ -203,7 +237,9 @@ test('PRODUCTION_APPROVED can never be awarded, and the refusal is recorded', as
 test('claiming PRODUCTION_APPROVED is a problem regardless of evidence', async () => {
   const r = fullChain();
   r.state = 'PRODUCTION_APPROVED';
-  const problems = await checkClaimedState(r, { codeEstablished: true, registryReader: readerSaying('VERIFIED') });
+  const problems = await checkClaimedState(r, {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
+  });
   assert.ok(problems.length > 0);
   assert.match(problems[0], /PRODUCTION_APPROVED|human approval/);
 });
@@ -232,7 +268,9 @@ test('claiming BELOW what the evidence proves is allowed', async () => {
   // only claims code certification. Under-claiming is not a defect.
   const r = fullChain();
   r.state = 'CODE_CERTIFIED';
-  const problems = await checkClaimedState(r, { codeEstablished: true, registryReader: readerSaying('VERIFIED') });
+  const problems = await checkClaimedState(r, {
+    codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
+  });
   assert.deepEqual(problems, []);
 });
 

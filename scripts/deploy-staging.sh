@@ -2,6 +2,7 @@
 # OpsWeave staging release driver. Executes ON the staging host (Ubuntu 24.04, docker + compose + curl).
 #
 #   --sha <40 hex>   deploy that commit's image, verify health, roll back automatically on failure
+#   --digest <sha256> deploy exactly those bytes (repository@sha256:...), never a tag
 #   --status         report the running release (JSON on stdout, human summary on stderr)
 #   --rollback       return to the previously recorded successful release
 #
@@ -40,6 +41,7 @@ unset _DEPLOY_SRC
 readonly PROJECT="opsweave-staging"
 readonly DEFAULT_IMAGE_REPO="ghcr.io/baicie/opsweave"
 readonly SHA_RE='^[0-9a-f]{40}$'
+readonly DIGEST_RE='^sha256:[0-9a-f]{64}$'
 readonly ROOT_DIR="${OPSWEAVE_STAGING_ROOT:-/srv/opsweave-staging}"
 readonly DATA_DIR="${OPSWEAVE_STAGING_DATA:-/var/lib/opsweave-staging}"
 readonly BACKUP_ROOT="${OPSWEAVE_STAGING_BACKUPS:-/var/backups/opsweave-staging}"
@@ -134,6 +136,7 @@ API_CSRF=""
 BOOTSTRAP_TMP=""
 MODE=""
 SHA_ARG=""
+DIGEST_ARG=""
 BASE_URL_ARG=""
 JSON_ONLY=0
 
@@ -146,6 +149,17 @@ export OPSWEAVE_NODE_ENV_FILE="$NODE_ENV_FILE"
 
 iso_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 utc_stamp() { date -u +%Y%m%dT%H%M%SZ; }
+
+# The reference compose runs and the registry is asked about. A digest is the
+# artifact; the SHA tag is only a lookup name and may be moved by a later build.
+release_ref_for() {
+  local sha="$1"
+  if [ -n "$DIGEST_ARG" ]; then
+    printf '%s@%s' "$IMAGE_REPO" "$DIGEST_ARG"
+  else
+    printf '%s:%s' "$IMAGE_REPO" "$sha"
+  fi
+}
 
 append_log() {
   if [ -n "$LOG_FILE" ]; then
@@ -288,6 +302,9 @@ Modes:
                        enrols the node when it has no identity yet, polls /livez, /readyz and / for
                        up to 180s, and rolls back to the previous release when any check fails.
                        Exit 0 only when the new release is healthy.
+  --digest <sha256:…>  With --sha, deploy ghcr.io/baicie/opsweave@sha256:… instead of the SHA tag.
+                       The registry is asked by digest and the local image must carry that
+                       RepoDigest. A tag cannot identify a frozen candidate.
   --status             Print the running release as JSON on stdout, human summary on stderr.
                        Exit 0 when the report was produced (check the "healthy" field for health).
   --rollback           Return to the release recorded in the "previous" pointer. Exit 1 when no
@@ -543,14 +560,14 @@ record_field() {
 # Point compose interpolation at one release. An exported shell variable wins over --env-file.
 pin_release_env() {
   local sha="$1" stamp="$2"
-  export OPSWEAVE_IMAGE="$IMAGE_REPO:$sha"
+  export OPSWEAVE_IMAGE="$(release_ref_for "$sha")"
   export OPSWEAVE_BUILD_SHA="$sha"
   export OPSWEAVE_BUILD_TIME="$stamp"
 }
 
 persist_release_env() {
   local existing public_url
-  set_env_file_value OPSWEAVE_IMAGE "$IMAGE_REPO:$1"
+  set_env_file_value OPSWEAVE_IMAGE "$(release_ref_for "$1")"
   set_env_file_value OPSWEAVE_BUILD_SHA "$1"
   set_env_file_value OPSWEAVE_BUILD_TIME "$2"
   # The origin the kernel advertises (cookie security, absolute links). CI passes the canonical
@@ -729,7 +746,8 @@ resolve_remote_digest() {
 # The retry policy now comes from `retryable_verify_state`, so a 401 is reported
 # as a 401 on the first attempt instead of three lines later as "not resolvable".
 check_image_available() {
-  local sha="$1" attempt=1 state
+  local sha="$1" attempt=1 state ref
+  ref="$(release_ref_for "$sha")"
 
   # Authentication is its own step. A failure here is NAMED and the verification
   # below still runs: with no explicit token, an existing login may well work, and
@@ -741,8 +759,8 @@ check_image_available() {
   fi
 
   while :; do
-    if verify_manifest "$IMAGE_REPO:$sha" >/dev/null; then
-      log "image $IMAGE_REPO:$sha resolves on the registry (digest: ${REGISTRY_VERIFY_DETAIL})"
+    if verify_manifest "$ref" "$DIGEST_ARG" >/dev/null; then
+      log "image $ref resolves on the registry (digest: ${REGISTRY_VERIFY_DETAIL})"
       IMAGE_REGISTRY_VERIFIED="1"
       return 0
     fi
@@ -753,31 +771,32 @@ check_image_available() {
       case "$state" in
         AUTH_REQUIRED)
           set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-          die 1 "image $IMAGE_REPO:$sha cannot be read: the registry requires authentication and ${REGISTRY_AUTH_STATE} did not grant it. Provision $GHCR_TOKEN_FILE on this host, or log this host in to ghcr.io. (Retrying would not help.)" ;;
+          die 1 "image $ref cannot be read: the registry requires authentication and ${REGISTRY_AUTH_STATE} did not grant it. Provision $GHCR_TOKEN_FILE on this host, or log this host in to ghcr.io. (Retrying would not help.)" ;;
         ACCESS_DENIED)
           set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-          die 1 "image $IMAGE_REPO:$sha cannot be read: ${REGISTRY_VERIFY_DETAIL}. The credential in use is valid but lacks permission for $IMAGE_REPO. (Retrying would not help.)" ;;
+          die 1 "image $ref cannot be read: ${REGISTRY_VERIFY_DETAIL}. The credential in use is valid but lacks permission for $IMAGE_REPO. (Retrying would not help.)" ;;
         DIGEST_MISMATCH)
           set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-          die 1 "image $IMAGE_REPO:$sha is not the image that was built: ${REGISTRY_VERIFY_DETAIL}. Refusing to deploy a reference whose content does not match." ;;
+          die 1 "image $ref is not the image that was built: ${REGISTRY_VERIFY_DETAIL}. Refusing to deploy a reference whose content does not match." ;;
         *)
           set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-          die 1 "image $IMAGE_REPO:$sha could not be verified on the registry: ${state} (${REGISTRY_VERIFY_DETAIL}). This is not a recognised transient failure, so it is not retried; the message above is the whole evidence." ;;
+          die 1 "image $ref could not be verified on the registry: ${state} (${REGISTRY_VERIFY_DETAIL}). This is not a recognised transient failure, so it is not retried; the message above is the whole evidence." ;;
       esac
     fi
 
     if [ "$attempt" -ge 3 ]; then
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "image $IMAGE_REPO:$sha is not resolvable after 3 attempts: ${state} (${REGISTRY_VERIFY_DETAIL}). The registry answered and the answer was '${state}', which is not an authentication failure - look at the registry, not the build."
+      die 1 "image $ref is not resolvable after 3 attempts: ${state} (${REGISTRY_VERIFY_DETAIL}). The registry answered and the answer was '${state}', which is not an authentication failure - look at the registry, not the build."
     fi
-    warn "image $IMAGE_REPO:$sha: ${state} (attempt $attempt/3), retrying in 5s"
+    warn "image $ref: ${state} (attempt $attempt/3), retrying in 5s"
     attempt="$((attempt + 1))"
     sleep 5
   done
 }
 
 pull_image() {
-  local sha="$1" ref="$IMAGE_REPO:$1" output digests
+  local sha="$1" ref output digests all_digests
+  ref="$(release_ref_for "$1")"
   # The tag is the full commit SHA, so an image already present on this host is
   # immutable and needs no registry round trip. This matters because the blob
   # CDN can stall for minutes on some hosts; the image can also have been
@@ -810,8 +829,16 @@ pull_image() {
       return 1
     fi
   fi
-  digests="$(docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$ref" 2>/dev/null || true)"
-  if [ -n "$digests" ]; then
+  all_digests="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" 2>/dev/null || true)"
+  digests="$(printf '%s\n' "$all_digests" | sed -n '1p')"
+  if [ -n "$DIGEST_ARG" ] && ! printf '%s\n' "$all_digests" | grep -Fq "@$DIGEST_ARG"; then
+    set_failure_phase RELEASE_IDENTITY "local RepoDigest does not match $DIGEST_ARG"
+    die 1 "pulled $ref but the local image's RepoDigests are '${all_digests:-none}'. Refusing to deploy bytes whose digest was not observed."
+  fi
+  if [ -n "$DIGEST_ARG" ]; then
+    IMAGE_DIGEST="$DIGEST_ARG"
+    IMAGE_DIGEST_SOURCE="declared-digest"
+  elif [ -n "$digests" ]; then
     IMAGE_DIGEST="${digests#*@}"
     IMAGE_DIGEST_SOURCE="repo-digest"
   else
@@ -899,7 +926,8 @@ resolve_image_digest() {
 # there is nothing to roll back. The tag is the full commit SHA, so the image warmed here is the
 # exact one the locked section needs: pull_image finds it present and skips the registry entirely.
 prewarm_image() {
-  local sha="$1" ref="$IMAGE_REPO:$1" mirrors="" digest="" candidate="" pulled=""
+  local sha="$1" ref mirrors="" digest="" candidate="" pulled=""
+  ref="$(release_ref_for "$1")"
 
   # Fast path, unchanged: the tag is the full commit SHA, so an image already on this host is exactly
   # the image this release needs and no registry round trip - mirror or official - can add anything.
@@ -931,6 +959,12 @@ prewarm_image() {
     warn "pre-warm authentication: ${REGISTRY_AUTH_STATE}; continuing on whatever credential is in place"
   fi
   mirrors="$(image_pull_mirrors)"
+  # A mirror cannot alias a digest reference with `docker tag` (tags cannot
+  # contain @). Digest deployments go straight to the authoritative registry;
+  # the mirror acceleration is a transport optimisation, not an identity.
+  if [ -n "$DIGEST_ARG" ]; then
+    mirrors=""
+  fi
 
   if [ -n "$mirrors" ]; then
     if digest="$(resolve_image_digest "$sha")" && is_sha256 "$digest"; then
@@ -980,25 +1014,25 @@ prewarm_image() {
   #
   # The manifest read is the classifying step; it is cheap, it is the same
   # function the later check uses, and its state is what the message reports.
-  verify_manifest "$IMAGE_REPO:$sha" >/dev/null || true
+  verify_manifest "$ref" "$DIGEST_ARG" >/dev/null || true
   case "$REGISTRY_VERIFY_STATE" in
     AUTH_REQUIRED)
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "cannot obtain $IMAGE_REPO:$sha: the registry requires authentication and ${REGISTRY_AUTH_STATE} did not grant it (${REGISTRY_VERIFY_DETAIL}). If that state is EXISTING_CREDENTIAL, the login already on this host is stale or lacks read access to $IMAGE_REPO - the token file is what would replace it. Nothing on this host was changed." ;;
+      die 1 "cannot obtain $ref: the registry requires authentication and ${REGISTRY_AUTH_STATE} did not grant it (${REGISTRY_VERIFY_DETAIL}). If that state is EXISTING_CREDENTIAL, the login already on this host is stale or lacks read access to $IMAGE_REPO - the token file is what would replace it. Nothing on this host was changed." ;;
     ACCESS_DENIED)
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "cannot obtain $IMAGE_REPO:$sha: ${REGISTRY_VERIFY_DETAIL}. The credential is accepted but not permitted to read $IMAGE_REPO; a pull cannot fix a permission. Nothing on this host was changed." ;;
+      die 1 "cannot obtain $ref: ${REGISTRY_VERIFY_DETAIL}. The credential is accepted but not permitted to read $IMAGE_REPO; a pull cannot fix a permission. Nothing on this host was changed." ;;
     RATE_LIMITED)
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "cannot obtain $IMAGE_REPO:$sha: the registry is rate-limiting this host (${REGISTRY_VERIFY_DETAIL}). Retry later; nothing on this host was changed." ;;
+      die 1 "cannot obtain $ref: the registry is rate-limiting this host (${REGISTRY_VERIFY_DETAIL}). Retry later; nothing on this host was changed." ;;
     REGISTRY_UNAVAILABLE)
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "cannot obtain $IMAGE_REPO:$sha: the registry could not be reached (${REGISTRY_VERIFY_DETAIL}). Nothing on this host was changed." ;;
+      die 1 "cannot obtain $ref: the registry could not be reached (${REGISTRY_VERIFY_DETAIL}). Nothing on this host was changed." ;;
     *)
       # An unrecognised failure keeps the pull's own reason, because that is the
       # evidence, and does NOT get folded into a named category it may not be.
       set_failure_phase RELEASE_IDENTITY "$REGISTRY_VERIFY_STATE"
-      die 1 "cannot obtain $IMAGE_REPO:$sha from the registry (${REGISTRY_VERIFY_STATE}: ${REGISTRY_VERIFY_DETAIL}); nothing on this host was changed (no deploy lock taken, no container replaced). The pull's own error is above." ;;
+      die 1 "cannot obtain $ref from the registry (${REGISTRY_VERIFY_STATE}: ${REGISTRY_VERIFY_DETAIL}); nothing on this host was changed (no deploy lock taken, no container replaced). The pull's own error is above." ;;
   esac
 }
 
@@ -1805,7 +1839,7 @@ cmd_status() {
 }
 
 cmd_rollback() {
-  local previous current started
+  local previous current started previous_digest
   preflight
   acquire_deploy_lock
   previous="$(pointer_value previous)"
@@ -1817,6 +1851,15 @@ cmd_rollback() {
   if [ "$previous" = "$current" ]; then
     set_failure_phase HEALTH_VERIFICATION "previous equals current"
     die 1 "the recorded previous release ($previous) is already the current release; nothing to roll back to"
+  fi
+  # A release record carries the digest that was deployed. Roll back to those
+  # bytes, not to whatever the SHA tag points at now.
+  previous_digest="$(record_field "$DEPLOY_DIR/$previous.json" digest)"
+  if [[ "$previous_digest" =~ $DIGEST_RE ]]; then
+    DIGEST_ARG="$previous_digest"
+    log "rollback target $previous is pinned to $DIGEST_ARG"
+  else
+    warn "rollback target $previous has no recorded digest; falling back to its SHA tag"
   fi
   started="$(record_field "$DEPLOY_DIR/$previous.json" deployed_at)"
   if [ -z "$started" ]; then started="$(iso_now)"; fi
@@ -1858,6 +1901,16 @@ main() {
       exit 2
     fi
   fi
+  if [ -n "$DIGEST_ARG" ]; then
+    if ! [[ "$DIGEST_ARG" =~ $DIGEST_RE ]]; then
+      printf 'ERROR invalid --digest value (expected sha256:<64 lowercase hex characters>)\n' >&2
+      exit 2
+    fi
+    if [ -z "$SHA_ARG" ]; then
+      printf 'ERROR --digest requires --sha: the digest names bytes, the commit names the source they build\n' >&2
+      exit 2
+    fi
+  fi
   case "$MODE" in
     deploy)
       cmd_deploy "$SHA_ARG"
@@ -1888,6 +1941,18 @@ while [ "$#" -gt 0 ]; do
       ;;
     --sha=*)
       SHA_ARG="${1#--sha=}"
+      shift
+      ;;
+    --digest)
+      if [ "$#" -lt 2 ]; then
+        printf 'ERROR --digest requires a sha256 value\n' >&2
+        exit 2
+      fi
+      DIGEST_ARG="$2"
+      shift 2
+      ;;
+    --digest=*)
+      DIGEST_ARG="${1#--digest=}"
       shift
       ;;
     --status)

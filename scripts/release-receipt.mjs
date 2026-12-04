@@ -42,6 +42,13 @@ import { fetchPushFiles } from '../tests/ci/main-verification/github.mjs';
 import { APPLICABILITY, expectedPushWorkflows } from '../tests/ci/main-verification/expected-workflows.mjs';
 import { checkClaimedState, highestProvableLevel, LEVELS } from './lib/receipt-states.mjs';
 import { verifyRegistryReference } from './lib/registry-verify.mjs';
+import {
+  DIGEST_RE as ARTIFACT_DIGEST_RE,
+  resolveDeploymentReference,
+  validateReleaseArtifact,
+  validateCandidateAgainstRun,
+} from './lib/release-artifact.mjs';
+import { deploymentReaderFromStatus, loadStagingStatus } from './lib/staging-readback.mjs';
 
 export const SCHEMA = 'opsweave.release-receipt/v1';
 
@@ -115,6 +122,29 @@ export async function readArtifactEvidence(block, { fetchImpl = globalThis.fetch
   // (`expectedImageDigest`). They are the same value; refusing one spelling would
   // make an operator translate a field by hand and risk the wrong one.
   const expectedImageDigest = block.expectedImageDigest || block.expectedDigest || null;
+  const requestedReference = block.reference || expectedImageDigest;
+  let registryReference = expectedImageDigest;
+  // A TAG IS NOT AN ARTIFACT IDENTITY. `repo:<sha>` reads whatever a later
+  // build last wrote; the measured TASK-60 defect moved one such tag between
+  // two digests. Refuse before the registry so the answer cannot depend on
+  // which build happened to be visible.
+  if (requestedReference && !ARTIFACT_DIGEST_RE.test(requestedReference)) {
+    const resolved = resolveDeploymentReference(requestedReference);
+    if (resolved.state !== 'VERIFIED') {
+      return {
+        ...block,
+        expectedImageDigest,
+        reference: requestedReference,
+        referenceKind: 'TAG',
+        verificationState: 'REFUSED',
+        reasonCode: 'TAG_REFERENCE_NOT_IMMUTABLE',
+        reason: resolved.reason,
+      };
+    }
+    registryReference = resolved.digest;
+  } else if (requestedReference) {
+    registryReference = requestedReference;
+  }
   const username = process.env.GHCR_USERNAME || process.env.REGISTRY_USERNAME || null;
   const password = process.env.GHCR_TOKEN || process.env.REGISTRY_PASSWORD || null;
   const credentialProvider = username && password
@@ -123,7 +153,7 @@ export async function readArtifactEvidence(block, { fetchImpl = globalThis.fetch
   const result = await verifyRegistryReference({
     registry: block.registry,
     repository: block.repository,
-    reference: block.reference || expectedImageDigest,
+    reference: registryReference,
     expectedDigest: expectedImageDigest,
     targetPlatform: block.targetPlatform || 'linux/amd64',
     credentialProvider,
@@ -132,12 +162,18 @@ export async function readArtifactEvidence(block, { fetchImpl = globalThis.fetch
   return {
     ...block,
     expectedImageDigest,
+    reference: block.repository && result.indexDigest
+      ? `${block.repository}@${result.indexDigest}`
+      : (expectedImageDigest || requestedReference),
+    referenceKind: 'DIGEST',
+    indexDigest: result.indexDigest,
     observedIndexDigest: result.indexDigest,
     observedManifestDigest: result.manifestDigest,
     observedPlatform: result.observedPlatform,
     observedMediaType: result.observedMediaType,
     observedConfigDigest: result.configDigest,
     verificationState: result.state,
+    verificationScope: 'PLATFORM_ARTIFACT',
     reasonCode: result.reasonCode,
     reason: result.reason,
   };
@@ -151,8 +187,8 @@ export async function readArtifactEvidence(block, { fetchImpl = globalThis.fetch
  * for an artifact claim: without it the only honest answer is CODE_CERTIFIED,
  * and the refusal is recorded in `evidenceDecision`.
  */
-export async function elevateReceipt(receipt, { registryReader = null } = {}) {
-  const provable = await highestProvableLevel(receipt, { codeEstablished: true, registryReader });
+export async function elevateReceipt(receipt, { registryReader = null, deploymentReader = null } = {}) {
+  const provable = await highestProvableLevel(receipt, { codeEstablished: true, registryReader, deploymentReader });
   receipt.state = provable.level;
   receipt.verdict = provable.level;
   receipt.evidenceDecision = {
@@ -395,6 +431,16 @@ export function verifyReceipt(receipt, fetchRun, expected = null) {
         for (const block of required) {
           if (!receipt[block]) {
             problems.push(`receipt.state is ${claimedState}, which requires a ${block} block; the receipt has none`);
+          }
+        }
+        if (receipt.artifactEvidence) {
+          const reference = receipt.artifactEvidence.reference;
+          if (reference !== undefined && reference !== null && reference !== '') {
+            const resolved = resolveDeploymentReference(reference);
+            if (resolved.state !== 'VERIFIED') {
+              problems.push(`artifactEvidence.reference ${JSON.stringify(reference)} is not an immutable`
+                + ' digest reference; a tag cannot identify a frozen candidate');
+            }
           }
         }
         if (claimedState === 'PRODUCTION_APPROVED') {
@@ -679,20 +725,89 @@ if (RUN_AS_PROGRAM) {
       for (const p of problems) process.stderr.write(`refusing to write: ${p}\n`);
       process.exit(1);
     }
-    const artifactFile = arg(argv, 'artifact-evidence');
-    if (artifactFile) {
-      let block;
+    const candidateFile = arg(argv, 'candidate-manifest');
+    let candidate = null;
+    if (candidateFile) {
       try {
-        block = JSON.parse(readFileSync(artifactFile, 'utf8'));
+        candidate = JSON.parse(readFileSync(candidateFile, 'utf8'));
       } catch (error) {
-        process.stderr.write(`refusing to write: cannot read --artifact-evidence ${artifactFile}: ${error.message}\n`);
+        process.stderr.write(`refusing to write: cannot read --candidate-manifest ${candidateFile}: ${error.message}\n`);
         process.exit(1);
+      }
+      const candidateProblems = validateReleaseArtifact(candidate);
+      candidateProblems.push(...validateCandidateAgainstRun(candidate, {
+        commitSha: receipt.subject.sha,
+        runId,
+        runAttempt: facts.attempt,
+      }));
+      if (candidateProblems.length) {
+        for (const p of candidateProblems) process.stderr.write(`refusing to write: candidate manifest: ${p}\n`);
+        process.exit(1);
+      }
+      receipt.candidate = {
+        candidateId: candidate.candidateId,
+        sourceCommitSha: candidate.source.commitSha,
+        buildRunId: candidate.build.runId,
+        buildAttempt: candidate.build.runAttempt,
+        buildInputsFingerprint: candidate.build.buildInputsFingerprint,
+      };
+      receipt.artifacts.imageDigest = candidate.artifact.imageIndexDigest;
+    }
+
+    const artifactFile = arg(argv, 'artifact-evidence');
+    if (artifactFile || candidate) {
+      let block = null;
+      if (candidate) {
+        const repository = candidate.artifact.registryRepository;
+        block = {
+          registry: repository.split('/')[0],
+          repository,
+          reference: `${repository}@${candidate.artifact.imageIndexDigest}`,
+          expectedImageDigest: candidate.artifact.imageIndexDigest,
+          targetPlatform: candidate.build.targetPlatform,
+        };
+      }
+      if (artifactFile) {
+        try {
+          block = { ...(block || {}), ...JSON.parse(readFileSync(artifactFile, 'utf8')) };
+        } catch (error) {
+          process.stderr.write(`refusing to write: cannot read --artifact-evidence ${artifactFile}: ${error.message}\n`);
+          process.exit(1);
+        }
       }
       // Read the registry ONCE, then let the receipt's own decision procedure
       // consume that read. Re-reading here would not add evidence; it would only
       // give the registry a second chance to answer differently.
       const reviewed = await readArtifactEvidence(block);
-      receipt.artifactEvidence = reviewed;
+      receipt.artifactEvidence = { ...reviewed };
+      if (candidate) {
+        const target = candidate.artifact.platformManifests.find((entry) => entry.platform === candidate.build.targetPlatform);
+        if (!target) {
+          process.stderr.write(`refusing to write: candidate has no manifest for ${candidate.build.targetPlatform}\n`);
+          process.exit(1);
+        }
+        const mismatches = [];
+        if (reviewed.observedIndexDigest && reviewed.observedIndexDigest !== candidate.artifact.imageIndexDigest) {
+          mismatches.push(`index ${reviewed.observedIndexDigest} != ${candidate.artifact.imageIndexDigest}`);
+        }
+        if (reviewed.observedManifestDigest && reviewed.observedManifestDigest !== target.manifestDigest) {
+          mismatches.push(`manifest ${reviewed.observedManifestDigest} != ${target.manifestDigest}`);
+        }
+        if (reviewed.observedConfigDigest && reviewed.observedConfigDigest !== target.configDigest) {
+          mismatches.push(`config ${reviewed.observedConfigDigest} != ${target.configDigest}`);
+        }
+        if (mismatches.length) {
+          process.stderr.write(`refusing to write: candidate manifest does not describe the observed artifact: ${mismatches.join('; ')}\n`);
+          process.exit(1);
+        }
+        receipt.artifactEvidence.candidateId = candidate.candidateId;
+        receipt.artifactEvidence.platformManifests = candidate.artifact.platformManifests;
+        receipt.artifactEvidence.pluginBundleDigests = candidate.artifact.pluginBundleDigests;
+        receipt.artifactEvidence.verificationScope = 'PLATFORM_ARTIFACT';
+        receipt.artifacts.bundleDigest = candidate.artifact.pluginBundleDigests.length === 1
+          ? candidate.artifact.pluginBundleDigests[0].digest
+          : null;
+      }
       const provable = await elevateReceipt(receipt, {
         registryReader: async () => ({
           state: reviewed.verificationState,
@@ -706,6 +821,65 @@ if (RUN_AS_PROGRAM) {
         for (const refused of provable.refused) {
           if (refused.level === 'ARTIFACT_VERIFIED') process.stdout.write(`  not elevated: ${refused.why}\n`);
         }
+      }
+
+      const bundleFile = arg(argv, 'bundle-evidence');
+      if (bundleFile && candidate) {
+        let bundle;
+        try {
+          bundle = JSON.parse(readFileSync(bundleFile, 'utf8'));
+        } catch (error) {
+          process.stderr.write(`refusing to write: cannot read --bundle-evidence ${bundleFile}: ${error.message}\n`);
+          process.exit(1);
+        }
+        const bundles = Array.isArray(bundle.bundles) ? bundle.bundles : [];
+        const problemsForBundles = [];
+        for (const expected of candidate.artifact.pluginBundleDigests) {
+          const observed = bundles.find((entry) => entry.bundleId === expected.bundleId);
+          if (!observed) problemsForBundles.push(`${expected.bundleId} was not read back`);
+          else if (observed.observedDigest !== expected.digest || observed.digest !== expected.digest) {
+            problemsForBundles.push(`${expected.bundleId} observed ${observed.observedDigest ?? observed.digest}, expected ${expected.digest}`);
+          }
+        }
+        if (bundles.length !== candidate.artifact.pluginBundleDigests.length) {
+          problemsForBundles.push(`bundle evidence has ${bundles.length} entries, the candidate froze ${candidate.artifact.pluginBundleDigests.length}`);
+        }
+        if (problemsForBundles.length) {
+          for (const p of problemsForBundles) process.stderr.write(`refusing to write: bundle evidence: ${p}\n`);
+          process.exit(1);
+        }
+        receipt.bundleEvidence = {
+          state: 'VERIFIED',
+          bundles: bundles.map((entry) => ({
+            bundleId: entry.bundleId,
+            digest: entry.digest,
+            observedDigest: entry.observedDigest,
+          })),
+        };
+        receipt.artifactEvidence.verificationScope = 'FULL_DEPLOYMENT';
+        const reprovable = await elevateReceipt(receipt, {
+          registryReader: async () => ({
+            state: reviewed.verificationState,
+            observedIndexDigest: reviewed.observedIndexDigest,
+            observedManifestDigest: reviewed.observedManifestDigest,
+            observedPlatform: reviewed.observedPlatform,
+          }),
+        });
+        process.stdout.write(`artifact verification scope: ${receipt.artifactEvidence.verificationScope}\n`);
+        if (reprovable.level !== 'ARTIFACT_VERIFIED') {
+          process.stderr.write('refusing to write: bundle evidence did not elevate the platform artifact\n');
+          process.exit(1);
+        }
+      } else if (candidate) {
+        receipt.bundleEvidence = {
+          state: 'UNAVAILABLE',
+          bundles: candidate.artifact.pluginBundleDigests.map((entry) => ({
+            bundleId: entry.bundleId,
+            digest: entry.digest,
+            observedDigest: null,
+          })),
+          reason: 'no --bundle-evidence file was supplied; plugin bundle digests were not read back',
+        };
       }
     }
     writeFileSync(arg(argv, 'out') || 'release-receipt.json', `${JSON.stringify(receipt, null, 2)}\n`);
@@ -764,13 +938,40 @@ if (RUN_AS_PROGRAM) {
         };
       }
       : null;
+    // STAGING_ACCEPTED is not a field check. The host report is supplied
+    // independently (`ssh ... deploy-staging.sh --status --json`); without it
+    // the level is refused rather than inferred from the receipt.
+    let deploymentReader = null;
+    const stagingStatusFile = arg(argv, 'staging-status');
+    if (receipt.deploymentEvidence || stagingStatusFile) {
+      let status = null;
+      if (stagingStatusFile) {
+        try {
+          status = loadStagingStatus(stagingStatusFile);
+        } catch (error) {
+          process.stderr.write(`deployment readback: cannot read ${stagingStatusFile}: ${error.message}\n`);
+        }
+      }
+      let businessResult = null;
+      const businessFile = arg(argv, 'business-evidence');
+      if (businessFile) {
+        try {
+          businessResult = readFileSync(businessFile, 'utf8').trim();
+        } catch (error) {
+          process.stderr.write(`deployment readback: cannot read ${businessFile}: ${error.message}\n`);
+        }
+      }
+      if (status) deploymentReader = deploymentReaderFromStatus(status, { businessResult });
+    }
     const provable = await highestProvableLevel(receipt, {
       codeEstablished: problems.length === 0,
       registryReader,
+      deploymentReader,
     });
     const stateProblems = await checkClaimedState(receipt, {
       codeEstablished: problems.length === 0,
       registryReader,
+      deploymentReader,
     });
     problems.push(...stateProblems);
     for (const p of problems) process.stdout.write(`FAIL ${p}\n`);

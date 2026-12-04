@@ -134,8 +134,20 @@ case "${1:-}" in
     esac
     exit 0
     ;;
-  image) printf 'ghcr.io/baicie/opsweave@sha256:stubdigest\n'; exit 0 ;;
-  manifest|pull|login|run|tag|push) exit 0 ;;
+  image)
+    case "$*" in
+      *RepoDigests*) printf '%s@%s\n' "${STUB_IMAGE_REPO}" "${STUB_REPO_DIGEST:-sha256:stubdigest}" ;;
+      *) printf '%s@%s\n' "${STUB_IMAGE_REPO}" "${STUB_REPO_DIGEST:-sha256:stubdigest}" ;;
+    esac
+    exit 0
+    ;;
+  manifest)
+    if [ "${2:-}" = "inspect" ]; then
+      printf '{"digest":"%s"}\n' "${STUB_MANIFEST_DIGEST:-${STUB_REPO_DIGEST:-sha256:stubdigest}}"
+    fi
+    exit 0
+    ;;
+  pull|login|run|tag|push) exit 0 ;;
 esac
 exit 0
 STUB_DOCKER
@@ -198,6 +210,8 @@ sandbox_exec() {
     export STUB_SERVED_SHA="$served"
     export STUB_VERSION_MODE="$version_mode"
     export STUB_IMAGE_REPO="$IMAGE_REPO"
+    export STUB_REPO_DIGEST="${STUB_REPO_DIGEST:-}"
+    export STUB_MANIFEST_DIGEST="${STUB_MANIFEST_DIGEST:-}"
     export OPSWEAVE_STAGING_ROOT="$sb/root"
     export OPSWEAVE_STAGING_DATA="$sb/data"
     export OPSWEAVE_STAGING_BACKUPS="$sb/backups"
@@ -222,6 +236,16 @@ sandbox_exec() {
 run_deploy() {
   local sb="$1" target="$2" served="$3" version_mode="$4"
   sandbox_exec "$sb" "$served" "$version_mode" bash "$DEPLOY_SCRIPT" --sha "$target"
+}
+
+run_deploy_digest() {
+  local sb="$1" target="$2" served="$3" version_mode="$4" digest="$5"
+  sandbox_exec "$sb" "$served" "$version_mode" bash "$DEPLOY_SCRIPT" --sha "$target" --digest "$digest"
+}
+
+run_rollback() {
+  local sb="$1" served="$2" version_mode="$3"
+  sandbox_exec "$sb" "$served" "$version_mode" bash "$DEPLOY_SCRIPT" --rollback
 }
 
 # Read-only status must keep working while the version endpoint is down: making the deploy gate
@@ -316,6 +340,45 @@ else
   printf '  FAIL status produced no served_commit JSON\n'
 fi
 check_contains "status reported the endpoint as unavailable" "$SB/stdout.log" '"state": "unavailable"'
+
+# --- 6. digest deployment pins repository@sha256, not the SHA tag ------------------------------
+printf '\n[6] --digest deploys the declared bytes and records the digest\n'
+SB="$SCENARIO_DIR/digest-match"
+setup_sandbox "$SB"
+DIGEST="sha256:$(printf 'c%.0s' {1..64})"
+CODE="$(STUB_REPO_DIGEST="$DIGEST" STUB_MANIFEST_DIGEST="$DIGEST" run_deploy_digest "$SB" "$NEW_SHA" "$NEW_SHA" ok "$DIGEST")"
+check "digest deploy exit code is zero" "$CODE" "0"
+check "exactly one healthy=true record was written" "$(success_records "$SB")" "1"
+check_contains "the image is pinned by digest in staging.env" "$SB/root/staging.env" "OPSWEAVE_IMAGE=$IMAGE_REPO@$DIGEST"
+check_contains "the record carries the declared digest" "$SB/data/deployments/$NEW_SHA.json" "\"digest\": \"$DIGEST\""
+
+# --- 7. a registry digest that does not match the declaration is refused ----------------------
+printf '\n[7] --digest refuses a registry manifest with different bytes\n'
+SB="$SCENARIO_DIR/digest-mismatch"
+setup_sandbox "$SB"
+OTHER="sha256:$(printf 'd%.0s' {1..64})"
+CODE="$(STUB_REPO_DIGEST="$DIGEST" STUB_MANIFEST_DIGEST="$OTHER" run_deploy_digest "$SB" "$NEW_SHA" "$NEW_SHA" ok "$DIGEST")"
+check "mismatched digest exit code is non-zero" "$CODE" "1"
+check "no healthy=true record was written" "$(success_records "$SB")" "0"
+check "current pointer was not moved" "$(pointer_current "$SB")" "$OLD_SHA"
+check_contains "the refusal names the image identity" "$SB/stderr.log" "is not the image that was built"
+
+# --- 8. rollback uses the recorded digest, not the mutable tag --------------------------------
+printf '\n[8] --rollback pins the previous release by its recorded digest\n'
+SB="$SCENARIO_DIR/rollback-digest"
+setup_sandbox "$SB"
+printf '%s\n' "$NEW_SHA" >"$SB/data/deployments/current"
+printf '%s\n' "$OLD_SHA" >"$SB/data/deployments/previous"
+cat >"$SB/data/deployments/$OLD_SHA.json" <<EOF
+{
+  "deployed_at": "2026-12-04T00:00:00Z",
+  "digest": "$DIGEST"
+}
+EOF
+CODE="$(STUB_REPO_DIGEST="$DIGEST" STUB_MANIFEST_DIGEST="$DIGEST" run_rollback "$SB" "$OLD_SHA" ok)"
+check "rollback exit code is zero" "$CODE" "0"
+check_contains "rollback pinned the recorded digest" "$SB/root/staging.env" "OPSWEAVE_IMAGE=$IMAGE_REPO@$DIGEST"
+check_contains "rollback log names the pinned digest" "$SB/stderr.log" "pinned to $DIGEST"
 
 printf '\n%s passed, %s failed\n' "$PASSED" "$FAILED"
 [ "$FAILED" -eq 0 ]

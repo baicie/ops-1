@@ -89,6 +89,15 @@ on:
         required: false
         type: boolean
         default: false
+      candidate_digest:
+        description: Existing immutable image index digest (sha256:...) to verify/deploy; when set, no image is built and the SHA tag is never resolved
+        required: false
+        type: string
+      build_new_artifact:
+        description: Explicitly build a new artifact for this commit (creates a new Build Identity); leave false to verify the already-published digest
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -263,7 +272,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       sha: ${{ steps.target.outputs.sha }}
-      digest: ${{ steps.build.outputs.digest }}
+      digest: ${{ steps.build.outputs.digest || steps.resolve.outputs.digest }}
       built: ${{ steps.decide.outputs.build }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -359,15 +368,79 @@ jobs:
         env:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
           HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          CANDIDATE_DIGEST: ${{ inputs.candidate_digest }}
+          BUILD_NEW_ARTIFACT: ${{ inputs.build_new_artifact }}
         run: |
           set -euo pipefail
-          if [ "$TARGET_SHA" = "$HEAD_SHA" ]; then
+          # THE NIGHTLY VERIFIES; IT DOES NOT REBUILD. A scheduled run of the
+          # same commit used to publish a second image under the same SHA tag,
+          # moving it from sha256:7596e464... to sha256:1c6059e0.... A tag is a
+          # name, not an identity; a frozen candidate is named by digest.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "nightly: resolving and verifying the already-published digest; it never rebuilds or moves the SHA tag"
+            exit 0
+          fi
+          if [ -n "${CANDIDATE_DIGEST:-}" ]; then
+            if ! printf '%s' "$CANDIDATE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+              echo "::error::candidate_digest='$CANDIDATE_DIGEST' is not a sha256:<64 hex> digest."
+              exit 1
+            fi
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "verifying the explicitly named immutable digest $CANDIDATE_DIGEST; no build, no tag resolution"
+            exit 0
+          fi
+          if [ "$BUILD_NEW_ARTIFACT" = "true" ] || [ "$TARGET_SHA" = "$HEAD_SHA" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "checked-out commit is the target; building it"
+            echo "building a NEW artifact for $TARGET_SHA (a new Build Identity; the old candidate is not rewritten)"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "deploying the already published image for $TARGET_SHA instead of relabelling a different tree with that SHA"
           fi
+
+      - name: Log in to the registry for digest resolution
+        if: steps.decide.outputs.build == 'false'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.decide.outputs.build == 'false'
+
+      - name: Resolve the existing artifact digest
+        id: resolve
+        if: steps.decide.outputs.build == 'false'
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          CANDIDATE_DIGEST: ${{ inputs.candidate_digest }}
+        run: |
+          set -euo pipefail
+          digest="$(printf '%s' "${CANDIDATE_DIGEST:-}" | tr -d '[:space:]')"
+          if [ -z "$digest" ]; then
+            # A tag lookup is allowed only to DISCOVER the digest for a run that
+            # was not frozen. The deploy itself is then pinned to the bytes.
+            # buildx names the top-level descriptor; the manifest fallback is
+            # only for a runner where buildx is unavailable.
+            if digest="$(docker buildx imagetools inspect "$IMAGE_REPO:$TARGET_SHA" --format '{{.Manifest.Digest}}' 2>/dev/null)"; then
+              digest="$(printf '%s' "$digest" | tr -d '[:space:]')"
+            fi
+            if [ -z "$digest" ]; then
+              out="$(docker manifest inspect --verbose "$IMAGE_REPO:$TARGET_SHA" 2>&1)" || {
+                echo "::error::No published image for $TARGET_SHA ($out). This run will not rebuild to manufacture one; dispatch with build_new_artifact=true to create a NEW candidate."
+                exit 1
+              }
+              digest="$(printf '%s' "$out" | tr -d '\n' | sed -n 's/.*"digest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+            fi
+          fi
+          if ! printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::could not resolve an immutable digest for $TARGET_SHA; got '${digest:-empty}'. A tag without a digest is UNAVAILABLE, not a candidate."
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "resolved $IMAGE_REPO:$TARGET_SHA to $digest"
 
       - name: Verify the staging Dockerfile is present
         if: steps.decide.outputs.build == 'true'
@@ -412,13 +485,14 @@ jobs:
         if: steps.decide.outputs.build == 'false'
         env:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_DIGEST: ${{ steps.resolve.outputs.digest }}
         run: |
           set -euo pipefail
-          if ! docker manifest inspect "$IMAGE_REPO:$TARGET_SHA" >/dev/null 2>&1; then
-            echo "::error::No published image found for $TARGET_SHA. Run the build for that commit before re-deploying it."
+          if ! docker manifest inspect "$IMAGE_REPO@$TARGET_DIGEST" >/dev/null 2>&1; then
+            echo "::error::No published image found for $TARGET_SHA at $TARGET_DIGEST. A digest that cannot be read is UNAVAILABLE; this run will not rebuild it."
             exit 1
           fi
-          echo "$IMAGE_REPO:$TARGET_SHA exists on the registry"
+          echo "$IMAGE_REPO@$TARGET_DIGEST exists on the registry"
 
   deploy:
     name: deploy to staging host
@@ -432,6 +506,7 @@ jobs:
       url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://82.156.234.84:3000' }}
     outputs:
       target_sha: ${{ needs.build.outputs.sha }}
+      target_digest: ${{ needs.build.outputs.digest }}
       previous_sha: ${{ steps.previous.outputs.sha }}
       result: ${{ steps.fallback.outputs.result || steps.deploy.outputs.result }}
     # One host, one transaction. Shared by every job that touches the staging host -
@@ -560,6 +635,7 @@ jobs:
         continue-on-error: true
         env:
           TARGET_SHA: ${{ needs.build.outputs.sha }}
+          TARGET_DIGEST: ${{ needs.build.outputs.digest }}
           PUBLIC_URL: ${{ secrets.STAGING_BASE_URL }}
           # The host-side prewarm reads ${OPSWEAVE_PULL_TIMEOUT:-900}. A workflow env never reaches
           # the host (ssh needs SendEnv, and sudo resets the environment), so the value is also
@@ -573,8 +649,12 @@ jobs:
             echo "::error::STAGING_BASE_URL is not a usable http(s) URL; refusing to interpolate it into a remote command."
             exit 1
           fi
-          echo "deploying $TARGET_SHA to the staging host with public origin $PUBLIC_URL"
-          if ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" "OPSWEAVE_PULL_TIMEOUT=${OPSWEAVE_PULL_TIMEOUT:-900} sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --sha '$TARGET_SHA' --base-url '$PUBLIC_URL'"; then
+          if ! printf '%s' "${TARGET_DIGEST:-}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::The build resolved no immutable image digest (got '${TARGET_DIGEST:-empty}'). Refusing to deploy $TARGET_SHA by tag."
+            exit 1
+          fi
+          echo "deploying $TARGET_SHA ($TARGET_DIGEST) to the staging host with public origin $PUBLIC_URL"
+          if ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" "OPSWEAVE_PULL_TIMEOUT=${OPSWEAVE_PULL_TIMEOUT:-900} sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --sha '$TARGET_SHA' --digest '$TARGET_DIGEST' --base-url '$PUBLIC_URL'"; then
             echo "result=success" >> "$GITHUB_OUTPUT"
           else
             code=$?
@@ -612,6 +692,7 @@ jobs:
         timeout-minutes: 20
         env:
           TARGET_SHA: ${{ needs.build.outputs.sha }}
+          TARGET_DIGEST: ${{ needs.build.outputs.digest }}
           PUBLIC_URL: ${{ secrets.STAGING_BASE_URL }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
@@ -654,11 +735,15 @@ jobs:
             echo "::error::STAGING_BASE_URL is not a usable http(s) URL; refusing to interpolate it into a remote command."
             exit 1
           fi
-          image="${IMAGE_REPO}:${TARGET_SHA}"
+          if ! printf '%s' "${TARGET_DIGEST:-}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::No immutable image digest was resolved; refusing the tag-based fallback."
+            exit 1
+          fi
+          image="${IMAGE_REPO}@${TARGET_DIGEST}"
 
           deploy_release() {
             ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" \
-              "OPSWEAVE_PULL_TIMEOUT=${OPSWEAVE_PULL_TIMEOUT:-900} sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --sha '$TARGET_SHA' --base-url '$PUBLIC_URL'"
+              "OPSWEAVE_PULL_TIMEOUT=${OPSWEAVE_PULL_TIMEOUT:-900} sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --sha '$TARGET_SHA' --digest '$TARGET_DIGEST' --base-url '$PUBLIC_URL'"
           }
 
           # "The host holds no image" is the only evidence that the pull is what failed: prewarm

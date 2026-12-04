@@ -28,6 +28,10 @@ import {
   SCHEMA, REQUIRED_SUITES, suiteStates, verifyReceipt, PASSING_STATES, CERTIFICATION_STATES, REQUIRED_SUITE_PRODUCER,
   suitesWithoutProducer, elevateReceipt, readArtifactEvidence, fetchRunFacts,
 } from './release-receipt.mjs';
+import {
+  buildReleaseArtifact,
+  validateCandidateAgainstRun,
+} from './lib/release-artifact.mjs';
 
 const SHA = 'a'.repeat(40);
 const REPO = 'baicie/ops-1';
@@ -329,6 +333,10 @@ test('TASK-58B an independently verified artifact elevates the receipt', async (
     registryReader: async () => ({
       state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
     }),
+    deploymentReader: async () => ({
+      state: 'VERIFIED', servedCommit: SHA, imageDigest: D(1), activeRevisionId: 'rev-1', generation: 1,
+      businessResult: 'ok',
+    }),
   });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
   assert.equal(r.state, 'ARTIFACT_VERIFIED');
@@ -361,6 +369,23 @@ test('TASK-58B readArtifactEvidence records the four digests separately', async 
   assert.equal(read.expectedImageDigest, D(1));
   assert.equal(read.observedManifestDigest, D(1));
   assert.equal(read.observedConfigDigest, D(9));
+});
+
+test('TASK-60 readArtifactEvidence accepts repository@digest but asks the registry by digest', async () => {
+  const urls = [];
+  const manifest = new Response(JSON.stringify({ config: { digest: D(9) } }), {
+    status: 200,
+    headers: { 'content-type': 'application/vnd.oci.image.manifest.v1+json', 'docker-content-digest': D(1) },
+  });
+  const read = await readArtifactEvidence({
+    registry: '127.0.0.1:5001',
+    repository: 'opsweave/app',
+    reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+    expectedImageDigest: D(1),
+  }, { fetchImpl: async (url) => { urls.push(String(url)); return manifest; } });
+  assert.equal(read.verificationState, 'VERIFIED');
+  assert.ok(urls.some((url) => url.endsWith(`/manifests/${D(1)}`)), JSON.stringify(urls));
+  assert.ok(!urls.some((url) => url.includes('opsweave/app@')), JSON.stringify(urls));
 });
 
 test('TASK-58B fetchRunFacts asks the workflow-run list endpoint, not a parent path', () => {
@@ -412,4 +437,121 @@ test('TASK-58B fetchRunFacts marks a filtered producer not_applicable from the c
   });
   assert.equal(facts.applicability['quality-faults'], 'NOT_APPLICABLE');
   assert.equal(facts.suites['quality-faults'], 'not_applicable');
+});
+
+// --- TASK-60: a digest is the artifact; a tag is a name --------------------
+
+const candidate = (over = {}) => buildReleaseArtifact({
+  source: { repository: REPO, commitSha: SHA, gitTreeSha: 'b'.repeat(40) },
+  build: {
+    workflowId: '.github/workflows/staging-preview.yml',
+    runId: '7',
+    runAttempt: 1,
+    buildConfiguration: 'staging-runtime',
+    targetPlatform: 'linux/amd64',
+  },
+  artifact: {
+    registryRepository: 'ghcr.io/baicie/opsweave',
+    imageIndexDigest: D(1),
+    platformManifests: [{ platform: 'linux/amd64', manifestDigest: D(2), configDigest: D(3) }],
+    pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
+  },
+  buildInputs: { lockfile: 'pnpm-lock.yaml' },
+  frozenAt: '2026-12-04T00:00:00Z',
+  ...over,
+});
+
+test('TASK-60 a SHA-tag reference cannot elevate a receipt', async () => {
+  const r = receipt({
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      reference: `ghcr.io/baicie/opsweave:${SHA}`,
+      verificationState: 'VERIFIED',
+    },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+    }),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((x) => x.level === 'ARTIFACT_VERIFIED' && /tag/.test(x.why)),
+    JSON.stringify(out.refused));
+});
+
+test('TASK-60 a digest reference can elevate a receipt', async () => {
+  const r = receipt({
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+      verificationState: 'VERIFIED',
+    },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+    }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+});
+
+test('TASK-60 a bundle mismatch blocks full deployment, not platform verification', async () => {
+  const r = receipt({
+    state: 'STAGING_ACCEPTED',
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+      verificationState: 'VERIFIED',
+      pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
+      verificationScope: 'FULL_DEPLOYMENT',
+    },
+    deploymentEvidence: { servedCommit: SHA, activeRevisionId: 'rev-1', generation: 1, imageDigest: D(1) },
+    businessEvidence: { expectedResult: 'ok', observedResult: 'ok' },
+    bundleEvidence: {
+      state: 'VERIFIED',
+      bundles: [{ bundleId: 'ops-bundle', digest: D(4), observedDigest: D(99) }],
+    },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+    }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((x) => x.level === 'STAGING_ACCEPTED' && /bundle/.test(x.why)));
+});
+
+test('TASK-60 matching platform and bundle evidence reaches STAGING_ACCEPTED', async () => {
+  const r = receipt({
+    state: 'STAGING_ACCEPTED',
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+      verificationState: 'VERIFIED',
+      pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
+      verificationScope: 'FULL_DEPLOYMENT',
+    },
+    deploymentEvidence: { servedCommit: SHA, activeRevisionId: 'rev-1', generation: 1, imageDigest: D(1) },
+    businessEvidence: { expectedResult: 'ok', observedResult: 'ok' },
+    bundleEvidence: {
+      state: 'VERIFIED',
+      bundles: [{ bundleId: 'ops-bundle', digest: D(4), observedDigest: D(4) }],
+    },
+  });
+  const out = await elevateReceipt(r, {
+    registryReader: async () => ({
+      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+    }),
+    deploymentReader: async () => ({
+      state: 'VERIFIED', servedCommit: SHA, imageDigest: D(1), activeRevisionId: 'rev-1', generation: 1,
+      businessResult: 'ok',
+    }),
+  });
+  assert.equal(out.level, 'STAGING_ACCEPTED');
+});
+
+test('TASK-60 a candidate from attempt 1 cannot certify attempt 2', () => {
+  const frozen = candidate({ build: { ...candidate().build, runAttempt: 1 } });
+  const problems = validateCandidateAgainstRun(frozen, { commitSha: SHA, runId: 7, runAttempt: 2 });
+  assert.ok(problems.some((p) => /attempt/.test(p)), JSON.stringify(problems));
 });
