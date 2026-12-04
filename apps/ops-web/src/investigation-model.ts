@@ -31,7 +31,8 @@ export type ToolName =
   | 'list_evidence'
   | 'read_evidence'
   | 'get_incident_timeline'
-  | 'get_related_context';
+  | 'get_related_context'
+  | 'query_metrics';
 
 /** The complete tool surface, in the order the kernel's own catalogue lists it. */
 export const TOOL_NAMES: readonly ToolName[] = [
@@ -40,6 +41,7 @@ export const TOOL_NAMES: readonly ToolName[] = [
   'read_evidence',
   'get_incident_timeline',
   'get_related_context',
+  'query_metrics',
 ];
 
 export interface InvestigationCitation {
@@ -213,6 +215,7 @@ export function toolKey(tool: string): MessageKey {
     case 'read_evidence': return 'investigations.tool.readEvidence';
     case 'get_incident_timeline': return 'investigations.tool.getIncidentTimeline';
     case 'get_related_context': return 'investigations.tool.getRelatedContext';
+    case 'query_metrics': return 'investigations.tool.queryMetrics';
     default: return 'investigations.tool.unknown';
   }
 }
