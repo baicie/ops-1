@@ -16,7 +16,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; labelled offline replay runner and 12-case no-answer control |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 for gaps, verifications and assessments, plus loading/empty/failed/cancelled/long-timeline states; dark-theme and additional mobile states still incomplete |
-| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47390070786` (SHA `8e8791d7`); `artifacts/phase11/task70-real-zabbix-linux-8e8791d7/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
+| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux runs `47390070786` (SHA `8e8791d7`) and `47393925358` (SHA `456a12be`); committed bundles under `artifacts/phase11/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` | scorer/replay present; **only a structural no-answer control and one fixture-only failure; no RCA quality baseline** |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
@@ -60,7 +60,7 @@ staging run `47300204745` used the new digest path and was denied by GHCR
 ### OBSERVABILITY_READINESS — **PARTIAL**
 
 The real Zabbix Golden Path has now run against Zabbix 7.0.32 on a GitHub Actions
-Linux runner (`47390070786`, attempt 1, exact SHA `8e8791d7`). The recorded run
+Linux runner (`47390070786` on `8e8791d7`; re-run `47393925358` on `456a12be`). The recorded run
 produced a real problem Event, a real `history.get` containing the controlled
 saturation, a Kernel-verified `SOURCE_ATTESTED` Evidence row, a live
 `query_metrics` call that wrote a second attested Evidence row, a deterministic
