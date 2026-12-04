@@ -106,9 +106,6 @@ run_acceptance evidence-content tests/acceptance/g12_evidence_content.sh
 run_acceptance lifecycle        tests/acceptance/g12_lifecycle.sh
 run_acceptance closure-invariants tests/acceptance/g12_closure_invariants.sh
 run_acceptance ai-investigator  tests/acceptance/g12_ai_investigator.sh
-export OPSWEAVE_GOLDEN_OUT="$LOG_DIR/golden-corpus-live"
-mkdir -p "$OPSWEAVE_GOLDEN_OUT"
-run_acceptance golden-corpus-live tests/acceptance/golden_corpus_live.sh
 
 echo
 echo "######## fixtures: the D-workspace seed"
@@ -201,6 +198,17 @@ else
   echo "######## workbench gate counterfactuals -> FAIL (see $LOG_DIR/workbench-gate-tests.log)"
   rc=1
 fi
+
+echo
+echo "######## acceptance: golden-corpus-live (after the browser fixtures)"
+# The 12 corpus incidents are disposable but real. Running this BEFORE the G11
+# filter spec added rows the spec did not create, so a "MINOR + INVESTIGATING"
+# filter that was meant to be empty found a corpus incident and the browser spec
+# failed on a test-isolation assumption, not on a product defect. The replay does
+# not depend on browser state, so it runs after the browser suite.
+export OPSWEAVE_GOLDEN_OUT="$LOG_DIR/golden-corpus-live"
+mkdir -p "$OPSWEAVE_GOLDEN_OUT"
+run_acceptance golden-corpus-live tests/acceptance/golden_corpus_live.sh
 
 echo
 echo "######## skipped steps, stated rather than hidden"
