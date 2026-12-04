@@ -15,7 +15,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
-| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 for gaps, verifications and assessments, plus loading/empty/failed/cancelled/long-timeline states; dark-theme and additional mobile states still incomplete |
+| UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states at 1440; main state also at 390; light/dark and en/zh-CN matrix |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47396510658` (SHA `d2796d98`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-d2796d98/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
@@ -88,7 +88,7 @@ Now implemented and verified: TASK-65's budget-safe no-progress stop (`STOPPED` 
 `CORRELATED` candidate ranking, and a live `query_metrics` boundary run against real
 Zabbix through a deterministic HTTP provider.
 
-Still missing: TASK-69's full workspace UX (the panel is embedded in Incident Detail),
+Still missing: TASK-69's standalone `/app/investigations` workspace (the panel is embedded in Incident Detail),
 automatic Zabbix trigger ingestion, a real-model RCA run, a second source, and an
 evaluation baseline with reviewed ground truth.
 

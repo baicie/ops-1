@@ -134,7 +134,10 @@ function run() {
 test.beforeEach(async ({ page }) => {
   // The product default is Chinese; this harness asserts the English copy, so pin it
   // before the app's first paint exactly as a reader's saved preference would.
-  await page.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
+  await page.addInitScript(() => {
+    window.localStorage.setItem('opsweave-locale', 'en');
+    document.documentElement.dataset.theme = 'light';
+  });
   await page.route(`**/api/v1/incidents/${INCIDENT}/investigations*`, (route) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([run()]) });
   });
@@ -169,6 +172,8 @@ for (const viewport of [
     );
     expect(tones).toEqual(['OPEN', 'UNAVAILABLE', 'RESOLVED']);
 
+    await expect(page.getByTestId('investigation-context')).toBeVisible();
+    await expect(page.getByTestId('investigation-context-facts')).toContainText('Incident');
     await expect(page.getByTestId('investigation-assessments')).toBeVisible();
     await expect(page.getByTestId('investigation-assessment-state')).toHaveText(/correlated/i);
     await expect(page.getByTestId('investigation-assessment-limitation')).toContainText('association is not causation');
@@ -265,3 +270,44 @@ test('TASK-69 long timeline: forty tool calls stay readable and in order', async
   await expect(page.getByTestId('investigation-tools').locator('li')).toHaveCount(40);
   await shot(page, 'long-timeline-1440', 1440, 2400);
 });
+
+/**
+ * TASK-69's theme/locale matrix. The harness mounts the real component and the
+ * real stylesheet; these captures exercise the same state in both themes and
+ * both catalogues, at the sizes a reader actually uses.
+ */
+for (const theme of ['light', 'dark'] as const) {
+  for (const locale of ['en', 'zh-CN'] as const) {
+    test(`TASK-69 ${theme} ${locale}: the main state keeps its distinct vocabulary at 1440/390`, async ({ page }) => {
+      await page.addInitScript(({ theme, locale }) => {
+        window.localStorage.setItem('opsweave-locale', locale);
+        window.localStorage.setItem('opsweave-theme', theme);
+        document.documentElement.dataset.theme = theme;
+      }, { theme, locale });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto('/task69-panel.html');
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      await expect(page.getByTestId('investigation-context-facts')).toBeVisible();
+      await expect(page.getByTestId('investigation-gap-status')).toHaveCount(3);
+      await expect(page.getByTestId('investigation-assessment-state')).toBeVisible();
+      await expect(page.getByTestId('investigation-verification-result')).toHaveCount(1);
+      const statuses = await page.getByTestId('investigation-gap-status').allInnerTexts();
+      expect(new Set(statuses).size).toBe(3);
+      await page.screenshot({
+        path: path.join(OUT, `matrix-${theme}-${locale}-1440.png`),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({
+        path: path.join(OUT, `matrix-${theme}-${locale}-390.png`),
+        fullPage: true,
+      });
+      const pixel = await page.screenshot();
+      expect(pixel.length, `${theme}/${locale} produced a screenshot`).toBeGreaterThan(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(overflow, `${theme}/${locale} at 390 must not scroll sideways`).toBe(false);
+    });
+  }
+}
