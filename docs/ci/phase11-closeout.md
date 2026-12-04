@@ -95,11 +95,12 @@ evaluation baseline with reviewed ground truth.
 ### REAL_MODEL_READINESS — **BLOCKED**
 
 The OpenAI-compatible adapter exists, but no real model was called
-(`REAL_MODEL_VERIFIED` is not claimed). TASK-66 now fixes seven of the eight provider
-risks: body bound, unknown usage, per-call output cap, explicit `tool_calls`
-rejection, deadline-bounded 429 recovery, late-answer-after-cancellation refusal, and
-transport-error redaction. The one remaining risk is the documented single-turn
-token-budget overshoot, which is recorded as a measurement, not hidden by a clamp.
+(`REAL_MODEL_VERIFIED` is not claimed). TASK-66 now addresses all eight provider
+risks with counterfactuals: body bound, unknown usage, per-call output cap,
+run-remaining token cap, explicit `tool_calls` rejection, deadline-bounded 429
+recovery, late-answer-after-cancellation refusal, and transport-error redaction.
+The real-model gate is still `BLOCKED_AUTH`: code hardening is not a real model
+result.
 
 ## Known limitations
 

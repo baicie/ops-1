@@ -1,6 +1,6 @@
 # TASK-66: real model provider hardening
 
-Status: **five of eight provider risks fixed with counterfactuals; three remain.
+Status: **eight of eight provider risks addressed with counterfactuals.
 No real model credential or call was used.**
 
 Base: `phase11/ai-investigation` rebased on merged main `e6c49837`.
@@ -106,11 +106,21 @@ does not make a provider body safe to echo; the adapter never stores that body.
 Counterfactual: the 429 failure message contains the status and no URL, credential,
 or provider body.
 
+### Risk 4 — per-call cap is bounded by the run's remaining tokens
+
+The provider request's `max_tokens` is now `min(configured output cap, remaining
+run token budget)`. A single completion cannot request more output than the run
+has left, while the run-wide measurement remains honest if a provider still
+reports more usage than requested.
+
+Counterfactual: a local capturing provider receives `max_tokens: 31` when the
+configured cap is 128 and 31 tokens remain.
+
 ## Still open (not claimed)
 
 | # | risk | state |
 |---|---|---|
-| 4 | one response can exceed the run token budget | documented, measured overshoot remains; now bounded per call by risk 3 and per body by risk 1 |
+| — | — | No TASK-66 provider-hardening risk remains open as a code defect. The real-model gate is still `BLOCKED`: no credential was supplied and no real provider answered. |
 
 No real provider was called. `REAL_MODEL_VERIFIED` is not claimed; this is a partial
 hardening slice, not a certification of the real-model path.

@@ -1979,7 +1979,21 @@ async fn http_decide(
     transcript: &Transcript,
     remaining: Duration,
 ) -> Result<ModelTurn, ModelFailure> {
-    http_decide_with(http, adapter, transcript, false, remaining).await
+    let Adapter::Http {
+        max_output_tokens, ..
+    } = adapter
+    else {
+        return http_decide_with(http, adapter, transcript, false, remaining, 0).await;
+    };
+    http_decide_with(
+        http,
+        adapter,
+        transcript,
+        false,
+        remaining,
+        *max_output_tokens,
+    )
+    .await
 }
 
 async fn http_decide_with(
@@ -1988,6 +2002,7 @@ async fn http_decide_with(
     transcript: &Transcript,
     telemetry_queries_enabled: bool,
     remaining: Duration,
+    token_budget_remaining: i64,
 ) -> Result<ModelTurn, ModelFailure> {
     let Adapter::Http {
         base_url,
@@ -2016,9 +2031,14 @@ async fn http_decide_with(
         "invocations": transcript.invoked,
         "instructions": "Call one tool, or answer with FINAL. Answer JSON only.",
     });
+    let max_tokens = if token_budget_remaining > 0 {
+        (*max_output_tokens).min(token_budget_remaining.max(1))
+    } else {
+        *max_output_tokens
+    };
     let body = json!({
         "model": model_id,
-        "max_tokens": max_output_tokens,
+        "max_tokens": max_tokens,
         "temperature": 0,
         "response_format": { "type": "json_object" },
         "messages": [
@@ -2247,6 +2267,7 @@ fn uuid_list(value: Option<&Value>) -> Vec<Uuid> {
 
 /// One turn, bounded by the per-tool timeout: a provider that never answers must cost
 /// one timeout, not the whole request.
+#[allow(clippy::too_many_arguments)]
 async fn decide_turn(
     adapter: &Adapter,
     http: &reqwest::Client,
@@ -2255,6 +2276,7 @@ async fn decide_turn(
     telemetry_queries_enabled: bool,
     timeout: Duration,
     remaining: Duration,
+    token_budget_remaining: i64,
 ) -> Result<ModelTurn, ModelFailure> {
     let budget = timeout.min(remaining.max(Duration::from_millis(50)));
     match adapter {
@@ -2269,7 +2291,14 @@ async fn decide_turn(
         }
         Adapter::Http { .. } => tokio::time::timeout(
             budget,
-            http_decide_with(http, adapter, transcript, telemetry_queries_enabled, budget),
+            http_decide_with(
+                http,
+                adapter,
+                transcript,
+                telemetry_queries_enabled,
+                budget,
+                token_budget_remaining,
+            ),
         )
         .await
         .unwrap_or_else(|_| {
@@ -4051,6 +4080,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
             config.investigation_telemetry_queries,
             budget.tool_timeout,
             remaining(&budget),
+            budget.token_budget.saturating_sub(spent.tokens()),
         )
         .await
         {
