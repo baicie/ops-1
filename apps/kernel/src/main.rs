@@ -48,6 +48,8 @@ mod ops_observability;
 #[cfg(feature = "business-ops")]
 mod telemetry_events;
 #[cfg(feature = "business-ops")]
+mod telemetry_query;
+#[cfg(feature = "business-ops")]
 mod telemetry_sources;
 
 use anyhow::Context;

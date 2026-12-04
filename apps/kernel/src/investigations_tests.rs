@@ -1861,4 +1861,54 @@ mod tests {
 
         cleanup(&pool, &[owner]).await;
     }
+
+    #[tokio::test]
+    async fn query_budget_is_reserved_atomically_and_cannot_be_reset_by_another_call() {
+        use crate::telemetry_query::{
+            reserve_query_budget, EntityRef, QuerySpec, ReservationError,
+        };
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        sqlx::query("UPDATE kernel.investigation_runs SET max_queries=1 WHERE run_id=$1")
+            .bind(run)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let spec = |id: Uuid| QuerySpec {
+            query_id: id,
+            investigation_run_id: run,
+            incident_id: incident,
+            source_ref: Uuid::new_v4(),
+            signal_kind: "METRIC".into(),
+            entity_refs: vec![EntityRef {
+                entity_type: "HOST".into(),
+                native_id: "host-1".into(),
+            }],
+            metric_refs: vec!["item-1".into()],
+            from: started,
+            to: started + ChronoDuration::minutes(5),
+            aggregation: "RAW".into(),
+            resolution_seconds: 60,
+            max_series: 1,
+            max_points: 10,
+            max_bytes: 1024,
+            deadline_ms: 2000,
+            purpose: "check cpu".into(),
+        };
+        reserve_query_budget(&pool, &spec(Uuid::new_v4()))
+            .await
+            .expect("the first query fits");
+        let second = reserve_query_budget(&pool, &spec(Uuid::new_v4())).await;
+        assert!(
+            matches!(second, Err(ReservationError::BudgetExhausted(_))),
+            "the second query must consume the same one-query budget"
+        );
+
+        cleanup(&pool, &[owner]).await;
+    }
 }
