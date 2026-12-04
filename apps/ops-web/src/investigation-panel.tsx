@@ -494,7 +494,9 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
                       {t(gapStatusKey(gap.status))}
                     </Badge>
                     <strong className="mono">{gap.requiredSignal}</strong>
-                    <span className="muted small">· {t(gapReasonKey(gap.reasonCode))}</span>
+                    <span className="muted small" data-testid="investigation-gap-reason" data-reason-code={gap.reasonCode}>
+                      · {t(gapReasonKey(gap.reasonCode))}
+                    </span>
                     <span className="muted small">· {t('investigations.gaps.priority', { priority: gap.priority })}</span>
                   </div>
                   {gap.resolvedByEvidenceIds.length > 0 ? (

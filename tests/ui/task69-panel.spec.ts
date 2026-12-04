@@ -171,6 +171,8 @@ for (const viewport of [
       (nodes) => nodes.map((node) => node.getAttribute('data-gap-status')),
     );
     expect(tones).toEqual(['OPEN', 'UNAVAILABLE', 'RESOLVED']);
+    const reasons = await page.getByTestId('investigation-gap-reason').allInnerTexts();
+    expect(new Set(reasons).size).toBe(3);
 
     await expect(page.getByTestId('investigation-context')).toBeVisible();
     await expect(page.getByTestId('investigation-context-facts')).toContainText('Incident');
