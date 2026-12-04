@@ -50,6 +50,10 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-63 query core | `813f218f` | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), UNSUPPORTED for non-METRIC | no `query_metrics` tool, plugin transport, QueryResult normalization, or Evidence write |
 | TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
 | TASK-66 provider slice | `17a59a86` | 256 KiB provider body bound; missing usage becomes `UNKNOWN`, never zero; UI renders unknown; unit + real local HTTP counterfactuals | six of eight provider risks remain (output-token cap, budget overshoot, tool_calls protocol, 429 recovery, late response after cancel, error redaction); no real model call |
+| TASK-68 RCA report | `7773db13` | deterministic `opsweave.investigation-report/v1` projection with sha256 digest, persisted once per run; determinism/idempotency test | no causal ranking or verification engine; no live run has produced a snapshot |
+| TASK-71 golden eval | `859a814a` | 12-case corpus, `golden-case/v1` schema, deterministic scorer + 10 counterfactuals, wired into CI | no replay run, no quality baseline; ground truth DRAFT |
+| TASK-72 second source | `a26eb20c` | evaluation + connector contract only | DEFERRED behind TASK-70; no connector, no real Prometheus/Nebula access |
+| TASK-73 closeout | `a26eb20c` | layered readiness with explicit gaps | PLATFORM NOT READY, OBSERVABILITY NOT READY, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED |
 
 These are implementation facts, not a release certification. The branch remains a
 research branch and does not enter the 0.1.0 release line; the Roadmap Scope Gate is
