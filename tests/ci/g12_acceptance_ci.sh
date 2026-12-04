@@ -106,6 +106,9 @@ run_acceptance evidence-content tests/acceptance/g12_evidence_content.sh
 run_acceptance lifecycle        tests/acceptance/g12_lifecycle.sh
 run_acceptance closure-invariants tests/acceptance/g12_closure_invariants.sh
 run_acceptance ai-investigator  tests/acceptance/g12_ai_investigator.sh
+export OPSWEAVE_GOLDEN_OUT="$LOG_DIR/golden-corpus-live"
+mkdir -p "$OPSWEAVE_GOLDEN_OUT"
+run_acceptance golden-corpus-live tests/acceptance/golden_corpus_live.sh
 
 echo
 echo "######## fixtures: the D-workspace seed"
