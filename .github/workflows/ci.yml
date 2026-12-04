@@ -498,6 +498,12 @@ jobs:
       # an invented success.
       - name: Staging deployment readback
         run: node --test scripts/lib/staging-readback.test.mjs
+      # TASK-71: the golden-corpus scorer is decision logic, not a report. Its
+      # counterfactuals check that a model cannot grade itself, that an
+      # unacceptable claim is detected, that unexpected refusals fail the safety
+      # gate, and that missing usage is not reported as zero cost.
+      - name: Golden corpus scorer
+        run: node --test scripts/ci/eval-golden.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
       #
       # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's
