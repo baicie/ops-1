@@ -2180,6 +2180,7 @@ mod tests {
         );
 
         let failure = execute_tool_with(
+            None,
             &pool,
             &[],
             false,
@@ -2201,6 +2202,7 @@ mod tests {
         assert!(visible_names.contains(&TOOL_QUERY_METRICS));
 
         let failure = execute_tool_with(
+            None,
             &pool,
             &[],
             true,
@@ -2225,7 +2227,7 @@ mod tests {
             }),
         )
         .await
-        .expect_err("the declared tool validates its arguments before any transport");
+        .expect_err("without AppState the tool reports the missing transport seam");
         assert_eq!(failure.code, "QUERY_TRANSPORT_NOT_WIRED");
 
         run_marker_cleanup(&pool, owner).await;

@@ -818,10 +818,11 @@ async fn execute_tool(
     tool: &str,
     arguments: &Value,
 ) -> Result<ToolOutcome, ToolFailure> {
-    execute_tool_with(db, authorized_sources, false, scope, tool, arguments).await
+    execute_tool_with(None, db, authorized_sources, false, scope, tool, arguments).await
 }
 
 async fn execute_tool_with(
+    state: Option<&AppState>,
     db: &PgPool,
     authorized_sources: &[String],
     telemetry_queries_enabled: bool,
@@ -839,7 +840,7 @@ async fn execute_tool_with(
         ));
     }
     if tool == TOOL_QUERY_METRICS {
-        return execute_query_tool(db, scope, arguments).await;
+        return execute_query_tool(state, db, scope, arguments).await;
     }
     // The query tool is declared only when the deployment enabled telemetry
     // queries, and even then this build has no plugin transport. A refusal that
@@ -1002,6 +1003,7 @@ async fn execute_tool_with(
 /// the spec, resolves the caller NOW, and delegates to the service that reserves
 /// budget, calls the plugin and attests the collection.
 async fn execute_query_tool(
+    state: Option<&AppState>,
     db: &PgPool,
     scope: ToolScope,
     arguments: &Value,
@@ -1085,15 +1087,86 @@ async fn execute_query_tool(
             .unwrap_or_else(|| "the query was refused".to_string());
         return Err(ToolFailure::refused(GATE_PRE_ARGUMENT, code, detail));
     }
-    // The transport needs AppState; this helper only has the pool. Until the
-    // executor passes state, resolve the caller and report the precise gap
-    // instead of inventing a result.
-    let _caller = scope_caller(db, scope.scope_user_id).await?;
-    Err(ToolFailure::refused(
-        GATE_PRE_ARGUMENT,
-        "QUERY_TRANSPORT_NOT_WIRED",
-        "query_metrics is declared for this deployment, but the tool executor does not carry the AppState the plugin transport needs; no query was sent and no evidence was written",
-    ))
+    let caller = scope_caller(db, scope.scope_user_id).await?;
+    let Some(state) = state else {
+        return Err(ToolFailure::refused(
+            GATE_PRE_ARGUMENT,
+            "QUERY_TRANSPORT_NOT_WIRED",
+            "query_metrics was invoked without the AppState the plugin transport needs; no query was sent and no evidence was written",
+        ));
+    };
+    let response = crate::telemetry_query::execute_metric_query(
+        state,
+        spec.investigation_run_id,
+        scope.incident_id,
+        scope.scope_user_id,
+        &scope_role_for(db, scope.scope_user_id).await?,
+        &caller.workspaces,
+        &spec,
+    )
+    .await
+    .map_err(|error| ToolFailure::error(GATE_PRE_ARGUMENT, "QUERY_FAILED", error.to_string()))?;
+    let Some(evidence) = response
+        .get("evidence")
+        .cloned()
+        .filter(|value| !value.is_null())
+    else {
+        return Ok(ToolOutcome {
+            payload: response,
+            predicate: GATE_PRE_ARGUMENT,
+            evidence_refs: Vec::new(),
+            retention: None,
+        });
+    };
+    let evidence_id = crate::incidents::append_investigation_evidence(
+        state,
+        scope.scope_user_id,
+        scope.incident_id,
+        evidence,
+    )
+    .await
+    .map_err(|error| {
+        ToolFailure::error(
+            GATE_PRE_ARGUMENT,
+            "QUERY_EVIDENCE_WRITE_FAILED",
+            error.to_string(),
+        )
+    })?;
+    Ok(ToolOutcome {
+        payload: serde_json::json!({
+            "queryId": response.get("queryId"),
+            "sourceRef": response.get("sourceRef"),
+            "collectionId": response.get("collectionId"),
+            "outcome": response.get("outcome"),
+            "evidenceId": evidence_id,
+            "observedAt": response.get("observedAt"),
+            "series": response.get("series")
+        }),
+        predicate: GATE_PRE_ARGUMENT,
+        evidence_refs: vec![evidence_id],
+        retention: None,
+    })
+}
+
+async fn scope_role_for(db: &PgPool, scope_user_id: Uuid) -> Result<String, ToolFailure> {
+    let role: Option<String> = sqlx::query_scalar("SELECT role FROM kernel.users WHERE id=$1")
+        .bind(scope_user_id)
+        .fetch_optional(db)
+        .await
+        .map_err(|error| {
+            ToolFailure::error(
+                GATE_PRE_SCOPE_IDENTITY,
+                "TOOL_SCOPE_UNAVAILABLE",
+                error.to_string(),
+            )
+        })?;
+    role.ok_or_else(|| {
+        ToolFailure::refused(
+            GATE_PRE_SCOPE_IDENTITY,
+            "SCOPE_IDENTITY_UNAVAILABLE",
+            "the account this investigation runs as no longer exists",
+        )
+    })
 }
 
 /// get_related_context: a source the deployment authorised, read through the same
@@ -3520,6 +3593,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     let outcome = run_bounded(
                         budget.tool_timeout,
                         execute_tool_with(
+                            Some(state),
                             db,
                             &config.investigation_related_sources,
                             config.investigation_telemetry_queries,
