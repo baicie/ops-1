@@ -2,10 +2,11 @@
 
 Status: **evaluation only. No connector implemented and no real source verified.**
 
-The brief gates this work on the first real Zabbix Golden Path (TASK-70), which is
-not done. This record therefore does not claim a second source; it fixes the
-selection criteria and the connector contract so a later implementation cannot
-silently depend on Zabbix semantics.
+The brief gated this work on the first real Zabbix Golden Path (TASK-70). That path
+has now passed, so the evaluation gate is met, but there is still no reachable
+second source or credential in this workspace. This record therefore does not
+claim a second source; it fixes the selection criteria and the connector contract
+so a later implementation cannot silently depend on Zabbix semantics.
 
 ## Candidates
 
@@ -46,7 +47,8 @@ Non-negotiable reuse:
 
 ## What would make this real
 
-1. TASK-70's real Zabbix Golden Path passes.
+1. TASK-70's real Zabbix Golden Path passes. **Met** on 2026-12-05; see
+   `docs/ci/phase11-task-70-real-zabbix-runner.md`.
 2. A reachable Prometheus (or Nebula) endpoint with a workspace-bound credential is
    provisioned through the existing secret path.
 3. The connector passes the same Gateway boundary tests as Zabbix, including
