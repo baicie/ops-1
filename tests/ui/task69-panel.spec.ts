@@ -141,6 +141,17 @@ test.beforeEach(async ({ page }) => {
   await page.route(`**/api/v1/incidents/${INCIDENT}/investigations*`, (route) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([run()]) });
   });
+  await page.route('**/api/v1/investigation-providers', (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        defaultProviderId: 'test-fixture-v1',
+        defaultUsable: true,
+        items: [{ providerId: 'test-fixture-v1', kind: 'TEST_FIXTURE', displayName: 'Deterministic test fixture (not a model)', enabled: true, isDefault: true }],
+      }),
+    });
+  });
   await page.route('**/api/v1/auth/me', (route) => {
     route.fulfill({
       status: 200,
@@ -182,6 +193,11 @@ for (const viewport of [
     await expect(page.getByTestId('investigation-verification-result')).toHaveText(/supports/i);
     await expect(page.getByTestId('investigation-verification-actual')).toBeVisible();
     await expect(page.locator('[data-testid=investigation-run] [data-testid=investigation-fixture-notice]')).toBeVisible();
+    await expect(page.getByTestId('investigation-start-options')).toBeVisible();
+    await page.getByTestId('investigation-start-options').locator('summary').click();
+    await expect(page.getByTestId('investigation-provider')).toContainText('Deterministic test fixture');
+    await expect(page.getByTestId('investigation-max-steps')).toHaveValue('8');
+    await expect(page.getByTestId('investigation-token-budget')).toHaveValue('20000');
 
     fs.mkdirSync(OUT, { recursive: true });
     await page.screenshot({ path: path.join(OUT, `${viewport.name}.png`), fullPage: true });

@@ -39,7 +39,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 10 | Agent budget | `PARTIAL` | Run budgets, the per-run telemetry-query budget, and a live query run exist; the provider-backed token budget is hardened but never exercised against a real model. |
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; the FINAL path re-checks cancellation before any hypothesis write, with a DB-backed counterfactual. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
-| 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests and responsive matrix; standalone route remains a placeholder. |
+| 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests, responsive matrix, standalone `/app/investigations` list/detail, and Kernel-authorized provider/budget controls; no real-model run exists. |
 | 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer, offline boundary and live Kernel replay exist. The committed live baseline is TEST_FIXTURE only (root accuracy 0, citation coverage 0.3333); no model/real-source RCA quality baseline. |
 
 ## Implementation progress since the audit
@@ -251,11 +251,12 @@ unchanged.
   Zabbix 7.0.32 run. `tests/ci/task70_real_zabbix.sh` started an isolated Zabbix stack,
   provisioned a real host/item/trigger, pushed a controlled trapper baseline and
   saturation, and drove the existing Kernel/Node/OCI/plugin path. The committed summary
-  `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-run-summary.json` records
-  `zabbix=VERIFIED`, `realTelemetry=REAL_TELEMETRY_VERIFIED`, real event `5`, seven
+  `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-run-summary.json` records
+  `zabbix=VERIFIED`, `realTelemetry=REAL_TELEMETRY_VERIFIED`, real event `6`, seven
   `history.get` rows, and a live `query_metrics` invocation that wrote Evidence
-  `4f57aab7-...`. The fault is labelled `CONTROLLED_TRAPPER_TELEMETRY`, not a physical CPU
-  sample.
+  `e565ddc2-...` with seven non-empty samples. The fault is labelled
+  `CONTROLLED_TRAPPER_TELEMETRY`, not a physical CPU sample. The live run does not create
+  an explicit `EvidenceGap` row before the query.
 - **Missing behavior.** No `problem.get` or `event.get` ingestion path exists in the plugin:
   the TASK-70 run injected the Event through the existing ingest API after confirming the
   real Zabbix problem event. Automatic trigger-to-Event acquisition is still missing. The
@@ -624,13 +625,13 @@ unchanged.
   `docs/design/g12-r2/g12-r2-phase2-visual-acceptance.md:105`).
   The screenshots were in an untracked `artifacts/g12-r2p2/` directory and are not present in
   this worktree; this audit did not rerun the browser suite.
-- **Missing behavior.** The standalone `/app/investigations` route is still a
-  `SurfaceNotYetPage` placeholder (`apps/ops-web/src/App.tsx:86`); there is no all-workspace
-  investigation list or report surface. The UI has no real-model run to display, only the
-  labelled fixture.
-- **Reuse strategy.** Reuse the incident-detail panel and its i18n/identity guards. If a
-  standalone page is required, make it a thin list/detail over the same run model, not a
-  second investigation implementation.
+- **Missing behavior.** The standalone `/app/investigations` route is now a real list/detail
+  over the incident and investigation APIs (`apps/ops-web/src/Investigations.tsx`). It
+  exposes provider choice and run limits through the Kernel-authorized provider endpoint;
+  the UI still has no real-model run to display, only the labelled fixture, and the
+  additional state matrix remains 1440-only outside the main 390 captures.
+- **Reuse strategy.** The standalone page remains a thin list/detail over the same run model,
+  not a second investigation implementation.
 
 ## 14. Fault Evaluation Dataset
 

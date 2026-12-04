@@ -2,7 +2,8 @@
 
 Status: **content and real-browser screenshots implemented; the required state
 matrix is covered at 1440, and the main state at both required widths, both
-themes and both locales.**
+themes and both locales. The standalone `/app/investigations` list/detail route
+and Kernel-authorized provider/budget controls are implemented.**
 
 ## What changed
 
@@ -17,15 +18,24 @@ themes and both locales.**
   `NO_DATA`, `UNKNOWN`, `SOURCE_UNAVAILABLE` and `TIMEOUT` separate rather than
   collapsing them into one "no data" label.
 - All strings are in `en` and `zh-CN`; no server sentence is rendered.
+- `/app/investigations` is now a real list/detail workspace over the incident and
+  investigation APIs. It reuses the shipped panel instead of creating a second
+  investigator; `/app/investigations/:incidentId` is deep-linkable.
+- The start controls read provider identities from
+  `GET /api/v1/investigation-providers`, which requires the operator role and
+  deliberately omits endpoint, model id and credential-variable name. The
+  operator can set step, tool-call, token and deadline limits; the Kernel remains
+  the authority that enforces them.
 
 ## Verification
 
 ```
 pnpm --filter @opsweave/ops-web typecheck      clean
 pnpm --filter @opsweave/ops-web test           242 passed (7 files)
-node scripts/check-i18n.mjs                    OK, 2087 keys, 2 locales
+node scripts/check-i18n.mjs                    OK, 2114 keys, 2 locales
 pnpm --filter @opsweave/ui-tests exec playwright test \
   task69-panel.spec.ts --config task69-visual.config.ts 12 passed
+pnpm --filter @opsweave/ops-web test           242 passed (7 files)
 ```
 
 Screenshots (real Chromium, real component, real stylesheet) are written by the
@@ -33,14 +43,15 @@ spec into the job's screenshot output directory:
 
 They are uploaded by the `task69-panel-screenshots` CI job rather than committed:
 the repository has a hard tracked-PNG ceiling (`tests/ci/tracked-png-budget.json`,
-410 files), and raising a shared evidence budget for two component screenshots
+420 files), and raising a shared evidence budget for two component screenshots
 would blur an existing capture policy.
 
 The harness (`tests/ui/task69-panel.html`, `task69-panel-main.tsx`,
 `task69-vite.config.mjs`, `task69-visual.config.ts`) mounts the shipped
-`InvestigationPanel` inside the shipped providers and routes the two API calls to
-a deterministic fixture. It exists because this machine has no Docker daemon, so
-the kernel-seeded `g12r2` harness cannot run here.
+`InvestigationPanel` inside the shipped providers and routes the provider list
+and investigation API calls to deterministic fixtures. It exists because this
+machine has no Docker daemon, so the kernel-seeded `g12r2` harness cannot run
+here.
 
 CI on PR #309 head `24064942`: `task69-panel-screenshots`, `spec-coverage` and
 `ci-governance` all pass. The first CI attempt failed for two real reasons that are
@@ -51,7 +62,9 @@ package's `exports` map, and the doc no longer names untracked files.
 
 ## What the screenshots show
 
-At both 1440 and 390: the run header and adapter label; the budget strip; a
+At both 1440 and 390: the run header and adapter label; the budget strip; the
+expanded start options with the Kernel-provided provider choice and numeric
+limits; a
 hypothesis with its uncertainty and citation; the `query_metrics` tool call; three
 gap rows whose badges read **Open gap**, **Source unavailable** and **Resolved by
 evidence** (three distinct strings, asserted by the spec); a verification whose
@@ -85,6 +98,9 @@ a stale view only when there is one; the 240 web unit tests stay green.
 
 - The screenshots are of an API fixture, not of a Kernel-run investigation. This is
   a component-level visual proof, not real telemetry or a real model.
+- The provider list and budget controls are component-tested against a fixture;
+  their live Kernel route is exercised by the normal application/CI path, not by
+  these screenshots alone.
 - The additional non-matrix states are 1440 only; the main state has 390 captures.
 - "Unavailable provider" is a run labelled with a non-fixture adapter, not a
   provider that actually failed to answer.

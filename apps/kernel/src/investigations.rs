@@ -269,6 +269,24 @@ pub struct ReviewInvestigationRequest {
     pub note: String,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvestigationProviderView {
+    pub provider_id: String,
+    pub kind: String,
+    pub display_name: String,
+    pub enabled: bool,
+    pub is_default: bool,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvestigationProviderList {
+    pub default_provider_id: String,
+    pub default_usable: bool,
+    pub items: Vec<InvestigationProviderView>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BudgetView {
@@ -2616,6 +2634,79 @@ fn bounded_key(raw: &str) -> AppResult<String> {
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
+
+fn assemble_provider_list(
+    fixture: (String, String, String),
+    http_display_name: Option<&str>,
+    default_provider_id: &str,
+) -> InvestigationProviderList {
+    let mut items = vec![InvestigationProviderView {
+        provider_id: fixture.0,
+        kind: fixture.1,
+        display_name: fixture.2,
+        enabled: true,
+        is_default: false,
+    }];
+    if let Some(display_name) = http_display_name {
+        items.push(InvestigationProviderView {
+            provider_id: HTTP_PROVIDER_ID.to_string(),
+            kind: ADAPTER_HTTP.to_string(),
+            display_name: display_name.to_string(),
+            enabled: true,
+            is_default: false,
+        });
+    }
+    for provider in &mut items {
+        provider.is_default = provider.provider_id == default_provider_id;
+    }
+    let default_usable = items
+        .iter()
+        .any(|provider| provider.is_default && provider.enabled);
+    InvestigationProviderList {
+        default_provider_id: default_provider_id.to_string(),
+        default_usable,
+        items,
+    }
+}
+
+/// GET /api/v1/investigation-providers
+///
+/// This is a capability declaration, not a provider inventory. A row is listed only
+/// when the start route can resolve it now: the fixture is always present, and the
+/// configured HTTP provider is present only when all three deployment settings are
+/// set. Endpoint, model id and credential-variable name never leave the Kernel.
+pub async fn list_investigation_providers(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> AppResult<Json<InvestigationProviderList>> {
+    auth.require_operator()?;
+    let fixture: (String, String, String) = sqlx::query_as(
+        "SELECT provider_id, kind, display_name
+           FROM kernel.investigation_model_providers
+          WHERE provider_id=$1",
+    )
+    .bind(TEST_FIXTURE_PROVIDER_ID)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| {
+        AppError::internal(format!(
+            "provider {TEST_FIXTURE_PROVIDER_ID} is seeded by migration 0020 but is missing"
+        ))
+    })?;
+    let http_display_name = if state.config.investigation_http_base_url.is_some()
+        && state.config.investigation_http_model.is_some()
+        && state.config.investigation_http_credential_env.is_some()
+    {
+        Some(state.config.investigation_http_display_name.as_str())
+    } else {
+        None
+    };
+    Ok(Json(assemble_provider_list(
+        fixture,
+        http_display_name,
+        state.config.investigation_default_provider.as_str(),
+    )))
+}
 
 /// POST /api/v1/incidents/{id}/investigations
 pub async fn start_investigation(

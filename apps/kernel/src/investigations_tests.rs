@@ -2339,6 +2339,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn provider_discovery_marks_only_a_usable_default_and_omits_connection_secrets() {
+        let fixture = (
+            TEST_FIXTURE_PROVIDER_ID.to_string(),
+            ADAPTER_TEST_FIXTURE.to_string(),
+            "Deterministic test fixture (not a model)".to_string(),
+        );
+        let unavailable_http = assemble_provider_list(
+            fixture.clone(),
+            None,
+            HTTP_PROVIDER_ID,
+        );
+        assert_eq!(unavailable_http.items.len(), 1);
+        assert!(!unavailable_http.default_usable);
+        assert_eq!(unavailable_http.default_provider_id, HTTP_PROVIDER_ID);
+
+        let configured = assemble_provider_list(
+            fixture,
+            Some("Configured model provider"),
+            TEST_FIXTURE_PROVIDER_ID,
+        );
+        assert_eq!(configured.items.len(), 2);
+        assert!(configured.default_usable);
+        assert!(configured.items[0].is_default);
+        assert_eq!(configured.items[1].kind, ADAPTER_HTTP);
+
+        let wire = serde_json::to_value(configured).unwrap();
+        for item in wire["items"].as_array().unwrap() {
+            assert!(item.get("baseUrl").is_none());
+            assert!(item.get("modelId").is_none());
+            assert!(item.get("credentialEnvVar").is_none());
+        }
+    }
+
     struct ProviderFixture {
         _handle: tokio::task::JoinHandle<()>,
         base_url: String,

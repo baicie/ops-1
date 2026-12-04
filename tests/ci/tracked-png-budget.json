@@ -14,8 +14,8 @@
   ],
   "$howToRegenerate": "node tests/ci/check-tracked-png-budget.mjs --print-manifest",
   "totals": {
-    "maxFiles": 418,
-    "maxBytes": 72226175
+    "maxFiles": 420,
+    "maxBytes": 72944555
   },
   "directories": {
     "artifacts/ui": {
@@ -120,6 +120,10 @@
     "artifacts/phase11/task70-real-zabbix-linux-d2796d98/screenshots": {
       "maxFiles": 2,
       "note": "The final TASK-70 Linux proof bundle: one real operator view at 1440 and one at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/screenshots": {
+      "maxFiles": 2,
+      "note": "The exact-SHA TASK-70 Linux proof with the non-empty dynamic-query assertion: one real operator view at 1440 and one at 390."
     },
     "artifacts/phase11/task70-real-zabbix-linux-6f101332/screenshots": {
       "maxFiles": 2,
