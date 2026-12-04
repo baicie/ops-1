@@ -368,10 +368,10 @@ run artifact, not overwritten into the tracked UI baseline.
 - The snapshot is built and verified locally but **no workflow publishes it**.
 - No cost measurement for cold bootstrap, snapshot transfer or cache hit rate.
 - SHA tags are **not immutable**: the nightly `staging-preview` rebuilt `ea4bbcd3` and
-  changed its tag digest `7596e464…` → `1c6059e0…`. TASK-60 now adds a digest-first
-  contract, deploy flag and workflow split, but the change is **not yet in a CI run**
-  and the old tag remains mutable until it merges. Release evidence must still name
-  the digest.
+  changed its tag digest `7596e464…` → `1c6059e0…`. TASK-60 is now **merged**
+  (`e6c49837`, PR #308) with a digest-first contract, a digest-pinned deploy and a
+  workflow split; its CI is green. The old tag is still mutable content, so release
+  evidence must name the digest, and a candidate must be built after TASK-56/57.
 - 103 mutable actions remain unpinned. TASK-43C pinned the 27 in
   `staging-preview.yml` — the only workflow holding `packages: write` — which moved the
   detector from 130 to 103. That is a **detection count**, not 130 fixed.
@@ -442,9 +442,9 @@ for a new acceptance.
 
 | item | status | evidence | what remains |
 |---|---|---|---|
-| TASK-60 immutable artifact contract | **implemented locally; not in CI** | `contracts/schema/release-artifact.v1.schema.json`, ADR-032, `scripts/lib/release-artifact.mjs`; 9/9 local artifact tests; 54/54 receipt tests; 37/37 deploy harness | commit, PR, exact-SHA CI run; a new candidate built after TASK-56/57 |
-| digest-pinned staging deploy | **implemented locally; not deployed** | `deploy-staging.sh --digest`; local `RepoDigests` check; `repository@sha256:...` written to staging.env; digest mismatch counterfactual rejects | real host pull and `STAGING_ACCEPTED` |
-| nightly build/verify split | **implemented locally; not run** | `staging-preview.yml` schedule resolves an existing digest; a new artifact requires `build_new_artifact=true` or `candidate_digest` | first live Actions run |
+| TASK-60 immutable artifact contract | **merged; CI green** | PR #308 head `246791d4`, squash `e6c49837`. `ci.yml` run `47286025006` attempt 1 success, including the new `release-artifact` and `staging-readback` suites; g12-acceptance `47286024924` and data-foundation `47286024963` succeeded on the same head. 9/9 artifact, 54/54 receipt, 23/23 state, 4/4 readback, 37/37 deploy harness locally | PR #308; a new candidate built after TASK-56/57 |
+| digest-pinned staging deploy | **merged; not deployed** | `deploy-staging.sh --digest`; local `RepoDigests` check; `repository@sha256:...` written to staging.env; digest mismatch counterfactual rejects | real host pull and `STAGING_ACCEPTED` |
+| nightly build/verify split | **merged; first post-merge run pending/observed** | `staging-preview.yml` schedule resolves an existing digest; a new artifact requires `build_new_artifact=true` or `candidate_digest`. Post-merge run `47300204745` on `e6c49837` was still queued at the time of this record | its result, and TASK-56/57 for an accepted deployment |
 | TASK-58C independent deployment readback | **implemented; cannot reach STAGING_ACCEPTED** | `deploymentReader` is now required for `STAGING_ACCEPTED`; `scripts/lib/staging-readback.mjs` reads `deploy-staging.sh --status --json`; 4/4 local readback tests | host status does not yet record `generation` / `active_revision_id`, and no deployment serves the candidate |
 | TASK-56 registry credential | **BLOCKED_AUTH** | run `47266593180`: `denied: denied`; no credential provisioned | package `read:packages` machine identity at `/srv/opsweave-staging/ghcr.token` |
 | TASK-57 capacity | **BLOCKED_AUTH** | run `47266593180`: `freeSlotsTotal=0`, `instancesTotal=4` | an authorised node or explicit Hello-demo stop |
@@ -456,5 +456,5 @@ candidate gets a new receipt with a digest reference and separate platform/bundl
 scopes.
 
 **RELEASE = NO_GO (unchanged).** TASK-60 removes a code-level way to deploy the wrong
-bytes; it does not supply the registry permission or the staging slot, and it has not
-been exercised by CI or by a staging deployment.
+bytes and is now exercised by CI. It does not supply the registry permission or the
+staging slot, and no staging deployment has accepted the candidate.
