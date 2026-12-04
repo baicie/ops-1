@@ -14,7 +14,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
-| Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; labelled offline replay runner and 12-case no-answer control |
+| Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job | **partial**: 1440/390 for gaps, verifications and assessments, plus loading/empty/failed/cancelled/long-timeline states; dark-theme and additional mobile states still incomplete |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47396510658` (SHA `d2796d98`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-d2796d98/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics`, deterministic investigation, human verdict, 1440/390 captures |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED`) |

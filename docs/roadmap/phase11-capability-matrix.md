@@ -40,7 +40,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; no late-provider-response proof. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
 | 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests and responsive matrix; standalone route remains a placeholder. |
-| 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer and labelled offline replay runner exist; only a no-answer control and one fixture-only failure are recorded, so there is no real RCA quality baseline. |
+| 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer, offline boundary and live Kernel replay exist. The committed live baseline is TEST_FIXTURE only (root accuracy 0, citation coverage 0.3333); no model/real-source RCA quality baseline. |
 
 ## Implementation progress since the audit
 
