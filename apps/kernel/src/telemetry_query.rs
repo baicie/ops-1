@@ -3,11 +3,16 @@
 //! This module owns validation, the closed signal-kind vocabulary, the query
 //! fingerprint and the atomic budget reservation. It deliberately does NOT own
 //! a second Zabbix collector: the transport step calls the existing plugin
-//! capability. The transport is not wired yet, so callers get an explicit
-//! `TRANSPORT_NOT_WIRED` rather than a fabricated empty result.
+//! capability. `execute_metric_query` calls the plugin's existing collect and
+//! attestation endpoints; the Kernel never holds the attestation secret.
+//!
+//! Remaining gap: `evidence` is returned to the tool executor but not yet
+//! appended to `kernel.incident_evidence`, so the model does not receive an
+//! evidence id. Until that write path exists the tool reports an unlinked
+//! observation rather than claiming evidence it does not have.
 
-// The query tool and plugin transport land in TASK-65; until then these public
-// items are exercised by their own tests and the reservation DB test only.
+// The model-facing tool wrapper is TASK-67; the service functions below are
+// exercised by their own tests until it lands.
 #![allow(dead_code)]
 
 use chrono::{DateTime, Utc};
@@ -15,6 +20,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
+
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
 
 pub const SIGNAL_KINDS: &[&str] = &["METRIC", "LOG", "TRACE", "EVENT", "TOPOLOGY"];
 pub const AGGREGATIONS: &[&str] = &["RAW", "AVG", "MIN", "MAX"];
@@ -94,6 +102,30 @@ fn refuse(code: &str, detail: impl Into<String>) -> QueryValidation {
         code: Some(code.to_string()),
         detail: Some(detail.into()),
         fingerprint: None,
+    }
+}
+
+/// The invocation ledger stores a static code. A validation code is an owned
+/// String, so it is mapped back onto the closed set this module can emit; an
+/// unknown code becomes `QUERY_REFUSED` rather than being stored verbatim.
+pub fn stable_refusal_code(code: Option<&str>) -> &'static str {
+    match code {
+        Some("QUERY_SIGNAL_INVALID") => "QUERY_SIGNAL_INVALID",
+        Some("QUERY_SIGNAL_UNSUPPORTED") => "QUERY_SIGNAL_UNSUPPORTED",
+        Some("QUERY_TIME_RANGE_INVALID") => "QUERY_TIME_RANGE_INVALID",
+        Some("QUERY_METRIC_REFS_REQUIRED") => "QUERY_METRIC_REFS_REQUIRED",
+        Some("QUERY_METRIC_REFS_TOO_MANY") => "QUERY_METRIC_REFS_TOO_MANY",
+        Some("QUERY_METRIC_REF_INVALID") => "QUERY_METRIC_REF_INVALID",
+        Some("QUERY_ENTITY_REFS_TOO_MANY") => "QUERY_ENTITY_REFS_TOO_MANY",
+        Some("QUERY_ENTITY_REF_INVALID") => "QUERY_ENTITY_REF_INVALID",
+        Some("QUERY_AGGREGATION_INVALID") => "QUERY_AGGREGATION_INVALID",
+        Some("QUERY_RESOLUTION_INVALID") => "QUERY_RESOLUTION_INVALID",
+        Some("QUERY_MAX_SERIES_INVALID") => "QUERY_MAX_SERIES_INVALID",
+        Some("QUERY_MAX_POINTS_INVALID") => "QUERY_MAX_POINTS_INVALID",
+        Some("QUERY_MAX_BYTES_INVALID") => "QUERY_MAX_BYTES_INVALID",
+        Some("QUERY_DEADLINE_INVALID") => "QUERY_DEADLINE_INVALID",
+        Some("QUERY_PURPOSE_INVALID") => "QUERY_PURPOSE_INVALID",
+        _ => "QUERY_REFUSED",
     }
 }
 
@@ -317,6 +349,330 @@ pub async fn reserve_query_budget(
         points_remaining,
         bytes_remaining,
     })
+}
+
+/// The exact JSON the Zabbix source plugin's `collect` endpoint accepts, bounded
+/// by the spec. This is the plugin's existing contract, not a new one.
+pub fn plugin_collect_body(spec: &QuerySpec) -> serde_json::Value {
+    serde_json::json!({
+        "itemIds": spec.metric_refs,
+        "window": {
+            "from": spec.from.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "to": spec.to.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        },
+        "budget": {
+            "maxWindowSeconds": (spec.to - spec.from).num_seconds(),
+            "maxItems": spec.metric_refs.len().min(spec.max_series as usize),
+            "maxSamplesPerItem": spec.max_points,
+            "requestTimeoutMs": spec.deadline_ms,
+            "maxConcurrency": 2
+        }
+    })
+}
+
+struct PluginRoute {
+    data_endpoint: String,
+    instance_id: Uuid,
+    plugin_id: String,
+    version: String,
+    generation: i64,
+    data_token: String,
+}
+
+/// Resolve the READY plugin instance that serves this workspace+source.
+///
+/// Same predicate as the automation worker: READY instance, live node, matching
+/// workspace/source plugin. A source the caller cannot see is a 404, not a 403,
+/// so the gateway never confirms that a foreign source id exists.
+async fn resolve_source_route(
+    state: &AppState,
+    workspace_id: Uuid,
+    source_ref: Uuid,
+) -> AppResult<PluginRoute> {
+    type RouteRow = (String, Uuid, String, String, i64, String, Option<String>);
+    let row: Option<RouteRow> = sqlx::query_as(
+        "SELECT n.data_endpoint, i.id, i.plugin_id, i.version, i.activation_revision,
+                n.data_token,
+                (SELECT s.plugin_id FROM kernel.telemetry_sources s
+                  WHERE s.source_id=$3 AND s.workspace_id=$4 AND s.state='READY')
+           FROM kernel.telemetry_sources s
+           JOIN kernel.plugin_instances i ON i.plugin_id = s.plugin_id
+           JOIN kernel.nodes n ON n.id = i.node_id
+          WHERE s.source_id=$3
+            AND s.workspace_id=$4
+            AND s.state='READY'
+            AND i.status='READY'
+            AND n.revoked_at IS NULL
+            AND n.status='READY'
+            AND n.last_seen_at > now() - make_interval(secs => $5)
+          ORDER BY i.slot
+          LIMIT 1",
+    )
+    .bind(workspace_id)
+    .bind(source_ref)
+    .bind(source_ref)
+    .bind(workspace_id)
+    .bind(state.config.node_stale_seconds)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((
+        data_endpoint,
+        instance_id,
+        plugin_id,
+        version,
+        generation,
+        data_token,
+        source_plugin,
+    )) = row
+    else {
+        return Err(AppError::not_found(
+            "no READY telemetry source and plugin instance serve this workspace",
+        ));
+    };
+    if source_plugin.as_deref() != Some(plugin_id.as_str()) {
+        return Err(AppError::conflict(
+            "QUERY_SOURCE_PLUGIN_MISMATCH",
+            "the source and the serving instance disagree about the plugin",
+        ));
+    }
+    crate::nodes::validate_node_data_endpoint(&state.config, &data_endpoint)?;
+    Ok(PluginRoute {
+        data_endpoint,
+        instance_id,
+        plugin_id,
+        version,
+        generation,
+        data_token,
+    })
+}
+
+/// Call the plugin's EXISTING collect + attestation endpoints as the run's user.
+///
+/// Authorization is the signed user context, which the plugin verifies and which
+/// carries the Kernel-read workspace membership. The caller's role must be
+/// operator or admin for `telemetry.source.write`; a viewer is refused before an
+/// outbound call. The attestation secret never leaves the plugin.
+pub async fn execute_metric_query(
+    state: &AppState,
+    run_id: Uuid,
+    incident_id: Uuid,
+    scope_user_id: Uuid,
+    scope_role: &str,
+    scope_workspaces: &[Uuid],
+    spec: &QuerySpec,
+) -> AppResult<serde_json::Value> {
+    if scope_role != "operator" && scope_role != "admin" {
+        return Err(AppError::new(
+            axum::http::StatusCode::FORBIDDEN,
+            "QUERY_FORBIDDEN",
+            "a telemetry query requires the operator or admin role",
+        ));
+    }
+    let source_workspace: Option<Uuid> =
+        sqlx::query_scalar("SELECT workspace_id FROM kernel.telemetry_sources WHERE source_id=$1")
+            .bind(spec.source_ref)
+            .fetch_optional(&state.db)
+            .await?;
+    let Some(source_workspace) = source_workspace else {
+        return Err(AppError::not_found("no such telemetry source"));
+    };
+    if !scope_workspaces.contains(&source_workspace) {
+        return Err(AppError::not_found("no such telemetry source"));
+    }
+    let run_incident: Option<Uuid> =
+        sqlx::query_scalar("SELECT incident_id FROM kernel.investigation_runs WHERE run_id=$1")
+            .bind(run_id)
+            .fetch_optional(&state.db)
+            .await?;
+    if run_incident != Some(incident_id) || spec.incident_id != incident_id {
+        return Err(AppError::new(
+            axum::http::StatusCode::FORBIDDEN,
+            "QUERY_INCIDENT_MISMATCH",
+            "the query is not about the incident this run investigates",
+        ));
+    }
+
+    // Reserve ONLY after authorization: a refused query must not spend budget.
+    reserve_query_budget(&state.db, spec)
+        .await
+        .map_err(|error| match error {
+            ReservationError::RunNotFound => AppError::not_found("no such investigation run"),
+            ReservationError::NotRunning => AppError::conflict(
+                "QUERY_RUN_NOT_RUNNING",
+                "the investigation is no longer running",
+            ),
+            ReservationError::BudgetExhausted(reason) => AppError::new(
+                axum::http::StatusCode::TOO_MANY_REQUESTS,
+                "QUERY_BUDGET_EXHAUSTED",
+                reason,
+            ),
+            ReservationError::Database(error) => AppError::from(error),
+        })?;
+
+    let route = resolve_source_route(state, source_workspace, spec.source_ref).await?;
+    let request_id = Uuid::new_v4().to_string();
+    let user_context = crate::capabilities::user_context_token(
+        state,
+        &route.plugin_id,
+        scope_user_id,
+        scope_role,
+        scope_workspaces.to_vec(),
+        &request_id,
+    )?;
+    let base = format!(
+        "{}/internal/v1/proxy/{}/",
+        route.data_endpoint.trim_end_matches('/'),
+        route.instance_id
+    );
+    let collect_url = format!("{base}sources/{}/collect", spec.source_ref);
+    let collected = state
+        .http
+        .post(&collect_url)
+        .bearer_auth(&route.data_token)
+        .header("x-opsweave-request-id", &request_id)
+        .header("x-opsweave-plugin-id", &route.plugin_id)
+        .header("x-opsweave-plugin-version", &route.version)
+        .header(
+            "x-opsweave-activation-revision",
+            route.generation.to_string(),
+        )
+        .header("x-opsweave-user-context", user_context.clone())
+        .json(&plugin_collect_body(spec))
+        .timeout(std::time::Duration::from_millis(
+            spec.deadline_ms.clamp(100, 30_000) as u64,
+        ))
+        .send()
+        .await
+        .map_err(|_| {
+            AppError::unavailable(
+                "QUERY_UPSTREAM_UNAVAILABLE",
+                "the telemetry plugin did not answer",
+            )
+        })?;
+    let status = collected.status();
+    let bytes = opsweave_http_body_guard::read_bounded(
+        collected,
+        spec.max_bytes as usize,
+        Some(std::time::Duration::from_millis(spec.deadline_ms as u64)),
+    )
+    .await
+    .map_err(|failure| match failure {
+        opsweave_http_body_guard::ReadFailure::TooLarge => AppError::new(
+            axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "QUERY_RESPONSE_TOO_LARGE",
+            "the plugin response exceeded maxBytes",
+        ),
+        other => AppError::unavailable(
+            "QUERY_UPSTREAM_UNAVAILABLE",
+            format!("the plugin response could not be read: {}", other.as_str()),
+        ),
+    })?;
+    let body: serde_json::Value = serde_json::from_slice(&bytes).map_err(|error| {
+        AppError::unavailable(
+            "QUERY_RESPONSE_INVALID",
+            format!("the plugin did not answer JSON: {error}"),
+        )
+    })?;
+    if !status.is_success() {
+        let code = body
+            .get("code")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("QUERY_UPSTREAM_FAILED");
+        return Err(AppError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "QUERY_UPSTREAM_FAILED",
+            code.to_string(),
+        ));
+    }
+    let collection_id = body
+        .get("collectionId")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            AppError::unavailable(
+                "QUERY_RESPONSE_INVALID",
+                "the plugin answered without a collectionId",
+            )
+        })?;
+    let outcome = body
+        .get("outcome")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("UNKNOWN");
+    // A collection that never obtained data cannot be attested. Reporting that
+    // outcome is honest; signing it as a measurement would not be.
+    if matches!(outcome, "UNAVAILABLE" | "UNKNOWN" | "TIMEOUT") {
+        return Ok(serde_json::json!({
+            "queryId": spec.query_id,
+            "sourceRef": spec.source_ref,
+            "outcome": outcome,
+            "collectionId": collection_id,
+            "evidenceRef": null,
+            "payloadDigest": null,
+            "detail": "the collection did not obtain a measurement and was not attested"
+        }));
+    }
+    let attest_url = format!("{base}collections/{collection_id}/attestation");
+    let attested = state
+        .http
+        .post(&attest_url)
+        .bearer_auth(&route.data_token)
+        .header("x-opsweave-request-id", Uuid::new_v4().to_string())
+        .header("x-opsweave-plugin-id", &route.plugin_id)
+        .header("x-opsweave-plugin-version", &route.version)
+        .header(
+            "x-opsweave-activation-revision",
+            route.generation.to_string(),
+        )
+        .header("x-opsweave-user-context", user_context)
+        .json(&serde_json::json!({
+            "incidentId": incident_id,
+            "kind": "METRIC_SNAPSHOT"
+        }))
+        .timeout(std::time::Duration::from_millis(
+            spec.deadline_ms.clamp(100, 30_000) as u64,
+        ))
+        .send()
+        .await
+        .map_err(|_| {
+            AppError::unavailable(
+                "QUERY_UPSTREAM_UNAVAILABLE",
+                "the telemetry plugin did not answer the attestation call",
+            )
+        })?;
+    let attested_status = attested.status();
+    let attested_bytes = opsweave_http_body_guard::read_bounded(
+        attested,
+        spec.max_bytes as usize,
+        Some(std::time::Duration::from_millis(spec.deadline_ms as u64)),
+    )
+    .await
+    .map_err(|_| {
+        AppError::unavailable(
+            "QUERY_UPSTREAM_UNAVAILABLE",
+            "the attestation response could not be read",
+        )
+    })?;
+    let attested_body: serde_json::Value =
+        serde_json::from_slice(&attested_bytes).unwrap_or(serde_json::Value::Null);
+    if !attested_status.is_success() {
+        return Err(AppError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "QUERY_ATTESTATION_FAILED",
+            attested_body
+                .get("code")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("the plugin refused to attest the collection")
+                .to_string(),
+        ));
+    }
+    Ok(serde_json::json!({
+        "queryId": spec.query_id,
+        "sourceRef": spec.source_ref,
+        "collectionId": collection_id,
+        "outcome": outcome,
+        "evidence": attested_body.get("evidence").cloned().unwrap_or(serde_json::Value::Null),
+        "observedAt": body.get("observedAt").cloned().unwrap_or(serde_json::Value::Null),
+        "series": body.get("series").cloned().unwrap_or(serde_json::Value::Null)
+    }))
 }
 
 #[cfg(test)]
