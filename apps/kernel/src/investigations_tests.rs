@@ -2102,6 +2102,418 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_explicit_gap_is_declared_open_and_can_receive_a_bound_query() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let gap = record_declared_gap(
+            &pool,
+            run,
+            &ProposedGap {
+                hypothesis_id: None,
+                required_signal: "METRIC".to_string(),
+                entity_refs: vec![crate::telemetry_query::EntityRef {
+                    entity_type: "HOST".to_string(),
+                    native_id: "10684".to_string(),
+                }],
+                time_from: Some(started),
+                time_to: Some(started + ChronoDuration::minutes(10)),
+                reason_code: "CPU_SATURATION_OBSERVATION".to_string(),
+                priority: 2,
+            },
+            0,
+            &HashMap::new(),
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(gap.status, "OPEN");
+        assert!(mark_gap_querying(&pool, run, gap.gap_id).await.unwrap());
+        let status: String =
+            sqlx::query_scalar("SELECT status FROM kernel.investigation_evidence_gaps WHERE gap_id=$1")
+                .bind(gap.gap_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(status, "QUERYING");
+
+        let invocation = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_tool_invocations
+                 (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                  authorization_predicate, started_at, finished_at, duration_ms)
+             VALUES ($1,$2,1,1,'query_metrics','{}'::jsonb,'OK','QUERY_SCOPE_PREDICATE',
+                     now(),now(),1)",
+        )
+        .bind(invocation)
+        .bind(run)
+        .execute(&pool)
+        .await
+        .unwrap();
+        bind_invocation_to_gap(
+            &pool,
+            run,
+            1,
+            1,
+            Some(gap.gap_id),
+            None,
+            Some(&QueryOutcomeBinding {
+                query_id: Uuid::new_v4(),
+                fingerprint: format!("sha256:{}", "a".repeat(64)),
+                gap_id: Some(gap.gap_id),
+                hypothesis_id: None,
+            }),
+        )
+        .await
+        .unwrap();
+        let bound_gap: Option<Uuid> = sqlx::query_scalar(
+            "SELECT gap_id FROM kernel.investigation_tool_invocations WHERE invocation_id=$1",
+        )
+        .bind(invocation)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(bound_gap, Some(gap.gap_id));
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn an_explicit_gap_resolves_only_on_attested_matching_evidence() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let gap = record_declared_gap(
+            &pool,
+            run,
+            &ProposedGap {
+                hypothesis_id: None,
+                required_signal: "METRIC".to_string(),
+                entity_refs: vec![crate::telemetry_query::EntityRef {
+                    entity_type: "HOST".to_string(),
+                    native_id: "10684".to_string(),
+                }],
+                time_from: Some(started),
+                time_to: Some(started + ChronoDuration::minutes(10)),
+                reason_code: "CPU_SATURATION_OBSERVATION".to_string(),
+                priority: 2,
+            },
+            0,
+            &HashMap::new(),
+            0,
+        )
+        .await
+        .unwrap();
+        let invocation = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_tool_invocations
+                 (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                  authorization_predicate, evidence_refs, started_at, finished_at, duration_ms)
+             VALUES ($1,$2,1,1,'query_metrics',$3::jsonb,'OK','QUERY_SCOPE_PREDICATE',
+                     '[]'::jsonb,now(),now(),1)",
+        )
+        .bind(invocation)
+        .bind(run)
+        .bind(json!({
+            "from": started.to_rfc3339(),
+            "to": (started + ChronoDuration::minutes(10)).to_rfc3339(),
+            "entityRefs": [{"entityType": "HOST", "nativeId": "10684"}]
+        }))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let evidence = seed_evidence(
+            &pool,
+            incident,
+            started + ChronoDuration::minutes(5),
+            "METRIC_SNAPSHOT",
+            "zabbix:test",
+            "SOURCE_ATTESTED",
+        )
+        .await;
+        let body = json!({
+            "outcome": "OK",
+            "series": [{
+                "itemId": "50741",
+                "outcome": "OK",
+                "coveredWindow": {
+                    "from": started.to_rfc3339(),
+                    "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
+                },
+                "samples": [{"value": 96}]
+            }]
+        });
+        sqlx::query(
+            "INSERT INTO kernel.incident_evidence_content
+               (evidence_id,content_type,body,content_bytes,sha256)
+             VALUES ($1,'application/json',$2,$3,$4)",
+        )
+        .bind(evidence)
+        .bind(body.to_string().as_bytes())
+        .bind(body.to_string().len() as i32)
+        .bind(sha256_hex(body.to_string().as_bytes()))
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE kernel.investigation_tool_invocations SET evidence_refs=$2::jsonb WHERE invocation_id=$1")
+            .bind(invocation)
+            .bind(json!([evidence]).to_string())
+            .execute(&pool)
+            .await
+            .unwrap();
+        let resolution = resolve_gap_from_invocation(&pool, run, incident, gap.gap_id, invocation)
+            .await
+            .unwrap();
+        assert_eq!(resolution.status, "RESOLVED");
+        assert_eq!(resolution.evidence_ids, vec![evidence]);
+        persist_gap_resolution(&pool, run, gap.gap_id, Some(invocation), &resolution)
+            .await
+            .unwrap();
+        let status: String =
+            sqlx::query_scalar("SELECT status FROM kernel.investigation_evidence_gaps WHERE gap_id=$1")
+                .bind(gap.gap_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(status, "RESOLVED");
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_gap_does_not_resolve_on_wrong_entity_or_missing_samples() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let gap = record_declared_gap(
+            &pool,
+            run,
+            &ProposedGap {
+                hypothesis_id: None,
+                required_signal: "METRIC".to_string(),
+                entity_refs: vec![crate::telemetry_query::EntityRef {
+                    entity_type: "HOST".to_string(),
+                    native_id: "10684".to_string(),
+                }],
+                time_from: Some(started),
+                time_to: Some(started + ChronoDuration::minutes(10)),
+                reason_code: "CPU_SATURATION_OBSERVATION".to_string(),
+                priority: 2,
+            },
+            0,
+            &HashMap::new(),
+            0,
+        )
+        .await
+        .unwrap();
+        for (sequence, (entity, samples)) in [
+            ("99999", json!([{"value": 96}])),
+            ("10684", json!([])),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let invocation = Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO kernel.investigation_tool_invocations
+                     (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                      authorization_predicate, started_at, finished_at, duration_ms)
+                 VALUES ($1,$2,$3,1,'query_metrics',$4::jsonb,'OK','QUERY_SCOPE_PREDICATE',
+                         now(),now(),1)",
+            )
+            .bind(invocation)
+            .bind(run)
+            .bind(sequence as i32 + 1)
+            .bind(json!({
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(10)).to_rfc3339(),
+                "entityRefs": [{"entityType": "HOST", "nativeId": entity}]
+            }))
+            .execute(&pool)
+            .await
+            .unwrap();
+            let evidence = seed_evidence(
+                &pool,
+                incident,
+                started + ChronoDuration::minutes(5),
+                "METRIC_SNAPSHOT",
+                "zabbix:test",
+                "SOURCE_ATTESTED",
+            )
+            .await;
+            let body = json!({
+                "outcome": "OK",
+                "series": [{
+                    "itemId": "50741",
+                    "outcome": "OK",
+                    "coveredWindow": {
+                        "from": started.to_rfc3339(),
+                        "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
+                    },
+                    "samples": samples
+                }]
+            });
+            sqlx::query(
+                "INSERT INTO kernel.incident_evidence_content
+                     (evidence_id,content_type,body,content_bytes,sha256)
+                 VALUES ($1,'application/json',$2,$3,$4)",
+            )
+            .bind(evidence)
+            .bind(body.to_string().as_bytes())
+            .bind(body.to_string().len() as i32)
+            .bind(sha256_hex(body.to_string().as_bytes()))
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "UPDATE kernel.investigation_tool_invocations SET evidence_refs=$2::jsonb WHERE invocation_id=$1",
+            )
+            .bind(invocation)
+            .bind(json!([evidence]).to_string())
+            .execute(&pool)
+            .await
+            .unwrap();
+            let resolution =
+                resolve_gap_from_invocation(&pool, run, incident, gap.gap_id, invocation)
+                    .await
+                    .unwrap();
+            assert_ne!(resolution.status, "RESOLVED");
+        }
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_failed_bound_query_closes_the_gap_as_refused_not_querying() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let gap = record_declared_gap(
+            &pool,
+            run,
+            &ProposedGap {
+                hypothesis_id: None,
+                required_signal: "METRIC".to_string(),
+                entity_refs: vec![crate::telemetry_query::EntityRef {
+                    entity_type: "HOST".to_string(),
+                    native_id: "10684".to_string(),
+                }],
+                time_from: Some(started),
+                time_to: Some(started + ChronoDuration::minutes(10)),
+                reason_code: "CPU_SATURATION_OBSERVATION".to_string(),
+                priority: 2,
+            },
+            0,
+            &HashMap::new(),
+            0,
+        )
+        .await
+        .unwrap();
+        mark_gap_querying(&pool, run, gap.gap_id).await.unwrap();
+        let invocation = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_tool_invocations
+                 (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
+                  error_code, authorization_predicate, started_at, finished_at, duration_ms)
+             VALUES ($1,$2,1,1,'query_metrics','{}'::jsonb,'REFUSED',
+                     'QUERY_FORBIDDEN','QUERY_SCOPE_PREDICATE',now(),now(),1)",
+        )
+        .bind(invocation)
+        .bind(run)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let resolution = resolve_gap_from_invocation(&pool, run, incident, gap.gap_id, invocation)
+            .await
+            .unwrap();
+        assert_eq!(resolution.status, "REFUSED");
+        persist_gap_resolution(&pool, run, gap.gap_id, Some(invocation), &resolution)
+            .await
+            .unwrap();
+        let status: String =
+            sqlx::query_scalar("SELECT status FROM kernel.investigation_evidence_gaps WHERE gap_id=$1")
+                .bind(gap.gap_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(status, "REFUSED");
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_hypothesis_revision_keeps_the_previous_row_and_a_walkable_chain() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let first = record_hypothesis(
+            &pool,
+            run,
+            1,
+            "TEST_FIXTURE",
+            &ProposedHypothesis {
+                statement: "The first statement about the record is incomplete".to_string(),
+                stance: "SUPPORTED".to_string(),
+                confidence: "LOW".to_string(),
+                reasoning: "the first reasoning is based on the first read".to_string(),
+                uncertainty: None,
+                gap_codes: vec!["CPU_SATURATION_OBSERVATION".to_string()],
+                supporting: Vec::new(),
+                contradicting: Vec::new(),
+            },
+            &HashMap::new(),
+        )
+        .await
+        .unwrap();
+        let second = record_hypothesis_revision(
+            &pool,
+            run,
+            2,
+            "TEST_FIXTURE",
+            &ProposedHypothesis {
+                statement: "The revised statement keeps the newer observation".to_string(),
+                stance: "SUPPORTED".to_string(),
+                confidence: "MEDIUM".to_string(),
+                reasoning: "the revision follows the new evidence".to_string(),
+                uncertainty: None,
+                gap_codes: Vec::new(),
+                supporting: Vec::new(),
+                contradicting: Vec::new(),
+            },
+            &HashMap::new(),
+            2,
+            Some(first),
+            Some("new evidence changed the claim"),
+        )
+        .await
+        .unwrap();
+        let rows = load_hypotheses(&pool, run).await.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].hypothesis_id, first);
+        let revised = rows.iter().find(|row| row.hypothesis_id == second).unwrap();
+        assert_eq!(revised.revision, 2);
+        assert_eq!(revised.previous_revision_id, Some(first));
+        assert_eq!(revised.revision_note.as_deref(), Some("new evidence changed the claim"));
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
     async fn query_evidence_cannot_commit_after_the_run_was_cancelled() {
         let Some(pool) = test_pool().await else {
             return;
@@ -3166,6 +3578,9 @@ mod tests {
         HypothesisView {
             hypothesis_id: Uuid::new_v4(),
             ordinal: 1,
+            revision: 1,
+            previous_revision_id: None,
+            revision_note: None,
             statement: statement.to_string(),
             stance: "SUPPORTED".to_string(),
             confidence: "HIGH".to_string(),

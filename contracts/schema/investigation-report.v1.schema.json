@@ -17,6 +17,7 @@
     "finishedAt",
     "hypotheses",
     "evidenceGaps",
+    "unresolvedEvidenceGaps",
     "verifications",
     "assessments",
     "mostPlausibleHypothesisId",
@@ -44,6 +45,9 @@
         "required": [
           "hypothesisId",
           "ordinal",
+          "revision",
+          "previousRevisionId",
+          "revisionNote",
           "statement",
           "stance",
           "confidence",
@@ -56,6 +60,9 @@
         "properties": {
           "hypothesisId": { "type": "string", "format": "uuid" },
           "ordinal": { "type": "integer", "minimum": 1 },
+          "revision": { "type": "integer", "minimum": 1, "maximum": 64 },
+          "previousRevisionId": { "type": ["string", "null"], "format": "uuid" },
+          "revisionNote": { "type": ["string", "null"] },
           "statement": { "type": "string" },
           "stance": { "enum": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"] },
           "confidence": { "enum": ["HIGH", "MEDIUM", "LOW"] },
@@ -68,6 +75,7 @@
       }
     },
     "evidenceGaps": { "type": "array", "items": { "type": "object" } },
+    "unresolvedEvidenceGaps": { "type": "array", "items": { "type": "object" } },
     "verifications": { "type": "array", "items": { "type": "object" } },
     "assessments": {
       "type": "array",

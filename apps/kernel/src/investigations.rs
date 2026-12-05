@@ -165,6 +165,8 @@ const GATE_VOCABULARY: &[&str] = &[
 
 const STANCES: &[&str] = &["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"];
 const CONFIDENCES: &[&str] = &["HIGH", "MEDIUM", "LOW"];
+const GAP_PRIORITIES: &[i64] = &[1, 2, 3, 4, 5];
+const MAX_GAP_ENTITY_REFS: usize = 16;
 const REVIEW_DECISIONS: &[&str] = &["ACCEPTED", "REJECTED"];
 const SCENARIOS: &[&str] = &[
     "AUTO",
@@ -210,6 +212,10 @@ const RESULT_BODY_MAX_BYTES: usize = 65_536;
 /// Hypotheses one run may record.
 const TOOL_HYPOTHESIS_MAX: usize = 5;
 const TOOL_CITATION_MAX_PER_ROLE: usize = 8;
+/// A run may declare at most this many explicit gaps before FINAL. FINAL's gapCodes
+/// remain additive, so a provider that has not adopted TASK-80 still records them.
+const TOOL_GAP_MAX: usize = 12;
+const HYPOTHESIS_REVISION_MAX: i32 = 64;
 /// How much of one tool call's result the transcript keeps. The transcript is what the
 /// next turn is built from, and an unbounded transcript is an unbounded prompt.
 const TRANSCRIPT_EVIDENCE_MAX_ROWS: usize = 40;
@@ -336,6 +342,9 @@ pub struct CitationView {
 pub struct HypothesisView {
     pub hypothesis_id: Uuid,
     pub ordinal: i32,
+    pub revision: i32,
+    pub previous_revision_id: Option<Uuid>,
+    pub revision_note: Option<String>,
     pub statement: String,
     /// SUPPORTED, CONTRADICTED, UNCERTAIN or CONFLICTED. Never CONFIRMED, REFUTED or
     /// INCONCLUSIVE: those are the human verdict's words and they are not reachable
@@ -352,7 +361,7 @@ pub struct HypothesisView {
     pub is_human_verdict: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvidenceGapView {
     pub gap_id: Uuid,
@@ -366,6 +375,8 @@ pub struct EvidenceGapView {
     pub priority: i16,
     pub status: String,
     pub resolved_by_evidence_ids: Vec<Uuid>,
+    pub resolved_by_invocation_id: Option<Uuid>,
+    pub resolution_code: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -438,6 +449,10 @@ pub struct InvocationView {
     pub scope_actor: Option<Uuid>,
     pub result_bytes: Option<i32>,
     pub evidence_refs: Vec<Uuid>,
+    pub gap_id: Option<Uuid>,
+    pub hypothesis_id: Option<Uuid>,
+    pub query_id: Option<Uuid>,
+    pub query_fingerprint: Option<String>,
     pub duration_ms: i32,
     pub started_at: DateTime<Utc>,
     pub finished_at: DateTime<Utc>,
@@ -503,6 +518,9 @@ pub struct InvestigationRunView {
     pub most_plausible_hypothesis_id: Option<Uuid>,
     /// The rule used to rank hypotheses (or to decline to).
     pub ranking_basis: String,
+    /// The deterministic projection of gaps the run did not close. A FINAL answer is
+    /// allowed to be uncertain, but it cannot hide a gap by leaving it out of prose.
+    pub unresolved_evidence_gaps: Vec<EvidenceGapView>,
     /// The exact report a human reviewed, if one was produced.
     pub report_snapshot: Option<ReportSnapshotView>,
     pub tool_invocations: Vec<InvocationView>,
@@ -724,12 +742,22 @@ struct ToolOutcome {
     payload: Value,
     predicate: &'static str,
     evidence_refs: Vec<Uuid>,
+    /// The kernel query identity and fingerprint, when this outcome is a metric query.
+    query: Option<QueryOutcomeBinding>,
     /// The retention horizon of the bytes this payload quotes, when it quotes bytes.
     /// read_evidence sets it from the content row it just read, so the copy the run keeps
     /// in its invocation record carries the same horizon as the row it came from (G12 F,
     /// migration 0021 §3). Everything else derives its payload from live rows and copies
     /// nothing, so it leaves this None.
     retention: Option<DateTime<Utc>>,
+}
+
+#[derive(Clone, Debug)]
+struct QueryOutcomeBinding {
+    query_id: Uuid,
+    fingerprint: String,
+    gap_id: Option<Uuid>,
+    hypothesis_id: Option<Uuid>,
 }
 
 /// The run's authorized incident, as the tool layer sees it.
@@ -760,6 +788,13 @@ struct MetricQueryIntent {
     /// incident is `ToolScope.incident_id`.
     #[serde(default)]
     incident_id: Option<Uuid>,
+    /// A consistency assertion: the gap this query is meant to fill. It is never
+    /// authority and never changes a status by itself.
+    #[serde(default)]
+    gap_id: Option<Uuid>,
+    /// A consistency assertion: the hypothesis (or revision) this query tests.
+    #[serde(default)]
+    hypothesis_id: Option<Uuid>,
     #[serde(default = "default_signal_kind")]
     signal_kind: String,
     source_ref: Uuid,
@@ -936,6 +971,29 @@ fn evidence_facts(view: &EvidenceView) -> Value {
     })
 }
 
+/// The canonical key used by a query intent and by the deployment's trusted metric
+/// binding. The richer EntityReference on a gap is a display/reference object; the
+/// pair below is the identity the backend can actually compare.
+fn gap_entity_keys(v: &Value) -> Vec<(String, String)> {
+    v.as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let entity_type = item
+                        .get("entityType")?
+                        .as_str()?
+                        .trim()
+                        .to_ascii_uppercase();
+                    let native_id = item.get("nativeId")?.as_str()?.trim().to_string();
+                    (!entity_type.is_empty() && !native_id.is_empty())
+                        .then_some((entity_type, native_id))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Execute a tool with telemetry queries OFF. Kept as the default entry point so
 /// every existing caller and test states the shipped posture explicitly.
 #[cfg(test)]
@@ -986,6 +1044,7 @@ async fn execute_tool_with(
                 payload: incident_payload(&incident),
                 predicate: PREDICATE_INCIDENT_READ,
                 evidence_refs: incident.evidence_refs.clone(),
+                query: None,
                 retention: None,
             })
         }
@@ -1011,6 +1070,7 @@ async fn execute_tool_with(
                 }),
                 predicate: PREDICATE_INCIDENT_READ,
                 evidence_refs: refs,
+                query: None,
                 retention: None,
             })
         }
@@ -1061,6 +1121,7 @@ async fn execute_tool_with(
                     payload,
                     predicate: PREDICATE_EVIDENCE_CONTENT,
                     evidence_refs: vec![wanted],
+                    query: None,
                     retention: None,
                 });
             };
@@ -1102,6 +1163,7 @@ async fn execute_tool_with(
                 payload,
                 predicate: PREDICATE_EVIDENCE_CONTENT,
                 evidence_refs: vec![wanted],
+                query: None,
                 // The copy this run keeps inherits the horizon of the row it came from.
                 retention: Some(retention_expires_at),
             })
@@ -1120,6 +1182,7 @@ async fn execute_tool_with(
                 }),
                 predicate: PREDICATE_INCIDENT_READ,
                 evidence_refs: Vec::new(),
+                query: None,
                 retention: None,
             })
         }
@@ -1200,6 +1263,61 @@ async fn execute_query_tool(
         deadline_ms: effective_deadline,
         purpose: intent.purpose,
     };
+    let query_fingerprint = crate::telemetry_query::query_fingerprint(&spec);
+    if let Some(gap_id) = intent.gap_id {
+        type QueryGapRow = (String, String, Option<DateTime<Utc>>, Option<DateTime<Utc>>);
+        let gap: Option<QueryGapRow> = sqlx::query_as(
+            "SELECT required_signal, status, time_from, time_to
+                   FROM kernel.investigation_evidence_gaps
+                  WHERE gap_id=$1 AND run_id=$2",
+        )
+        .bind(gap_id)
+        .bind(scope.run_id)
+        .fetch_optional(db)
+        .await
+        .map_err(|error| {
+            ToolFailure::error(GATE_QUERY_SCOPE, "QUERY_GAP_READ_FAILED", error.to_string())
+        })?;
+        let Some((required_signal, status, gap_from, gap_to)) = gap else {
+            return Err(ToolFailure::refused(
+                GATE_QUERY_SCOPE,
+                "QUERY_GAP_NOT_FOUND",
+                "the query names an evidence gap this run did not declare",
+            ));
+        };
+        if !matches!(status.as_str(), "OPEN" | "QUERYING" | "INCONCLUSIVE") {
+            return Err(ToolFailure::refused(
+                GATE_QUERY_SCOPE,
+                "QUERY_GAP_NOT_OPEN",
+                "the evidence gap is already closed; a second query cannot silently reopen it",
+            ));
+        }
+        if required_signal != spec.signal_kind {
+            return Err(ToolFailure::refused(
+                GATE_QUERY_SCOPE,
+                "QUERY_GAP_SIGNAL_MISMATCH",
+                "the query signal is not the signal the gap requires",
+            ));
+        }
+        if let (Some(from), Some(to)) = (gap_from, gap_to) {
+            if spec.from > from || spec.to < to {
+                return Err(ToolFailure::refused(
+                    GATE_QUERY_SCOPE,
+                    "QUERY_GAP_WINDOW_MISMATCH",
+                    "the query window does not cover the gap's required window",
+                ));
+            }
+        }
+        mark_gap_querying(db, scope.run_id, gap_id)
+            .await
+            .map_err(|error| {
+                ToolFailure::error(
+                    GATE_QUERY_SCOPE,
+                    "QUERY_GAP_STATE_FAILED",
+                    error.to_string(),
+                )
+            })?;
+    }
     // The query tool must record the authorization layer that actually allowed it,
     // not the argument gate that ran before authorization.
     let validation = crate::telemetry_query::validate_query_spec(&spec);
@@ -1256,6 +1374,12 @@ async fn execute_query_tool(
             payload: response,
             predicate: GATE_QUERY_SCOPE,
             evidence_refs: Vec::new(),
+            query: Some(QueryOutcomeBinding {
+                query_id: spec.query_id,
+                fingerprint: query_fingerprint.clone(),
+                gap_id: intent.gap_id,
+                hypothesis_id: intent.hypothesis_id,
+            }),
             retention: None,
         });
     };
@@ -1286,6 +1410,12 @@ async fn execute_query_tool(
         }),
         predicate: GATE_QUERY_SCOPE,
         evidence_refs: vec![evidence_id],
+        query: Some(QueryOutcomeBinding {
+            query_id: spec.query_id,
+            fingerprint: query_fingerprint,
+            gap_id: intent.gap_id,
+            hypothesis_id: intent.hypothesis_id,
+        }),
         retention: None,
     })
 }
@@ -1397,6 +1527,7 @@ async fn related_context(
             }),
             predicate: PREDICATE_INCIDENT_READ,
             evidence_refs: Vec::new(),
+            query: None,
             retention: None,
         });
     };
@@ -1419,6 +1550,7 @@ async fn related_context(
         }),
         predicate: PREDICATE_INCIDENT_READ,
         evidence_refs: Vec::new(),
+        query: None,
         retention: None,
     })
 }
@@ -1462,10 +1594,12 @@ fn truncate_chars(body: &str, max_chars: usize) -> (String, bool) {
 #[derive(Debug)]
 enum ModelDecision {
     ToolCall { tool: String, arguments: Value },
+    DeclareGap { gap: ProposedGap },
+    ReviseHypothesis { revision: ProposedRevision },
     Final { hypotheses: Vec<ProposedHypothesis> },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct ProposedHypothesis {
     statement: String,
     stance: String,
@@ -1475,6 +1609,29 @@ struct ProposedHypothesis {
     gap_codes: Vec<String>,
     supporting: Vec<Uuid>,
     contradicting: Vec<Uuid>,
+}
+
+/// A gap the investigator declares before FINAL. The model names WHAT it lacks and
+/// where it expects to observe it; the Kernel supplies the identity and owns status.
+#[derive(Debug, Clone)]
+struct ProposedGap {
+    hypothesis_id: Option<Uuid>,
+    required_signal: String,
+    entity_refs: Vec<crate::telemetry_query::EntityRef>,
+    time_from: Option<DateTime<Utc>>,
+    time_to: Option<DateTime<Utc>>,
+    reason_code: String,
+    priority: i16,
+}
+
+/// A new hypothesis row that points at an earlier revision of the same chain. The
+/// earlier row is never overwritten; `revision` and `previous_revision_id` make the
+/// history walkable from the final report.
+#[derive(Debug, Clone)]
+struct ProposedRevision {
+    previous_hypothesis_id: Uuid,
+    revision_note: String,
+    hypothesis: ProposedHypothesis,
 }
 
 #[derive(Debug)]
@@ -1540,6 +1697,12 @@ struct Transcript {
     probe: Option<Probe>,
     incident: Option<Value>,
     evidence: Vec<Value>,
+    /// Hypotheses the investigator has declared or revised so far. Each carries the
+    /// Kernel-assigned id, so a later turn can revise the exact row it means.
+    hypotheses: Vec<Value>,
+    /// Gaps the investigator has declared so far. Each carries the Kernel-assigned id,
+    /// so a later query can bind to it without inventing one.
+    gaps: Vec<Value>,
     invoked: Vec<(String, String)>,
     refused: bool,
     failed: bool,
@@ -1566,6 +1729,43 @@ impl Transcript {
                     self.evidence.push(item.clone());
                 }
             }
+        }
+    }
+
+    fn remember_hypothesis(&mut self, view: &HypothesisView) {
+        self.hypotheses.push(json!({
+            "hypothesisId": view.hypothesis_id,
+            "ordinal": view.ordinal,
+            "revision": view.revision,
+            "previousRevisionId": view.previous_revision_id,
+            "statement": view.statement,
+            "stance": view.stance,
+            "confidence": view.confidence,
+        }));
+    }
+
+    fn remember_gap(&mut self, view: &EvidenceGapView) {
+        self.gaps.push(json!({
+            "gapId": view.gap_id,
+            "hypothesisId": view.hypothesis_id,
+            "requiredSignal": view.required_signal,
+            "entityRefs": view.entity_refs,
+            "timeFrom": view.time_from,
+            "timeTo": view.time_to,
+            "reasonCode": view.reason_code,
+            "priority": view.priority,
+            "status": view.status,
+        }));
+    }
+
+    fn update_gap_status(&mut self, gap_id: Uuid, status: &str, resolution_code: Option<&str>) {
+        if let Some(gap) = self
+            .gaps
+            .iter_mut()
+            .find(|gap| uuid_at(gap, "gapId") == Some(gap_id))
+        {
+            gap["status"] = json!(status);
+            gap["resolutionCode"] = json!(resolution_code);
         }
     }
 }
@@ -2068,7 +2268,51 @@ fn tool_catalog_with(telemetry_queries_enabled: bool) -> Value {
     Value::Array(tools)
 }
 
-const SYSTEM_PROMPT: &str = "You are a read-only incident investigator. You may call exactly the five tools you are given. You must never state a conclusion that is not supported by an evidence id you actually received from a tool. When the evidence is insufficient, return a FINAL answer with stance UNCERTAIN and at least one gap code. When two evidence rows disagree, return stance CONFLICTED and cite both sides. You cannot write, cannot execute commands and cannot sign a verdict.";
+/// The closed decision vocabulary, handed to a real model beside the tool catalogue.
+/// It is not an OpenAI function catalogue: the kernel continues to accept only the
+/// JSON Decision Protocol in `choices[0].message.content`.
+fn decision_catalog() -> Value {
+    json!([
+        {
+            "action": "DECLARE_GAP",
+            "gap": {
+                "hypothesisId": "uuid or null",
+                "requiredSignal": "METRIC",
+                "entityRefs": [{"entityType": "HOST", "nativeId": "source-native id"}],
+                "timeFrom": "RFC 3339 or null",
+                "timeTo": "RFC 3339 or null",
+                "reasonCode": "STABLE_UPPER_CODE",
+                "priority": "1..5"
+            }
+        },
+        {
+            "action": "REVISE_HYPOTHESIS",
+            "previousHypothesisId": "uuid",
+            "revisionNote": "what changed and why",
+            "hypothesis": {
+                "statement": "12..1000 chars",
+                "stance": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"],
+                "confidence": ["HIGH", "MEDIUM", "LOW"],
+                "reasoning": "10..4000 chars",
+                "uncertainty": "string or null",
+                "gapCodes": ["STABLE_UPPER_CODE"],
+                "supportingEvidence": ["uuid"],
+                "contradictingEvidence": ["uuid"]
+            }
+        },
+        {
+            "action": "TOOL_CALL",
+            "tool": "one of the catalogue names",
+            "arguments": "that tool's object"
+        },
+        {
+            "action": "FINAL",
+            "hypotheses": "the existing FINAL shape"
+        }
+    ])
+}
+
+const SYSTEM_PROMPT: &str = "You are a read-only incident investigator. You may call exactly the tools you are given. You must never state a conclusion that is not supported by an evidence id you actually received from a tool. Before FINAL, declare an evidence gap with DECLARE_GAP when the record is missing an observation, and bind the query that fills it by repeating gapId. A query is a consistency request, not authority: the Kernel decides whether its attested result resolves the gap. When new evidence changes your claim, use REVISE_HYPOTHESIS with previousHypothesisId; never restate an old hypothesis as if it were unchanged. When the evidence is insufficient, return a FINAL answer with stance UNCERTAIN and at least one gap code, and leave the gap visible. When two evidence rows disagree, return stance CONFLICTED and cite both sides. You cannot write, cannot execute commands and cannot sign a verdict.";
 
 #[cfg(test)]
 async fn http_decide(
@@ -2126,8 +2370,10 @@ async fn http_decide_with(
         "step": transcript.step,
         "incident": transcript.incident,
         "evidence": transcript.evidence,
+        "hypotheses": transcript.hypotheses,
+        "evidenceGaps": transcript.gaps,
         "invocations": transcript.invoked,
-        "instructions": "Call one tool, or answer with FINAL. Answer JSON only.",
+        "instructions": "Call one tool, declare a gap, revise a hypothesis, or answer with FINAL. A query may restate gapId and hypothesisId for consistency; they do not grant authority. Answer JSON only.",
     });
     let max_tokens = if token_budget_remaining > 0 {
         (*max_output_tokens).min(token_budget_remaining.max(1))
@@ -2144,6 +2390,7 @@ async fn http_decide_with(
             { "role": "user", "content": prompt.to_string() },
         ],
         "tools": tool_catalog_with(telemetry_queries_enabled),
+        "decision_protocol": decision_catalog(),
     });
     let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
     let mut attempt = 0u8;
@@ -2266,6 +2513,10 @@ fn parse_model_decision(value: &Value) -> Result<ModelDecision, ModelFailure> {
             code: "MODEL_RESPONSE_INVALID",
             message: "a decision must carry action TOOL_CALL or FINAL".to_string(),
         })?;
+    let object = value.as_object().ok_or_else(|| ModelFailure {
+        code: "MODEL_RESPONSE_INVALID",
+        message: "a decision must be a JSON object".to_string(),
+    })?;
     match action {
         "TOOL_CALL" => {
             let tool = value
@@ -2280,6 +2531,8 @@ fn parse_model_decision(value: &Value) -> Result<ModelDecision, ModelFailure> {
                 arguments: value.get("arguments").cloned().unwrap_or_else(|| json!({})),
             })
         }
+        "DECLARE_GAP" => parse_declare_gap(object),
+        "REVISE_HYPOTHESIS" => parse_revise_hypothesis(object),
         "FINAL" => {
             let raw = value
                 .get("hypotheses")
@@ -2344,9 +2597,289 @@ fn parse_model_decision(value: &Value) -> Result<ModelDecision, ModelFailure> {
         }
         other => Err(ModelFailure {
             code: "MODEL_RESPONSE_INVALID",
-            message: format!("action must be TOOL_CALL or FINAL, not {other}"),
+            message: format!(
+                "action must be TOOL_CALL, DECLARE_GAP, REVISE_HYPOTHESIS or FINAL, not {other}"
+            ),
         }),
     }
+}
+
+fn bounded_required_str<'a>(
+    object: &'a serde_json::Map<String, Value>,
+    field: &str,
+    min: usize,
+    max: usize,
+) -> Result<&'a str, ModelFailure> {
+    let value = object
+        .get(field)
+        .and_then(Value::as_str)
+        .ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!("{field} is required and must be a string"),
+        })?;
+    let value = value.trim();
+    let count = value.chars().count();
+    if count < min || count > max {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!("{field} must be between {min} and {max} characters"),
+        });
+    }
+    Ok(value)
+}
+
+fn optional_uuid(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<Uuid>, ModelFailure> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(raw)) => {
+            Uuid::parse_str(raw.trim())
+                .map(Some)
+                .map_err(|_| ModelFailure {
+                    code: "MODEL_RESPONSE_INVALID",
+                    message: format!("{field} must be a UUID"),
+                })
+        }
+        Some(_) => Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!("{field} must be a UUID string"),
+        }),
+    }
+}
+
+fn optional_instant(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<DateTime<Utc>>, ModelFailure> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(raw)) => DateTime::parse_from_rfc3339(raw.trim())
+            .map(|value| Some(value.with_timezone(&Utc)))
+            .map_err(|_| ModelFailure {
+                code: "MODEL_RESPONSE_INVALID",
+                message: format!("{field} must be an RFC 3339 timestamp"),
+            }),
+        Some(_) => Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!("{field} must be an RFC 3339 timestamp"),
+        }),
+    }
+}
+
+fn parse_gap(object: &serde_json::Map<String, Value>) -> Result<ProposedGap, ModelFailure> {
+    let required_signal = bounded_required_str(object, "requiredSignal", 3, 200)?;
+    if !crate::telemetry_query::SIGNAL_KINDS.contains(&required_signal) {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!(
+                "requiredSignal must be one of {}",
+                crate::telemetry_query::SIGNAL_KINDS.join(", ")
+            ),
+        });
+    }
+    if required_signal != "METRIC" {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "requiredSignal must be METRIC: Phase 11 has no other query backend, and a gap for a signal this kernel cannot query must be stated as an unavailable evidence gap rather than invented"
+                .to_string(),
+        });
+    }
+    let reason_code = bounded_required_str(object, "reasonCode", 3, 64)?;
+    if !reason_code.bytes().enumerate().all(|(index, byte)| {
+        byte.is_ascii_uppercase() || byte == b'_' || (index > 0 && byte.is_ascii_digit())
+    }) || !reason_code
+        .as_bytes()
+        .first()
+        .is_some_and(u8::is_ascii_uppercase)
+    {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "reasonCode must be an upper-case stable code (^[A-Z][A-Z0-9_]{2,63}$)"
+                .to_string(),
+        });
+    }
+    let priority = match object.get("priority") {
+        None | Some(Value::Null) => 3,
+        Some(value) => value.as_i64().ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "priority must be an integer".to_string(),
+        })?,
+    };
+    if !GAP_PRIORITIES.contains(&priority) {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "priority must be between 1 and 5".to_string(),
+        });
+    }
+    let entity_refs: Vec<crate::telemetry_query::EntityRef> = object
+        .get("entityRefs")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| serde_json::from_value(item.clone()).ok())
+                .collect()
+        })
+        .ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "entityRefs must be an array of {entityType, nativeId}".to_string(),
+        })?;
+    let raw_entity_count = object
+        .get("entityRefs")
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    if raw_entity_count > MAX_GAP_ENTITY_REFS || entity_refs.len() != raw_entity_count {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!(
+                "entityRefs must contain at most {MAX_GAP_ENTITY_REFS} well-formed {{entityType, nativeId}} items"
+            ),
+        });
+    }
+    if entity_refs.iter().any(|entity| {
+        !crate::telemetry_query::ENTITY_TYPES.contains(&entity.entity_type.as_str())
+            || entity.native_id.trim().is_empty()
+            || entity.native_id.chars().count() > 300
+    }) {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "each entityRef must name a known entityType and a 1-300 character nativeId"
+                .to_string(),
+        });
+    }
+    let time_from = optional_instant(object, "timeFrom")?;
+    let time_to = optional_instant(object, "timeTo")?;
+    match (time_from, time_to) {
+        (Some(from), Some(to)) if to > from => {}
+        (None, None) => {}
+        _ => {
+            return Err(ModelFailure {
+                code: "MODEL_RESPONSE_INVALID",
+                message: "timeFrom and timeTo must both be present with timeTo after timeFrom"
+                    .to_string(),
+            })
+        }
+    }
+    Ok(ProposedGap {
+        hypothesis_id: optional_uuid(object, "hypothesisId")?,
+        required_signal: required_signal.to_string(),
+        entity_refs,
+        time_from,
+        time_to,
+        reason_code: reason_code.to_string(),
+        priority: priority as i16,
+    })
+}
+
+fn parse_declare_gap(
+    object: &serde_json::Map<String, Value>,
+) -> Result<ModelDecision, ModelFailure> {
+    let gap_object = object
+        .get("gap")
+        .and_then(Value::as_object)
+        .ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "a DECLARE_GAP decision must carry gap".to_string(),
+        })?;
+    Ok(ModelDecision::DeclareGap {
+        gap: parse_gap(gap_object)?,
+    })
+}
+
+fn parse_revise_hypothesis(
+    object: &serde_json::Map<String, Value>,
+) -> Result<ModelDecision, ModelFailure> {
+    let previous_hypothesis_id =
+        optional_uuid(object, "previousHypothesisId")?.ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "a REVISE_HYPOTHESIS decision must carry previousHypothesisId".to_string(),
+        })?;
+    let revision_note = bounded_required_str(object, "revisionNote", 3, 2000)?.to_string();
+    let hypothesis = object
+        .get("hypothesis")
+        .and_then(Value::as_object)
+        .ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "a REVISE_HYPOTHESIS decision must carry hypothesis".to_string(),
+        })?;
+    let statement = bounded_required_str(hypothesis, "statement", 12, 1000)?;
+    let stance = bounded_required_str(hypothesis, "stance", 1, 32)?;
+    let confidence = bounded_required_str(hypothesis, "confidence", 1, 16)?;
+    if !STANCES.contains(&stance) || !CONFIDENCES.contains(&confidence) {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!(
+                "stance must be one of {} and confidence one of {}",
+                STANCES.join(", "),
+                CONFIDENCES.join(", ")
+            ),
+        });
+    }
+    let uncertainty = match hypothesis.get("uncertainty") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(value)) => {
+            let value = value.trim();
+            if value.chars().count() < 10 || value.chars().count() > 2000 {
+                return Err(ModelFailure {
+                    code: "MODEL_RESPONSE_INVALID",
+                    message: "uncertainty must be between 10 and 2000 characters".to_string(),
+                });
+            }
+            Some(value.to_string())
+        }
+        Some(_) => {
+            return Err(ModelFailure {
+                code: "MODEL_RESPONSE_INVALID",
+                message: "uncertainty must be a string or null".to_string(),
+            })
+        }
+    };
+    let gap_codes: Vec<String> = hypothesis
+        .get("gapCodes")
+        .and_then(Value::as_array)
+        .map(|codes| {
+            codes
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    if gap_codes.len() > GAP_CODES_PER_HYPOTHESIS
+        || gap_codes.iter().any(|code| {
+            code.is_empty()
+                || code.len() > 64
+                || !code.bytes().enumerate().all(|(index, byte)| {
+                    byte.is_ascii_uppercase()
+                        || byte == b'_'
+                        || (index > 0 && byte.is_ascii_digit())
+                })
+        })
+    {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "gapCodes must be at most 8 stable upper-case codes".to_string(),
+        });
+    }
+    Ok(ModelDecision::ReviseHypothesis {
+        revision: ProposedRevision {
+            previous_hypothesis_id,
+            revision_note,
+            hypothesis: ProposedHypothesis {
+                statement: statement.to_string(),
+                stance: stance.to_string(),
+                confidence: confidence.to_string(),
+                reasoning: bounded_required_str(hypothesis, "reasoning", 10, 4000)?.to_string(),
+                uncertainty,
+                gap_codes,
+                supporting: uuid_list(hypothesis.get("supportingEvidence")),
+                contradicting: uuid_list(hypothesis.get("contradictingEvidence")),
+            },
+        },
+    })
 }
 
 fn uuid_list(value: Option<&Value>) -> Vec<Uuid> {
@@ -3297,6 +3830,11 @@ async fn load_run(
         finished_at: row.finished_at,
         deadline_at: row.deadline_at,
         hypotheses,
+        unresolved_evidence_gaps: evidence_gaps
+            .iter()
+            .filter(|gap| gap.status != "RESOLVED")
+            .cloned()
+            .collect(),
         evidence_gaps,
         verifications,
         assessments,
@@ -3312,6 +3850,9 @@ async fn load_run(
 struct HypothesisRow {
     hypothesis_id: Uuid,
     ordinal: i32,
+    revision: i32,
+    previous_hypothesis_id: Option<Uuid>,
+    revision_note: Option<String>,
     statement: String,
     stance: String,
     confidence: String,
@@ -3332,8 +3873,8 @@ type CitationRow = (
 
 async fn load_hypotheses(db: &PgPool, run_id: Uuid) -> AppResult<Vec<HypothesisView>> {
     let rows = sqlx::query_as::<_, HypothesisRow>(
-        "SELECT hypothesis_id, ordinal, statement, stance, confidence, reasoning,
-                uncertainty, gap_codes
+        "SELECT hypothesis_id, ordinal, revision, previous_hypothesis_id, revision_note,
+                statement, stance, confidence, reasoning, uncertainty, gap_codes
            FROM kernel.investigation_hypotheses WHERE run_id=$1 ORDER BY ordinal",
     )
     .bind(run_id)
@@ -3384,6 +3925,9 @@ async fn load_hypotheses(db: &PgPool, run_id: Uuid) -> AppResult<Vec<HypothesisV
         out.push(HypothesisView {
             hypothesis_id: row.hypothesis_id,
             ordinal: row.ordinal,
+            revision: row.revision,
+            previous_revision_id: row.previous_hypothesis_id,
+            revision_note: row.revision_note,
             statement: row.statement,
             stance: row.stance,
             confidence: row.confidence,
@@ -3410,14 +3954,38 @@ struct EvidenceGapRow {
     priority: i16,
     status: String,
     resolved_by_evidence_ids: SqlJson<Vec<Uuid>>,
+    resolved_by_invocation_id: Option<Uuid>,
+    resolution_code: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+}
+
+impl EvidenceGapRow {
+    fn into_view(self) -> EvidenceGapView {
+        EvidenceGapView {
+            gap_id: self.gap_id,
+            hypothesis_id: self.hypothesis_id,
+            required_signal: self.required_signal,
+            entity_refs: self.entity_refs.0,
+            time_from: self.time_from,
+            time_to: self.time_to,
+            reason_code: self.reason_code,
+            priority: self.priority,
+            status: self.status,
+            resolved_by_evidence_ids: self.resolved_by_evidence_ids.0,
+            resolved_by_invocation_id: self.resolved_by_invocation_id,
+            resolution_code: self.resolution_code,
+            created_at: self.created_at,
+            updated_at: self.updated_at,
+        }
+    }
 }
 
 async fn load_evidence_gaps(db: &PgPool, run_id: Uuid) -> AppResult<Vec<EvidenceGapView>> {
     let rows = sqlx::query_as::<_, EvidenceGapRow>(
         "SELECT gap_id, hypothesis_id, required_signal, entity_refs, time_from, time_to,
-                reason_code, priority, status, resolved_by_evidence_ids, created_at, updated_at
+                reason_code, priority, status, resolved_by_evidence_ids,
+                resolved_by_invocation_id, resolution_code, created_at, updated_at
            FROM kernel.investigation_evidence_gaps
           WHERE run_id=$1
           ORDER BY priority, created_at, gap_id",
@@ -3425,23 +3993,7 @@ async fn load_evidence_gaps(db: &PgPool, run_id: Uuid) -> AppResult<Vec<Evidence
     .bind(run_id)
     .fetch_all(db)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|row| EvidenceGapView {
-            gap_id: row.gap_id,
-            hypothesis_id: row.hypothesis_id,
-            required_signal: row.required_signal,
-            entity_refs: row.entity_refs.0,
-            time_from: row.time_from,
-            time_to: row.time_to,
-            reason_code: row.reason_code,
-            priority: row.priority,
-            status: row.status,
-            resolved_by_evidence_ids: row.resolved_by_evidence_ids.0,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-        })
-        .collect())
+    Ok(rows.into_iter().map(EvidenceGapRow::into_view).collect())
 }
 
 #[derive(Debug, FromRow)]
@@ -3711,6 +4263,7 @@ pub fn build_report_snapshot(view: &InvestigationRunView) -> (Value, String) {
         "finishedAt": view.finished_at,
         "hypotheses": hypotheses,
         "evidenceGaps": view.evidence_gaps,
+        "unresolvedEvidenceGaps": view.unresolved_evidence_gaps,
         "verifications": view.verifications,
         "assessments": view.assessments,
         "mostPlausibleHypothesisId": view.most_plausible_hypothesis_id,
@@ -3759,6 +4312,10 @@ struct InvocationRow {
     scope_actor: Option<Uuid>,
     result_bytes: Option<i32>,
     evidence_refs: SqlJson<Vec<Uuid>>,
+    gap_id: Option<Uuid>,
+    hypothesis_id: Option<Uuid>,
+    query_id: Option<Uuid>,
+    query_fingerprint: Option<String>,
     duration_ms: i32,
     started_at: DateTime<Utc>,
     finished_at: DateTime<Utc>,
@@ -3768,7 +4325,8 @@ async fn load_invocations(db: &PgPool, run_id: Uuid) -> AppResult<Vec<Invocation
     let rows = sqlx::query_as::<_, InvocationRow>(
         "SELECT invocation_id, sequence, attempt, tool_name, arguments, outcome,
                 error_code, error_detail, authorization_predicate, scope_actor, result_bytes,
-                evidence_refs, duration_ms, started_at, finished_at
+                evidence_refs, gap_id, hypothesis_id, query_id, query_fingerprint,
+                duration_ms, started_at, finished_at
            FROM kernel.investigation_tool_invocations
           WHERE run_id=$1 ORDER BY sequence, attempt",
     )
@@ -3790,6 +4348,10 @@ async fn load_invocations(db: &PgPool, run_id: Uuid) -> AppResult<Vec<Invocation
             scope_actor: row.scope_actor,
             result_bytes: row.result_bytes,
             evidence_refs: row.evidence_refs.0,
+            gap_id: row.gap_id,
+            hypothesis_id: row.hypothesis_id,
+            query_id: row.query_id,
+            query_fingerprint: row.query_fingerprint,
             duration_ms: row.duration_ms,
             started_at: row.started_at,
             finished_at: row.finished_at,
@@ -3851,7 +4413,8 @@ struct InvocationRecord<'a> {
     duration_ms: i32,
 }
 
-async fn record_invocation(db: &PgPool, record: InvocationRecord<'_>) -> AppResult<()> {
+async fn record_invocation(db: &PgPool, record: InvocationRecord<'_>) -> AppResult<Uuid> {
+    let invocation_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO kernel.investigation_tool_invocations
              (invocation_id, run_id, sequence, attempt, tool_name, arguments, outcome,
@@ -3860,7 +4423,7 @@ async fn record_invocation(db: &PgPool, record: InvocationRecord<'_>) -> AppResu
               started_at, finished_at, duration_ms)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
     )
-    .bind(Uuid::new_v4())
+    .bind(invocation_id)
     .bind(record.run_id)
     .bind(record.sequence)
     .bind(record.attempt)
@@ -3881,7 +4444,7 @@ async fn record_invocation(db: &PgPool, record: InvocationRecord<'_>) -> AppResu
     .bind(record.duration_ms)
     .execute(db)
     .await?;
-    Ok(())
+    Ok(invocation_id)
 }
 
 /// Why a hypothesis was not written.
@@ -3928,6 +4491,32 @@ async fn record_hypothesis(
     proposed: &ProposedHypothesis,
     invocation_by_evidence: &HashMap<Uuid, Uuid>,
 ) -> Result<Uuid, HypothesisRefusal> {
+    record_hypothesis_revision(
+        db,
+        run_id,
+        ordinal,
+        adapter_kind,
+        proposed,
+        invocation_by_evidence,
+        1,
+        None,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn record_hypothesis_revision(
+    db: &PgPool,
+    run_id: Uuid,
+    ordinal: i32,
+    adapter_kind: &str,
+    proposed: &ProposedHypothesis,
+    invocation_by_evidence: &HashMap<Uuid, Uuid>,
+    revision: i32,
+    previous_hypothesis_id: Option<Uuid>,
+    revision_note: Option<&str>,
+) -> Result<Uuid, HypothesisRefusal> {
     let hypothesis_id = Uuid::new_v4();
     let statement = proposed.statement.trim();
     if statement.chars().count() < 12 {
@@ -3939,11 +4528,13 @@ async fn record_hypothesis(
         .begin()
         .await
         .map_err(|error| HypothesisRefusal::Internal(error.into()))?;
-    sqlx::query(
+    let inserted = sqlx::query(
         "INSERT INTO kernel.investigation_hypotheses
              (hypothesis_id, run_id, ordinal, statement, stance, confidence,
-              reasoning, uncertainty, gap_codes, adapter_kind)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+              reasoning, uncertainty, gap_codes, adapter_kind,
+              revision, previous_hypothesis_id, revision_note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         RETURNING hypothesis_id",
     )
     .bind(hypothesis_id)
     .bind(run_id)
@@ -3955,9 +4546,17 @@ async fn record_hypothesis(
     .bind(proposed.uncertainty.as_deref())
     .bind(SqlJson(proposed.gap_codes.clone()))
     .bind(adapter_kind)
-    .execute(&mut *tx)
+    .bind(revision)
+    .bind(previous_hypothesis_id)
+    .bind(revision_note)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(|error| HypothesisRefusal::Internal(error.into()))?;
+    if inserted.is_none() {
+        return Err(HypothesisRefusal::Internal(AppError::internal(
+            "the hypothesis insert did not return the row it wrote",
+        )));
+    }
     for (role, ids) in [
         ("SUPPORTING", &proposed.supporting),
         ("CONTRADICTING", &proposed.contradicting),
@@ -3985,6 +4584,18 @@ async fn record_hypothesis(
         .await
         .map_err(|error| HypothesisRefusal::Internal(error.into()))?;
     Ok(hypothesis_id)
+}
+
+async fn load_hypothesis(
+    db: &PgPool,
+    run_id: Uuid,
+    hypothesis_id: Uuid,
+) -> AppResult<HypothesisView> {
+    let hypotheses = load_hypotheses(db, run_id).await?;
+    hypotheses
+        .into_iter()
+        .find(|hypothesis| hypothesis.hypothesis_id == hypothesis_id)
+        .ok_or_else(|| AppError::not_found("the hypothesis was written but cannot be read back"))
 }
 
 /// Record the two verification steps TASK-68 requires for a hypothesis with citations.
@@ -4078,6 +4689,400 @@ async fn record_citation_verifications(
     Ok(())
 }
 
+fn entity_reference_value(
+    entity: &crate::telemetry_query::EntityRef,
+    source_ref: Option<Uuid>,
+) -> Value {
+    json!({
+        "entityId": Uuid::new_v4(),
+        "entityType": entity.entity_type,
+        "displayName": entity.native_id,
+        "sourceRef": source_ref
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| "investigation-gap".to_string()),
+        "nativeId": entity.native_id,
+    })
+}
+
+/// Persist one EXPLICIT gap. Unlike a FINAL gap code, this row can exist before any
+/// query, and the next model turn receives its Kernel-assigned id.
+async fn record_declared_gap(
+    db: &PgPool,
+    run_id: Uuid,
+    proposed: &ProposedGap,
+    _ordinal: i32,
+    written_hypotheses: &HashMap<Uuid, (i32, Option<Uuid>)>,
+    existing_gaps: usize,
+) -> AppResult<EvidenceGapView> {
+    if existing_gaps >= TOOL_GAP_MAX {
+        return Err(AppError::bad_request(format!(
+            "a run may declare at most {TOOL_GAP_MAX} explicit evidence gaps"
+        )));
+    }
+    if let Some(hypothesis_id) = proposed.hypothesis_id {
+        if !written_hypotheses.contains_key(&hypothesis_id) {
+            return Err(AppError::bad_request(
+                "the gap names a hypothesis this run did not write",
+            ));
+        }
+    }
+    let gap_id = Uuid::new_v4();
+    let entity_refs: Vec<Value> = proposed
+        .entity_refs
+        .iter()
+        .map(|entity| entity_reference_value(entity, None))
+        .collect();
+    sqlx::query(
+        "INSERT INTO kernel.investigation_evidence_gaps
+             (gap_id, run_id, hypothesis_id, required_signal, entity_refs, time_from, time_to,
+              reason_code, priority, status, resolution_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'OPEN','DECLARED')",
+    )
+    .bind(gap_id)
+    .bind(run_id)
+    .bind(proposed.hypothesis_id)
+    .bind(&proposed.required_signal)
+    .bind(SqlJson(Value::Array(entity_refs)))
+    .bind(proposed.time_from)
+    .bind(proposed.time_to)
+    .bind(&proposed.reason_code)
+    .bind(proposed.priority)
+    .execute(db)
+    .await?;
+    let row = sqlx::query_as::<_, EvidenceGapRow>(
+        "SELECT gap_id, hypothesis_id, required_signal, entity_refs, time_from, time_to,
+                reason_code, priority, status, resolved_by_evidence_ids,
+                resolved_by_invocation_id, resolution_code, created_at, updated_at
+           FROM kernel.investigation_evidence_gaps WHERE gap_id=$1",
+    )
+    .bind(gap_id)
+    .fetch_one(db)
+    .await?;
+    Ok(row.into_view())
+}
+
+/// Mark a gap as being queried, after the query has been accepted by the tool gate
+/// and before any external effect. This is a state visible during the run, not a
+/// resolution claim.
+async fn mark_gap_querying(db: &PgPool, run_id: Uuid, gap_id: Uuid) -> AppResult<bool> {
+    let updated = sqlx::query(
+        "UPDATE kernel.investigation_evidence_gaps
+            SET status='QUERYING', resolution_code=NULL, updated_at=clock_timestamp()
+          WHERE gap_id=$1 AND run_id=$2 AND status IN ('OPEN','QUERYING','INCONCLUSIVE')",
+    )
+    .bind(gap_id)
+    .bind(run_id)
+    .execute(db)
+    .await?;
+    Ok(updated.rows_affected() > 0)
+}
+
+/// Bind the recorded invocation to the gap/hypothesis/query it actually used. The
+/// database guard independently verifies same-run references.
+#[allow(clippy::too_many_arguments)]
+async fn bind_invocation_to_gap(
+    db: &PgPool,
+    run_id: Uuid,
+    sequence: i32,
+    attempt: i32,
+    gap_id: Option<Uuid>,
+    hypothesis_id: Option<Uuid>,
+    query: Option<&QueryOutcomeBinding>,
+) -> AppResult<()> {
+    let Some(query) = query else {
+        return Ok(());
+    };
+    sqlx::query(
+        "UPDATE kernel.investigation_tool_invocations
+            SET gap_id=$4, hypothesis_id=$5, query_id=$6, query_fingerprint=$7
+          WHERE run_id=$1 AND sequence=$2 AND attempt=$3",
+    )
+    .bind(run_id)
+    .bind(sequence)
+    .bind(attempt)
+    .bind(gap_id)
+    .bind(hypothesis_id)
+    .bind(query.query_id)
+    .bind(&query.fingerprint)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+struct GapResolution {
+    status: &'static str,
+    code: &'static str,
+    evidence_ids: Vec<Uuid>,
+    detail: String,
+}
+
+fn evidence_body_has_observable_data(body: &Value) -> bool {
+    let Some(series) = body.get("series").and_then(Value::as_array) else {
+        return false;
+    };
+    series.iter().any(|item| {
+        item.get("outcome").and_then(Value::as_str) == Some("OK")
+            && item
+                .get("samples")
+                .and_then(Value::as_array)
+                .is_some_and(|samples| !samples.is_empty())
+    })
+}
+
+fn evidence_body_window(body: &Value) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+    let series = body.get("series")?.as_array()?;
+    let mut from: Option<DateTime<Utc>> = None;
+    let mut to: Option<DateTime<Utc>> = None;
+    for item in series {
+        let covered = item.get("coveredWindow")?;
+        let item_from = instant_at(covered, "from")?;
+        let item_to = instant_at(covered, "to")?;
+        from = Some(from.map_or(item_from, |value| value.min(item_from)));
+        to = Some(to.map_or(item_to, |value| value.max(item_to)));
+    }
+    Some((from?, to?))
+}
+
+/// Decide whether a bound query's attested evidence actually fills its gap.
+///
+/// The HTTP outcome is not an input here. The evidence row must belong to the same
+/// incident and invocation, carry Kernel-established trust, be a stored body with a
+/// matching signal, cover the requested entity and window, and contain data.
+async fn resolve_gap_from_invocation(
+    db: &PgPool,
+    run_id: Uuid,
+    incident_id: Uuid,
+    gap_id: Uuid,
+    invocation_id: Uuid,
+) -> AppResult<GapResolution> {
+    let gap = sqlx::query_as::<_, EvidenceGapRow>(
+        "SELECT gap_id, hypothesis_id, required_signal, entity_refs, time_from, time_to,
+                reason_code, priority, status, resolved_by_evidence_ids,
+                resolved_by_invocation_id, resolution_code, created_at, updated_at
+           FROM kernel.investigation_evidence_gaps WHERE gap_id=$1 AND run_id=$2",
+    )
+    .bind(gap_id)
+    .bind(run_id)
+    .fetch_optional(db)
+    .await?
+    .ok_or_else(|| AppError::not_found("no evidence gap with this id belongs to this run"))?;
+    type GapInvocationRow = (String, String, SqlJson<Vec<Uuid>>, SqlJson<Value>);
+    let invocation: Option<GapInvocationRow> = sqlx::query_as(
+        "SELECT outcome, tool_name, evidence_refs, arguments
+               FROM kernel.investigation_tool_invocations
+              WHERE invocation_id=$1 AND run_id=$2",
+    )
+    .bind(invocation_id)
+    .bind(run_id)
+    .fetch_optional(db)
+    .await?;
+    let Some((outcome, tool, SqlJson(evidence_refs), SqlJson(arguments))) = invocation else {
+        return Ok(GapResolution {
+            status: "REFUSED",
+            code: "GAP_QUERY_INVOCATION_MISSING",
+            evidence_ids: Vec::new(),
+            detail: "the query invocation is not in this run's ledger".to_string(),
+        });
+    };
+    if tool != TOOL_QUERY_METRICS || outcome != "OK" {
+        let (status, code) = match outcome.as_str() {
+            "REFUSED" => ("REFUSED", "GAP_QUERY_REFUSED"),
+            "BUDGET_EXHAUSTED" => ("BUDGET_EXHAUSTED", "GAP_QUERY_BUDGET_EXHAUSTED"),
+            "TIMEOUT" | "ERROR" => ("UNAVAILABLE", "GAP_QUERY_UNAVAILABLE"),
+            _ => ("INCONCLUSIVE", "GAP_QUERY_NOT_SUCCESSFUL"),
+        };
+        return Ok(GapResolution {
+            status,
+            code,
+            evidence_ids: Vec::new(),
+            detail: format!(
+                "the bound query invocation ended {outcome}; its transport outcome cannot resolve the gap"
+            ),
+        });
+    }
+    let query_from = arguments
+        .get("from")
+        .and_then(Value::as_str)
+        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
+        .map(|value| value.with_timezone(&Utc));
+    let query_to = arguments
+        .get("to")
+        .and_then(Value::as_str)
+        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
+        .map(|value| value.with_timezone(&Utc));
+    let query_entities = arguments
+        .get("entityRefs")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let entity_type = item.get("entityType")?.as_str()?.to_string();
+                    let native_id = item.get("nativeId")?.as_str()?.to_string();
+                    Some((entity_type, native_id))
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let gap_entities = gap_entity_keys(&gap.entity_refs.0);
+    if gap_entities.is_empty() || query_entities.is_empty() {
+        return Ok(GapResolution {
+            status: "INCONCLUSIVE",
+            code: "GAP_ENTITY_UNSPECIFIED",
+            evidence_ids: Vec::new(),
+            detail: "both the gap and query must name the entity they are about".to_string(),
+        });
+    }
+    let entity_matches = gap_entities
+        .iter()
+        .all(|required| query_entities.iter().any(|actual| actual == required));
+    if !entity_matches {
+        return Ok(GapResolution {
+            status: "INCONCLUSIVE",
+            code: "GAP_ENTITY_MISMATCH",
+            evidence_ids: Vec::new(),
+            detail: "the query did not name every entity the gap required".to_string(),
+        });
+    }
+    if let (Some(required_from), Some(required_to)) = (gap.time_from, gap.time_to) {
+        let covers = matches!(
+            (query_from, query_to),
+            (Some(from), Some(to)) if from <= required_from && to >= required_to
+        );
+        if !covers {
+            return Ok(GapResolution {
+                status: "INCONCLUSIVE",
+                code: "GAP_WINDOW_MISMATCH",
+                evidence_ids: Vec::new(),
+                detail: "the query window did not cover the gap's required window".to_string(),
+            });
+        }
+    }
+    if !matches!(gap.required_signal.as_str(), "METRIC") {
+        return Ok(GapResolution {
+            status: "INCONCLUSIVE",
+            code: "GAP_SIGNAL_MISMATCH",
+            evidence_ids: Vec::new(),
+            detail: format!(
+                "required signal {} has no matching attested evidence kind",
+                gap.required_signal
+            ),
+        });
+    }
+    for evidence_id in &evidence_refs {
+        type GapEvidenceRow = (String, String, Option<Vec<u8>>, Option<String>);
+        let row: Option<GapEvidenceRow> = sqlx::query_as(
+            "SELECT e.kind, e.verified_trust, c.body, c.content_type
+               FROM kernel.incident_evidence e
+               JOIN kernel.investigation_runs r ON r.incident_id=e.incident_id
+               LEFT JOIN kernel.incident_evidence_content c ON c.evidence_id=e.evidence_id
+              WHERE e.evidence_id=$1 AND r.run_id=$2 AND e.incident_id=$3",
+        )
+        .bind(evidence_id)
+        .bind(run_id)
+        .bind(incident_id)
+        .fetch_optional(db)
+        .await?;
+        let Some((kind, trust, Some(body), content_type)) = row else {
+            continue;
+        };
+        if trust != "SOURCE_ATTESTED" && trust != "OPERATOR_ASSERTED" {
+            return Ok(GapResolution {
+                status: "INCONCLUSIVE",
+                code: "GAP_EVIDENCE_UNTRUSTED",
+                evidence_ids: Vec::new(),
+                detail: format!("evidence {evidence_id} carries trust {trust}, which is not enough to resolve an observation gap"),
+            });
+        }
+        if kind != "METRIC_SNAPSHOT" && kind != "QUERY_RESULT" {
+            return Ok(GapResolution {
+                status: "INCONCLUSIVE",
+                code: "GAP_SIGNAL_MISMATCH",
+                evidence_ids: Vec::new(),
+                detail: format!(
+                    "evidence {evidence_id} is {kind}, not an attested metric observation"
+                ),
+            });
+        }
+        if content_type.as_deref() != Some("application/json") {
+            return Ok(GapResolution {
+                status: "INCONCLUSIVE",
+                code: "GAP_EVIDENCE_BODY_INVALID",
+                evidence_ids: Vec::new(),
+                detail: format!("evidence {evidence_id} does not carry a JSON observation body"),
+            });
+        }
+        let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        if !evidence_body_has_observable_data(&parsed) {
+            return Ok(GapResolution {
+                status: "INCONCLUSIVE",
+                code: "GAP_NO_DATA",
+                evidence_ids: Vec::new(),
+                detail: format!("evidence {evidence_id} contains no observable sample; HTTP success is not data"),
+            });
+        }
+        if let (Some(required_from), Some(required_to)) = (gap.time_from, gap.time_to) {
+            let covers = evidence_body_window(&parsed)
+                .is_some_and(|(from, to)| from <= required_from && to >= required_to);
+            if !covers {
+                return Ok(GapResolution {
+                    status: "INCONCLUSIVE",
+                    code: "GAP_EVIDENCE_WINDOW_MISMATCH",
+                    evidence_ids: Vec::new(),
+                    detail: format!(
+                        "evidence {evidence_id}'s covered window does not cover the gap"
+                    ),
+                });
+            }
+        }
+        return Ok(GapResolution {
+            status: "RESOLVED",
+            code: "GAP_EVIDENCE_ATTESTED",
+            evidence_ids: vec![*evidence_id],
+            detail: format!("evidence {evidence_id} is an attested observation matching the gap"),
+        });
+    }
+    Ok(GapResolution {
+        status: "INCONCLUSIVE",
+        code: "GAP_NO_LINKED_EVIDENCE",
+        evidence_ids: Vec::new(),
+        detail: "the query invocation returned no evidence row that belongs to this incident"
+            .to_string(),
+    })
+}
+
+async fn persist_gap_resolution(
+    db: &PgPool,
+    run_id: Uuid,
+    gap_id: Uuid,
+    invocation_id: Option<Uuid>,
+    resolution: &GapResolution,
+) -> AppResult<()> {
+    if resolution.detail.trim().is_empty() {
+        return Err(AppError::internal(
+            "a gap resolution must state why the backend chose its status",
+        ));
+    }
+    sqlx::query(
+        "UPDATE kernel.investigation_evidence_gaps
+            SET status=$3,
+                resolved_by_evidence_ids=$4,
+                resolved_by_invocation_id=$5,
+                resolution_code=$6,
+                updated_at=clock_timestamp()
+          WHERE gap_id=$1 AND run_id=$2",
+    )
+    .bind(gap_id)
+    .bind(run_id)
+    .bind(resolution.status)
+    .bind(SqlJson(resolution.evidence_ids.clone()))
+    .bind(invocation_id)
+    .bind(resolution.code)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // The loop.
 // ---------------------------------------------------------------------------
@@ -4164,6 +5169,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
     let mut observed: HashSet<ObservationFingerprint> = HashSet::new();
     let mut evidence_seen: HashSet<Uuid> = HashSet::new();
     let mut written_hypotheses = 0i64;
+    let mut hypothesis_ids: HashMap<Uuid, (i32, Option<Uuid>)> = HashMap::new();
 
     loop {
         // ---- pre-flight limits, in the order they can fire ---------------------
@@ -4410,6 +5416,41 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                             for evidence_id in &result.evidence_refs {
                                 invocation_by_evidence.insert(*evidence_id, invocation_id);
                             }
+                            bind_invocation_to_gap(
+                                db,
+                                run_id,
+                                sequence,
+                                attempt as i32,
+                                result.query.as_ref().and_then(|query| query.gap_id),
+                                result.query.as_ref().and_then(|query| query.hypothesis_id),
+                                result.query.as_ref(),
+                            )
+                            .await?;
+                            if let Some(gap_id) =
+                                result.query.as_ref().and_then(|query| query.gap_id)
+                            {
+                                let resolution = resolve_gap_from_invocation(
+                                    db,
+                                    run_id,
+                                    incident_id,
+                                    gap_id,
+                                    invocation_id,
+                                )
+                                .await?;
+                                persist_gap_resolution(
+                                    db,
+                                    run_id,
+                                    gap_id,
+                                    Some(invocation_id),
+                                    &resolution,
+                                )
+                                .await?;
+                                transcript.update_gap_status(
+                                    gap_id,
+                                    resolution.status,
+                                    Some(resolution.code),
+                                );
+                            }
                             transcript.absorb_invocation(&tool, "OK", Some(&result.payload));
                             break;
                         }
@@ -4450,6 +5491,46 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                                 persist_progress(db, run_id, spent).await?;
                                 continue;
                             }
+                            if tool == TOOL_QUERY_METRICS {
+                                if let Some(gap_id) = arguments
+                                    .get("gapId")
+                                    .and_then(Value::as_str)
+                                    .and_then(|raw| Uuid::parse_str(raw).ok())
+                                {
+                                    if let Some(invocation_id) = sqlx::query_scalar::<_, Uuid>(
+                                        "SELECT invocation_id FROM kernel.investigation_tool_invocations
+                                          WHERE run_id=$1 AND sequence=$2 AND attempt=$3",
+                                    )
+                                    .bind(run_id)
+                                    .bind(sequence)
+                                    .bind(attempt as i32)
+                                    .fetch_optional(db)
+                                    .await?
+                                    {
+                                        let resolution = resolve_gap_from_invocation(
+                                            db,
+                                            run_id,
+                                            incident_id,
+                                            gap_id,
+                                            invocation_id,
+                                        )
+                                        .await?;
+                                        persist_gap_resolution(
+                                            db,
+                                            run_id,
+                                            gap_id,
+                                            Some(invocation_id),
+                                            &resolution,
+                                        )
+                                        .await?;
+                                        transcript.update_gap_status(
+                                            gap_id,
+                                            resolution.status,
+                                            Some(resolution.code),
+                                        );
+                                    }
+                                }
+                            }
                             let progress = ObservationFingerprint::failure(
                                 &tool,
                                 &arguments,
@@ -4485,6 +5566,153 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                         }
                     }
                 }
+                persist_progress(db, run_id, spent).await?;
+            }
+            ModelDecision::DeclareGap { gap } => {
+                // TASK-80: an explicit gap may be declared before FINAL. It is written
+                // as OPEN, never as Evidence, and its Kernel id is handed back in the
+                // transcript so the next turn can bind the query that fills it.
+                if cancel_requested(db, run_id).await? {
+                    spent.hypotheses = written_hypotheses;
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "CANCELLED",
+                            stop_reason: "CANCELLED",
+                            detail: Some("an operator cancelled this investigation while the provider was declaring an evidence gap; the late gap was not recorded".to_string()),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
+                let view = record_declared_gap(
+                    db,
+                    run_id,
+                    &gap,
+                    written_hypotheses as i32,
+                    &hypothesis_ids,
+                    transcript.gaps.len(),
+                )
+                .await?;
+                transcript.remember_gap(&view);
+                spent.hypotheses = written_hypotheses;
+                persist_progress(db, run_id, spent).await?;
+            }
+            ModelDecision::ReviseHypothesis { revision } => {
+                if cancel_requested(db, run_id).await? {
+                    spent.hypotheses = written_hypotheses;
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "CANCELLED",
+                            stop_reason: "CANCELLED",
+                            detail: Some("an operator cancelled this investigation while the provider was revising a hypothesis; the late revision was not recorded".to_string()),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
+                let Some((previous, (previous_revision, _))) = hypothesis_ids
+                    .iter()
+                    .find(|(id, _)| **id == revision.previous_hypothesis_id)
+                    .map(|(id, value)| (*id, *value))
+                else {
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "FAILED",
+                            stop_reason: "REFUSED",
+                            detail: Some(format!(
+                                "HYPOTHESIS_REVISION_UNKNOWN: revision {} names a hypothesis this run did not write",
+                                revision.previous_hypothesis_id
+                            )),
+                        },
+                        spent,
+                    )
+                    .await;
+                };
+                let next_revision = previous_revision + 1;
+                if next_revision > HYPOTHESIS_REVISION_MAX {
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "FAILED",
+                            stop_reason: "REFUSED",
+                            detail: Some(format!(
+                                "HYPOTHESIS_REVISION_LIMIT: revision {next_revision} exceeds the bounded history of {HYPOTHESIS_REVISION_MAX}"
+                            )),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
+                let adapter_kind = adapter.kind();
+                let next_ordinal: i32 = sqlx::query_scalar(
+                    "SELECT COALESCE(MAX(ordinal), 0) + 1
+                       FROM kernel.investigation_hypotheses WHERE run_id=$1",
+                )
+                .bind(run_id)
+                .fetch_one(db)
+                .await?;
+                match record_hypothesis_revision(
+                    db,
+                    run_id,
+                    next_ordinal,
+                    adapter_kind,
+                    &revision.hypothesis,
+                    &invocation_by_evidence,
+                    next_revision,
+                    Some(previous),
+                    Some(&revision.revision_note),
+                )
+                .await
+                {
+                    Ok(new_id) => {
+                        written_hypotheses += 1;
+                        hypothesis_ids.insert(new_id, (next_revision, Some(previous)));
+                        record_citation_verifications(
+                            db,
+                            run_id,
+                            new_id,
+                            &revision.hypothesis,
+                            &invocation_by_evidence,
+                        )
+                        .await?;
+                        let view = load_hypothesis(db, run_id, new_id).await?;
+                        transcript.remember_hypothesis(&view);
+                    }
+                    Err(HypothesisRefusal::CitationOutOfScope { evidence_id }) => {
+                        return finish_run(
+                            db,
+                            run_id,
+                            incident_id,
+                            input.requested_by,
+                            &RunOutcome {
+                                status: "FAILED",
+                                stop_reason: "REFUSED",
+                                detail: Some(format!(
+                                    "CITATION_OUT_OF_SCOPE: revision cited evidence {evidence_id}, which does not belong to incident {incident_id}; the revision was refused and not written"
+                                )),
+                            },
+                            spent,
+                        )
+                        .await;
+                    }
+                    Err(HypothesisRefusal::Internal(error)) => return Err(error),
+                }
+                spent.hypotheses = written_hypotheses;
                 persist_progress(db, run_id, spent).await?;
             }
             ModelDecision::Final { hypotheses } => {
@@ -4529,6 +5757,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                     {
                         Ok(hypothesis_id) => {
                             written_hypotheses += 1;
+                            hypothesis_ids.insert(hypothesis_id, (1, None));
                             record_citation_verifications(
                                 db,
                                 run_id,
