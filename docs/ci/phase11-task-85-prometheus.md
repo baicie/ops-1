@@ -52,12 +52,12 @@ collection so the Kernel never relabels an unsupported raw result as AVG/MIN/MAX
 ## CI acceptance
 
 Workflow run
-[`47559810422`](https://github.com/baicie/ops-1/actions/runs/47559810422)
+[`47560472717`](https://github.com/baicie/ops-1/actions/runs/47560472717)
 completed **success**. It tested PR head
-`9cacad6b4fdc9596a1609643d4c6a5ae8a23a984`; the Actions merge ref was
-`dc7053e66a4680ed3591fb2aa68873c80358f4b3`. Artifact:
-`task85-real-prometheus-dc7053e66a4680ed3591fb2aa68873c80358f4b3`
-(artifact id `15949637042`).
+`0ee7d15bf0102ac374aa0fbfcee2bbdd596ad71b`; this was a `workflow_dispatch`
+run on the branch head itself. Artifact:
+`task85-real-prometheus-0ee7d15bf0102ac374aa0fbfcee2bbdd596ad71b`
+(artifact id `15949922571`).
 
 Artifact `task85-run-summary.json` records:
 
@@ -67,12 +67,12 @@ Artifact `task85-run-summary.json` records:
 | exporter | `CONTROLLED_EXPORTER` |
 | provider | `DETERMINISTIC_HTTP_PROVIDER` |
 | realModel | `NOT_RUN` |
-| workspaceId | `11bad1a3-7212-4db8-9431-5fa74e3263c2` |
-| sourceId | `25b87d19-3b42-4e83-b221-42674c75ff3f` |
-| incidentId | `acf9e754-89be-4e4b-b269-8b84fd3e0f7c` |
-| investigationRunId | `b069b8e3-ca2c-40f5-a677-b178c6e770c1` |
-| evidenceId | `e231ddbd-2b54-4196-8809-851bb84fc381` |
-| queryEvidenceId | `a1a889c3-374a-4a20-97f5-b36d0cec6a13` |
+| workspaceId | `140e9ce5-6c4b-4531-9e22-7cc6e39633a2` |
+| sourceId | `4322093d-1ffb-477a-a4c5-9c86d64ecb69` |
+| incidentId | `184a61a8-38db-40d0-b806-b2cc7fbbe1dc` |
+| investigationRunId | `bddc73dd-e363-4657-a069-70b76a1a85a4` |
+| evidenceId | `ea4232ad-715b-4b1f-b791-0321703e1ede` |
+| queryEvidenceId | `a275fb4c-e885-47a4-b029-17ddebb7f2a4` |
 
 The workflow starts:
 
