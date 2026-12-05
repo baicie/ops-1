@@ -52,6 +52,10 @@ function run() {
     hypotheses: [{
       hypothesisId: '00000000-0000-4000-8000-000000000020',
       ordinal: 1,
+      revision: 1,
+      previousRevisionId: null,
+      revisionNote: null,
+      createdAt: '2026-12-04T00:00:00Z',
       statement: 'CPU saturation on app-1 caused the latency',
       stance: 'SUPPORTED',
       confidence: 'MEDIUM',
@@ -172,6 +176,14 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/task69-panel.html');
     await expect(page.getByTestId('investigation-run')).toBeVisible();
+
+    await expect(page.getByTestId('investigation-trace-list')).toBeVisible();
+    const traceKinds = await page.getByTestId('investigation-trace-row').evaluateAll(
+      (rows) => rows.map((row) => (row as HTMLElement).dataset.traceKind),
+    );
+    expect(traceKinds).toContain('GAP_DECLARED');
+    expect(traceKinds).toContain('TOOL_INVOCATION');
+    expect(traceKinds).toContain('VERIFICATION');
 
     await expect(page.getByTestId('investigation-gaps-list')).toBeVisible();
     const statuses = page.getByTestId('investigation-gap-status');

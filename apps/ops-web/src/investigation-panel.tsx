@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { api, ApiError } from '@opsweave/platform-client';
 import { useI18n, useT } from '@opsweave/platform-client/i18n';
-import { ageMessage } from '@opsweave/platform-client/age';
+import { ageMessage, clockMessage } from '@opsweave/platform-client/age';
 import { cn } from '@opsweave/ui/utils';
 import { Badge, type BadgeVariant } from '@opsweave/ui/badge';
 import { Button } from '@opsweave/ui/button';
@@ -17,6 +17,8 @@ import {
   canReview,
   cancelInvestigation,
   confidenceKey,
+  executionTrace,
+  executionTraceKey,
   gapCodeKey,
   gapReasonKey,
   gapStatusKey,
@@ -40,6 +42,7 @@ import {
   startInvestigation,
   type InvestigationCitation,
   type InvestigationHypothesis,
+  type InvestigationInvocation,
   type InvestigationProvider,
   type InvestigationRun,
   type ReviewDecision,
@@ -530,6 +533,56 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
             <div><dt>{t('investigations.field.provider')}</dt><dd className="mono">{current.adapterProviderId}</dd></div>
           </dl>
 
+          <h3>{t('investigations.trace.title')}</h3>
+          <p className="muted small" data-testid="investigation-trace-note">{t('investigations.trace.note')}</p>
+          {executionTrace(current).length === 0 ? (
+            <p className="muted small" data-testid="investigation-trace-empty">{t('investigations.trace.empty')}</p>
+          ) : (
+            <ol className="record-list investigation-trace" data-testid="investigation-trace-list">
+              {executionTrace(current).map((row) => (
+                <li
+                  key={row.key}
+                  data-trace-kind={row.kind}
+                  data-trace-status={row.status}
+                  data-testid="investigation-trace-row"
+                >
+                  <div className="record-line">
+                    <strong>{t(executionTraceKey(row.kind))}</strong>
+                    <span className="muted small">{clockMessage(locale, row.at)}</span>
+                    <span className="mono small">{row.refId.slice(0, 8)}</span>
+                    <Badge
+                      variant={variantFor(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapTone(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceTone(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeTone(row.status as InvestigationInvocation['outcome'])
+                              : verificationTone(row.status),
+                      )}
+                      data-trace-status-label={row.status}
+                    >
+                      {t(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapStatusKey(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceKey(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeKey(row.status)
+                              : verificationResultKey(row.status),
+                      )}
+                    </Badge>
+                    {row.revision !== null ? (
+                      <span className="muted small">
+                        {t('investigations.trace.revision', { revision: row.revision })}
+                      </span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
           <h3>{t('investigations.hypotheses.title')}</h3>
           {current.hypotheses.length === 0 ? (
             <p className="muted small" data-testid="investigation-hypotheses-empty">{t('investigations.hypotheses.empty')}</p>
@@ -764,6 +817,16 @@ function Hypothesis({
         </span>
       </div>
       <p className="investigation-statement" data-testid="investigation-statement">{hypothesis.statement}</p>
+      {hypothesis.revision > 1 ? (
+        <p className="inline-actions" data-testid="investigation-revision">
+          <Badge variant="outline">{t('investigations.hypotheses.revision', { revision: hypothesis.revision })}</Badge>
+          {hypothesis.revisionNote ? (
+            <span className="muted small">
+              {t('investigations.hypotheses.revisionNote', { note: hypothesis.revisionNote })}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       <p className="muted small" data-testid="investigation-reasoning">{hypothesis.reasoning}</p>
       {hypothesis.uncertainty ? (
         <p className="investigation-caveat" data-testid="investigation-uncertainty">{hypothesis.uncertainty}</p>
