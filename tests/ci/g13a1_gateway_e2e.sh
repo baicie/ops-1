@@ -87,7 +87,19 @@ AUTO_INGEST="${G13A1_TASK70_AUTO_INGEST:-0}"
 ARTIFACT_DIR="${G13A1_ARTIFACT_DIR:-}"
 SCREENSHOT_DIR="${G13A1_TASK70_SCREENSHOT_DIR:-}"
 APPROVED_ENDPOINT="http://${PLUGIN_HOST}:${ZABBIX_API_PORT}/api_jsonrpc.php"
-if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+SCENARIO_A=0
+if [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
+  SCENARIO_A=1
+  # Scenario A drives the complete gap/query/resolution life cycle through the
+  # same deterministic HTTP provider seam. It is still a provider, not a model.
+  TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18193/v1"
+  TASK70_PROVIDER_MODEL="scenario-a-deterministic"
+  TASK70_PROVIDER_NAME="Scenario A deterministic HTTP provider"
+  TASK70_PROVIDER_CREDENTIAL_ENV="TASK70_MODEL_CREDENTIAL"
+  TASK70_MODEL_CREDENTIAL="test-provider-no-real-credential"
+  export TASK70_MODEL_CREDENTIAL
+  G13A1_TELEMETRY_QUERIES=1
+elif [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18191/v1"
   TASK70_PROVIDER_MODEL="task70-deterministic"
   TASK70_PROVIDER_NAME="TASK-70 deterministic HTTP provider"
@@ -261,7 +273,7 @@ if [ "$READY" != "1" ]; then
 fi
 ok "PostgreSQL on ${DB_PORT}"
 
-if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ] || [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
   step "deterministic HTTP provider for the live query transport"
   TASK70_PROVIDER_PORT=18191 TASK70_DB_URL="$DB_URL" TASK70_ITEM_ID="$ZABBIX_ITEM_ID" \
     TASK70_HOST_ID="$ZABBIX_HOST_ID" \
@@ -274,6 +286,19 @@ if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   curl -fsS http://127.0.0.1:18191/livez >/dev/null \
     || { echo "TASK-70 deterministic provider did not start: $(cat "$PROVIDER_LOG")"; exit 1; }
   ok "deterministic provider answers /livez; this is not a real model"
+fi
+if [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
+  SCENARIO_A_PROVIDER_PORT=18193 SCENARIO_A_DB_URL="$DB_URL" \
+    SCENARIO_A_ITEM_ID="$ZABBIX_ITEM_ID" SCENARIO_A_HOST_ID="$ZABBIX_HOST_ID" \
+    node tests/ci/task90/scenario_a_provider.mjs >/tmp/g13a1-scenario-a-provider.log 2>&1 &
+  PIDS+=($!)
+  for _ in $(seq 1 60); do
+    curl -fsS http://127.0.0.1:18193/livez >/dev/null 2>&1 && break
+    sleep 1
+  done
+  curl -fsS http://127.0.0.1:18193/livez >/dev/null \
+    || { echo "Scenario A provider did not start: $(cat /tmp/g13a1-scenario-a-provider.log)"; exit 1; }
+  ok "Scenario A lifecycle provider answers /livez; this is not a real model"
 fi
 
 step "OCI image and signed bundle"
@@ -578,6 +603,31 @@ EOF2
   [ "$BEFORE_EVENTS" = "$AFTER_EVENTS" ] && [ "$BEFORE_INCIDENTS" = "$AFTER_INCIDENTS" ] \
     || { echo "a repeated poll duplicated an Event or Incident: ${BEFORE_EVENTS}/${BEFORE_INCIDENTS} -> ${AFTER_EVENTS}/${AFTER_INCIDENTS}"; exit 1; }
   ok "a repeated poll is deduplicated: events=${AFTER_EVENTS}, incidents=${AFTER_INCIDENTS}"
+  # RECOVERY: a real non-saturating value creates Zabbix's own recovery event.
+  # The Kernel must ingest it as the SAME Incident, without an AI/human action.
+  RECOVERY_EVENT="$(python3 - "$ZABBIX_API_PORT" "$ZABBIX_TOKEN" "$ZABBIX_ITEM_ID" "$ZABBIX_TRIGGER_ID" <<'PY3'
+import sys
+sys.path.insert(0, 'tests/ci/task70')
+from zabbix_provision import Client, create_recovery
+client = Client(f"http://127.0.0.1:{sys.argv[1]}/api_jsonrpc.php")
+print(str(create_recovery(client, sys.argv[2], sys.argv[3], sys.argv[4])['eventid']))
+PY3
+)"
+  [ -n "$RECOVERY_EVENT" ] || { echo "real Zabbix did not produce a recovery event"; exit 1; }
+  RECOVERY_INCIDENT=""
+  for _ in $(seq 1 90); do
+    RECOVERY_INCIDENT="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+      "SELECT incident_id FROM kernel.telemetry_events WHERE source_id='${SOURCE_ID}' AND native_id='${RECOVERY_EVENT}' AND trigger_state='RESOLVED' LIMIT 1" | tr -d '[:space:]')"
+    [ -n "$RECOVERY_INCIDENT" ] && break
+    sleep 1
+  done
+  [ -n "$RECOVERY_INCIDENT" ] || { echo "the Kernel poller did not ingest recovery event ${RECOVERY_EVENT}"; exit 1; }
+  [ "$RECOVERY_INCIDENT" = "$AUTO_INCIDENT" ] \
+    || { echo "recovery event ${RECOVERY_EVENT} created incident ${RECOVERY_INCIDENT}, not ${AUTO_INCIDENT}"; exit 1; }
+  RECOVERY_COUNT="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT count(*) FROM kernel.telemetry_events WHERE source_id='${SOURCE_ID}' AND native_id='${RECOVERY_EVENT}'" | tr -d '[:space:]')"
+  [ "$RECOVERY_COUNT" = "1" ] || { echo "recovery event was duplicated: ${RECOVERY_COUNT}"; exit 1; }
+  ok "real recovery event ${RECOVERY_EVENT} was ingested onto the same incident ${AUTO_INCIDENT}"
   python3 - "$ARTIFACT_DIR" "$AUTO_NATIVE" "$AUTO_INCIDENT" "$AUTO_EVIDENCE" <<'PY2'
 import json, os, sys
 out, native, incident, evidence = sys.argv[1:5]
@@ -716,7 +766,7 @@ ok "operator ${OP_ID} claimed automation incident ${AUTO_INCIDENT}"
 
 QUERY_RUN_ID=""
 QUERY_EVIDENCE_ID=""
-if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ] || [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
   step "real query_metrics through the deterministic HTTP provider"
   QSTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"task70-query-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":8,\"maxToolCalls\":8,\"deadlineSeconds\":60}")"
   case "$QSTART" in 200|201|202) ;; *) echo "TASK-70 query investigation start failed: ${QSTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
@@ -783,6 +833,29 @@ assert all(s.get('entityRef', {}).get('entityType') == 'HOST' for s in series), 
 PY
   capture /tmp/g13a1-query-content task70-query-evidence-content
   ok "query_metrics run ${QUERY_RUN_ID} wrote evidence ${QUERY_EVIDENCE_ID}"
+fi
+
+SCENARIO_A_RUN_ID=""
+if [ "$SCENARIO_A" = "1" ]; then
+  step "Scenario A: hypothesis -> gap -> attested query -> resolution -> revision"
+  ASTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"scenario-a-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":12,\"maxToolCalls\":12,\"deadlineSeconds\":120}")"
+  case "$ASTART" in 200|201|202) ;; *) echo "Scenario A run did not start: ${ASTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
+  SCENARIO_A_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
+  for _ in $(seq 1 240); do
+    ASTATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
+    [ "$ASTATUS" != "RUNNING" ] && break
+    sleep 0.5
+    op_api GET "/api/v1/incidents/${AUTO_INCIDENT}/investigations/${SCENARIO_A_RUN_ID}" >/dev/null
+  done
+  ASTATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
+  AADAPTER="$(json "d['adapter']" < /tmp/g13a1-body.json)"
+  [ "$ASTATUS" = "SUCCEEDED" ] && [ "$AADAPTER" = "HTTP_OPENAI_COMPATIBLE" ] \
+    || { echo "Scenario A run failed: status=${ASTATUS} adapter=${AADAPTER} $(cat /tmp/g13a1-body.json)"; exit 1; }
+  cp /tmp/g13a1-body.json /tmp/g13a1-scenario-a-run.json
+  node tests/ci/task90/assert_scenario_a.mjs /tmp/g13a1-scenario-a-run.json >/tmp/g13a1-scenario-a-verdict.json
+  capture /tmp/g13a1-scenario-a-run.json task90-scenario-a-run.json
+  capture /tmp/g13a1-scenario-a-verdict.json task90-scenario-a-verdict.json
+  ok "Scenario A lifecycle verified by the independent assertion"
 fi
 
 STARTED="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"g13b18-$(date +%s)-$$\",\"scenario\":\"AUTO\"}")"
@@ -1021,9 +1094,9 @@ rm -f "$INSPECT_FILE"
 
 step "result"
 if [ -n "$ARTIFACT_DIR" ]; then
-  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" <<'PY'
+  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" "${SCENARIO_A:-0}" "${SCENARIO_A_RUN_ID:-}" <<'PY'
 import json, os, sys
-out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest = sys.argv[1:13]
+out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest, scenario_a, scenario_a_run = sys.argv[1:14]
 os.makedirs(out, exist_ok=True)
 query_content = os.path.join(out, 'task70-query-evidence-content')
 query_samples = None
@@ -1053,6 +1126,8 @@ doc = {
   "querySamples": query_samples,
   "dynamicQuery": "VERIFIED" if query_run and query_evidence and query_samples else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
   "automaticIngestion": "VERIFIED" if auto_ingest == "1" else "NOT_ENABLED",
+  "scenarioA": "VERIFIED" if scenario_a == "1" and os.path.exists(os.path.join(out, "task90-scenario-a-verdict.json")) else "NOT_EXECUTED",
+  "scenarioARunId": scenario_a_run or None,
 }
 json.dump(doc, open(os.path.join(out, "task70-run-summary.json"), "w"), indent=2, sort_keys=True)
 PY

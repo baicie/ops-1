@@ -94,6 +94,10 @@ function decisionFor(prompt) {
   if (!runId) throw new Error('no RUNNING investigation for this incident');
 
   const hypotheses = prompt.hypotheses || [];
+  // The Kernel's transcript only records a gap after it has written it; after
+  // a restart the first list_evidence call may be the only tool this turn. A
+  // gap already RESOLVED with a revision means the run is past the query.
+  const transcriptGaps = prompt.evidenceGaps || [];
   if (!hypotheses.length) {
     return {
       action: 'DECLARE_HYPOTHESIS',
@@ -112,7 +116,12 @@ function decisionFor(prompt) {
     };
   }
 
-  const gaps = gapRows(runId);
+  const dbGaps = gapRows(runId);
+  const gaps = dbGaps.length ? dbGaps : transcriptGaps.map((gap) => ({
+    gapId: gap.gapId,
+    status: gap.status,
+    requiredSignal: gap.requiredSignal,
+  }));
   if (!gaps.length) {
     const startedAt = prompt?.incident?.startedAt ?? null;
     return {
