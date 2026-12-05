@@ -227,6 +227,50 @@ def main() -> int:
             ):
                 FAILURES.append(f"{example_name}: {error.message}")
 
+    # TASK-78: a verified QueryResult has two independent commitments (raw and
+    # normalized) and a point-level absence rule. These are negative checks, so
+    # a schema that accepts everything cannot satisfy them.
+    telemetry_query_schema = schemas.get("telemetry-query.v1.schema.json")
+    if telemetry_query_schema:
+        query_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryResult",
+            }
+        )
+        point_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryPoint",
+            }
+        )
+        if point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": None}
+        ):
+            FAILURES.append("telemetry-query accepted a null point with no absenceReason")
+        if point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": 0,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query accepted a zero carrying an absenceReason")
+        if not point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": 0}
+        ):
+            FAILURES.append("telemetry-query rejected a real zero")
+        if not point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": None,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query rejected an explained absence")
+
     # A schema revision must be a positive immutable version; a preview must
     # declare readOnly=true. These are negative contract tests, not runtime
     # authorization tests.

@@ -780,7 +780,7 @@ pub(crate) async fn append_investigation_evidence(
     scope_user_id: Uuid,
     incident_id: Uuid,
     evidence: serde_json::Value,
-) -> AppResult<Uuid> {
+) -> AppResult<EvidenceView> {
     // The commit fence. The review audit and the investigation loop share the
     // same cancellation contract: once an operator cancelled a run, a late
     // collection may have spent real money, but it may not become a new
@@ -818,7 +818,7 @@ pub(crate) async fn append_investigation_evidence(
         Some(run_id),
     )
     .await?;
-    Ok(view.evidence_id)
+    Ok(view)
 }
 
 /// The Evidence a job already committed, if any. This is the recovery read:
@@ -2346,14 +2346,14 @@ async fn query_evidence_row(db: &PgPool, evidence_id: Uuid) -> AppResult<Evidenc
 /// the verifier have to cover every field, and a loose argument list is exactly
 /// how one of them gets a field the other forgets.
 #[derive(Clone, Copy)]
-struct EvidenceTuple<'a> {
-    incident_id: Uuid,
+pub(crate) struct EvidenceTuple<'a> {
+    pub(crate) incident_id: Uuid,
     /// The incident's workspace, read by the Kernel from the trusted record.
-    workspace_id: Uuid,
-    kind: &'a str,
-    source: &'a str,
-    collected_at: DateTime<Utc>,
-    content_ref: &'a str,
+    pub(crate) workspace_id: Uuid,
+    pub(crate) kind: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) collected_at: DateTime<Utc>,
+    pub(crate) content_ref: &'a str,
 }
 
 /// The Kernel's conclusion about one evidence row, settled before any SQL runs.
@@ -2531,7 +2531,7 @@ struct AttestationClaims<'a> {
     issued_at_unix: i64,
 }
 
-fn attestation_payload(
+pub(crate) fn attestation_payload(
     adapter_id: &str,
     tuple: &EvidenceTuple<'_>,
     issued_at: DateTime<Utc>,
@@ -2666,6 +2666,43 @@ pub(crate) fn verify_stored_content(
             body.len()
         ),
     ))
+}
+
+/// Read the exact bytes the Kernel stored for an incident Evidence row, after
+/// re-checking their length and digest. The investigation query path uses this
+/// rather than trusting a provider response that may differ from what was stored.
+pub(crate) async fn read_verified_content(
+    db: &PgPool,
+    incident_id: Uuid,
+    evidence_id: Uuid,
+) -> AppResult<(String, Vec<u8>, String)> {
+    let stored: Option<StoredContent> = sqlx::query_as(
+        "SELECT c.content_type, c.body, c.content_bytes, c.sha256, c.retention_expires_at
+         FROM kernel.incident_evidence_content c
+         JOIN kernel.incident_evidence e ON e.evidence_id = c.evidence_id
+         WHERE c.evidence_id=$1 AND e.incident_id=$2",
+    )
+    .bind(evidence_id)
+    .bind(incident_id)
+    .fetch_optional(db)
+    .await?;
+    let Some((content_type, body, content_bytes, recorded_sha256, retention_expires_at)) = stored
+    else {
+        return Err(AppError::new(
+            StatusCode::NOT_FOUND,
+            "EVIDENCE_CONTENT_NOT_STORED",
+            "the verified query Evidence row has no stored content",
+        ));
+    };
+    if retention_expires_at <= Utc::now() {
+        return Err(AppError::new(
+            StatusCode::GONE,
+            "EVIDENCE_CONTENT_EXPIRED",
+            "the verified query Evidence content reached its retention horizon",
+        ));
+    }
+    let digest = verify_stored_content(evidence_id, content_bytes, &body, &recorded_sha256)?;
+    Ok((content_type, body, digest))
 }
 
 fn prepare_content(content: &EvidenceContentRequest) -> AppResult<PreparedContent> {
