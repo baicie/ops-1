@@ -824,12 +824,11 @@ export async function pollEvents(
       endpoint: source.endpoint,
       method: 'event.get',
       params: {
-        // 1 is a PROBLEM event; 0 is its RECOVERY event. Both are needed:
-        // polling only problems would make the automatic path blind to the
-        // recovery half of the lifecycle.
+        // 1 is a PROBLEM event; 0 is its RECOVERY event. `value` accepts one
+        // integer, not an array, so it is omitted to return both states; the
+        // plugin classifies each row from its own `value`.
         source: 0,
         object: 0,
-        value: [1, 0],
         eventid_from: String(afterEventId),
         sortfield: ['eventid'],
         sortorder: 'ASC',
@@ -907,6 +906,8 @@ export async function pollEvents(
     nextCheckpoint: events.length > 0 ? events[events.length - 1].sourceEventId : String(afterEventId),
     clamped,
     observedAt,
+    upstreamRows: rows.length,
+    newestEventId: rows.length > 0 ? String(rows[rows.length - 1].eventid ?? '') : null,
   };
 }
 

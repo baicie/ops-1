@@ -251,6 +251,15 @@ async fn poll_one(state: &AppState, source: &PollSource) -> anyhow::Result<usize
         .unwrap_or(after.as_str())
         .to_string();
     let observed_at = sanitize_observed_at(body.get("observedAt"));
+    let diagnostics = body.get("diagnostics").cloned().unwrap_or(Value::Null);
+    tracing::info!(
+        source_id = %source.source_id,
+        checkpoint = %after,
+        outcome,
+        next_checkpoint = %next,
+        diagnostics = %diagnostics,
+        "automatic event poll observed a bounded page"
+    );
     let events = body
         .get("events")
         .and_then(Value::as_array)

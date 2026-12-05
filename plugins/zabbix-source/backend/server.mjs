@@ -680,6 +680,13 @@ export function createPlugin(options) {
           budget: effectiveBudget(row.budget, body.budget),
         },
       );
+      // Additive diagnostics: the raw row count and the newest upstream id
+      // make an empty page decidable (wrong filter vs. a genuinely current
+      // checkpoint) without returning the upstream rows themselves.
+      result.diagnostics = {
+        upstreamRows: Number.isFinite(result.upstreamRows) ? result.upstreamRows : null,
+        newestEventId: result.newestEventId ?? null,
+      };
       return send(res, 200, result, id);
     }
 

@@ -751,6 +751,7 @@ test('event poll asks for the checkpoint inclusively and returns only newer even
   const result = await pollEvents(SOURCE, { afterEventId: '100', transport });
   assert.equal(seen.method, 'event.get');
   assert.equal(seen.params.eventid_from, '100');
+  assert.equal(seen.params.value, undefined, 'value is a single integer in Zabbix; omitting it returns both states');
   assert.equal(result.outcome, 'OK');
   assert.equal(result.events.length, 1);
   assert.equal(result.events[0].sourceEventId, '101');
@@ -771,7 +772,7 @@ test('a poll returns both PROBLEM and RECOVERY events', async () => {
     afterEventId: '399',
     transport: async ({ params: seen }) => { params = seen; return rows; },
   });
-  assert.deepEqual(params.value, [1, 0], 'both problem and recovery must be requested');
+  assert.equal(params.value, undefined, 'both problem and recovery must be requested');
   assert.deepEqual(result.events.map((event) => event.triggerState), ['PROBLEM', 'RESOLVED']);
 });
 
