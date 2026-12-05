@@ -271,11 +271,6 @@ if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   done
   curl -fsS http://127.0.0.1:18191/livez >/dev/null \
     || { echo "TASK-70 deterministic provider did not start: $(cat "$PROVIDER_LOG")"; exit 1; }
-  export TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18191"
-  export TASK70_PROVIDER_MODEL="deterministic-http-provider-v1"
-  export TASK70_PROVIDER_NAME="TASK-70 deterministic provider"
-  export TASK70_PROVIDER_CREDENTIAL_ENV="TASK70_PROVIDER_API_KEY"
-  export TASK70_PROVIDER_API_KEY="task70-test-provider-key"
   ok "deterministic provider answers /livez; this is not a real model"
 fi
 
@@ -664,7 +659,21 @@ calls = [i for i in d.get('toolInvocations') or [] if i.get('tool') == 'query_me
 if not calls:
     raise SystemExit('the run did not invoke query_metrics')
 if not any(i.get('outcome') == 'OK' for i in calls):
-    raise SystemExit('query_metrics did not succeed')
+    detail = {
+        'status': d.get('status'),
+        'stopReason': d.get('stopReason'),
+        'detail': d.get('detail'),
+        'queryInvocations': [
+            {
+                'outcome': i.get('outcome'),
+                'errorCode': i.get('errorCode'),
+                'errorDetail': i.get('errorDetail'),
+                'authorizationPredicate': i.get('authorizationPredicate'),
+            }
+            for i in calls
+        ],
+    }
+    raise SystemExit('query_metrics did not succeed: ' + json.dumps(detail))
 refs = [str(ref) for i in calls for ref in (i.get('evidenceRefs') or [])]
 if not refs:
     raise SystemExit('query_metrics returned no evidence reference')
