@@ -137,11 +137,11 @@ result.
   entity sync, a full topology editor and a live Zabbix metadata run remain open.
 - TASK-83 separates Event identity from `correlationKey` at the contract and
   database layers. No real Zabbix RECOVERY acceptance was performed.
-- TASK-84's isolated cgroup/quota CPU-contention harness is implemented, but its
-  real Linux run is `NOT_RUN` locally; the dedicated workflow is the only
-  execution path and no pass is claimed. TASK-85's Prometheus connector,
-  TASK-87's reviewed non-DRAFT corpus and TASK-88's real-model benchmark are not
-  complete.
+- TASK-84's isolated cgroup/quota CPU-contention harness passed its Linux run
+  (`47550043014`, attempt 1, head `fe757c22`, artifact `15945845749`); it is a
+  test-only physical-contention observation, not a production or hardware-failure
+  drill. TASK-85's Prometheus connector, TASK-87's reviewed non-DRAFT corpus and
+  TASK-88's real-model benchmark are not complete.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
   not a golden quality result; ground truth is `DRAFT`.
@@ -156,7 +156,7 @@ result.
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query verified; TASK-84 physical-contention harness exists but its real run is `NOT_RUN`; automatic trigger ingest and a second connector missing. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query verified; TASK-84 physical-contention run passed on Linux; automatic trigger ingest and a second connector missing. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |

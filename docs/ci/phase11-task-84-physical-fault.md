@@ -1,10 +1,12 @@
 # TASK-84 — isolated physical CPU contention scenario
 
-Status: **implementation present; local execution `NOT_RUN`.** The local Docker
-daemon is unavailable (`docker info` fails because
-`~/.docker/run/docker.sock` is absent). The dedicated workflow
-`.github/workflows/phase11-physical-fault.yml` is the intended Linux execution
-path. No real-run evidence is claimed until that workflow is observed to pass.
+Status: **real Linux execution PASS.** The run is GitHub Actions
+`47550043014`, attempt 1, exact head `fe757c224b518053607e7dc7644e3d7127971252`,
+job `physical-fault`. The evidence artifact is
+`task84-physical-fault-97cec819b195bd075aacf0c7ef463d55a4a1974d` (artifact
+`15945845749`, 25,294 bytes). The local macOS attempt remains `NOT_RUN` because
+its Docker daemon is absent; the observed Linux result is the CI artifact, not
+a local claim.
 
 This is deliberately separate from TASK-70. TASK-70 remains the
 `CONTROLLED_TRAPPER_TELEMETRY` drill: its item values are written by a test
@@ -28,11 +30,11 @@ The isolated Compose stack contains:
 - a host-side request sampler that records latency and throughput through the
   real HTTP workload during baseline, fault and recovery.
 
-The workload container is read-only, drops all capabilities, runs as a non-root
-user, and has memory/PID limits. The Zabbix Agent is passive; the harness does
-not inject values through a trapper item. The workload and agent share the
-container cgroup, which is what makes the cgroup counters the right physical
-target.
+The observed workload container was read-only, dropped all capabilities, ran as
+a non-root user, and had CPU/memory/PID limits. The Zabbix Agent is passive; the
+harness did not inject values through a trapper item. The workload and agent
+share the container cgroup, which is what makes the cgroup counters the right
+physical target.
 
 This is **CPU contention with a cgroup quota**, not a hardware failure and not a
 production incident. It is intentionally a test-only workload.
@@ -69,15 +71,30 @@ production incident. It is intentionally a test-only workload.
 }
 ```
 
-The values above are structural; no actual value is fabricated here.
-`actualObservedImpact` is computed from the captured raw counters and request
-samples. The Node verifier recomputes it and rejects a record whose claimed
-impact disagrees with the raw record.
+The observed run recorded:
+
+| field | baseline | fault | recovery |
+|---|---:|---:|---:|
+| request latency p95 (ms) | 62.970404 | 192.235159 | 44.137659 |
+| request throughput/s | 3.998001 | 3.645754215 | 3.998001 |
+| cgroup CPU cores | 0.180388075 | 0.496719701 | 0.175512505 |
+| CPU quota utilization | 0.360776149 | 0.993439403 | 0.35102501 |
+| throttled periods | 6 | 121 | 7 |
+| throttled time (usec) | 317,202 | 43,764,253 | 319,654 |
+
+The fault window was `2026-12-05T17:50:20.512Z` through
+`2026-12-05T17:50:33.678Z`; the target was
+`container:task84-workload`; the Zabbix host id was `10683`; the cgroup quota
+was `50000 100000` (0.5 cores); `stopObserved` was true and `activeAfterStop`
+was false. The verifier recomputed the impact from the raw counters and request
+samples and returned `PASS`; it did not take the writer's summary on trust.
 
 ## Evidence paths
 
 The runner writes into `TASK84_ARTIFACT_DIR` (default: `mktemp -d` under
-`$RUNNER_TEMP`). Nothing is written into the tracked `artifacts/` tree.
+`$RUNNER_TEMP`). Nothing is written into the tracked `artifacts/` tree. The
+observed artifact contains 15 files and no API token or password; Compose logs
+redact the database password.
 
 Files:
 
@@ -117,9 +134,10 @@ Real Linux Docker run:
 bash tests/ci/task84_physical_fault.sh
 ```
 
-Local result for this task: **`NOT_RUN`** because the Docker daemon is absent.
-The script exits 2 and writes `task84-not-run.json`; it does not fall back to
-the TASK-70 trapper, host CPU, or a mocked value.
+Local result for this task: **`NOT_RUN`** because the local Docker daemon is
+absent. The script exits 2 and writes `task84-not-run.json`; it does not fall
+back to the TASK-70 trapper, host CPU, or a mocked value. The real result is the
+Linux artifact above.
 
 ## Acceptance rules
 
@@ -144,8 +162,8 @@ kind.
 
 ## Risks and limits
 
-- The local daemon is unavailable, so this document cannot claim a passed real
-  run. The GitHub Actions run must be read before using any `PASS` label.
+- The local daemon is unavailable; the real result is the Linux CI artifact, not
+  a local execution.
 - The scenario is user-space CPU contention under a cgroup quota, not a
   hardware CPU failure.
 - It uses the real Zabbix Agent and Zabbix JSON-RPC `history.get`; it does not
@@ -157,3 +175,5 @@ kind.
   and are not release artifacts.
 - No production workload is contacted, and no fault injection is available
   through a product endpoint.
+- This is real physical CPU contention under a cgroup quota, but it is an
+  isolated test service; it is not a hardware-failure or production incident.
