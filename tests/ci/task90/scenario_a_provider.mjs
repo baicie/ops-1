@@ -119,7 +119,7 @@ function decisionFor(prompt) {
         hypothesisId: hypotheses[0]?.hypothesisId ?? null,
         requiredSignal: 'METRIC',
         entityRefs: [{ entityType: 'HOST', nativeId: HOST_ID }],
-        timeFrom: prompt.startedAt ?? null,
+        timeFrom: prompt.incident?.startedAt ?? null,
         timeTo: new Date().toISOString(),
         reasonCode: 'CPU_SATURATION_OBSERVATION',
         priority: 1,
