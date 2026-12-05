@@ -164,7 +164,16 @@ if ! curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null; then
   echo "Prometheus did not answer /-/ready; see $ARTIFACT_DIR/diagnostics.txt" >&2
   exit 1
 fi
-curl -fsS "http://127.0.0.1:${PROM_PORT}/api/v1/query?query=task85_zero" >"$ARTIFACT_DIR/prometheus-zero.json"
+for _ in $(seq 1 60); do
+  curl -fsS "http://127.0.0.1:${PROM_PORT}/api/v1/query?query=task85_zero" >"$ARTIFACT_DIR/prometheus-zero.json" 2>/dev/null || true
+  python3 - "$ARTIFACT_DIR/prometheus-zero.json" <<'PY' >/dev/null 2>&1 && break
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d['status'] == 'success'
+assert d['data']['result']
+PY
+  sleep 2
+done
 python3 - "$ARTIFACT_DIR/prometheus-zero.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
