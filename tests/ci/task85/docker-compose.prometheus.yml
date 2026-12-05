@@ -6,7 +6,6 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=2h
-      - --web.enable-lifecycle=false
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
