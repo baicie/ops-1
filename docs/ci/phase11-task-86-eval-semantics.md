@@ -103,7 +103,7 @@ node --test scripts/ci/eval-golden.test.mjs scripts/ci/replay-golden.test.mjs
 20 tests, 20 pass
 
 node --test scripts/ci/eval-golden-v2.test.mjs scripts/ci/eval-golden.test.mjs scripts/ci/replay-golden.test.mjs
-46 tests, 46 pass
+48 tests, 48 pass
 
 node scripts/ci/replay-golden.mjs \
   --corpus tests/acceptance/golden-corpus/cases.json \
