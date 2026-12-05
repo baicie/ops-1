@@ -368,8 +368,8 @@ mod tests {
         let incident_id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO kernel.incidents
-                 (incident_id,title,severity,status,source,native_id,started_at,owner,workspace_id,source_id,origin)
-             VALUES ($1,'B1 dedup test','MINOR','OPEN','ZABBIX',$2,now(),$3,$4,$5,'AUTOMATION')",
+                 (incident_id,title,severity,status,source,native_id,correlation_key,started_at,owner,workspace_id,source_id,origin)
+             VALUES ($1,'B1 dedup test','MINOR','OPEN','ZABBIX',$2,$2,now(),$3,$4,$5,'AUTOMATION')",
         )
         .bind(incident_id)
         .bind(native_id)
@@ -382,7 +382,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn incidents_are_unique_per_workspace_source_and_native_id() {
+    async fn incidents_are_unique_per_workspace_source_and_correlation_key() {
         let Some(pool) = test_pool().await else {
             return;
         };
@@ -442,7 +442,7 @@ mod tests {
                 .and_then(|error| error.code())
                 .as_deref(),
             Some("23505"),
-            "the workspace+source+native index must refuse the duplicate: {duplicate}"
+            "the workspace+source+correlation index must refuse the duplicate: {duplicate}"
         );
 
         let _ = sqlx::query("DELETE FROM kernel.incidents WHERE source_id = ANY($1::uuid[])")
