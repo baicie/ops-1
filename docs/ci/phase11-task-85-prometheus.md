@@ -52,12 +52,12 @@ collection so the Kernel never relabels an unsupported raw result as AVG/MIN/MAX
 ## CI acceptance
 
 Workflow run
-[`47560472717`](https://github.com/baicie/ops-1/actions/runs/47560472717)
+[`47561077668`](https://github.com/baicie/ops-1/actions/runs/47561077668)
 completed **success**. It tested PR head
-`0ee7d15bf0102ac374aa0fbfcee2bbdd596ad71b`; this was a `workflow_dispatch`
+`3558cbf5459a806ec7ff86f5ed361a631fb806d6`; this was a `workflow_dispatch`
 run on the branch head itself. Artifact:
-`task85-real-prometheus-0ee7d15bf0102ac374aa0fbfcee2bbdd596ad71b`
-(artifact id `15949922571`).
+`task85-real-prometheus-3558cbf5459a806ec7ff86f5ed361a631fb806d6`
+(artifact id `15949772814`).
 
 Artifact `task85-run-summary.json` records:
 
@@ -67,12 +67,12 @@ Artifact `task85-run-summary.json` records:
 | exporter | `CONTROLLED_EXPORTER` |
 | provider | `DETERMINISTIC_HTTP_PROVIDER` |
 | realModel | `NOT_RUN` |
-| workspaceId | `140e9ce5-6c4b-4531-9e22-7cc6e39633a2` |
-| sourceId | `4322093d-1ffb-477a-a4c5-9c86d64ecb69` |
-| incidentId | `184a61a8-38db-40d0-b806-b2cc7fbbe1dc` |
-| investigationRunId | `bddc73dd-e363-4657-a069-70b76a1a85a4` |
-| evidenceId | `ea4232ad-715b-4b1f-b791-0321703e1ede` |
-| queryEvidenceId | `a275fb4c-e885-47a4-b029-17ddebb7f2a4` |
+| workspaceId | `b48238e1-006d-43a4-8429-23e054b8cc80` |
+| sourceId | `39d76cb5-8610-4e13-9ab6-62d6b0660367` |
+| incidentId | `38d79abb-1f1b-491f-ab3a-81a934e45b18` |
+| investigationRunId | `6072ffa0-21ea-4259-8558-b354c6019d78` |
+| evidenceId | `e56b0b67-68ec-4f2d-901d-6e82fbfcc596` |
+| queryEvidenceId | `e49aaf70-18e4-4a16-83b9-a2f1817bcfac` |
 
 The workflow starts:
 
@@ -95,7 +95,7 @@ It checks:
   writing Prometheus Evidence.
 
 The accepted query returned `OK` with four series: the controlled CPU series
-(value 41 at this scrape), the dedicated zero gauge (`value: 0`, not null), and
+(value 97 at this scrape), the dedicated zero gauge (`value: 0`, not null), and
 two `multi_series` rows with values 1 and 2.
 The Evidence bytes read back after Kernel storage were byte-identical to the
 attested content and the digest recomputed. The wrong-entity probe returned
