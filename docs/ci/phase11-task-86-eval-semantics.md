@@ -199,3 +199,12 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
 
 Rollback is stopping calls to `scoreRunV2`/`replayCorpusV2`; v1 remains intact.
 No schema/table migration is introduced, so there is no data rollback.
+
+## Migration helper (TASK-87 foundation, not an approval)
+
+`scripts/ci/migrate-golden-v2.mjs` converts the v1 corpus only when the caller
+supplies real evidence inventory rows with `sha256:` content digests, source,
+trust/status and observation time. It refuses missing digests, duplicate or
+ambiguous evidence keys, and a "reviewed" record without a review digest. Its
+output remains `DRAFT` unless a separate complete review record is supplied;
+the converter is not a reviewer and cannot promote the corpus itself.
