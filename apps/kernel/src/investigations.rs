@@ -1445,10 +1445,7 @@ async fn execute_query_tool(
             evidence_ref: evidence_id,
             evidence_content_status: evidence_view.content_status,
             evidence_verified_trust: evidence_view.verified_trust,
-            source_attestation_ref: response
-                .get("sourceAttestationRef")
-                .and_then(Value::as_str)
-                .map(str::to_string),
+            source_attestation_ref: evidence_view.verifier_identity.clone(),
         },
     )
     .map_err(|failure| {

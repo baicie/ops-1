@@ -41,8 +41,9 @@ The result keeps the raw and normalized payloads separate:
 
 - `originalPayloadDigest`: the `sha256:<hex>` content reference the plugin signed and
   the Kernel verified (also the Evidence content reference).
-- `normalizedPayloadDigest`: sha256 over the canonical JSON of the normalized
-  `series`, `observations`, `effectiveTimeRange`, and `aggregation`.
+- `normalizedPayloadDigest`: sha256 over canonical JSON of the normalized
+  outcome, series/points, observations, warnings, truncation, effective range
+  and limits, aggregation semantics, and observation time.
 - `normalizerVersion`: a closed version string.
 - `sourceAttestationRef`: the verified adapter id, or null. A plugin body is never
   accepted as proof that attestation happened.
