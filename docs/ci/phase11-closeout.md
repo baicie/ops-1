@@ -93,11 +93,11 @@ browser captures. See `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/`.
 Earlier Linux and macOS bundles remain separate environment records.
 
 The fault is a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill, not a physical CPU
-measurement. The run does not materialise an explicit `EvidenceGap` before the
-query. TASK-83 adds automatic Zabbix trigger-to-Event ingestion on a real
-Linux run (`47564976131`), but a real model, a real RECOVERY acceptance and
-two-node instance failover remain open; this is real collection, ingestion and
-transport, not production observability readiness.
+measurement. TASK-83 adds automatic Zabbix trigger-to-Event ingestion and real
+RECOVERY on Linux run `47576698663`; Scenario A adds the explicit Gap loop on
+`47570352140`. A real model and two-node instance failover remain open; this is
+real collection, ingestion, recovery and transport, not production observability
+readiness.
 
 ### INVESTIGATION_READINESS — **PARTIAL, NOT READY**
 
@@ -111,18 +111,17 @@ Now implemented and verified: TASK-65's budget-safe no-progress stop (`STOPPED` 
 `CORRELATED` candidate ranking, TASK-78's trusted typed QueryResult projection,
 TASK-79's scoped Entity API/temporal topology, TASK-80/81's explicit
 `DECLARE_HYPOTHESIS -> DECLARE_GAP -> query -> RESOLVE -> REVISE_HYPOTHESIS`
-lifecycle, TASK-83's event/correlation identity separation, and TASK-86's structured
-v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
+lifecycle, TASK-83's event/correlation identity separation plus automatic trigger
+ingestion, and TASK-86's structured v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
 through the deterministic HTTP provider remains the event-to-verdict telemetry
 proof; TASK-85 adds a second-connector query/Evidence proof against real
 Prometheus.
 
-Still missing: an explicit evidence-gap-to-query sequence in the recorded
-real-Zabbix live run, a real Zabbix RECOVERY acceptance, a production Prometheus
-deployment, a real-model RCA run, and an evaluation baseline with reviewed ground
-truth. TASK-83 adds automatic trigger-to-Event ingestion, TASK-84 adds
-physical-contention telemetry and TASK-85 adds a second connector; none closes the
-Gap loop. The standalone
+Still missing: a production Prometheus deployment, a real-model RCA run, and an
+evaluation baseline with reviewed ground truth. Scenario A closes the recorded
+real-Zabbix Gap/query/resolution/revision loop through a deterministic provider;
+TASK-83 adds automatic trigger-to-Event ingestion and real RECOVERY; TASK-84 adds
+physical-contention telemetry; TASK-85 adds a second connector. The standalone
 `/app/investigations` workspace, entity context and execution trace exist and
 reuse the shipped panel.
 
@@ -146,10 +145,12 @@ result.
   The real Zabbix acceptance was not rerun at this slice; live two-node
   verification of the typed projection remains open.
 - TASK-79 adds scoped entity read routes and a minimal Investigation Workspace
-  entity context. Automatic Zabbix trigger-to-Event ingestion, a scheduled
-  entity sync, a full topology editor and a live Zabbix metadata run remain open.
-- TASK-83 separates Event identity from `correlationKey` at the contract and
-  database layers. No real Zabbix RECOVERY acceptance was performed.
+  entity context. A scheduled entity sync, a full topology editor and a live
+  Zabbix metadata run remain open.
+- TASK-83 separates Event identity from `correlationKey` and adds a bounded
+  automatic trigger poller; its real Linux run (`47576698663`) ingested a fresh
+  PROBLEM event, a real RECOVERY event onto the same Incident, and a deduplicated
+  repeat.
 - TASK-84's isolated cgroup/quota CPU-contention harness passed its Linux run
   (`47556434293`, attempt 1, head `dc5fa6e3`, artifact
   `task84-physical-fault-95fc9bbfb4aec6bce05e5b8cd7fd7dcde2072f57`); it is a
@@ -170,19 +171,19 @@ result.
 
 ### TASK-91 layered verdicts at `9d519f16`
 
-This table is the TASK-91 snapshot after TASK-84 (`fd631329`) and TASK-85
-(`678557dd`) merged into `phase11/ai-investigation`, and it is updated again when
-TASK-83's automatic ingestion is accepted. It keeps the pre-TASK-83/84/85
-snapshot at `9d519f16` in history; the reason cells below are updated. The
-verdicts do not rise: a real-model run is still missing, no Zabbix RECOVERY event
-has been accepted, and TASK-84 is a test-only physical-contention observation.
+This table is the TASK-91 snapshot after TASK-84 (`fd631329`), TASK-85
+(`678557dd`) and TASK-83/TASK-90 Scenario A (`57d6da14`) merged into
+`phase11/ai-investigation`. It keeps the pre-merge snapshot at `9d519f16` in
+history; the reason cells below are updated. The verdicts do not rise: a
+real-model run and a reviewed RCA corpus are still missing, and TASK-84 is a
+test-only physical-contention observation.
 
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, automatic trigger-to-Event ingestion (`47564976131`), TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. No real RECOVERY acceptance or production Prometheus deployment, so a higher verdict is not justified. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, automatic trigger-to-Event ingestion and real RECOVERY (`47576698663`), TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. No production Prometheus deployment, so a higher verdict is not justified. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
-| `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
+| `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented; Scenario A proves the real-Zabbix loop with a deterministic provider; no real-model run. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
 | `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); B/C are `BLOCKED_AUTH`, D is not executed; UX matrix is implemented; the second source is connector-level only. |
@@ -220,8 +221,9 @@ QueryResults, a scoped Entity API with temporal topology, an explicit Gap/Revisi
 lifecycle, an execution trace, a standalone `/app/investigations` workspace, a real
 Chromium entity matrix, deterministic RCA ranking and structured v2 evaluation
 semantics. It now also has a real-Prometheus connector/query/Evidence proof
-through the shipped OCI plugin and Gateway. It still lacks a real model result,
-a Gap loop in the recorded real-Zabbix run, a real RECOVERY acceptance, a
+through the shipped OCI plugin and Gateway. It still lacks a real model result, a
 production Prometheus deployment, a reviewed golden corpus and a real-model RCA
-benchmark. Automatic Zabbix trigger ingestion is now verified separately. The Roadmap Scope Gate is unchanged, and this branch does not enter
-the 0.1.0 release line.
+benchmark. Automatic Zabbix trigger ingestion and real RECOVERY are verified
+(`47576698663`), and Scenario A verifies the real-Zabbix Gap loop with a
+deterministic provider (`47570352140`). The Roadmap Scope Gate is unchanged, and
+this branch does not enter the 0.1.0 release line.
