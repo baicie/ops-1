@@ -12,7 +12,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json` | present; METRIC only |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
 | Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
-| Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | present; no HTTP routes |
+| Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | TASK-79 adds scoped read routes, explicit temporal `asOf`, metric bindings and fixture-backed source sync |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` CI job; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states at 1440; main state also at 390; light/dark and en/zh-CN matrix |
@@ -110,8 +110,12 @@ result.
   series/point/usage shape and keeps raw provider JSON out of the model context.
   The real Zabbix acceptance was not rerun at this slice; live two-node
   verification of the typed projection remains open.
-- No HTTP entity routes, no automatic Zabbix trigger-to-Event ingestion, and no
-  topology UI.
+- Query Gateway entity scope is still deployment-bound to the source's
+  `automation_metric_hosts`; TASK-79's entity graph does not itself widen a
+  metric query.
+- TASK-79 adds scoped entity read routes and a minimal Investigation Workspace
+  entity context. Automatic Zabbix trigger-to-Event ingestion, a scheduled
+  entity sync, a full topology editor and a live Zabbix metadata run remain open.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
   not a golden quality result; ground truth is `DRAFT`.

@@ -90,6 +90,16 @@ def main() -> int:
         if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(uuid_only_inventory):
             FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
 
+    # TASK-79: the temporal topology contract must require the instant it
+    # evaluated. A subgraph with no asOf is not a valid incident-time answer.
+    entity_schema = schemas.get("entity-identity.v1.schema.json")
+    if entity_schema:
+        subgraph = entity_schema["$defs"]["Subgraph"]
+        if "asOf" not in subgraph.get("required", []):
+            FAILURES.append("entity-identity accepted a Subgraph without asOf")
+        if "asOf" not in subgraph.get("properties", {}):
+            FAILURES.append("entity-identity Subgraph has no asOf property")
+
     # Negative contract checks: v1.0 must not be read as v1.1, tag images must be rejected.
     manifest_schema = schemas["plugin-manifest.v1.schema.json"]
     v10 = load(CONTRACTS / "examples" / "plugin-manifest.json")
@@ -425,6 +435,11 @@ def main() -> int:
                 "/incidents/{incidentId}/timeline",
             ],
             "investigation-v1.yaml": [
+                "/entities",
+                "/entities/{entityId}",
+                "/entities/{entityId}/relations",
+                "/entities/{entityId}/subgraph",
+                "/telemetry/sources/{sourceId}/entities/sync",
                 "/incidents/{incidentId}/investigations",
                 "/incidents/{incidentId}/investigations/{runId}",
                 "/incidents/{incidentId}/investigations/{runId}/cancel",

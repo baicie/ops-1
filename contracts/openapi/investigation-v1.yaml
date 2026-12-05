@@ -21,6 +21,163 @@ servers:
 security:
   - cookieSession: []
 paths:
+  /entities:
+    get:
+      operationId: listEntities
+      summary: List source-native entities inside one authorized workspace or incident.
+      description: |
+        Entity ids are enumerable opaque identifiers only after a caller names the
+        workspace it is reading, or an incident it may already read. A request with
+        neither is `ENTITY_SCOPE_REQUIRED`; an id alone is not a grant and never
+        becomes one.
+
+        An incident scope uses the same read predicate as `GET /incidents/{id}`,
+        including workspace membership, operator ownership and existence. A
+        workspace scope uses the caller's current membership row. The two scope
+        kinds are mutually exclusive in this minimal surface.
+      parameters:
+        - $ref: '#/components/parameters/entityWorkspaceIdQuery'
+        - $ref: '#/components/parameters/entityIncidentIdQuery'
+        - name: entityType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [HOST, SERVICE, APPLICATION, INSTANCE]
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: One bounded page of entities in the authorized scope.
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/entity-identity.v1.schema.json#/$defs/EntityPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/EntityNotFound' }
+  /entities/{entityId}:
+    get:
+      operationId: getEntity
+      summary: One entity, its source kind, queryable metrics, counterpart entities and incident-time relations.
+      description: |
+        The entity is returned only inside an authorized workspace/incident scope.
+        Out-of-scope and nonexistent are the same `ENTITY_NOT_FOUND`. `asOf`
+        controls relation validity; it does not invent a historical observation of
+        the entity itself.
+      parameters:
+        - $ref: '#/components/parameters/entityId'
+        - $ref: '#/components/parameters/entityWorkspaceIdQuery'
+        - $ref: '#/components/parameters/entityIncidentIdQuery'
+        - $ref: '#/components/parameters/asOf'
+      responses:
+        '200':
+          description: The entity with source metadata, counterpart entities and its relations valid at asOf.
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/entity-identity.v1.schema.json#/$defs/EntityDetail'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/EntityNotFound' }
+  /entities/{entityId}/relations:
+    get:
+      operationId: listEntityRelations
+      summary: Relations touching one entity, optionally evaluated at an explicit time.
+      description: |
+        `asOf` is applied to `validFrom`/`validTo` in SQL. A relation established
+        after the incident is not present at the incident's timestamp. Results are
+        bounded and report `truncated` rather than silently dropping rows.
+      parameters:
+        - $ref: '#/components/parameters/entityId'
+        - $ref: '#/components/parameters/entityWorkspaceIdQuery'
+        - $ref: '#/components/parameters/entityIncidentIdQuery'
+        - $ref: '#/components/parameters/asOf'
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Bounded relation rows touching the entity.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [asOf, items, truncated]
+                properties:
+                  asOf: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items:
+                      $ref: '../schema/entity-identity.v1.schema.json#/$defs/Relationship'
+                  truncated: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/EntityNotFound' }
+  /entities/{entityId}/subgraph:
+    get:
+      operationId: getEntitySubgraph
+      summary: Bounded temporal subgraph rooted at one entity.
+      description: |
+        Traversal is bounded to depth 2, 50 nodes and 100 edges. `asOf` is required:
+        a topology answer without a time is not an incident-time answer. The validity
+        predicate is applied inside traversal, so a dependency created after the
+        incident cannot pull a node into the result.
+      parameters:
+        - $ref: '#/components/parameters/entityId'
+        - $ref: '#/components/parameters/entityWorkspaceIdQuery'
+        - $ref: '#/components/parameters/entityIncidentIdQuery'
+        - $ref: '#/components/parameters/asOf'
+        - name: maxDepth
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, maximum: 2, default: 2 }
+        - name: maxNodes
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+        - name: maxEdges
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        '200':
+          description: The subgraph valid at asOf.
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/entity-identity.v1.schema.json#/$defs/Subgraph'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/EntityNotFound' }
+  /telemetry/sources/{sourceId}/entities/sync:
+    post:
+      operationId: syncSourceEntities
+      summary: Map real source host/item metadata into source-native entities.
+      description: |
+        Reads the source's existing `hosts` and per-host `items` capability through
+        the READY plugin instance and signed caller context. It never contacts
+        Zabbix from the Kernel or the browser and never merges equal display names
+        across sources. A failed read leaves the previous metadata in place and
+        returns a stable failure code; it does not delete entities.
+      parameters:
+        - $ref: '#/components/parameters/sourceId'
+      responses:
+        '200':
+          description: A completed sync, including partial item inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/entity-identity.v1.schema.json#/$defs/SourceSyncResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EntityNotFound' }
+        '502': { $ref: '#/components/responses/SourceFailure' }
+        '504': { $ref: '#/components/responses/SourceTimeout' }
   /investigation-providers:
     get:
       operationId: listInvestigationProviders
@@ -199,6 +356,37 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    entityId:
+      name: entityId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    sourceId:
+      name: sourceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    entityWorkspaceIdQuery:
+      name: workspaceId
+      in: query
+      required: false
+      description: Exactly one of workspaceId or incidentId is required.
+      schema: { type: string, format: uuid }
+    entityIncidentIdQuery:
+      name: incidentId
+      in: query
+      required: false
+      description: Exactly one of workspaceId or incidentId is required.
+      schema: { type: string, format: uuid }
+    asOf:
+      name: asOf
+      in: query
+      required: false
+      description: |
+        Relation-validity instant. Required for subgraph. When omitted on detail
+        and relations, the Kernel uses the request instant and returns it in the
+        response so a reader is never guessing which time was answered.
+      schema: { type: string, format: date-time }
   responses:
     BadRequest:
       description: A stable error code; see ErrorBody.
@@ -214,6 +402,24 @@ components:
             $ref: '#/components/schemas/ErrorBody'
     Forbidden:
       description: The caller may not select or start an investigation provider.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    EntityNotFound:
+      description: ENTITY_NOT_FOUND or INCIDENT_NOT_FOUND; out of scope and nonexistent are indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    SourceFailure:
+      description: The plugin refused or could not complete the source read.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    SourceTimeout:
+      description: The plugin did not answer before its deadline.
       content:
         application/json:
           schema:
