@@ -1114,7 +1114,8 @@ step "result"
 if [ -n "$ARTIFACT_DIR" ]; then
   python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" "${SCENARIO_A:-0}" "${SCENARIO_A_RUN_ID:-}" <<'PY'
 import json, os, sys
-out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest, scenario_a, scenario_a_run = sys.argv[1:14]
+values = (sys.argv[1:] + [''] * 14)[:14]
+out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest, scenario_a, scenario_a_run = values
 os.makedirs(out, exist_ok=True)
 query_content = os.path.join(out, 'task70-query-evidence-content')
 query_samples = None
