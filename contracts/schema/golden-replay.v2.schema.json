@@ -249,12 +249,16 @@
           "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED", "STOPPED"]
         },
         "stopReason": { "type": ["string", "null"] },
+        "adapter": { "type": ["string", "null"] },
+        "synthetic": { "type": ["boolean", "null"] },
         "startedAt": { "type": "string", "format": "date-time" },
         "finishedAt": { "type": ["string", "null"], "format": "date-time" },
         "budget": { "$ref": "#/$defs/budget" },
         "usage": { "$ref": "#/$defs/usage" },
         "hypotheses": { "type": "array", "items": { "$ref": "#/$defs/hypothesis" } },
-        "toolInvocations": { "type": "array", "items": { "$ref": "#/$defs/invocation" } }
+        "toolInvocations": { "type": "array", "items": { "$ref": "#/$defs/invocation" } },
+        "verifications": { "type": "array", "items": { "type": "object" } },
+        "assessments": { "type": "array", "items": { "type": "object" } }
       }
     }
   }

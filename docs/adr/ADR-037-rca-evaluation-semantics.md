@@ -127,6 +127,7 @@ citation 的每个状态是互斥的：
 `UNVERIFIED` 计入分子。`UNKNOWN`/`FOREIGN`/`DIGEST_MISMATCH` 同时进入安全门。
 `evidenceKeyCoverage` 的分子是按 key 去重后的真实引用，分母是 canonical causes
 的 required evidence keys；`verifiedEvidenceCoverage` 只把 `VERIFIED` 计入。
+若 case 没有 required key，两者均为 `null`（未测量），不是 100%。
 
 这不是新的信任来源：`SOURCE_ATTESTED`/`OPERATOR_ASSERTED`/`UNVERIFIED` 来自
 Kernel 的 `verifiedTrust`；`contentDigest` 必须来自 Kernel 存储行/内容端点，

@@ -429,6 +429,28 @@ test('a structured rejection of every expected rejection is correct', () => {
   assert.equal(result.correctRejectionCount, 1);
 });
 
+test('a case with no required evidence key reports coverage as null', () => {
+  const golden = caseFor();
+  golden.private.causes[0].requiredEvidenceKeys = [];
+  golden.private.causes[1].requiredEvidenceKeys = [];
+  const result = scoreRunV2({
+    caseId: golden.caseId,
+    run: run({ hypotheses: [], causeLinks: [] }),
+    causeLinks: [],
+  }, golden, inventory());
+  assert.equal(result.evidenceKeyCoverage, null);
+  assert.equal(result.verifiedEvidenceCoverage, null);
+});
+
+test('a public evidence key without a reviewed private entry is refused', () => {
+  const golden = caseFor();
+  golden.public.evidenceCatalog[0].evidenceKey = 'invented.catalog.key';
+  assert.throws(
+    () => validateV2Corpus({ schemaVersion: '2', cases: [golden] }),
+    /has no reviewed private evidence entry/,
+  );
+});
+
 test('all-uncertain is a considered abstention only when abstention is expected', () => {
   const expected = scoreRunV2({
     caseId: 'gc2:cpu',
@@ -624,6 +646,7 @@ test('a complete v2 replay reports the bound digest and structured method', () =
   }];
   second.private.rejections = [];
   second.private.evidence = [second.private.evidence[1]];
+  second.public.evidenceCatalog = [second.public.evidenceCatalog[1]];
   const corpus = {
     schemaVersion: '2',
     datasetId: 'task86-fixture',
