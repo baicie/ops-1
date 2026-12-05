@@ -42,6 +42,7 @@ import {
   startInvestigation,
   type InvestigationCitation,
   type InvestigationHypothesis,
+  type InvestigationInvocation,
   type InvestigationProvider,
   type InvestigationRun,
   type ReviewDecision,
@@ -549,7 +550,28 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
                     <strong>{t(executionTraceKey(row.kind))}</strong>
                     <span className="muted small">{clockMessage(locale, row.at)}</span>
                     <span className="mono small">{row.refId.slice(0, 8)}</span>
-                    <Badge variant="outline">{row.status}</Badge>
+                    <Badge
+                      variant={variantFor(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapTone(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceTone(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeTone(row.status as InvestigationInvocation['outcome'])
+                              : verificationTone(row.status),
+                      )}
+                      data-trace-status-label={row.status}
+                    >
+                      {t(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapStatusKey(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceKey(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeKey(row.status)
+                              : verificationResultKey(row.status),
+                      )}
+                    </Badge>
                     {row.revision !== null ? (
                       <span className="muted small">
                         {t('investigations.trace.revision', { revision: row.revision })}
