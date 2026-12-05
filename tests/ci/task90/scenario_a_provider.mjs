@@ -1,0 +1,254 @@
+// Scenario A: deterministic provider driving the complete recorded lifecycle.
+//
+// This is NOT a model. It is an HTTP provider that exercises the same public
+// pathway a model uses: the Kernel feeds it the bounded transcript, it returns
+// the JSON decision protocol, and the Kernel -- not this process -- owns
+// identity, authorization, budget, query transport, attestation and evidence.
+//
+// The sequence is deliberately explicit:
+//   hypothesis -> DECLARE_GAP -> query_metrics(gapId) -> attested Evidence
+//   -> RESOLVE -> REVISE_HYPOTHESIS -> FINAL.
+//
+// The provider reads only transcript fields and the Kernel database facts it is
+// allowed to read after the Kernel has committed the query evidence. It never
+// signs evidence and never supplies a workspace/source/incident scope.
+
+import { execFileSync } from 'node:child_process';
+import http from 'node:http';
+import { randomUUID } from 'node:crypto';
+
+const PORT = Number(process.env.SCENARIO_A_PROVIDER_PORT || 18192);
+const DB_URL = process.env.SCENARIO_A_DB_URL;
+const ITEM_ID = process.env.SCENARIO_A_ITEM_ID;
+const HOST_ID = process.env.SCENARIO_A_HOST_ID;
+if (!DB_URL || !ITEM_ID || !HOST_ID) {
+  console.error('SCENARIO_A_DB_URL, SCENARIO_A_ITEM_ID and SCENARIO_A_HOST_ID are required');
+  process.exit(2);
+}
+
+function psql(sql) {
+  return execFileSync('psql', [DB_URL, '-tAc', sql], { encoding: 'utf8', timeout: 10_000 }).trim();
+}
+
+function sqlLiteral(value) {
+  return `'${String(value).replaceAll("'", "''")}'`;
+}
+
+function incidentIdFrom(prompt) {
+  return prompt?.incident?.incidentId ?? prompt?.incident?.id ?? null;
+}
+
+function sourceIdFor(incidentId) {
+  return psql(
+    `SELECT source_id FROM kernel.incidents
+      WHERE incident_id=${sqlLiteral(incidentId)} AND source_id IS NOT NULL LIMIT 1`,
+  ) || null;
+}
+
+function runningRunId(incidentId) {
+  return psql(
+    `SELECT run_id FROM kernel.investigation_runs
+      WHERE incident_id=${sqlLiteral(incidentId)} AND status='RUNNING'
+      ORDER BY started_at DESC LIMIT 1`,
+  ) || null;
+}
+
+function gapRows(runId) {
+  const raw = psql(
+    `SELECT gap_id, status, required_signal FROM kernel.investigation_evidence_gaps
+      WHERE run_id=${sqlLiteral(runId)} ORDER BY created_at`,
+  );
+  return raw.split('\n').filter(Boolean).map((line) => {
+    const [gapId, status, requiredSignal] = line.split('|');
+    return { gapId, status, requiredSignal };
+  });
+}
+
+function queryEvidenceId(runId) {
+  return psql(
+    `SELECT ref FROM kernel.investigation_tool_invocations i,
+            jsonb_array_elements_text(i.evidence_refs) AS ref
+      WHERE i.run_id=${sqlLiteral(runId)} AND i.tool_name='query_metrics'
+        AND i.outcome='OK' AND i.gap_id IS NOT NULL
+      ORDER BY i.sequence DESC, i.attempt DESC LIMIT 1`,
+  ) || null;
+}
+
+function hypothesisId(runId) {
+  return psql(
+    `SELECT hypothesis_id FROM kernel.investigation_hypotheses
+      WHERE run_id=${sqlLiteral(runId)} ORDER BY ordinal LIMIT 1`,
+  ) || null;
+}
+
+function decisionFor(prompt) {
+  const incidentId = incidentIdFrom(prompt);
+  if (!incidentId) return { action: 'TOOL_CALL', tool: 'get_incident', arguments: {} };
+  const invoked = new Set(
+    (prompt.invocations || []).map((entry) => (Array.isArray(entry) ? entry[0] : entry?.tool)),
+  );
+  if (!invoked.has('list_evidence')) {
+    return { action: 'TOOL_CALL', tool: 'list_evidence', arguments: { limit: 25 } };
+  }
+
+  const runId = runningRunId(incidentId);
+  if (!runId) throw new Error('no RUNNING investigation for the incident');
+
+  const hypotheses = prompt.hypotheses || [];
+  if (!hypotheses.length) {
+    return {
+      action: 'DECLARE_HYPOTHESIS',
+      hypothesis: {
+        statement: 'The incident record may be explained by the controlled telemetry, but no query has yet observed it.',
+        stance: 'UNCERTAIN',
+        confidence: 'LOW',
+        reasoning: 'The initial evidence list is present, but the metric observation has not been acquired in this run.',
+        uncertainty: 'The specific metric observation is missing.',
+        gapCodes: ['NO_EVIDENCE_ROWS'],
+        supportingEvidence: [],
+        contradictingEvidence: [],
+      },
+    };
+  }
+
+  const gaps = gapRows(runId);
+  if (!gaps.length) {
+    return {
+      action: 'DECLARE_GAP',
+      gap: {
+        hypothesisId: hypotheses[0]?.hypothesisId ?? null,
+        requiredSignal: 'METRIC',
+        entityRefs: [{ entityType: 'HOST', nativeId: HOST_ID }],
+        timeFrom: prompt.startedAt ?? null,
+        timeTo: new Date().toISOString(),
+        reasonCode: 'CPU_SATURATION_OBSERVATION',
+        priority: 1,
+      },
+    };
+  }
+
+  const open = gaps.find((gap) => gap.status === 'OPEN' || gap.status === 'QUERYING');
+  if (open && !invoked.has('query_metrics')) {
+    const sourceRef = sourceIdFor(incidentId);
+    if (!sourceRef) throw new Error('no source for incident');
+    const to = new Date();
+    const from = new Date(to.getTime() - 30 * 60 * 1000);
+    return {
+      action: 'TOOL_CALL',
+      tool: 'query_metrics',
+      arguments: {
+        incidentId,
+        sourceRef,
+        signalKind: 'METRIC',
+        entityRefs: [{ entityType: 'HOST', nativeId: HOST_ID }],
+        metricRefs: [ITEM_ID],
+        from: from.toISOString(),
+        to: to.toISOString(),
+        aggregation: 'RAW',
+        resolutionSeconds: 60,
+        maxSeries: 1,
+        maxPoints: 100,
+        maxBytes: 65536,
+        deadlineMs: 5000,
+        gapId: open.gapId,
+        hypothesisId: hypotheses[0]?.hypothesisId ?? null,
+        purpose: 'Observe whether the real metric crossed the saturation threshold',
+      },
+    };
+  }
+
+  const evidenceId = queryEvidenceId(runId);
+  const first = hypotheses[0];
+  if (evidenceId && gaps.every((gap) => gap.status === 'RESOLVED')) {
+    if (first?.revision === 1 || first?.revision == null) {
+      return {
+        action: 'REVISE_HYPOTHESIS',
+        previousHypothesisId: first.hypothesisId,
+        revisionNote: 'The attested query evidence filled the declared observation gap.',
+        hypothesis: {
+          statement: 'The real telemetry shows a controlled saturation sample above the trigger threshold, and the attested evidence supports the operational explanation.',
+          stance: 'SUPPORTED',
+          confidence: 'MEDIUM',
+          reasoning: 'The Kernel resolved the declared gap with a source-attested QUERY_RESULT; the observation is cited, not recalled.',
+          uncertainty: 'The single-source observation does not establish a physical fault or causality by itself.',
+          gapCodes: [],
+          supportingEvidence: [evidenceId],
+          contradictingEvidence: [],
+        },
+      };
+    }
+    return {
+      action: 'FINAL',
+      hypotheses: [{
+        statement: first.statement,
+        stance: first.stance,
+        confidence: first.confidence,
+        reasoning: first.reasoning,
+        uncertainty: first.uncertainty,
+        gapCodes: first.gapCodes ?? [],
+        supportingEvidence: [evidenceId],
+        contradictingEvidence: [],
+      }],
+    };
+  }
+
+  return {
+    action: 'FINAL',
+    hypotheses: [{
+      statement: 'The declared observation gap was not resolved by the query, so the investigation cannot claim the saturation fact.',
+      stance: 'UNCERTAIN',
+      confidence: 'LOW',
+      reasoning: 'The run recorded a gap and a query attempt, but the gap is not RESOLVED with attested evidence.',
+      uncertainty: 'The query did not produce a trusted observation covering the declared window.',
+      gapCodes: ['NO_EVIDENCE_ROWS'],
+      supportingEvidence: [],
+      contradictingEvidence: [],
+    }],
+  };
+}
+
+function readBody(request) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
+const server = http.createServer(async (request, response) => {
+  if (request.method === 'GET' && request.url === '/livez') {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end('{"status":"live"}');
+    return;
+  }
+  if (request.method !== 'POST' || !request.url.endsWith('/chat/completions')) {
+    response.writeHead(404);
+    response.end('{"error":"not found"}');
+    return;
+  }
+  let prompt = null;
+  try {
+    const body = JSON.parse(await readBody(request));
+    const user = (body.messages || []).find((message) => message.role === 'user');
+    prompt = JSON.parse(user?.content || '{}');
+    const decision = decisionFor(prompt);
+    const answer = {
+      id: `scenario-a-${randomUUID()}`,
+      object: 'chat.completion',
+      choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(decision) } }],
+      usage: { prompt_tokens: 96, completion_tokens: 48, total_tokens: 144 },
+    };
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(answer));
+  } catch (error) {
+    console.error('Scenario A provider error:', error?.stack || error);
+    console.error('Scenario A prompt:', JSON.stringify(prompt ?? null).slice(0, 4000));
+    response.writeHead(500, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: 'provider failed' }));
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`scenario-a-provider listening on http://127.0.0.1:${PORT}`);
+});
