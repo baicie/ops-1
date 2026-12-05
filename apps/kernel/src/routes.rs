@@ -5,6 +5,8 @@ use crate::capabilities;
 use crate::deployments;
 use crate::diagnostics;
 use crate::error::AppError;
+#[cfg(feature = "business-ops")]
+use crate::event_poller;
 use crate::gateway;
 use crate::jobs;
 use crate::logs;
@@ -334,6 +336,10 @@ pub fn build(state: AppState) -> Router {
                 "/api/v1/automation-principals/{principal_id}/revoke",
                 post(automation::revoke_handler),
             )
+            .route(
+                "/api/v1/telemetry/event-polling",
+                get(event_poller::diagnostics),
+            )
             .route("/api/v1/entities", get(entity_api::list_entities_handler))
             .route(
                 "/api/v1/entities/{entity_id}",
@@ -473,6 +479,10 @@ pub fn build(state: AppState) -> Router {
             .route("/api/v1/telemetry/sources", any(business_not_built))
             .route(
                 "/api/v1/automation-principals/{*rest}",
+                any(business_not_built),
+            )
+            .route(
+                "/api/v1/telemetry/event-polling",
                 any(business_not_built),
             ),
     );

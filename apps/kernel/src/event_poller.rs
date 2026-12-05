@@ -338,6 +338,26 @@ pub async fn poll_once(state: &AppState) -> anyhow::Result<usize> {
     )
     .fetch_all(&state.db)
     .await?;
+    // An empty scan is a deployment fact, not a healthy no-op. Log it with the
+    // counts a reader needs to tell "no source is enrolled" from "a source is
+    // not READY" without printing credentials or rows.
+    if sources.is_empty() {
+        let (enrolled, ready, allowlisted): (i64, i64, i64) = sqlx::query_as(
+            "SELECT count(*),
+                    count(*) FILTER (WHERE state='READY'),
+                    count(*) FILTER (WHERE state='READY' AND cardinality(automation_event_trigger_ids) > 0)
+               FROM kernel.telemetry_sources",
+        )
+        .fetch_one(&state.db)
+        .await?;
+        tracing::warn!(
+            enrolled,
+            ready,
+            allowlisted,
+            "automatic event poller has no READY source with a trigger allow-list"
+        );
+        return Ok(0);
+    }
     let mut accepted = 0usize;
     for source in &sources {
         match poll_one(state, source).await {
@@ -366,6 +386,46 @@ pub async fn poll_once(state: &AppState) -> anyhow::Result<usize> {
         }
     }
     Ok(accepted)
+}
+
+/// Read-only, secret-free poller diagnostics for the acceptance harness.
+///
+/// It answers "did the deployment enroll a pollable source, and if a poll ran,
+/// what did the last bounded read say?" without returning a token, an endpoint,
+/// or an upstream body. The route is admin-only and mounted only with the
+/// business-ops build.
+#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct PollDiagnostic {
+    pub source_id: Uuid,
+    pub state: String,
+    pub trigger_count: i64,
+    pub checkpoint: Option<String>,
+    pub last_outcome: Option<String>,
+    pub last_error_code: Option<String>,
+    pub last_observed_at: Option<chrono::DateTime<Utc>>,
+}
+
+pub async fn diagnostics(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    auth: crate::auth::AuthUser,
+) -> crate::error::AppResult<axum::Json<Vec<PollDiagnostic>>> {
+    auth.require_admin()?;
+    let rows = sqlx::query_as::<_, PollDiagnostic>(
+        "SELECT s.source_id,
+                s.state,
+                cardinality(s.automation_event_trigger_ids)::bigint AS trigger_count,
+                c.checkpoint,
+                c.last_outcome,
+                c.last_error_code,
+                c.last_observed_at
+           FROM kernel.telemetry_sources s
+           LEFT JOIN kernel.event_poll_checkpoints c ON c.source_id = s.source_id
+          ORDER BY s.source_id",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(axum::Json(rows))
 }
 
 /// Run one poll per interval while the Kernel is up.

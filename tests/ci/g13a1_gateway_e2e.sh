@@ -549,7 +549,14 @@ EOF2
     [ -n "$AUTO_INCIDENT" ] && break
     sleep 1
   done
-  [ -n "$AUTO_INCIDENT" ] || { echo "the Kernel poller did not ingest real event ${AUTO_NATIVE}"; exit 1; }
+  [ -n "$AUTO_INCIDENT" ] || {
+    echo "the Kernel poller did not ingest real event ${AUTO_NATIVE}"
+    api GET /api/v1/telemetry/event-polling >/dev/null || true
+    echo "poller diagnostics: $(cat /tmp/g13a1-body.json)"
+    capture "$KERNEL_LOG" task83-kernel-diagnostic.log
+    grep -E "automatic event poll|event_poller|SOURCE_EVENT|plugin refused" "$KERNEL_LOG" | tail -40 || true
+    exit 1
+  }
   ok "Kernel poller created incident ${AUTO_INCIDENT} for real event ${AUTO_NATIVE}"
   AUTO_EVIDENCE=""
   for _ in $(seq 1 90); do
