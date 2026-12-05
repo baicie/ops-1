@@ -19,6 +19,8 @@
       "required": [
         "schemaVersion",
         "signalKind",
+        "queryId",
+        "queryFingerprint",
         "entityRefs",
         "metricRefs",
         "window",
@@ -30,6 +32,8 @@
       "properties": {
         "schemaVersion": { "const": "telemetry-source-query/v1" },
         "signalKind": { "const": "METRIC" },
+        "queryId": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
         "entityRefs": {
           "type": "array",
           "minItems": 1,
@@ -68,7 +72,7 @@
       }
     },
     "CollectionOutcome": {
-      "enum": ["OK", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+      "enum": ["OK", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "INVALID", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
     },
     "MetricSample": {
       "type": "object",
@@ -141,6 +145,8 @@
         "schemaVersion",
         "collectionId",
         "sourceId",
+        "queryId",
+        "queryFingerprint",
         "outcome",
         "series",
         "requestedMetricRefs",
@@ -154,6 +160,8 @@
         "schemaVersion": { "const": "telemetry-source-query/v1" },
         "collectionId": { "type": "string", "format": "uuid" },
         "sourceId": { "type": "string", "format": "uuid" },
+        "queryId": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
         "outcome": { "$ref": "#/$defs/CollectionOutcome" },
         "series": {
           "type": "array",

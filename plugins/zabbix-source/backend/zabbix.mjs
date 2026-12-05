@@ -981,6 +981,8 @@ function buildGenericEvidence(result, maxBytes) {
   const base = {
     schemaVersion: 'telemetry-source-query/v1',
     sourceId: result.sourceId,
+    queryId: result.queryId,
+    queryFingerprint: result.queryFingerprint,
     outcome: result.outcome,
     series: result.series,
     requestedMetricRefs: result.requestedMetricRefs,
@@ -1073,6 +1075,12 @@ export async function queryMetrics({
   if (request.schemaVersion !== 'telemetry-source-query/v1') {
     throw badRequest('ZBX_QUERY_SCHEMA_UNSUPPORTED', 'unsupported telemetry-source-query schema');
   }
+  if (typeof request.queryId !== 'string' || !request.queryId) {
+    throw badRequest('ZBX_QUERY_IDENTITY_REQUIRED', 'queryId is required');
+  }
+  if (typeof request.queryFingerprint !== 'string' || !request.queryFingerprint) {
+    throw badRequest('ZBX_QUERY_IDENTITY_REQUIRED', 'queryFingerprint is required');
+  }
   if (!requestedEntity || requestedEntity.entityType !== 'HOST') {
     throw badRequest('ZBX_ENTITY_REQUIRED', 'exactly one HOST entityRef is required');
   }
@@ -1123,6 +1131,8 @@ export async function queryMetrics({
     schemaVersion: 'telemetry-source-query/v1',
     collectionId: collected.collectionId,
     sourceId: source.sourceId,
+    queryId: request.queryId,
+    queryFingerprint: request.queryFingerprint,
     outcome: genericOutcome(collected.outcome),
     series,
     requestedMetricRefs,

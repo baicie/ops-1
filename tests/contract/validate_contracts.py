@@ -316,6 +316,8 @@ def main() -> int:
             {
                 "schemaVersion": "telemetry-source-query/v1",
                 "signalKind": "METRIC",
+                "queryId": "00000000-0000-4000-8000-000000000085",
+                "queryFingerprint": "sha256:" + "a" * 64,
                 "entityRefs": [{"entityType": "HOST", "nativeId": "web-01"}],
                 "metricRefs": ["cpu_utilization"],
                 "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
@@ -330,6 +332,8 @@ def main() -> int:
         source_request_missing_entity = {
             "schemaVersion": "telemetry-source-query/v1",
             "signalKind": "METRIC",
+            "queryId": "00000000-0000-4000-8000-000000000085",
+            "queryFingerprint": "sha256:" + "a" * 64,
             "entityRefs": [],
             "metricRefs": ["cpu_utilization"],
             "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
@@ -340,6 +344,24 @@ def main() -> int:
         }
         if source_request.is_valid(source_request_missing_entity):
             FAILURES.append("telemetry-source-query accepted a query with no entity scope")
+        source_request_missing_identity = {
+            "schemaVersion": "telemetry-source-query/v1",
+            "signalKind": "METRIC",
+            "entityRefs": [{"entityType": "HOST", "nativeId": "web-01"}],
+            "metricRefs": ["cpu_utilization"],
+            "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+            "aggregation": "RAW",
+            "resolutionSeconds": 60,
+            "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+            "deadlineMs": 5000,
+        }
+        if source_request.is_valid(source_request_missing_identity):
+            FAILURES.append("telemetry-source-query accepted a query with no Kernel identity")
+        source_request_bad_identity = dict(source_request_missing_identity)
+        source_request_bad_identity["queryId"] = "not-a-uuid"
+        source_request_bad_identity["queryFingerprint"] = "sha256:not-a-digest"
+        if source_request.is_valid(source_request_bad_identity):
+            FAILURES.append("telemetry-source-query accepted a malformed query identity")
         source_series = source_validator("CollectionSeries")
         if source_series.is_valid(
             {

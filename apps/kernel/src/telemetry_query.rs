@@ -86,6 +86,7 @@ pub enum QueryOutcome {
     NoData,
     Partial,
     Unknown,
+    Invalid,
     Unavailable,
     Timeout,
     Unsupported,
@@ -102,6 +103,7 @@ impl QueryOutcome {
             "NO_DATA" => Some(Self::NoData),
             "PARTIAL" => Some(Self::Partial),
             "UNKNOWN" => Some(Self::Unknown),
+            "INVALID" => Some(Self::Invalid),
             "UNAVAILABLE" => Some(Self::Unavailable),
             "TIMEOUT" => Some(Self::Timeout),
             "UNSUPPORTED" => Some(Self::Unsupported),
@@ -119,12 +121,13 @@ impl QueryOutcome {
             Self::NoData => 2,
             Self::Partial => 3,
             Self::Unknown => 4,
-            Self::Unsupported => 5,
-            Self::Timeout => 6,
-            Self::Unavailable => 7,
-            Self::Refused => 8,
-            Self::BudgetExhausted => 9,
-            Self::NotWired => 10,
+            Self::Invalid => 5,
+            Self::Unsupported => 6,
+            Self::Timeout => 7,
+            Self::Unavailable => 8,
+            Self::Refused => 9,
+            Self::BudgetExhausted => 10,
+            Self::NotWired => 11,
         }
     }
 }
@@ -419,6 +422,8 @@ pub fn plugin_query_body(spec: &QuerySpec) -> serde_json::Value {
     serde_json::json!({
         "schemaVersion": SOURCE_QUERY_SCHEMA_VERSION,
         "signalKind": "METRIC",
+        "queryId": spec.query_id,
+        "queryFingerprint": query_fingerprint(spec),
         "entityRefs": spec.entity_refs,
         "metricRefs": spec.metric_refs,
         "window": {
@@ -706,6 +711,7 @@ fn normalize_outcome(value: &str) -> Option<&'static str> {
         "NO_DATA" => Some("NO_DATA"),
         "PARTIAL" => Some("PARTIAL"),
         "UNKNOWN" => Some("UNKNOWN"),
+        "INVALID" => Some("INVALID"),
         "UNAVAILABLE" => Some("UNAVAILABLE"),
         "TIMEOUT" => Some("TIMEOUT"),
         "UNSUPPORTED" => Some("UNSUPPORTED"),
@@ -869,6 +875,45 @@ pub fn normalize_verified_collection(
             "QUERY_SOURCE_SCHEMA_UNSUPPORTED",
             format!("the verified collection uses unknown source schema {source_query_schema:?}"),
         ));
+    }
+    // The signed collection must prove which Kernel query produced it. A
+    // connector that omits or changes either identity cannot be treated as the
+    // result of this request, even if its signature is otherwise valid.
+    match verified.collection.get("queryId") {
+        Some(value) if value.as_str() == Some(spec.query_id.to_string().as_str()) => {}
+        Some(value) => {
+            return Err(NormalizationFailure::new(
+                "QUERY_IDENTITY_MISMATCH",
+                format!(
+                    "the connector returned queryId {value}, but this request is {}",
+                    spec.query_id
+                ),
+            ))
+        }
+        None => {
+            return Err(NormalizationFailure::new(
+                "QUERY_IDENTITY_MISSING",
+                "the verified collection has no queryId binding",
+            ))
+        }
+    }
+    let expected_fingerprint = query_fingerprint(spec);
+    match verified.collection.get("queryFingerprint") {
+        Some(value) if value.as_str() == Some(expected_fingerprint.as_str()) => {}
+        Some(value) => {
+            return Err(NormalizationFailure::new(
+                "QUERY_FINGERPRINT_MISMATCH",
+                format!(
+                    "the connector returned queryFingerprint {value}, but this request is {expected_fingerprint}"
+                ),
+            ))
+        }
+        None => {
+            return Err(NormalizationFailure::new(
+                "QUERY_FINGERPRINT_MISSING",
+                "the verified collection has no queryFingerprint binding",
+            ))
+        }
     }
     let mut provenance_connector = None;
     let mut provenance_template_version = None;
@@ -1731,7 +1776,7 @@ pub async fn execute_metric_query(
     // outcome is honest; signing it as a measurement would not be.
     if matches!(
         outcome,
-        "UNAVAILABLE" | "UNKNOWN" | "TIMEOUT" | "UNSUPPORTED"
+        "UNAVAILABLE" | "UNKNOWN" | "INVALID" | "TIMEOUT" | "UNSUPPORTED"
     ) {
         return Ok(serde_json::json!({
             "queryId": spec.query_id,
@@ -1839,10 +1884,12 @@ mod tests {
 
     fn spec() -> QuerySpec {
         QuerySpec {
-            query_id: Uuid::new_v4(),
-            investigation_run_id: Uuid::new_v4(),
-            incident_id: Uuid::new_v4(),
-            source_ref: Uuid::new_v4(),
+            // Fixed so a collection built for this spec and the spec used by
+            // the normalizer describe the same request.
+            query_id: Uuid::parse_str("00000000-0000-4000-8000-000000000085").unwrap(),
+            investigation_run_id: Uuid::parse_str("00000000-0000-4000-8000-000000000086").unwrap(),
+            incident_id: Uuid::parse_str("00000000-0000-4000-8000-000000000087").unwrap(),
+            source_ref: Uuid::parse_str("00000000-0000-4000-8000-000000000088").unwrap(),
             signal_kind: "METRIC".to_string(),
             entity_refs: vec![EntityRef {
                 entity_type: "HOST".to_string(),
@@ -1936,14 +1983,24 @@ mod tests {
         assert_eq!(body["window"]["to"], "2026-12-04T00:05:00.456Z");
     }
 
+    #[test]
+    fn the_connector_request_binds_the_kernel_query_identity() {
+        let query = spec();
+        let body = plugin_query_body(&query);
+        assert_eq!(body["queryId"], query.query_id.to_string());
+        assert_eq!(body["queryFingerprint"], query_fingerprint(&query));
+    }
+
     const CONTENT_REF: &str =
         "sha256:c2985c5ba6f7d2a55e768f92490ca09388e95bc4cccb9fdf11b15f4d42f93e73";
 
-    fn collection(samples: Value) -> Value {
+    fn collection_for(spec: &QuerySpec, samples: Value) -> Value {
         serde_json::json!({
             "schemaVersion": SOURCE_QUERY_SCHEMA_VERSION,
             "collectionId": Uuid::new_v4(),
             "sourceId": Uuid::new_v4(),
+            "queryId": spec.query_id,
+            "queryFingerprint": query_fingerprint(spec),
             "outcome": "OK",
             "requestedMetricRefs": ["item-1"],
             "answeredMetricRefs": ["item-1"],
@@ -1966,6 +2023,10 @@ mod tests {
             "observedAt": "2026-12-04T00:05:01Z",
             "contentRef": CONTENT_REF
         })
+    }
+
+    fn collection(samples: Value) -> Value {
+        collection_for(&spec(), samples)
     }
 
     fn verified(collection: Value) -> VerifiedCollection<'static> {
@@ -2076,12 +2137,15 @@ mod tests {
 
     #[test]
     fn more_points_than_the_request_allowed_is_truncated_as_partial() {
-        let source = collection(serde_json::json!([
-            {"observedAt": "2026-12-04T00:00:10Z", "value": 1},
-            {"observedAt": "2026-12-04T00:00:20Z", "value": 2}
-        ]));
         let mut query = spec();
         query.max_points = 1;
+        let source = collection_for(
+            &query,
+            serde_json::json!([
+                {"observedAt": "2026-12-04T00:00:10Z", "value": 1},
+                {"observedAt": "2026-12-04T00:00:20Z", "value": 2}
+            ]),
+        );
         let spec = Box::leak(Box::new(query));
         let collection = Box::leak(Box::new(source)).clone();
         let result = normalize_verified_collection(VerifiedCollection {
@@ -2105,15 +2169,18 @@ mod tests {
 
     #[test]
     fn more_series_than_the_request_allowed_is_truncated_as_partial() {
-        let mut source = collection(serde_json::json!([
-            {"observedAt": "2026-12-04T00:01:00Z", "value": 1}
-        ]));
-        let mut second = source["series"][0].clone();
-        second["metricRef"] = serde_json::json!("item-2");
-        source["series"].as_array_mut().unwrap().push(second);
         let mut query = spec();
         query.metric_refs = vec!["item-1".into(), "item-2".into()];
         query.max_series = 1;
+        let mut source = collection_for(
+            &query,
+            serde_json::json!([
+                {"observedAt": "2026-12-04T00:01:00Z", "value": 1}
+            ]),
+        );
+        let mut second = source["series"][0].clone();
+        second["metricRef"] = serde_json::json!("item-2");
+        source["series"].as_array_mut().unwrap().push(second);
         let spec = Box::leak(Box::new(query));
         let collection = Box::leak(Box::new(source)).clone();
         let result = normalize_verified_collection(VerifiedCollection {
@@ -2145,13 +2212,49 @@ mod tests {
     }
 
     #[test]
+    fn a_collection_without_the_request_query_id_is_refused() {
+        let mut source = collection(serde_json::json!([
+            {"observedAt": "2026-12-04T00:01:00Z", "value": 1}
+        ]));
+        source.as_object_mut().unwrap().remove("queryId");
+        let failure =
+            normalize_verified_collection(verified(source)).expect_err("queryId is mandatory");
+        assert_eq!(failure.code, "QUERY_IDENTITY_MISSING");
+    }
+
+    #[test]
+    fn a_collection_with_an_altered_query_id_is_refused() {
+        let mut source = collection(serde_json::json!([
+            {"observedAt": "2026-12-04T00:01:00Z", "value": 1}
+        ]));
+        source["queryId"] = serde_json::json!(Uuid::new_v4());
+        let failure =
+            normalize_verified_collection(verified(source)).expect_err("queryId must match");
+        assert_eq!(failure.code, "QUERY_IDENTITY_MISMATCH");
+    }
+
+    #[test]
+    fn a_collection_with_an_altered_query_fingerprint_is_refused() {
+        let mut source = collection(serde_json::json!([
+            {"observedAt": "2026-12-04T00:01:00Z", "value": 1}
+        ]));
+        source["queryFingerprint"] = serde_json::json!(format!("sha256:{}", "c".repeat(64)));
+        let failure = normalize_verified_collection(verified(source))
+            .expect_err("queryFingerprint must match");
+        assert_eq!(failure.code, "QUERY_FINGERPRINT_MISMATCH");
+    }
+
+    #[test]
     fn a_missing_requested_series_is_partial_without_hiding_the_series_that_returned() {
         let mut query = spec();
         query.metric_refs = vec!["item-1".into(), "item-2".into()];
         let spec = Box::leak(Box::new(query));
-        let collection = Box::leak(Box::new(collection(serde_json::json!([
-            {"observedAt": "2026-12-04T00:01:00Z", "value": 10}
-        ]))))
+        let collection = Box::leak(Box::new(collection_for(
+            spec,
+            serde_json::json!([
+                {"observedAt": "2026-12-04T00:01:00Z", "value": 10}
+            ]),
+        )))
         .clone();
         let result = normalize_verified_collection(VerifiedCollection {
             spec,
@@ -2197,9 +2300,12 @@ mod tests {
         let mut query = spec();
         query.max_bytes = 64;
         let spec = Box::leak(Box::new(query));
-        let source = collection(serde_json::json!([
-            {"observedAt": "2026-12-04T00:01:00Z", "value": 12}
-        ]));
+        let source = collection_for(
+            spec,
+            serde_json::json!([
+                {"observedAt": "2026-12-04T00:01:00Z", "value": 12}
+            ]),
+        );
         let collection = Box::leak(Box::new(source)).clone();
         let failure = normalize_verified_collection(VerifiedCollection {
             spec,

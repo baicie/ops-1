@@ -149,6 +149,8 @@ test('the canonical query adapter keeps OK/EMPTY/zero and refuses non-RAW with U
     source: SOURCE,
     request: {
       schemaVersion: 'telemetry-source-query/v1',
+      queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+      queryFingerprint: 'sha256:' + 'b'.repeat(64),
       metricRefs: ['10003'],
       entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
       window: WINDOW,
@@ -169,6 +171,8 @@ test('the canonical query adapter keeps OK/EMPTY/zero and refuses non-RAW with U
     }),
   });
   assert.equal(raw.outcome, 'OK');
+  assert.equal(raw.queryId, '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11');
+  assert.equal(raw.queryFingerprint, 'sha256:' + 'b'.repeat(64));
   assert.equal(raw.series[0].points[0].value, 0);
   assert.equal(raw.series[0].points[1].value, null);
   assert.equal(raw.series[0].points[1].absenceReason, 'NOT_RECORDED');
@@ -179,6 +183,8 @@ test('the canonical query adapter keeps OK/EMPTY/zero and refuses non-RAW with U
     source: SOURCE,
     request: {
       schemaVersion: 'telemetry-source-query/v1',
+      queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+      queryFingerprint: 'sha256:' + 'b'.repeat(64),
       metricRefs: ['10003'],
       entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
       window: WINDOW,

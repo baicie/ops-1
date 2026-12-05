@@ -43,6 +43,8 @@ const SOURCE = Object.freeze({
 
 const REQUEST = Object.freeze({
   schemaVersion: 'telemetry-source-query/v1',
+  queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+  queryFingerprint: 'sha256:' + 'a'.repeat(64),
   metricRefs: ['cpu_utilization'],
   entityRefs: [{ entityType: 'HOST', nativeId: 'web-01:9100' }],
   window: { from: '2026-12-05T00:00:00Z', to: '2026-12-05T00:05:00Z' },
@@ -261,6 +263,34 @@ test('source failure stays UNAVAILABLE and never becomes an empty success', asyn
   assert.equal(result.series[0].points.length, 0);
 });
 
+test('an altered or omitted query identity is refused before a result is signed', async () => {
+  for (const request of [
+    { ...REQUEST, queryId: undefined },
+    { ...REQUEST, queryFingerprint: undefined },
+  ]) {
+    await assert.rejects(
+      queryMetrics({
+        source: { ...SOURCE, metric_templates: normalizeMetricTemplates(SOURCE.metric_templates) },
+        request,
+        transport: async () => {
+          throw new Error('identity validation must happen before any upstream call');
+        },
+      }),
+      (error) => error.code === 'PROM_QUERY_IDENTITY_REQUIRED',
+    );
+  }
+  const result = await queryMetrics({
+    source: { ...SOURCE, metric_templates: normalizeMetricTemplates(SOURCE.metric_templates) },
+    request: REQUEST,
+    transport: async () => ({
+      status: 200,
+      body: { status: 'success', data: { resultType: 'matrix', result: [] } },
+    }),
+  });
+  assert.equal(result.queryId, REQUEST.queryId);
+  assert.equal(result.queryFingerprint, REQUEST.queryFingerprint);
+});
+
 test('a source timeout stays TIMEOUT and emits no fabricated points', async () => {
   const result = await queryMetrics({
     source: { ...SOURCE, metric_templates: normalizeMetricTemplates(SOURCE.metric_templates) },
@@ -308,8 +338,10 @@ test('invalid PromQL is a source failure, not a fabricated empty result', async 
       body: { status: 'error', errorType: 'bad_data', error: 'parse error' },
     }),
   });
-  assert.equal(result.outcome, 'UNSUPPORTED');
-  assert.equal(result.series[0].detail.includes('PROM_'), true);
+  assert.equal(result.outcome, 'INVALID');
+  assert.equal(result.series[0].outcome, 'INVALID');
+  assert.equal(result.series[0].detail, 'PROM_BAD_DATA');
+  assert.equal(result.series[0].points.length, 0);
 });
 
 test('the attestation payload is the Kernel v2 golden byte order', () => {

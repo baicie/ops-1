@@ -125,7 +125,7 @@
           "additionalProperties": { "type": "string", "maxLength": 300 }
         },
         "outcome": {
-          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "INVALID", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
         },
         "points": {
           "type": "array",
@@ -254,6 +254,7 @@
             "NO_DATA",
             "PARTIAL",
             "UNKNOWN",
+            "INVALID",
             "UNAVAILABLE",
             "TIMEOUT",
             "UNSUPPORTED",

@@ -723,6 +723,8 @@ export function createPlugin(options) {
         },
         request: {
           schemaVersion: body.schemaVersion,
+          queryId: body.queryId,
+          queryFingerprint: body.queryFingerprint,
           metricRefs: body.metricRefs,
           entityRefs: body.entityRefs,
           window: body.window,
@@ -788,7 +790,7 @@ export function createPlugin(options) {
           code: 'INVALID_REQUEST',
         });
       }
-      if (['UNAVAILABLE', 'UNKNOWN', 'TIMEOUT'].includes(collection.outcome)) {
+      if (['UNAVAILABLE', 'UNKNOWN', 'INVALID', 'TIMEOUT'].includes(collection.outcome)) {
         throw Object.assign(
           new Error(
             'a collection that never obtained data cannot be attested as a measurement',

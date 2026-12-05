@@ -2764,11 +2764,37 @@ mod tests {
         let incident = seed_incident(&pool, owner, None, started).await;
         let run = seed_run(&pool, incident, owner).await;
         let collected_at = Utc::now() - ChronoDuration::seconds(5);
+        let query_id = Uuid::new_v4();
+        let collection_spec = QuerySpec {
+            query_id,
+            investigation_run_id: run,
+            incident_id: incident,
+            source_ref: Uuid::new_v4(),
+            signal_kind: "METRIC".to_string(),
+            entity_refs: vec![EntityRef {
+                entity_type: "HOST".to_string(),
+                native_id: "10684".to_string(),
+            }],
+            metric_refs: vec!["50741".to_string()],
+            metric_entities: Default::default(),
+            from: started,
+            to: started + ChronoDuration::minutes(5),
+            aggregation: "RAW".to_string(),
+            resolution_seconds: 60,
+            max_series: 1,
+            max_points: 100,
+            max_bytes: 65536,
+            deadline_ms: 2000,
+            purpose: "assert the normalized evidence seam".to_string(),
+        };
+        let fingerprint = crate::telemetry_query::query_fingerprint(&collection_spec);
 
         let collection = serde_json::json!({
             "schemaVersion": "telemetry-source-query/v1",
             "collectionId": Uuid::new_v4(),
             "sourceId": Uuid::new_v4(),
+            "queryId": query_id,
+            "queryFingerprint": fingerprint,
             "outcome": "OK",
             "requestedMetricRefs": ["50741"],
             "answeredMetricRefs": ["50741"],
@@ -2869,28 +2895,7 @@ mod tests {
             "normalization must read the exact stored payload, not a separate plugin response"
         );
 
-        let spec = QuerySpec {
-            query_id: Uuid::new_v4(),
-            investigation_run_id: run,
-            incident_id: incident,
-            source_ref: Uuid::new_v4(),
-            signal_kind: "METRIC".to_string(),
-            entity_refs: vec![EntityRef {
-                entity_type: "HOST".to_string(),
-                native_id: "10684".to_string(),
-            }],
-            metric_refs: vec!["50741".to_string()],
-            metric_entities: Default::default(),
-            from: started,
-            to: started + ChronoDuration::minutes(5),
-            aggregation: "RAW".to_string(),
-            resolution_seconds: 60,
-            max_series: 1,
-            max_points: 100,
-            max_bytes: 65536,
-            deadline_ms: 2000,
-            purpose: "assert the normalized evidence seam".to_string(),
-        };
+        let spec = collection_spec;
         let stored_collection: serde_json::Value = serde_json::from_slice(&stored_body).unwrap();
         let typed = normalize_verified_collection(VerifiedCollection {
             spec: &spec,
@@ -3037,6 +3042,7 @@ mod tests {
         .unwrap();
 
         let captured = Arc::new(Mutex::new(Vec::<serde_json::Value>::new()));
+        let attestation_capture = captured.clone();
         let counter = Arc::new(Mutex::new(0u64));
         let record = captured.clone();
         let count = counter.clone();
@@ -3061,14 +3067,27 @@ mod tests {
             .route(
                 "/internal/v1/proxy/{instance}/collections/{collection}/attestation",
                 post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+                    let attestation_capture = attestation_capture.clone();
                     let count = count.clone();
                     async move {
                         let mut sequence = count.lock().unwrap();
                         *sequence += 1;
                         let observed = Utc::now() - ChronoDuration::seconds(5);
+                        let query_id = attestation_capture.lock().unwrap()[0]
+                            .get("queryId")
+                            .and_then(Value::as_str)
+                            .unwrap()
+                            .to_string();
+                        let fingerprint = attestation_capture.lock().unwrap()[0]
+                            .get("queryFingerprint")
+                            .and_then(Value::as_str)
+                            .unwrap()
+                            .to_string();
                         let collection = serde_json::json!({
                             "schemaVersion": "telemetry-source-query/v1",
                             "sourceId": source,
+                            "queryId": query_id,
+                            "queryFingerprint": fingerprint,
                             "outcome": "OK",
                             "series": [{
                                 "metricRef": "cpu_utilization",

@@ -485,6 +485,8 @@ test('the canonical query endpoint returns provider-neutral fields and signs tho
       headers,
       body: {
         schemaVersion: 'telemetry-source-query/v1',
+        queryId: '00000000-0000-4000-8000-000000000085',
+        queryFingerprint: `sha256:${'a'.repeat(64)}`,
         signalKind: 'METRIC',
         metricRefs: ['10401'],
         entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
@@ -497,6 +499,7 @@ test('the canonical query endpoint returns provider-neutral fields and signs tho
     });
     assert.equal(queried.status, 200, queried.text);
     assert.equal(queried.body.schemaVersion, 'telemetry-source-query/v1');
+    assert.equal(queried.body.queryId, '00000000-0000-4000-8000-000000000085');
     assert.equal(queried.body.series[0].metricRef, '10401');
     assert.equal(queried.body.series[0].entityRef.nativeId, '10084');
     assert.equal(queried.body.series[0].points[0].value, 17.5);

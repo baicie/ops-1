@@ -689,6 +689,7 @@ import json, sys
 path, _ = sys.argv[1:3]
 d = json.load(open(path))
 assert d.get('schemaVersion') == 'telemetry-source-query/v1', d.get('schemaVersion')
+assert d.get('queryFingerprint', '').startswith('sha256:'), 'query evidence must retain its fingerprint'
 assert d.get('outcome') == 'OK', f"query evidence outcome is {d.get('outcome')!r}, not OK"
 series = [s for s in d.get('series') or [] if s.get('points')]
 assert series, 'query evidence has no canonical series with points'

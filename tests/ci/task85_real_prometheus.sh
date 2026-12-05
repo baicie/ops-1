@@ -337,6 +337,8 @@ to = datetime.datetime.fromisoformat(sys.argv[2].replace("Z", "+00:00"))
 start = to - datetime.timedelta(minutes=10)
 print(json.dumps({
   "schemaVersion": "telemetry-source-query/v1",
+  "queryId": "00000000-0000-4000-8000-000000000085",
+  "queryFingerprint": "sha256:" + "a" * 64,
   "signalKind": "METRIC",
   "metricRefs": ["cpu_utilization", "zero_gauge", "multi_series"],
   "entityRefs": [{"entityType": "HOST", "nativeId": sys.argv[1]}],
@@ -360,6 +362,8 @@ python3 - "$ARTIFACT_DIR/gateway-query.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert d['schemaVersion'] == 'telemetry-source-query/v1'
+assert d['queryId'] == '00000000-0000-4000-8000-000000000085', d.get('queryId')
+assert d['queryFingerprint'] == 'sha256:' + 'a' * 64, d.get('queryFingerprint')
 assert d['outcome'] in ('OK', 'PARTIAL'), d['outcome']
 zero = next(s for s in d['series'] if s['metricRef'] == 'zero_gauge')
 assert zero['points'][0]['value'] == 0, zero

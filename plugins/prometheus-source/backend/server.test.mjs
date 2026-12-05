@@ -84,7 +84,7 @@ function startFakePrometheus() {
     if (url.pathname === '/api/v1/query_range') {
       const payload = JSON.stringify({
         status: 'success',
-        data: {
+        data: state.override || {
           resultType: 'matrix',
           result: state.empty ? [] : state.matrix,
         },
@@ -184,6 +184,8 @@ async function createSource(base, upstream, overrides = {}) {
 function queryBody(overrides = {}) {
   return {
     schemaVersion: 'telemetry-source-query/v1',
+    queryId: '00000000-0000-4000-8000-000000000085',
+    queryFingerprint: `sha256:${'a'.repeat(64)}`,
     signalKind: 'METRIC',
     entityRefs: [{ entityType: 'HOST', nativeId: 'web-01:9100' }],
     metricRefs: ['cpu_utilization'],
@@ -473,6 +475,63 @@ test('invalid input is refused before a Prometheus query is made', async () => {
       assert.equal(response.body.code, code);
     }
     assert.equal(upstream.state.calls.length, before, 'invalid input made no outbound request');
+  } finally {
+    await plugin.close();
+    await upstream.close();
+  }
+});
+
+test('a malformed point is reported without discarding the valid points in its series', async () => {
+  const upstream = await startFakePrometheus();
+  const { plugin, base } = await startPlugin();
+  try {
+    const created = await createSource(base, upstream);
+    upstream.state.override = {
+      resultType: 'matrix',
+      result: [
+        {
+          metric: { instance: 'web-01:9100' },
+          values: [[1764892800, '9'], ['not-a-timestamp', '1'], [1764892920, '11']],
+        },
+      ],
+    };
+    const queried = await call(
+      base,
+      `/api/prometheus-source/sources/${created.body.sourceId}/query`,
+      { method: 'POST', headers: { 'x-opsweave-user-context': userContext() }, body: queryBody() },
+    );
+    assert.equal(queried.status, 200, queried.text);
+    assert.equal(queried.body.series[0].outcome, 'PARTIAL');
+    assert.deepEqual(queried.body.series[0].points.map((point) => point.value), [9, 11]);
+    assert.equal(queried.body.series[0].detail, 'PROM_POINT_SHAPE');
+  } finally {
+    await plugin.close();
+    await upstream.close();
+  }
+});
+
+test('the one-point budget evaluates inside the window instead of returning a false UNKNOWN', async () => {
+  const upstream = await startFakePrometheus();
+  const { plugin, base } = await startPlugin();
+  try {
+    const created = await createSource(base, upstream);
+    upstream.state.override = {
+      resultType: 'matrix',
+      result: [{ metric: { instance: 'web-01:9100' }, values: [[1764893100, '4']] }],
+    };
+    const queried = await call(
+      base,
+      `/api/prometheus-source/sources/${created.body.sourceId}/query`,
+      {
+        method: 'POST',
+        headers: { 'x-opsweave-user-context': userContext() },
+        body: queryBody({ limits: { maxSeries: 4, maxPoints: 1, maxBytes: 65536 } }),
+      },
+    );
+    assert.equal(queried.status, 200, queried.text);
+    assert.equal(queried.body.effectiveResolutionSeconds, 300);
+    assert.equal(queried.body.series[0].points[0].value, 4);
+    assert.notEqual(queried.body.series[0].outcome, 'UNKNOWN');
   } finally {
     await plugin.close();
     await upstream.close();

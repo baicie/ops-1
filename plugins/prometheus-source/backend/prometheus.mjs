@@ -39,6 +39,8 @@ export const BUDGET_DEFAULT = Object.freeze({
 
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const MAX_TEMPLATES = 32;
+const MAX_TEMPLATE_SERIES = 32;
+const MAX_TEMPLATE_POINTS = 2000;
 const METRIC_NAME_RE = /^[A-Za-z_:][A-Za-z0-9_:]*$/;
 const METRIC_REF_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const LABEL_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -56,6 +58,22 @@ function badRequest(code, message) {
 
 function sourceFailure(code, message) {
   return Object.assign(new Error(message), { code, status: 422 });
+}
+
+/**
+ * Return a copy whose code/status survive an upstream response boundary.
+ *
+ * A connector error is not the same thing as the provider's HTTP status. When a
+ * transport seam throws a failure object, `httpGet` can otherwise hand it back
+ * without a code; `failureOutcome` would then turn a known timeout into UNKNOWN.
+ */
+function preserveSourceFailure(error) {
+  const failure = sourceFailure(
+    error?.code || 'PROM_UNKNOWN',
+    error?.message || 'Prometheus request failed',
+  );
+  if (Number.isInteger(error?.status)) failure.status = error.status;
+  return failure;
 }
 
 export function resolveBudget(requested = {}) {
@@ -130,6 +148,28 @@ function normalizeTemplate(raw) {
       selectorLabels[name] = value;
     }
   }
+  const maxSeries =
+    raw.maxSeries === undefined ? undefined : Number(raw.maxSeries);
+  if (
+    maxSeries !== undefined &&
+    (!Number.isInteger(maxSeries) || maxSeries < 1 || maxSeries > MAX_TEMPLATE_SERIES)
+  ) {
+    throw badRequest(
+      'PROM_TEMPLATE_INVALID',
+      `maxSeries must be an integer between 1 and ${MAX_TEMPLATE_SERIES}`,
+    );
+  }
+  const maxPoints =
+    raw.maxPoints === undefined ? undefined : Number(raw.maxPoints);
+  if (
+    maxPoints !== undefined &&
+    (!Number.isInteger(maxPoints) || maxPoints < 1 || maxPoints > MAX_TEMPLATE_POINTS)
+  ) {
+    throw badRequest(
+      'PROM_TEMPLATE_INVALID',
+      `maxPoints must be an integer between 1 and ${MAX_TEMPLATE_POINTS}`,
+    );
+  }
   return {
     metricRef,
     expression,
@@ -137,6 +177,8 @@ function normalizeTemplate(raw) {
     displayName,
     unit,
     selectorLabels,
+    maxSeries,
+    maxPoints,
   };
 }
 
@@ -311,6 +353,8 @@ async function httpGet({ endpoint, path, secret, credentialKind = 'api-token', t
   const target = new URL(path, endpoint.endsWith('/') ? endpoint : `${endpoint}/`);
   if (transport) {
     const response = await transport({ url: target.toString(), timeoutMs, secret, credentialKind });
+    if (response instanceof Error) throw preserveSourceFailure(response);
+    if (response?.error instanceof Error) throw preserveSourceFailure(response.error);
     // The seam is deliberately the HTTP envelope. A stub that returns a bare
     // body would erase the distinction between a successful empty page and an
     // error response, which is the defect this connector is meant to expose.
@@ -392,7 +436,9 @@ async function httpGet({ endpoint, path, secret, credentialKind = 'api-token', t
       finish(sourceFailure('PROM_TIMEOUT', 'endpoint did not answer within the timeout'));
     });
     request.on('error', (error) => {
-      if (error && error.code === 'PROM_TIMEOUT') return finish(error);
+      if (error && error.code === 'PROM_TIMEOUT') {
+        return finish(sourceFailure('PROM_TIMEOUT', 'endpoint did not answer within the timeout'));
+      }
       finish(sourceFailure('PROM_UNREACHABLE', 'endpoint could not be reached'));
     });
     request.end();
@@ -521,7 +567,7 @@ function seriesShape(resultType) {
   return resultType === 'vector' ? 'VECTOR' : 'MATRIX';
 }
 
-function toCollectionSeries(template, entityRef, raw, resultType, window) {
+function toCollectionSeries(template, entityRef, raw, resultType, window, maxPoints) {
   const points = [];
   let sawNonFinite = false;
   let numericPoints = 0;
@@ -546,45 +592,26 @@ function toCollectionSeries(template, entityRef, raw, resultType, window) {
       },
       sawNonFinite,
       numericPoints,
+      limited: false,
     };
   }
   const seen = new Set();
   let outOfWindow = false;
+  let invalidPoints = 0;
+  let limited = false;
   for (const entry of rawPoints) {
+    if (points.length >= maxPoints) {
+      limited = true;
+      break;
+    }
     if (!Array.isArray(entry) || entry.length < 2) {
-      return {
-        series: {
-          metricRef: template.metricRef,
-          entityRef,
-          displayName: template.displayName,
-          unit: template.unit,
-          labels: labelsFor(raw.metric),
-          outcome: 'UNKNOWN',
-          points: [],
-          detail: 'PROM_POINT_SHAPE',
-          sourceShape: seriesShape(resultType),
-        },
-        sawNonFinite,
-        numericPoints,
-      };
+      invalidPoints += 1;
+      continue;
     }
     const observedAt = instantFromPrometheus(entry[0]);
     if (!observedAt) {
-      return {
-        series: {
-          metricRef: template.metricRef,
-          entityRef,
-          displayName: template.displayName,
-          unit: template.unit,
-          labels: labelsFor(raw.metric),
-          outcome: 'UNKNOWN',
-          points: [],
-          detail: 'PROM_TIMESTAMP_INVALID',
-          sourceShape: seriesShape(resultType),
-        },
-        sawNonFinite,
-        numericPoints,
-      };
+      invalidPoints += 1;
+      continue;
     }
     if (observedAt < window.from || observedAt > window.to) outOfWindow = true;
     if (seen.has(observedAt)) continue;
@@ -600,7 +627,10 @@ function toCollectionSeries(template, entityRef, raw, resultType, window) {
   }
   let outcome = 'OK';
   let detail = null;
-  if (outOfWindow) {
+  if (invalidPoints > 0) {
+    outcome = numericPoints > 0 ? 'PARTIAL' : 'UNKNOWN';
+    detail = 'PROM_POINT_SHAPE';
+  } else if (outOfWindow) {
     outcome = 'PARTIAL';
     detail = 'PROM_POINT_OUTSIDE_WINDOW';
   } else if (numericPoints === 0 && points.length > 0) {
@@ -624,6 +654,7 @@ function toCollectionSeries(template, entityRef, raw, resultType, window) {
     },
     sawNonFinite,
     numericPoints,
+    limited,
   };
 }
 
@@ -632,6 +663,7 @@ function failureOutcome(code) {
     case 'PROM_TIMEOUT':
       return 'TIMEOUT';
     case 'PROM_UNREACHABLE':
+    case 'PROM_QUERY_FAILED':
     case 'PROM_DNS_FAILED':
     case 'PROM_SSRF_BLOCKED':
     case 'PROM_REDIRECT_BLOCKED':
@@ -639,7 +671,7 @@ function failureOutcome(code) {
     case 'PROM_UNAUTHORIZED':
       return 'UNAVAILABLE';
     case 'PROM_BAD_DATA':
-      return 'UNSUPPORTED';
+      return 'INVALID';
     default:
       return 'UNKNOWN';
   }
@@ -670,9 +702,10 @@ function moreSevere(left, right) {
     NO_DATA: 2,
     PARTIAL: 3,
     UNKNOWN: 4,
-    UNSUPPORTED: 5,
-    TIMEOUT: 6,
-    UNAVAILABLE: 7,
+    INVALID: 5,
+    UNSUPPORTED: 6,
+    TIMEOUT: 7,
+    UNAVAILABLE: 8,
   };
   return (rank[right] ?? 4) > (rank[left] ?? 4) ? right : left;
 }
@@ -681,11 +714,12 @@ function collectionOutcome({ series, requested, truncation, warnings, responseOu
   if (responseOutcome) return responseOutcome;
   if (series.length === 0) return 'EMPTY';
   const failed = series.filter((row) =>
-    ['UNAVAILABLE', 'TIMEOUT', 'UNKNOWN', 'UNSUPPORTED'].includes(row.outcome),
+    ['UNAVAILABLE', 'TIMEOUT', 'UNKNOWN', 'INVALID', 'UNSUPPORTED'].includes(row.outcome),
   );
   if (failed.length === series.length) {
     if (failed.every((row) => row.outcome === 'UNAVAILABLE')) return 'UNAVAILABLE';
     if (failed.every((row) => row.outcome === 'TIMEOUT')) return 'TIMEOUT';
+    if (failed.every((row) => row.outcome === 'INVALID')) return 'INVALID';
     if (failed.every((row) => row.outcome === 'UNSUPPORTED')) return 'UNSUPPORTED';
     return 'UNKNOWN';
   }
@@ -693,7 +727,9 @@ function collectionOutcome({ series, requested, truncation, warnings, responseOu
   const answered = new Set(series.map((row) => row.metricRef));
   if (requested.some((metric) => !answered.has(metric))) return 'PARTIAL';
   if (truncation.truncated || warnings.length > 0) return 'PARTIAL';
-  if (series.some((row) => ['PARTIAL', 'UNSUPPORTED'].includes(row.outcome))) return 'PARTIAL';
+  if (series.some((row) => ['PARTIAL', 'INVALID', 'UNSUPPORTED'].includes(row.outcome))) {
+    return 'PARTIAL';
+  }
   const withData = series.filter((row) => row.outcome === 'OK').length;
   const empty = series.filter((row) => row.outcome === 'EMPTY').length;
   const noData = series.filter((row) => row.outcome === 'NO_DATA').length;
@@ -704,10 +740,13 @@ function collectionOutcome({ series, requested, truncation, warnings, responseOu
 
 function chooseStep(from, to, requestedStep, maxPoints) {
   const windowSeconds = Math.max(1, Math.floor((to - from) / 1000));
-  const minimumStep =
-    maxPoints === 1
-      ? windowSeconds + 1
-      : Math.max(1, Math.ceil(windowSeconds / Math.max(1, maxPoints - 1)));
+  // Prometheus evaluates at start + n*step and keeps points <= end. A step
+  // larger than the window yields no evaluation inside it, so a one-point
+  // budget uses the window length rather than window length + 1.
+  const minimumStep = Math.max(
+    1,
+    Math.ceil(windowSeconds / Math.max(1, maxPoints - 1)),
+  );
   return minimumStep > requestedStep ? minimumStep : requestedStep;
 }
 
@@ -739,6 +778,8 @@ function coveredOf(result) {
   return {
     schemaVersion: SOURCE_QUERY_SCHEMA_VERSION,
     sourceId: result.sourceId,
+    queryId: result.queryId,
+    queryFingerprint: result.queryFingerprint,
     outcome: result.outcome,
     series: result.series,
     requestedMetricRefs: result.requestedMetricRefs,
@@ -1024,6 +1065,15 @@ export async function queryMetrics({
 }) {
   const started = now();
   const observedAt = new Date(started).toISOString();
+  if (request.schemaVersion !== SOURCE_QUERY_SCHEMA_VERSION) {
+    throw badRequest('PROM_QUERY_SCHEMA_UNSUPPORTED', 'unsupported telemetry-source-query schema');
+  }
+  if (typeof request.queryId !== 'string' || !request.queryId) {
+    throw badRequest('PROM_QUERY_IDENTITY_REQUIRED', 'queryId is required');
+  }
+  if (typeof request.queryFingerprint !== 'string' || !request.queryFingerprint) {
+    throw badRequest('PROM_QUERY_IDENTITY_REQUIRED', 'queryFingerprint is required');
+  }
   const from = new Date(request.window.from).getTime();
   const to = new Date(request.window.to).getTime();
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
@@ -1152,16 +1202,43 @@ export async function queryMetrics({
           seriesTruncated = true;
           break;
         }
+        const templateSeriesLimit = Math.min(
+          request.limits.maxSeries,
+          template.maxSeries ?? request.limits.maxSeries,
+        );
+        if (emittedSeries >= templateSeriesLimit) {
+          seriesTruncated = true;
+          break;
+        }
         const converted = toCollectionSeries(
           template,
           { entityType: 'HOST', nativeId: entity.nativeId },
           raw,
           resultType,
           { from: new Date(from).toISOString(), to: new Date(to).toISOString() },
+          Math.min(
+            request.limits.maxPoints,
+            template.maxPoints ?? request.limits.maxPoints,
+          ),
         );
-        series.push(converted.series);
-        emittedSeries += 1;
-        emitted = true;
+        if (converted.limited) {
+          truncationReasons.push('POINT_BUDGET');
+          converted.series.outcome =
+            converted.series.outcome === 'OK' ? 'PARTIAL' : converted.series.outcome;
+          converted.series.detail =
+            converted.series.detail || 'PROM_POINT_BUDGET';
+        }
+        if (converted.series.outcome === 'UNKNOWN' && converted.series.detail === 'PROM_POINT_SHAPE') {
+          // A malformed point is a source-shape defect. Record it, but do not
+          // turn valid points in the same series into an empty UNKNOWN series.
+          series.push({ ...converted.series, outcome: 'PARTIAL' });
+        } else {
+          series.push(converted.series);
+        }
+        if (converted.numericPoints > 0 || converted.series.points.length > 0) {
+          emittedSeries += 1;
+          emitted = true;
+        }
       }
       if (!emitted) {
         series.push({
@@ -1191,6 +1268,7 @@ export async function queryMetrics({
       });
       if (outcome === 'TIMEOUT') warnings.push(`${metricRef} timed out`);
       else if (outcome === 'UNAVAILABLE') warnings.push(`${metricRef} was unavailable`);
+      else if (outcome === 'INVALID') warnings.push(`${metricRef} was rejected by Prometheus`);
       else warnings.push(`${metricRef} had an unknown outcome`);
     }
   }
@@ -1234,12 +1312,15 @@ function finalizeCollection({
   const answered = new Set(
     series
       .filter((row) => !['UNAVAILABLE', 'TIMEOUT', 'UNKNOWN', 'UNSUPPORTED'].includes(row.outcome))
+      .filter((row) => row.outcome !== 'INVALID')
       .map((row) => row.metricRef),
   );
   const result = {
     schemaVersion: SOURCE_QUERY_SCHEMA_VERSION,
     collectionId: crypto.randomUUID(),
     sourceId: source.sourceId,
+    queryId: request.queryId,
+    queryFingerprint: request.queryFingerprint,
     outcome,
     series,
     requestedMetricRefs: request.metricRefs,
