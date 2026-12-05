@@ -49,7 +49,7 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
-use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Timelike, Utc};
 use opsweave_contracts::Role;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -4816,6 +4816,19 @@ struct GapResolution {
     detail: String,
 }
 
+/// Compare time windows at the precision the database can preserve.
+///
+/// PostgreSQL `timestamptz` stores whole microseconds. A clock such as Linux's
+/// `CLOCK_REALTIME` can supply nanoseconds; when that instant is written to the
+/// gap row the remainder is gone from storage, while the same instant re-parsed
+/// from RFC 3339 query arguments still carries it. Comparing the two directly
+/// makes an exactly covering window look one fraction short. Normalize both
+/// sides before every window decision so storage precision, not clock precision,
+/// decides whether the query covered the gap.
+fn window_instant(value: DateTime<Utc>) -> DateTime<Utc> {
+    value.with_nanosecond(0).unwrap_or(value)
+}
+
 fn evidence_body_has_observable_data(body: &Value) -> bool {
     let Some(series) = body.get("series").and_then(Value::as_array) else {
         return false;
@@ -4904,12 +4917,12 @@ async fn resolve_gap_from_invocation(
         .get("from")
         .and_then(Value::as_str)
         .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
-        .map(|value| value.with_timezone(&Utc));
+        .map(|value| window_instant(value.with_timezone(&Utc)));
     let query_to = arguments
         .get("to")
         .and_then(Value::as_str)
         .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
-        .map(|value| value.with_timezone(&Utc));
+        .map(|value| window_instant(value.with_timezone(&Utc)));
     let query_entities = arguments
         .get("entityRefs")
         .and_then(Value::as_array)
@@ -4945,6 +4958,8 @@ async fn resolve_gap_from_invocation(
         });
     }
     if let (Some(required_from), Some(required_to)) = (gap.time_from, gap.time_to) {
+        let required_from = window_instant(required_from);
+        let required_to = window_instant(required_to);
         let covers = matches!(
             (query_from, query_to),
             (Some(from), Some(to)) if from <= required_from && to >= required_to
@@ -5022,8 +5037,11 @@ async fn resolve_gap_from_invocation(
             });
         }
         if let (Some(required_from), Some(required_to)) = (gap.time_from, gap.time_to) {
-            let covers = evidence_body_window(&parsed)
-                .is_some_and(|(from, to)| from <= required_from && to >= required_to);
+            let required_from = window_instant(required_from);
+            let required_to = window_instant(required_to);
+            let covers = evidence_body_window(&parsed).is_some_and(|(from, to)| {
+                window_instant(from) <= required_from && window_instant(to) >= required_to
+            });
             if !covers {
                 return Ok(GapResolution {
                     status: "INCONCLUSIVE",

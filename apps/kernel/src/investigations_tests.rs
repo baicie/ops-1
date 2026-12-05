@@ -1,5 +1,6 @@
 mod tests {
     use super::*;
+    use chrono::Timelike;
     use sqlx::postgres::PgConnectOptions;
 
     const REQUIRE_DATABASE_ENV: &str = "OPSWEAVE_REQUIRE_TEST_DATABASE";
@@ -2187,7 +2188,15 @@ mod tests {
             return;
         };
         let owner = seed_user(&pool, "operator").await;
-        let started = Utc::now() - ChronoDuration::hours(1);
+        // PostgreSQL stores timestamptz at microsecond precision and discards a
+        // sub-microsecond remainder. The query and evidence arguments carry this
+        // instant as RFC 3339 text, and a text parser must compare at the same
+        // precision as the stored gap row. A nanosecond-preserving comparison leaves
+        // the parsed window one fraction short, so a covering query is called
+        // inconclusive on kernels whose clock has finer-than-microsecond resolution.
+        let started = (Utc::now() - ChronoDuration::hours(1))
+            .with_nanosecond(123)
+            .unwrap();
         let incident = seed_incident(&pool, owner, None, started).await;
         let run = seed_run(&pool, incident, owner).await;
         let gap = record_declared_gap(
