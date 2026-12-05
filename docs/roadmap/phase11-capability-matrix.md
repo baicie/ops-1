@@ -53,6 +53,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-79 entity API and temporal topology | `9d519f16` | scoped list/detail/relations/subgraph API, explicit `asOf` validity in traversal, Zabbix host/item metadata sync, source-native metric bindings, Investigation Workspace entity context, fixture-backed sync/type tests and browser matrix | no live Zabbix metadata run; sync is an explicit endpoint, not a scheduled job; no CMDB/topology editor |
 | TASK-80/81 explicit gap lifecycle | `f68c79ae` + TASK-89 | DECLARE_GAP/REVISE_HYPOTHESIS, Kernel-assigned gap ids, query binding, attested resolution, unresolved gaps in the report, recorded execution trace | real-Zabbix live run has no explicit Gap; quality depends on the model |
 | TASK-83 correlation identity | `bc56881f` | Event identity vs alert correlationKey, legacy fallback, recovery/human-verdict preservation, additive migration 0047 | no real Zabbix RECOVERY acceptance; automatic trigger ingestion remains open |
+| TASK-84 physical fault scenario | `phase11/task84-physical-fault` | isolated cgroup-quota workload, bounded burners, passive Zabbix Agent cgroup counters, host-side latency/throughput samples, strict evidence verifier and counterexamples; dedicated workflow | local Docker daemon unavailable, so the real run is `NOT_RUN` locally and no CI pass is claimed; not a hardware-failure drill |
 | TASK-86 evaluation semantics | `b6c075da` | structured v2 scorer/replay contract, cause ids/ranks, evidence inventory, reviewer/provenance metadata; v1 explicitly HEURISTIC_V1 | no reviewed non-DRAFT corpus and no real-model benchmark |
 | TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap also capped by remaining run tokens; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | all eight listed provider-hardening risks have code/counterfactual coverage; no real model call, so `REAL_MODEL_VERIFIED` remains unclaimed |
 | TASK-68 RCA report | `7773db13` + current branch | deterministic `opsweave.investigation-report/v1` projection with sha256 digest; bound correlation/direct verification; deterministic `CORRELATED` candidate ranking; persisted once per run | no counterfactual/intervention engine beyond direct observation; no model-quality RCA |
@@ -662,7 +663,9 @@ unchanged.
   records 12/12 coverage, root accuracy `0`, citation coverage `0.3333`, correct abstention
   `0.5833`, authorization violations `0`, and `qualityClaim: NONE`.
 - **Missing behavior.** A real-model run, reviewed ground truth (all cases are `DRAFT`), and
-  a real-source evaluation. The current baseline is `TEST_FIXTURE` only.
+  a real-source evaluation. The current baseline is `TEST_FIXTURE` only. TASK-84 now carries
+  an isolated physical-CPU-contention harness and verifier, but its real Linux execution is
+  `NOT_RUN` locally and has not been claimed as evidence.
 - **Reuse strategy.** Build the dataset on existing Incident/Evidence/InvestigationRun/
   Verdict records and their digests. Do not create a second incident or evidence authority;
   the corpus should reference existing Kernel objects and store only evaluation metadata.

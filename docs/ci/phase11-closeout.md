@@ -108,8 +108,8 @@ v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
 through the deterministic HTTP provider remains the real-telemetry proof.
 
 Still missing: an explicit evidence-gap-to-query sequence in the recorded
-real-Zabbix live run, automatic Zabbix trigger ingestion, a physical-fault scenario,
-a second source, a real-model RCA run, and an evaluation baseline with reviewed
+real-Zabbix live run, automatic Zabbix trigger ingestion, a passed physical-fault
+run, a second source, a real-model RCA run, and an evaluation baseline with reviewed
 ground truth. The standalone `/app/investigations` workspace, entity context and
 execution trace exist and reuse the shipped panel.
 
@@ -137,9 +137,11 @@ result.
   entity sync, a full topology editor and a live Zabbix metadata run remain open.
 - TASK-83 separates Event identity from `correlationKey` at the contract and
   database layers. No real Zabbix RECOVERY acceptance was performed.
-- TASK-84's physical cgroup/workload fault scenario, TASK-85's Prometheus
-  connector, TASK-87's reviewed non-DRAFT corpus and TASK-88's real-model
-  benchmark are not complete.
+- TASK-84's isolated cgroup/quota CPU-contention harness is implemented, but its
+  real Linux run is `NOT_RUN` locally; the dedicated workflow is the only
+  execution path and no pass is claimed. TASK-85's Prometheus connector,
+  TASK-87's reviewed non-DRAFT corpus and TASK-88's real-model benchmark are not
+  complete.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
   not a golden quality result; ground truth is `DRAFT`.
@@ -154,7 +156,7 @@ result.
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query verified; physical fault, automatic trigger ingest and a second connector missing. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query verified; TASK-84 physical-contention harness exists but its real run is `NOT_RUN`; automatic trigger ingest and a second connector missing. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
@@ -194,6 +196,6 @@ QueryResults, a scoped Entity API with temporal topology, an explicit Gap/Revisi
 lifecycle, an execution trace, a standalone `/app/investigations` workspace, a real
 Chromium entity matrix, deterministic RCA ranking and structured v2 evaluation
 semantics. It still lacks a real model result, a Gap loop in the recorded
-real-Zabbix run, automatic trigger ingestion, a physical-fault scenario, a second
+real-Zabbix run, automatic trigger ingestion, a passed physical-fault run, a second
 source, a reviewed golden corpus and a real-model RCA benchmark. The Roadmap Scope
 Gate is unchanged, and this branch does not enter the 0.1.0 release line.
