@@ -100,7 +100,6 @@ function decisionFor(prompt) {
       tool: 'query_metrics',
       arguments: {
         investigationRunId: runId,
-        queryId: randomUUID(),
         incidentId,
         sourceRef,
         signalKind: 'METRIC',
