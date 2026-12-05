@@ -151,6 +151,22 @@ test('a missing series is NO_DATA and cannot be zero', () => {
   assert.throws(() => verifyEvidence(bad), /nr_throttled is missing/);
 });
 
+test('a baseline without a throttling counter is accepted, but fault throttling remains required', () => {
+  const baselineZero = evidence();
+  baselineZero.telemetry.series = {
+    ...SERIES,
+    throttled_usec: SERIES.throttled_usec.filter((row) => row.occurredAt >= PHASES.fault.startTime),
+  };
+  assert.equal(verifyEvidence(baselineZero).status, 'PASS');
+
+  const noFault = evidence();
+  noFault.telemetry.series = {
+    ...SERIES,
+    throttled_usec: SERIES.throttled_usec.filter((row) => row.occurredAt < PHASES.fault.startTime),
+  };
+  assert.throws(() => verifyEvidence(noFault), /fault has no throttled_usec observations/);
+});
+
 test('a null sample is not a measured zero', () => {
   const bad = evidence();
   bad.telemetry.series = { ...SERIES, nr_throttled: [...SERIES.nr_throttled] };

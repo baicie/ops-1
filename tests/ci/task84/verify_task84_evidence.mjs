@@ -177,7 +177,13 @@ export function summarizeEvidence(evidence) {
   const baselineTelemetry = telemetryWindow(series, baseline.start, baseline.end, quotaCores);
   const faultTelemetry = telemetryWindow(series, fault.start, fault.end, quotaCores);
   const recoveryTelemetry = telemetryWindow(series, recovery.start, recovery.end, quotaCores);
-  for (const [name, value] of [['baseline', baselineTelemetry], ['fault', faultTelemetry], ['recovery', recoveryTelemetry]]) {
+  if (!baselineTelemetry.usage.observed) fail('baseline has no cpu usage observations (NO_DATA)');
+  // A Zabbix history series begins at its first reported value. A host that
+  // has never been throttled therefore has no baseline `throttled_usec` rows;
+  // that absence is not a zero and is not a fault-phase failure. Throttling is
+  // required only where the scenario expects it: the fault phase, and the
+  // recovery phase must be observable once the counter exists.
+  for (const [name, value] of [['fault', faultTelemetry], ['recovery', recoveryTelemetry]]) {
     if (!value.usage.observed) fail(`${name} has no cpu usage observations (NO_DATA)`);
     if (!value.throttled.observed) fail(`${name} has no throttle counter observations (NO_DATA)`);
     if (value.throttledUsec === null) fail(`${name} has no throttled_usec observations (NO_DATA)`);
