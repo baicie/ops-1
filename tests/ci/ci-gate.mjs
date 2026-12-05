@@ -377,6 +377,12 @@ export const NON_GATE_WORKFLOWS = {
   // evidence, not a required merge context.
   'phase11-real-zabbix.yml': 'real Zabbix evidence workflow; never a merge criterion',
 
+  // TASK-84 is another isolated, expensive real-environment proof: Docker,
+  // cgroup-v2 resource limits and a passive Zabbix Agent. It is not a product
+  // suite and never a merge criterion; its evidence is uploaded and read
+  // separately from the product acceptance chain.
+  'phase11-physical-fault.yml': 'physical fault evidence workflow; never a merge criterion',
+
   // Certification, not a merge criterion. It runs on a tag or an explicit
   // dispatch, produces a receipt, and decides nothing about whether code may
   // merge - a commit that fails certification can still be merged (ADR-029).
