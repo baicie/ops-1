@@ -55,13 +55,15 @@ revision lifecycle is implemented and exercised by deterministic provider/databa
 tests, not by the recorded real-Zabbix run. The standalone Investigation Workspace,
 entity context and recorded execution trace are implemented.
 
-It does not cover a real-model investigation, an automatically acquired Zabbix
-trigger, or a reviewed RCA baseline. The second telemetry source is a connector
-and query acceptance (TASK-85), not a two-source product scenario. Scenario A is
-**NOT EXECUTED end to end**: the recorded real-Zabbix run has no
-`EvidenceGap`/`RESOLVED` transition, and only the lifecycle provider is
-implemented. Scenarios B/C/D remain blocked by missing model authorization or
-are not executed at the product-acceptance layer.
+Scenario A (real telemetry + deterministic provider through the full
+hypothesis → gap → query → resolution → revision → report lifecycle) is **PASS**
+on run `47570352140` at `716b0b2c`; see
+`docs/ci/phase11-task-90-golden-path.md`. It does not cover a real-model
+investigation or a reviewed RCA baseline. TASK-83 adds automatic Zabbix trigger
+ingestion, a separate telemetry-to-Evidence chain. The second telemetry source is a connector
+and query acceptance (TASK-85), not a two-source product scenario. Scenarios B/C
+remain blocked by missing model authorization; Scenario D has not been built as a
+two-source product scenario.
 
 ### RELEASE_STATUS — **NO_GO**
 
@@ -92,9 +94,10 @@ Earlier Linux and macOS bundles remain separate environment records.
 
 The fault is a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill, not a physical CPU
 measurement. The run does not materialise an explicit `EvidenceGap` before the
-query, and automatic Zabbix trigger-to-Event ingestion, a real model and two-node
-instance failover remain open; this is real collection and transport, not
-production observability readiness.
+query. TASK-83 adds automatic Zabbix trigger-to-Event ingestion on a real
+Linux run (`47564976131`), but a real model, a real RECOVERY acceptance and
+two-node instance failover remain open; this is real collection, ingestion and
+transport, not production observability readiness.
 
 ### INVESTIGATION_READINESS — **PARTIAL, NOT READY**
 
@@ -115,10 +118,11 @@ proof; TASK-85 adds a second-connector query/Evidence proof against real
 Prometheus.
 
 Still missing: an explicit evidence-gap-to-query sequence in the recorded
-real-Zabbix live run, automatic Zabbix trigger ingestion, a production
-Prometheus deployment, a real-model RCA run, and an evaluation baseline with
-reviewed ground truth. TASK-84 adds physical-contention telemetry and TASK-85
-adds a second connector; neither closes the Gap loop. The standalone
+real-Zabbix live run, a real Zabbix RECOVERY acceptance, a production Prometheus
+deployment, a real-model RCA run, and an evaluation baseline with reviewed ground
+truth. TASK-83 adds automatic trigger-to-Event ingestion, TASK-84 adds
+physical-contention telemetry and TASK-85 adds a second connector; none closes the
+Gap loop. The standalone
 `/app/investigations` workspace, entity context and execution trace exist and
 reuse the shipped panel.
 
@@ -167,20 +171,21 @@ result.
 ### TASK-91 layered verdicts at `9d519f16`
 
 This table is the TASK-91 snapshot after TASK-84 (`fd631329`) and TASK-85
-(`678557dd`) merged into `phase11/ai-investigation`. It keeps the pre-TASK-84/85
+(`678557dd`) merged into `phase11/ai-investigation`, and it is updated again when
+TASK-83's automatic ingestion is accepted. It keeps the pre-TASK-83/84/85
 snapshot at `9d519f16` in history; the reason cells below are updated. The
-verdicts do not rise: automatic trigger ingestion and a real-model run are still
-missing, and TASK-84 is a test-only physical-contention observation.
+verdicts do not rise: a real-model run is still missing, no Zabbix RECOVERY event
+has been accepted, and TASK-84 is a test-only physical-contention observation.
 
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. Automatic trigger ingestion is not yet accepted, so a higher verdict is not justified. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, automatic trigger-to-Event ingestion (`47564976131`), TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. No real RECOVERY acceptance or production Prometheus deployment, so a higher verdict is not justified. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A is not executed end to end; B/C/D are blocked or not executed; UX matrix is implemented; the second source is connector-level only. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); B/C are `BLOCKED_AUTH`, D is not executed; UX matrix is implemented; the second source is connector-level only. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
@@ -216,7 +221,7 @@ lifecycle, an execution trace, a standalone `/app/investigations` workspace, a r
 Chromium entity matrix, deterministic RCA ranking and structured v2 evaluation
 semantics. It now also has a real-Prometheus connector/query/Evidence proof
 through the shipped OCI plugin and Gateway. It still lacks a real model result,
-a Gap loop in the recorded real-Zabbix run, automatic trigger ingestion, a
+a Gap loop in the recorded real-Zabbix run, a real RECOVERY acceptance, a
 production Prometheus deployment, a reviewed golden corpus and a real-model RCA
-benchmark. The Roadmap Scope Gate is unchanged, and this branch does not enter
+benchmark. Automatic Zabbix trigger ingestion is now verified separately. The Roadmap Scope Gate is unchanged, and this branch does not enter
 the 0.1.0 release line.
