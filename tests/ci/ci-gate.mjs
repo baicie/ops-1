@@ -132,6 +132,12 @@ export const JOB_TO_SUITE = {
   'g13b14-claim': 'data-foundation',
   'g13b16-effect': 'data-foundation',
   'g13b17-principal': 'data-foundation',
+  // TASK-89: this job mounts the shipped investigation panel and runs a real
+  // Chromium spec. It is browser evidence, so it belongs to `browser-e2e`, not
+  // to an L0 suite. Mapping it also closes the skip path: before this entry the
+  // job was in `needs` but unmapped, and a docs/backend-only change that skipped
+  // it produced "not mapped ... but it ran" as a gate failure.
+  'task69-panel-screenshots': 'browser-e2e',
   // `artifact-budget` is GONE AS A JOB, not as a check. Its step folded into the
   // `spec-coverage` job (a 7-second check that waited 480s for a runner in a
   // 19-job fanout); the suite is still produced, by `spec-coverage` itself.
