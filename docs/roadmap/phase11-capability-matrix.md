@@ -29,32 +29,36 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 |---|---|---|---|
 | 1 | Incident lifecycle and deduplication | `PARTIAL` | Real lifecycle and claim tests; event-ingest contract gaps remain. |
 | 2 | Evidence append, content digest, attestation | `REAL_VERIFIED` | Recorded HTTP/PostgreSQL acceptance: trusted evidence 51/0, content 84/0. |
-| 3 | Telemetry event ingest | `PARTIAL` | Real PostgreSQL concurrency tests and a real Kernel/Node/OCI fixture path; schema/idempotency gaps remain. |
+| 3 | Telemetry event ingest | `PARTIAL` | Real PostgreSQL concurrency tests, automatic Event path and TASK-83 correlation-key semantics. No real Zabbix RECOVERY acceptance; a live automatic Trigger -> Event run is still open. |
 | 4 | Zabbix collector | `REAL_TELEMETRY_VERIFIED` | Real Zabbix 7.0.32 Event, `history.get` and attested Evidence on 2026-12-05; a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill. Automatic trigger-to-Event ingestion remains missing. |
 | 5 | Automatic collection and Evidence effect | `FIXTURE_ONLY` | Real job/lease/effect path, but the Event is test-injected and the Zabbix upstream is a fixture. |
-| 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; every accepted answer is from `TEST_FIXTURE`. |
-| 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, EvidenceGap/Verification persistence, bound verification and deterministic candidate ranking exist; hypothesis generation remains the deterministic fixture. |
+| 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; explicit Gap/Revision lifecycle and execution trace; real-model path still `BLOCKED_AUTH`. |
+| 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Citation guards, explicit EvidenceGap/Query/Resolution, revision history, typed QueryResult, bound verification and deterministic candidate ranking exist; real-model quality remains unmeasured. |
 | 8 | Human review and incident verdict | `REAL_VERIFIED` | Recorded real-HTTP review/verdict acceptance; review cannot create a verdict. |
 | 9 | HTTP model provider | `BLOCKED_AUTH` | Adapter and deterministic HTTP provider path exist; no real model credential or call. |
 | 10 | Agent budget | `PARTIAL` | Run budgets, the per-run telemetry-query budget, and a live query run exist; the provider-backed token budget is hardened but never exercised against a real model. |
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; the FINAL path re-checks cancellation before any hypothesis write, with a DB-backed counterfactual. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
-| 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel tests, responsive matrix, standalone `/app/investigations` list/detail, and Kernel-authorized provider/budget controls; no real-model run exists. |
-| 14 | Fault evaluation dataset | `PARTIAL` | 12-case corpus, ground truth schema, deterministic scorer, offline boundary and live Kernel replay exist. The committed live baseline is TEST_FIXTURE only (root accuracy 0, citation coverage 0.3333); no model/real-source RCA quality baseline. |
+| 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel/entity matrices at 1440/1024/390 in light/dark and en/zh-CN, standalone `/app/investigations`, Gap/Revision/execution trace and entity context; no real-model run exists. |
+| 14 | Fault evaluation dataset | `PARTIAL` | Structured v2 evaluator/replay contract and 12-case corpus exist. The committed live baseline is TEST_FIXTURE only and ground truth is DRAFT; no reviewed dataset or model/real-source RCA quality baseline. |
 
 ## Implementation progress since the audit
 
 | task | commit | what actually landed | what remains |
 |---|---|---|---|
 | TASK-62 domain contract | `8d6246a8` | `EvidenceGap`, `Verification`, `ReportSnapshot` schema + additive migration 0038 + same-run/same-incident guards + run view loaders; hypothesis gap codes and cited evidence now materialise Gaps/Verifications; 68/68 investigation tests on a fresh PostgreSQL | no operator-authored gap editing; no cascade beyond the run |
-| TASK-63 query core | `813f218f` | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), UNSUPPORTED for non-METRIC | no `query_metrics` tool, plugin transport, QueryResult normalization, or Evidence write |
-| TASK-64 entity core | `7a36ae22` | source-native Entity identity, temporal Relations with OBSERVED/DECLARED/INFERRED, bounded subgraph (depth 2/50/100), workspace guards | no HTTP routes, no Zabbix host/item sync, no topology UI |
-| TASK-79 entity API and temporal topology | `phase11/task79-entity-api` | scoped list/detail/relations/subgraph API, explicit `asOf` validity in traversal, Zabbix host/item metadata sync, source-native metric bindings, Investigation Workspace entity context, fixture-backed sync/type tests and browser matrix | no live Zabbix metadata run; sync is an explicit endpoint, not a scheduled job; no CMDB/topology editor |
+| TASK-63 query core | `813f218f` + TASK-78 | QuerySpec/Result schema, closed signal vocabulary, fingerprint, atomic per-run query budget (migration 0039), typed verified QueryResult, explicit aggregation support | real Zabbix two-node validation of the typed projection remains open |
+| TASK-64 entity core | `7a36ae22` + TASK-79 | source-native Entity identity, temporal Relations, bounded subgraph, scoped HTTP API, Zabbix host/item metadata sync, metric bindings and entity-context UI | no live Zabbix metadata run; no scheduled sync; no CMDB/topology editor |
+| TASK-78 typed QueryResult | `da4ca6c5` | verified-bytes normalizer, real zero vs absent, distinct EMPTY/NO_DATA/PARTIAL/UNKNOWN/UNAVAILABLE/TIMEOUT, explicit UNSUPPORTED, dual digests, model-safe projection | live two-node real-Zabbix validation not rerun |
+| TASK-79 entity API and temporal topology | `9d519f16` | scoped list/detail/relations/subgraph API, explicit `asOf` validity in traversal, Zabbix host/item metadata sync, source-native metric bindings, Investigation Workspace entity context, fixture-backed sync/type tests and browser matrix | no live Zabbix metadata run; sync is an explicit endpoint, not a scheduled job; no CMDB/topology editor |
+| TASK-80/81 explicit gap lifecycle | `f68c79ae` + TASK-89 | DECLARE_GAP/REVISE_HYPOTHESIS, Kernel-assigned gap ids, query binding, attested resolution, unresolved gaps in the report, recorded execution trace | real-Zabbix live run has no explicit Gap; quality depends on the model |
+| TASK-83 correlation identity | `bc56881f` | Event identity vs alert correlationKey, legacy fallback, recovery/human-verdict preservation, additive migration 0047 | no real Zabbix RECOVERY acceptance; automatic trigger ingestion remains open |
+| TASK-86 evaluation semantics | `b6c075da` | structured v2 scorer/replay contract, cause ids/ranks, evidence inventory, reviewer/provenance metadata; v1 explicitly HEURISTIC_V1 | no reviewed non-DRAFT corpus and no real-model benchmark |
 | TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap also capped by remaining run tokens; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | all eight listed provider-hardening risks have code/counterfactual coverage; no real model call, so `REAL_MODEL_VERIFIED` remains unclaimed |
 | TASK-68 RCA report | `7773db13` + current branch | deterministic `opsweave.investigation-report/v1` projection with sha256 digest; bound correlation/direct verification; deterministic `CORRELATED` candidate ranking; persisted once per run | no counterfactual/intervention engine beyond direct observation; no model-quality RCA |
 | TASK-71 golden eval | `859a814a` + current branch | 12-case corpus, `golden-case/v1` schema, deterministic scorer + counterfactuals, offline replay boundary, live Kernel replay through the 12 cases, and a committed TEST_FIXTURE baseline | baseline is fixture-only (root accuracy 0, citation coverage 0.3333); no model or real-source quality baseline; ground truth DRAFT |
 | TASK-72 second source | `a26eb20c` | evaluation + connector contract only | relevant evaluation gate is met by the real TASK-70 run; no connector, no real Prometheus/Nebula access, so still deferred |
-| TASK-73 closeout | `a26eb20c` | layered readiness with explicit gaps | PLATFORM NOT READY, OBSERVABILITY NOT READY, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED |
+| TASK-73/91 closeout | `a26eb20c` + this branch | layered readiness with explicit gaps and current evidence | PLATFORM NOT READY, OBSERVABILITY PARTIAL, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED_AUTH, RCA_QUALITY NOT ESTABLISHED, RELEASE NO_GO |
 
 These are implementation facts, not a release certification. The branch remains a
 research branch and does not enter the 0.1.0 release line; the Roadmap Scope Gate is
