@@ -271,6 +271,11 @@ if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   done
   curl -fsS http://127.0.0.1:18191/livez >/dev/null \
     || { echo "TASK-70 deterministic provider did not start: $(cat "$PROVIDER_LOG")"; exit 1; }
+  export TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18191"
+  export TASK70_PROVIDER_MODEL="deterministic-http-provider-v1"
+  export TASK70_PROVIDER_NAME="TASK-70 deterministic provider"
+  export TASK70_PROVIDER_CREDENTIAL_ENV="TASK70_PROVIDER_API_KEY"
+  export TASK70_PROVIDER_API_KEY="task70-test-provider-key"
   ok "deterministic provider answers /livez; this is not a real model"
 fi
 
