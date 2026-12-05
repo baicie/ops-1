@@ -18,6 +18,7 @@ import {
 } from './incident-model';
 import { InvestigationLayout, useCompactLayout, type InvestigationPaneId } from './investigation-layout';
 import { InvestigationPanel } from './investigation-panel';
+import { EntityContext } from './entity-context';
 
 /**
  * /app/investigations - the standalone investigation workspace.
@@ -157,6 +158,7 @@ export function InvestigationsPage() {
         <KV label={t('table.started')}>{ageMessage(locale, selected.startedAt)}</KV>
         <KV label={t('table.evidence')}>{t('incidents.table.evidenceRefs', { count: selected.evidenceRefs.length })}</KV>
       </dl>
+      <EntityContext incidentId={selected.id} asOf={selected.startedAt} relatedEntity={selected.relatedEntity} />
       <p className="muted small">{t('investigations.workspace.contextNote')}</p>
       <Link className={buttonVariants({ variant: 'secondary' })} to={'/app/incidents/' + encodeURIComponent(selected.id)} data-testid="investigation-open-incident">
         <Icon name="arrowRight" size={14} /> {t('investigations.workspace.openIncident')}

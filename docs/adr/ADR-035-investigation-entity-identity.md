@@ -44,6 +44,10 @@ source 是不同 Entity。`display_name` 可更新，不参与身份。
 `bounded_subgraph` 默认 `maxDepth=2`、`maxNodes=50`、`maxEdges=100`，请求只能收紧，
 不能提高。递归 CTE 在深度处停止；节点/边超限时返回 `truncated=true`。
 
+TASK-79 起 `bounded_subgraph` 必须显式接收 `asOf`，并在递归项与边投影中同时应用
+`valid_from <= asOf AND (valid_to IS NULL OR valid_to > asOf)`。这样，故障发生之后才
+建立的依赖不会把节点带入故障时刻的子图；`observed_at` 只作为来源时间，不替代有效期。
+
 ### D5 — 第一阶段只做显式关联
 
 本阶段实现：
@@ -57,9 +61,12 @@ source 是不同 Entity。`display_name` 可更新，不参与身份。
 
 ## 当前边界
 
-服务层和数据库已实现并有真实 PostgreSQL 测试；HTTP 路由与 Ops Web 实体页尚未挂载。
-因此模型目前不能通过 API 创建/合并 Entity。前端和 TASK-65 的动态补证需要显式接入
-这一服务层后才能使用。
+TASK-79 已挂载最小只读 HTTP 路由（列表、详情、关系、有界子图）和显式 Zabbix
+hosts/items 元数据同步。所有路由必须先给出 `workspaceId` 或 `incidentId`；仅凭
+Entity ID 不能读取。同步只写入来源原生 HOST 与指标绑定，不做同名自动合并。
+
+仍然没有 CMDB 编辑器、完整拓扑画布、自动周期同步或 LLM 驱动的 Entity 合并；
+这些都不在本 ADR 的范围内。
 
 ## 回滚
 
