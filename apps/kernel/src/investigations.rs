@@ -138,6 +138,8 @@ const PREDICATE_RUN_INCIDENT_SCOPE: &str = "RUN_INCIDENT_SCOPE_PREDICATE";
 const GATE_PRE_TOOL_ALLOWLIST: &str = "PRE_PREDICATE_TOOL_ALLOWLIST";
 /// Refused before any predicate was consulted: the arguments could not be read as a request.
 const GATE_PRE_ARGUMENT: &str = "PRE_PREDICATE_ARGUMENT";
+/// The query has passed incident, source-workspace, entity and metric scope.
+const GATE_QUERY_SCOPE: &str = "QUERY_SCOPE_PREDICATE";
 /// Refused before any predicate was consulted: the account the run reads as is not resolvable.
 const GATE_PRE_SCOPE_IDENTITY: &str = "PRE_PREDICATE_SCOPE_IDENTITY";
 /// Decided by deployment configuration rather than by the caller's permission.
@@ -158,6 +160,7 @@ const GATE_VOCABULARY: &[&str] = &[
     GATE_PRE_SCOPE_IDENTITY,
     GATE_SOURCE_CONFIGURATION,
     GATE_TOOL_INTERRUPTED,
+    GATE_QUERY_SCOPE,
 ];
 
 const STANCES: &[&str] = &["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"];
@@ -732,11 +735,74 @@ struct ToolOutcome {
 /// The run's authorized incident, as the tool layer sees it.
 #[derive(Clone, Copy)]
 struct ToolScope {
+    /// The run executing this tool. Kernel-created and never model-supplied: budget
+    /// reservation, invocation attribution and audit bind to this id.
+    run_id: Uuid,
     /// The incident the investigation is about. A tool may read this one; a tool that
     /// names another incident still has to pass the predicate for it.
     incident_id: Uuid,
     /// The account whose authority the read is performed under, re-read per call.
     scope_user_id: Uuid,
+    /// The absolute deadline of the whole investigation. A tool may consume
+    /// only the time remaining here; it may not start a fresh timer per step.
+    deadline: Instant,
+}
+
+/// The fields a model may ask a metric query to use. Every field is validated before
+/// it can become a QuerySpec; `investigationRunId` is only a consistency assertion
+/// against the Kernel-created ToolScope, never an authority.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MetricQueryIntent {
+    #[serde(default)]
+    investigation_run_id: Option<Uuid>,
+    /// A restatement of the run incident, used only for consistency. The authoritative
+    /// incident is `ToolScope.incident_id`.
+    #[serde(default)]
+    incident_id: Option<Uuid>,
+    #[serde(default = "default_signal_kind")]
+    signal_kind: String,
+    source_ref: Uuid,
+    #[serde(default)]
+    entity_refs: Vec<crate::telemetry_query::EntityRef>,
+    metric_refs: Vec<String>,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+    #[serde(default = "default_aggregation")]
+    aggregation: String,
+    #[serde(default = "default_resolution_seconds")]
+    resolution_seconds: i32,
+    #[serde(default = "default_max_series")]
+    max_series: i32,
+    #[serde(default = "default_max_points")]
+    max_points: i32,
+    #[serde(default = "default_max_bytes")]
+    max_bytes: i32,
+    #[serde(default = "default_deadline_ms")]
+    deadline_ms: i64,
+    purpose: String,
+}
+
+fn default_signal_kind() -> String {
+    "METRIC".to_string()
+}
+fn default_aggregation() -> String {
+    "RAW".to_string()
+}
+fn default_resolution_seconds() -> i32 {
+    60
+}
+fn default_max_series() -> i32 {
+    4
+}
+fn default_max_points() -> i32 {
+    100
+}
+fn default_max_bytes() -> i32 {
+    65_536
+}
+fn default_deadline_ms() -> i64 {
+    2_000
 }
 
 /// Resolve the caller of one tool invocation from the database, now.
@@ -1070,76 +1136,72 @@ async fn execute_query_tool(
     scope: ToolScope,
     arguments: &Value,
 ) -> Result<ToolOutcome, ToolFailure> {
-    let run_id = required_uuid(arguments, "investigationRunId")?;
+    // Strict typed intent. Unknown fields, non-string metric refs and out-of-range
+    // integers are refused here rather than silently coerced.
+    let intent: MetricQueryIntent = serde_json::from_value(arguments.clone()).map_err(|error| {
+        ToolFailure::invalid_argument(format!("query intent is malformed: {error}"))
+    })?;
+    // The model may restate the run/incident it sees, but those values are assertions,
+    // never the authority. The authority is the Kernel-created ToolScope.
+    if let Some(named_run) = intent.investigation_run_id {
+        if named_run != scope.run_id {
+            return Err(ToolFailure::refused(
+                PREDICATE_RUN_INCIDENT_SCOPE,
+                "QUERY_RUN_ID_MISMATCH",
+                format!(
+                    "this invocation belongs to run {}; a query that names run {} was refused before any budget was reserved or any external call was made",
+                    scope.run_id, named_run
+                ),
+            ));
+        }
+    }
+    if let Some(named_incident) = intent.incident_id {
+        if named_incident != scope.incident_id {
+            return Err(ToolFailure::refused(
+                PREDICATE_RUN_INCIDENT_SCOPE,
+                "INCIDENT_OUT_OF_SCOPE",
+                format!(
+                    "this investigation is about incident {}; a query that names incident {} was refused before any budget was reserved or any external call was made",
+                    scope.incident_id, named_incident
+                ),
+            ));
+        }
+    }
+    let remaining_ms = scope
+        .deadline
+        .saturating_duration_since(Instant::now())
+        .as_millis()
+        .min(i64::MAX as u128) as i64;
+    if remaining_ms < crate::telemetry_query::MIN_DEADLINE_MS {
+        return Err(ToolFailure::refused(
+            GATE_QUERY_SCOPE,
+            "QUERY_DEADLINE_EXHAUSTED",
+            "the investigation's absolute deadline leaves no time for a telemetry query; no budget was reserved and no external call was made",
+        ));
+    }
+    let effective_deadline = intent.deadline_ms.min(remaining_ms);
     let spec = crate::telemetry_query::QuerySpec {
-        query_id: required_uuid(arguments, "queryId")?,
-        investigation_run_id: run_id,
+        // Kernel-generated identity. A model-supplied queryId is correlation metadata,
+        // not an identity the database trusts.
+        query_id: Uuid::new_v4(),
+        investigation_run_id: scope.run_id,
         incident_id: target_incident(arguments, scope)?,
-        source_ref: required_uuid(arguments, "sourceRef")?,
-        signal_kind: arguments
-            .get("signalKind")
-            .and_then(Value::as_str)
-            .unwrap_or("METRIC")
-            .to_string(),
-        entity_refs: arguments
-            .get("entityRefs")
-            .cloned()
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|_| ToolFailure::invalid_argument("entityRefs is malformed"))?
-            .unwrap_or_default(),
-        metric_refs: arguments
-            .get("metricRefs")
-            .and_then(Value::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default(),
-        from: chrono::DateTime::parse_from_rfc3339(
-            arguments.get("from").and_then(Value::as_str).unwrap_or(""),
-        )
-        .map_err(|_| ToolFailure::invalid_argument("from must be an RFC 3339 timestamp"))?
-        .with_timezone(&Utc),
-        to: chrono::DateTime::parse_from_rfc3339(
-            arguments.get("to").and_then(Value::as_str).unwrap_or(""),
-        )
-        .map_err(|_| ToolFailure::invalid_argument("to must be an RFC 3339 timestamp"))?
-        .with_timezone(&Utc),
-        aggregation: arguments
-            .get("aggregation")
-            .and_then(Value::as_str)
-            .unwrap_or("RAW")
-            .to_string(),
-        resolution_seconds: arguments
-            .get("resolutionSeconds")
-            .and_then(Value::as_i64)
-            .unwrap_or(60),
-        max_series: arguments
-            .get("maxSeries")
-            .and_then(Value::as_i64)
-            .unwrap_or(4) as i32,
-        max_points: arguments
-            .get("maxPoints")
-            .and_then(Value::as_i64)
-            .unwrap_or(100) as i32,
-        max_bytes: arguments
-            .get("maxBytes")
-            .and_then(Value::as_i64)
-            .unwrap_or(65_536) as i32,
-        deadline_ms: arguments
-            .get("deadlineMs")
-            .and_then(Value::as_i64)
-            .unwrap_or(2000),
-        purpose: arguments
-            .get("purpose")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
+        source_ref: intent.source_ref,
+        signal_kind: intent.signal_kind,
+        entity_refs: intent.entity_refs,
+        metric_refs: intent.metric_refs,
+        from: intent.from,
+        to: intent.to,
+        aggregation: intent.aggregation,
+        resolution_seconds: intent.resolution_seconds as i64,
+        max_series: intent.max_series,
+        max_points: intent.max_points,
+        max_bytes: intent.max_bytes,
+        deadline_ms: effective_deadline,
+        purpose: intent.purpose,
     };
+    // The query tool must record the authorization layer that actually allowed it,
+    // not the argument gate that ran before authorization.
     let validation = crate::telemetry_query::validate_query_spec(&spec);
     if validation.outcome != crate::telemetry_query::QueryOutcome::Verified {
         let code = crate::telemetry_query::stable_refusal_code(validation.code.as_deref());
@@ -1167,7 +1229,24 @@ async fn execute_query_tool(
         &spec,
     )
     .await
-    .map_err(|error| ToolFailure::error(GATE_PRE_ARGUMENT, "QUERY_FAILED", error.to_string()))?;
+    .map_err(|error| {
+        let gate = if error.code == "QUERY_FORBIDDEN"
+            || error.code == "QUERY_SOURCE_WORKSPACE_MISMATCH"
+            || error.code == "QUERY_METRIC_NOT_AUTHORIZED"
+            || error.code == "QUERY_ENTITY_REQUIRED"
+            || error.code == "QUERY_ENTITY_NOT_AUTHORIZED"
+            || error.code == "QUERY_INCIDENT_MISMATCH"
+        {
+            GATE_QUERY_SCOPE
+        } else {
+            GATE_PRE_ARGUMENT
+        };
+        if error.code.starts_with("QUERY_") && error.status == StatusCode::FORBIDDEN {
+            ToolFailure::refused(gate, "QUERY_FORBIDDEN", error.message)
+        } else {
+            ToolFailure::error(gate, "QUERY_FAILED", error.to_string())
+        }
+    })?;
     let Some(evidence) = response
         .get("evidence")
         .cloned()
@@ -1175,13 +1254,14 @@ async fn execute_query_tool(
     else {
         return Ok(ToolOutcome {
             payload: response,
-            predicate: GATE_PRE_ARGUMENT,
+            predicate: GATE_QUERY_SCOPE,
             evidence_refs: Vec::new(),
             retention: None,
         });
     };
     let evidence_id = crate::incidents::append_investigation_evidence(
         state,
+        scope.run_id,
         scope.scope_user_id,
         scope.incident_id,
         evidence,
@@ -1189,7 +1269,7 @@ async fn execute_query_tool(
     .await
     .map_err(|error| {
         ToolFailure::error(
-            GATE_PRE_ARGUMENT,
+            GATE_QUERY_SCOPE,
             "QUERY_EVIDENCE_WRITE_FAILED",
             error.to_string(),
         )
@@ -1204,7 +1284,7 @@ async fn execute_query_tool(
             "observedAt": response.get("observedAt"),
             "series": response.get("series")
         }),
-        predicate: GATE_PRE_ARGUMENT,
+        predicate: GATE_QUERY_SCOPE,
         evidence_refs: vec![evidence_id],
         retention: None,
     })
@@ -2399,14 +2479,17 @@ async fn finish_run(
     spent: Spent,
 ) -> AppResult<()> {
     let mut tx = db.begin().await?;
-    sqlx::query(
+    // The terminal write is a compare-and-set on RUNNING. A cancellation or a
+    // concurrent finisher that already committed owns the outcome; this call
+    // must not overwrite it with a late success.
+    let updated = sqlx::query(
         "UPDATE kernel.investigation_runs
             SET status=$2, stop_reason=$3, detail=$4, finished_at=clock_timestamp(),
                 steps_used=$5, tool_calls_used=$6, retries_used=$7,
                 prompt_tokens=$8, completion_tokens=$9, tokens_used=$10,
                 hypotheses_used=$11, cost_micros=$12, cost_basis=$13,
                 token_accounting=$14
-          WHERE run_id=$1",
+          WHERE run_id=$1 AND status='RUNNING'",
     )
     .bind(run_id)
     .bind(outcome.status)
@@ -2428,6 +2511,10 @@ async fn finish_run(
     })
     .execute(&mut *tx)
     .await?;
+    if updated.rows_affected() == 0 {
+        tx.rollback().await?;
+        return Ok(());
+    }
     audit::record_in_tx(
         &mut tx,
         "INVESTIGATION_FINISHED",
@@ -4056,8 +4143,10 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
     let incident_id = input.incident_id;
     let budget = input.budget;
     let scope = ToolScope {
+        run_id,
         incident_id,
         scope_user_id: input.scope_user_id,
+        deadline: budget.deadline,
     };
     let mut spent = Spent {
         cost_basis: cost_basis_for(

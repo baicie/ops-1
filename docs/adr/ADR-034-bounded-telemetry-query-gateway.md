@@ -29,6 +29,17 @@ Zabbix Collector，会产生第二套凭据、SSRF 策略、预算和证据格�
 
 模型不能指定 endpoint、凭据引用、workspace、SQL、shell 或 Zabbix method。
 
+### D1a — Run identity 来自 Kernel，不来自模型参数
+
+`investigationRunId`、`queryId` 和 invocation/effect identity 是内部可信执行上下文的一部分，
+不是模型的授权凭据。模型只能声明 QueryIntent；Kernel 从当前 Run 的 `RunContext`
+（run、incident、scope principal、workspace）构造 QuerySpec。若公开契约要求模型重复
+`investigationRunId` / `incidentId`，这些值只用于 consistency assertion：与可信上下文不一致
+必须在预算预留、Plugin 调用或 Evidence 写入之前拒绝。
+
+同一 Query 参数的重试可以复用 effect identity；不同真实采集不能因为 Query 内容相同而永久
+去重。Query fingerprint 是幂等辅助，不是永久 dedup key。
+
 ### D2 — 预算在 run 行上原子预留
 
 `0039_telemetry_query_budget.sql` 在 `investigation_runs` 上增加固定上限和 used 计数：

@@ -455,6 +455,8 @@ components:
               DEPLOYMENT_SOURCE_CONFIGURATION  decided by deployment configuration, not by the
                                                caller's permission
               UNREACHED_TOOL_INTERRUPTED       cut off inside the tool; no layer answered
+              QUERY_SCOPE_PREDICATE             the dynamic query passed incident, source
+                                               workspace, entity and metric scope
 
             NULL is possible only on a row written before 0023.
         scopeActor: { type: [string, 'null'], format: uuid }

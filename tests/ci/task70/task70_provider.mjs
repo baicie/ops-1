@@ -17,8 +17,9 @@ import { randomUUID } from 'node:crypto';
 const PORT = Number(process.env.TASK70_PROVIDER_PORT || 18191);
 const DB_URL = process.env.TASK70_DB_URL;
 const ITEM_ID = process.env.TASK70_ITEM_ID;
-if (!DB_URL || !ITEM_ID) {
-  console.error('TASK70_DB_URL and TASK70_ITEM_ID are required');
+const HOST_ID = process.env.TASK70_HOST_ID;
+if (!DB_URL || !ITEM_ID || !HOST_ID) {
+  console.error('TASK70_DB_URL, TASK70_ITEM_ID and TASK70_HOST_ID are required');
   process.exit(2);
 }
 
@@ -103,6 +104,7 @@ function decisionFor(prompt) {
         incidentId,
         sourceRef,
         signalKind: 'METRIC',
+        entityRefs: [{ entityType: 'HOST', nativeId: HOST_ID }],
         metricRefs: [ITEM_ID],
         from: from.toISOString(),
         to: to.toISOString(),

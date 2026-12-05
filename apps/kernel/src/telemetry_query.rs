@@ -469,6 +469,15 @@ pub async fn execute_metric_query(
             "a telemetry query requires the operator or admin role",
         ));
     }
+    // TASK-76: re-apply the incident read predicate NOW. A run whose caller lost
+    // access, or a handover after the run started, must not keep querying.
+    let role: opsweave_contracts::Role = scope_role
+        .parse()
+        .map_err(|_| AppError::forbidden("the investigation account role is not recognised"))?;
+    let caller = crate::scope::DataScope::resolve_for(&state.db, scope_user_id, role).await?;
+    crate::incidents::incident_status(&state.db, caller.clone(), incident_id).await?;
+    let incident_workspace =
+        crate::incidents::incident_workspace_for_scope(&state.db, caller, incident_id).await?;
     let source_workspace: Option<Uuid> =
         sqlx::query_scalar("SELECT workspace_id FROM kernel.telemetry_sources WHERE source_id=$1")
             .bind(spec.source_ref)
@@ -479,6 +488,13 @@ pub async fn execute_metric_query(
     };
     if !scope_workspaces.contains(&source_workspace) {
         return Err(AppError::not_found("no such telemetry source"));
+    }
+    if source_workspace != incident_workspace {
+        return Err(AppError::new(
+            axum::http::StatusCode::FORBIDDEN,
+            "QUERY_SOURCE_WORKSPACE_MISMATCH",
+            "the telemetry source is not in the incident's workspace; general workspace membership does not widen this investigation",
+        ));
     }
     let run_incident: Option<Uuid> =
         sqlx::query_scalar("SELECT incident_id FROM kernel.investigation_runs WHERE run_id=$1")
@@ -491,6 +507,55 @@ pub async fn execute_metric_query(
             "QUERY_INCIDENT_MISMATCH",
             "the query is not about the incident this run investigates",
         ));
+    }
+
+    // TASK-76: entity and metric scope. The deployment's trusted policy names
+    // the authorized host for every queryable item; the model's pair is only a
+    // request to read one of those bindings.
+    let (metric_hosts, source_state): (sqlx::types::Json<serde_json::Value>, String) =
+        sqlx::query_as(
+            "SELECT automation_metric_hosts, state
+               FROM kernel.telemetry_sources WHERE source_id=$1",
+        )
+        .bind(spec.source_ref)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::not_found("no such telemetry source"))?;
+    if source_state != "READY" {
+        return Err(AppError::conflict(
+            "QUERY_SOURCE_NOT_READY",
+            "the telemetry source is not READY",
+        ));
+    }
+    let bindings = metric_hosts.0.as_object().ok_or_else(|| {
+        AppError::internal("telemetry source metric binding is not a JSON object")
+    })?;
+    for metric in &spec.metric_refs {
+        let Some(host) = bindings.get(metric).and_then(serde_json::Value::as_str) else {
+            return Err(AppError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "QUERY_METRIC_NOT_AUTHORIZED",
+                "the metric is not in this source's deployment-owned binding",
+            ));
+        };
+        if spec.entity_refs.is_empty() {
+            return Err(AppError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "QUERY_ENTITY_REQUIRED",
+                "a metric query must name the bound host entity",
+            ));
+        }
+        if spec
+            .entity_refs
+            .iter()
+            .any(|entity| entity.entity_type != "HOST" || entity.native_id.trim() != host)
+        {
+            return Err(AppError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "QUERY_ENTITY_NOT_AUTHORIZED",
+                "the requested entity is not the trusted host for this metric",
+            ));
+        }
     }
 
     // Reserve ONLY after authorization: a refused query must not spend budget.
@@ -510,7 +575,12 @@ pub async fn execute_metric_query(
             ReservationError::Database(error) => AppError::from(error),
         })?;
 
+    // One absolute deadline for the whole effect. Resolve the route and sign the
+    // user context before starting the clock, then never grant a step a fresh
+    // full timeout: collect, body read and attestation share what is left.
     let route = resolve_source_route(state, source_workspace, spec.source_ref).await?;
+    let effect_deadline = std::time::Instant::now()
+        + std::time::Duration::from_millis(spec.deadline_ms.clamp(100, 30_000) as u64);
     let request_id = Uuid::new_v4().to_string();
     let user_context = crate::capabilities::user_context_token(
         state,
@@ -526,6 +596,9 @@ pub async fn execute_metric_query(
         route.instance_id
     );
     let collect_url = format!("{base}sources/{}/collect", spec.source_ref);
+    let collect_remaining = effect_deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .max(std::time::Duration::from_millis(1));
     let collected = state
         .http
         .post(&collect_url)
@@ -539,9 +612,7 @@ pub async fn execute_metric_query(
         )
         .header("x-opsweave-user-context", user_context.clone())
         .json(&plugin_collect_body(spec))
-        .timeout(std::time::Duration::from_millis(
-            spec.deadline_ms.clamp(100, 30_000) as u64,
-        ))
+        .timeout(collect_remaining)
         .send()
         .await
         .map_err(|_| {
@@ -551,10 +622,13 @@ pub async fn execute_metric_query(
             )
         })?;
     let status = collected.status();
+    let body_remaining = effect_deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .max(std::time::Duration::from_millis(1));
     let bytes = opsweave_http_body_guard::read_bounded(
         collected,
         spec.max_bytes as usize,
-        Some(std::time::Duration::from_millis(spec.deadline_ms as u64)),
+        Some(body_remaining),
     )
     .await
     .map_err(|failure| match failure {
@@ -594,6 +668,12 @@ pub async fn execute_metric_query(
                 "the plugin answered without a collectionId",
             )
         })?;
+    if std::time::Instant::now() >= effect_deadline {
+        return Err(AppError::unavailable(
+            "QUERY_DEADLINE_EXCEEDED",
+            "the collection finished after the single query deadline; it was not attested",
+        ));
+    }
     let outcome = body
         .get("outcome")
         .and_then(serde_json::Value::as_str)
@@ -612,6 +692,9 @@ pub async fn execute_metric_query(
         }));
     }
     let attest_url = format!("{base}collections/{collection_id}/attestation");
+    let attest_remaining = effect_deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .max(std::time::Duration::from_millis(1));
     let attested = state
         .http
         .post(&attest_url)
@@ -628,9 +711,7 @@ pub async fn execute_metric_query(
             "incidentId": incident_id,
             "kind": "METRIC_SNAPSHOT"
         }))
-        .timeout(std::time::Duration::from_millis(
-            spec.deadline_ms.clamp(100, 30_000) as u64,
-        ))
+        .timeout(attest_remaining)
         .send()
         .await
         .map_err(|_| {
@@ -640,10 +721,13 @@ pub async fn execute_metric_query(
             )
         })?;
     let attested_status = attested.status();
+    let attested_body_remaining = effect_deadline
+        .saturating_duration_since(std::time::Instant::now())
+        .max(std::time::Duration::from_millis(1));
     let attested_bytes = opsweave_http_body_guard::read_bounded(
         attested,
         spec.max_bytes as usize,
-        Some(std::time::Duration::from_millis(spec.deadline_ms as u64)),
+        Some(attested_body_remaining),
     )
     .await
     .map_err(|_| {
@@ -663,6 +747,12 @@ pub async fn execute_metric_query(
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("the plugin refused to attest the collection")
                 .to_string(),
+        ));
+    }
+    if std::time::Instant::now() >= effect_deadline {
+        return Err(AppError::unavailable(
+            "QUERY_DEADLINE_EXCEEDED",
+            "the attestation finished after the single query deadline; no evidence was stored",
         ));
     }
     Ok(serde_json::json!({

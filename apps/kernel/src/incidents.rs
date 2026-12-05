@@ -761,6 +761,7 @@ pub(crate) async fn append_automation_evidence(
         },
         incident_id,
         payload,
+        None,
     )
     .await?;
     Ok(view.evidence_id)
@@ -775,10 +776,15 @@ pub(crate) async fn append_automation_evidence(
 /// investigation.
 pub(crate) async fn append_investigation_evidence(
     state: &AppState,
+    run_id: Uuid,
     scope_user_id: Uuid,
     incident_id: Uuid,
     evidence: serde_json::Value,
 ) -> AppResult<Uuid> {
+    // The commit fence. The review audit and the investigation loop share the
+    // same cancellation contract: once an operator cancelled a run, a late
+    // collection may have spent real money, but it may not become a new
+    // successful investigation effect.
     let role: Option<String> = sqlx::query_scalar("SELECT role FROM kernel.users WHERE id=$1")
         .bind(scope_user_id)
         .fetch_optional(&state.db)
@@ -809,6 +815,7 @@ pub(crate) async fn append_investigation_evidence(
         },
         incident_id,
         payload,
+        Some(run_id),
     )
     .await?;
     Ok(view.evidence_id)
@@ -1321,7 +1328,7 @@ async fn insert_evidence(
         automation_job_id: None,
         lease: None,
     };
-    insert_evidence_as(db, adapters, caller, actor, incident_id, payload).await
+    insert_evidence_as(db, adapters, caller, actor, incident_id, payload, None).await
 }
 
 /// The execution grant a worker holds when it asks to write an automation
@@ -1359,6 +1366,7 @@ async fn insert_evidence_as(
     actor: EvidenceActor,
     incident_id: Uuid,
     payload: CreateEvidenceRequest,
+    investigation_run_id: Option<Uuid>,
 ) -> AppResult<(bool, EvidenceView)> {
     let automation_job_id = actor.automation_job_id;
     let kind = closed_set(&payload.kind, EVIDENCE_KINDS, "kind")?;
@@ -1419,6 +1427,48 @@ async fn insert_evidence_as(
     // together: rolled back after the transition, an audit failure would leave
     // the incident investigating evidence that this endpoint never accepted.
     let mut tx = db.begin().await?;
+    if let Some(run_id) = investigation_run_id {
+        // The exact transaction that writes the evidence holds the run row. A
+        // cancellation must wait for this commit or win before it; a late
+        // result can therefore never turn a cancelled run into new evidence.
+        let run: Option<(String, bool)> = sqlx::query_as(
+            "SELECT status, cancel_requested_at IS NOT NULL
+               FROM kernel.investigation_runs
+              WHERE run_id=$1 AND incident_id=$2
+              FOR UPDATE",
+        )
+        .bind(run_id)
+        .bind(incident_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        match run {
+            Some((status, false)) if status == "RUNNING" => {}
+            Some((status, true)) => {
+                tx.rollback().await?;
+                return Err(AppError::conflict(
+                    "INVESTIGATION_CANCELLED",
+                    format!(
+                        "this investigation was cancelled before its query evidence could be committed (run status {status}); the external collection is not turned into a successful result"
+                    ),
+                ));
+            }
+            Some((status, _)) => {
+                tx.rollback().await?;
+                return Err(AppError::conflict(
+                    "INVESTIGATION_NOT_RUNNING",
+                    format!(
+                        "the investigation is no longer running ({status}); its late query result cannot be written as new evidence"
+                    ),
+                ));
+            }
+            None => {
+                tx.rollback().await?;
+                return Err(AppError::not_found(
+                    "the investigation run does not belong to this incident",
+                ));
+            }
+        }
+    }
     // B1.8 Phase 2: an automation effect may only be created by the worker that
     // currently holds the job's execution grant. The job row is locked first
     // (the same lock finish_success/claim/reaper take), and the generation must
@@ -2255,6 +2305,17 @@ async fn incident_workspace(db: &PgPool, caller: DataScope, incident_id: Uuid) -
     .fetch_optional(db)
     .await?
     .ok_or_else(incident_not_found)
+}
+
+/// The incident's workspace for a caller whose predicate was already resolved.
+/// Kept as a named read so the query gateway can state that it re-applied the
+/// same authority as the HTTP incident route.
+pub(crate) async fn incident_workspace_for_scope(
+    db: &PgPool,
+    caller: DataScope,
+    incident_id: Uuid,
+) -> AppResult<Uuid> {
+    incident_workspace(db, caller, incident_id).await
 }
 
 async fn query_evidence_row(db: &PgPool, evidence_id: Uuid) -> AppResult<EvidenceView> {
