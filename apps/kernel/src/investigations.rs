@@ -3537,7 +3537,10 @@ pub async fn list_investigation_providers(
     };
     let scenario_a_display_name = if state.config.investigation_scenario_a_base_url.is_some()
         && state.config.investigation_scenario_a_model.is_some()
-        && state.config.investigation_scenario_a_credential_env.is_some()
+        && state
+            .config
+            .investigation_scenario_a_credential_env
+            .is_some()
     {
         Some(state.config.investigation_scenario_a_display_name.as_str())
     } else {

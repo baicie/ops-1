@@ -482,10 +482,7 @@ pub fn build(state: AppState) -> Router {
                 "/api/v1/automation-principals/{*rest}",
                 any(business_not_built),
             )
-            .route(
-                "/api/v1/telemetry/event-polling",
-                any(business_not_built),
-            ),
+            .route("/api/v1/telemetry/event-polling", any(business_not_built)),
     );
 
     let protected = protected

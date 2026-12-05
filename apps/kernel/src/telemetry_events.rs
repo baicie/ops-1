@@ -323,7 +323,11 @@ async fn store_event_inner(
     .await?;
 
     let caller_tx = outer.is_some();
-    let mut owned = if caller_tx { None } else { Some(db.begin().await?) };
+    let mut owned = if caller_tx {
+        None
+    } else {
+        Some(db.begin().await?)
+    };
     let tx: &mut sqlx::Transaction<'_, sqlx::Postgres> = match owned.as_mut() {
         Some(tx) => tx,
         None => outer.expect("outer transaction was checked above"),

@@ -451,7 +451,10 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert_eq!(checkpoint, "105", "a failure is not a reason to move past unread events");
+        assert_eq!(
+            checkpoint, "105",
+            "a failure is not a reason to move past unread events"
+        );
         cleanup(&pool, source.source_id).await;
     }
 

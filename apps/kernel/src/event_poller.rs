@@ -77,7 +77,11 @@ fn canonical_payload(event: &Value) -> Value {
     })
 }
 
-fn event_request(source: &PollSource, event: &Value, observed_at: chrono::DateTime<Utc>) -> Option<EventRequest> {
+fn event_request(
+    source: &PollSource,
+    event: &Value,
+    observed_at: chrono::DateTime<Utc>,
+) -> Option<EventRequest> {
     let native_id = event.get("sourceEventId")?.as_str()?.trim();
     let trigger_id = event.get("triggerId")?.as_str()?.trim();
     let trigger_state = event.get("triggerState")?.as_str()?;
@@ -147,7 +151,8 @@ async fn route_for(state: &AppState, source: &PollSource) -> anyhow::Result<Poll
     .bind(state.config.node_stale_seconds)
     .fetch_optional(&state.db)
     .await?;
-    let route = route.ok_or_else(|| anyhow::anyhow!("no READY plugin instance serves the source"))?;
+    let route =
+        route.ok_or_else(|| anyhow::anyhow!("no READY plugin instance serves the source"))?;
     crate::nodes::validate_node_data_endpoint(&state.config, &route.data_endpoint)?;
     Ok(route)
 }
@@ -167,12 +172,11 @@ async fn poll_one(state: &AppState, source: &PollSource) -> anyhow::Result<usize
     let route = route_for(state, source).await?;
     // The poller issues its own SOURCE_EVENT principal. It cannot reuse a
     // user's session, and the plugin independently checks the source binding.
-    let node_row: Option<crate::nodes::NodeRow> = sqlx::query_as(
-        "SELECT * FROM kernel.nodes WHERE id=$1 AND revoked_at IS NULL",
-    )
-    .bind(route.node_id)
-    .fetch_optional(&state.db)
-    .await?;
+    let node_row: Option<crate::nodes::NodeRow> =
+        sqlx::query_as("SELECT * FROM kernel.nodes WHERE id=$1 AND revoked_at IS NULL")
+            .bind(route.node_id)
+            .fetch_optional(&state.db)
+            .await?;
     let Some(node) = node_row else {
         anyhow::bail!("the route node no longer exists");
     };
@@ -220,7 +224,9 @@ async fn poll_one(state: &AppState, source: &PollSource) -> anyhow::Result<usize
             "maxEvents": MAX_EVENTS_PER_POLL,
             "budget": { "requestTimeoutMs": 8000 }
         }))
-        .timeout(Duration::from_secs(state.config.request_timeout_seconds.max(5)))
+        .timeout(Duration::from_secs(
+            state.config.request_timeout_seconds.max(5),
+        ))
         .send()
         .await?;
     let status = response.status();
@@ -238,7 +244,9 @@ async fn poll_one(state: &AppState, source: &PollSource) -> anyhow::Result<usize
     if !status.is_success() {
         anyhow::bail!(
             "plugin refused the poll with {status}: {}",
-            body.get("code").and_then(Value::as_str).unwrap_or("UNKNOWN")
+            body.get("code")
+                .and_then(Value::as_str)
+                .unwrap_or("UNKNOWN")
         );
     }
     let outcome = body
@@ -276,11 +284,7 @@ async fn poll_one(state: &AppState, source: &PollSource) -> anyhow::Result<usize
         };
         let key = crate::telemetry_events::idempotency_key_for(&request);
         let (_status, response) = crate::telemetry_events::write_event_in_transaction(
-            &state.db,
-            &execution,
-            &request,
-            &key,
-            &mut tx,
+            &state.db, &execution, &request, &key, &mut tx,
         )
         .await?;
         audit_poll_event(&mut tx, source, &request, &response).await?;
@@ -323,7 +327,11 @@ async fn audit_poll_event(
         "TELEMETRY_EVENT",
         &response.event_id.to_string(),
         "SOURCE_EVENT",
-        if response.deduplicated { "DEDUPLICATED" } else { "ACCEPTED" },
+        if response.deduplicated {
+            "DEDUPLICATED"
+        } else {
+            "ACCEPTED"
+        },
         json!({
             "sourceId": source.source_id,
             "nativeId": request.native_id,
@@ -513,4 +521,3 @@ mod tests {
         assert!(event_request(&source(), &missing, Utc::now()).is_none());
     }
 }
-

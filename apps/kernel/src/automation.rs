@@ -47,7 +47,12 @@ const CLOCK_SKEW_SECONDS: i64 = 60;
 pub(crate) const AUTOMATION_USER_ID: &str = "00000000-0000-4000-8000-0000000000a1";
 
 pub(crate) const SOURCE_EVENT_OP: &str = "SOURCE_EVENT";
-const ALLOWED_OPS: &[&str] = &["EVENT_INGEST", "SOURCE_EVENT", "SOURCE_COLLECT", "EVIDENCE_APPEND"];
+const ALLOWED_OPS: &[&str] = &[
+    "EVENT_INGEST",
+    "SOURCE_EVENT",
+    "SOURCE_COLLECT",
+    "EVIDENCE_APPEND",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
