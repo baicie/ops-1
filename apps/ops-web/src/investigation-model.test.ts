@@ -10,6 +10,7 @@ import {
   citationsOf,
   confidenceKey,
   executionTrace,
+  executionTraceKey,
   gapCodeKey,
   gapReasonKey,
   gapStatusKey,
@@ -378,7 +379,7 @@ describe('the execution trace is a projection of recorded facts', () => {
       'HYPOTHESIS_REVISED',
       'VERIFICATION',
     ]);
-    expect(trace.every((row) => keyExists(`investigations.trace.${row.kind}`))).toBe(true);
+    expect(trace.every((row) => keyExists(executionTraceKey(row.kind)))).toBe(true);
     expect(trace.some((row) => row.at === undefined || row.at === null)).toBe(false);
   });
 

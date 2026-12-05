@@ -333,13 +333,13 @@ export function executionTrace(run: InvestigationRun): ExecutionTraceRow[] {
 
 export function executionTraceKey(kind: string): MessageKey {
   switch (kind) {
-    case 'HYPOTHESIS_DECLARED': return 'investigations.trace.HYPOTHESIS_DECLARED';
-    case 'HYPOTHESIS_REVISED': return 'investigations.trace.HYPOTHESIS_REVISED';
-    case 'GAP_DECLARED': return 'investigations.trace.GAP_DECLARED';
-    case 'GAP_UPDATED': return 'investigations.trace.GAP_UPDATED';
-    case 'TOOL_INVOCATION': return 'investigations.trace.TOOL_INVOCATION';
-    case 'VERIFICATION': return 'investigations.trace.VERIFICATION';
-    default: return 'investigations.trace.TOOL_INVOCATION';
+    case 'HYPOTHESIS_DECLARED': return 'investigations.trace.hypothesisDeclared';
+    case 'HYPOTHESIS_REVISED': return 'investigations.trace.hypothesisRevised';
+    case 'GAP_DECLARED': return 'investigations.trace.gapDeclared';
+    case 'GAP_UPDATED': return 'investigations.trace.gapUpdated';
+    case 'TOOL_INVOCATION': return 'investigations.trace.toolInvocation';
+    case 'VERIFICATION': return 'investigations.trace.verification';
+    default: return 'investigations.trace.toolInvocation';
   }
 }
 
