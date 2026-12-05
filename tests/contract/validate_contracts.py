@@ -57,6 +57,39 @@ def main() -> int:
     for example, schema in mapping.items():
         validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema)
 
+    # TASK-86: the v2 golden schemas are decision contracts, so their examples
+    # are validated, not merely parsed as schemas. The weakenings below prove
+    # the schema rejects prose-only evidence, a UUID-only inventory row and a
+    # replay that omits its dataset binding.
+    v2_pairs = {
+        "golden-case.v2.json": "golden-case.v2.schema.json",
+        "golden-replay.v2.json": "golden-replay.v2.schema.json",
+    }
+    for example, schema_name in v2_pairs.items():
+        validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema_name)
+
+    golden_case_schema = schemas.get("golden-case.v2.schema.json")
+    if golden_case_schema:
+        no_digest = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        del no_digest["private"]["evidence"][0]["contentDigest"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_digest):
+            FAILURES.append("golden-case.v2 accepted evidence without a content digest")
+        no_public_split = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        no_public_split["acceptableHypotheses"] = ["CPU saturation"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_public_split):
+            FAILURES.append("golden-case.v2 accepted a v1 prose field")
+
+    golden_replay_schema = schemas.get("golden-replay.v2.schema.json")
+    if golden_replay_schema:
+        no_dataset = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del no_dataset["dataset"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(no_dataset):
+            FAILURES.append("golden-replay.v2 accepted a replay with no dataset binding")
+        uuid_only_inventory = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del uuid_only_inventory["evidenceInventory"][0]["evidenceKey"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(uuid_only_inventory):
+            FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
+
     # Negative contract checks: v1.0 must not be read as v1.1, tag images must be rejected.
     manifest_schema = schemas["plugin-manifest.v1.schema.json"]
     v10 = load(CONTRACTS / "examples" / "plugin-manifest.json")
