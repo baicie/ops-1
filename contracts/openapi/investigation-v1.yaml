@@ -364,10 +364,24 @@ components:
           description: The tool call that returned this row, so the citation is traceable to a read.
     Hypothesis:
       type: object
-      required: [hypothesisId, ordinal, statement, stance, confidence, reasoning, uncertainty, gapCodes, supportingEvidence, contradictingEvidence, isHumanVerdict]
+      required: [hypothesisId, ordinal, revision, previousRevisionId, revisionNote, createdAt, statement, stance, confidence, reasoning, uncertainty, gapCodes, supportingEvidence, contradictingEvidence, isHumanVerdict]
       properties:
         hypothesisId: { type: string, format: uuid }
         ordinal: { type: integer, minimum: 1 }
+        revision: { type: integer, minimum: 1, maximum: 64 }
+        previousRevisionId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            The earlier revision of the same hypothesis chain. A revision is a new row,
+            never an UPDATE; revision 1 has no predecessor.
+        revisionNote:
+          type: [string, 'null']
+          description: Why the investigator revised its claim, in the investigator's words.
+        createdAt:
+          type: string
+          format: date-time
+          description: When this revision row was recorded. It is the timestamp the execution trace orders by; the UI must not substitute the run start.
         statement: { type: string, minLength: 12, maxLength: 1000 }
         stance:
           type: string
@@ -406,7 +420,7 @@ components:
           enum: [false]
     ToolInvocation:
       type: object
-      required: [invocationId, sequence, attempt, tool, arguments, outcome, errorCode, errorDetail, authorizationPredicate, scopeActor, resultBytes, evidenceRefs, durationMs, startedAt, finishedAt]
+      required: [invocationId, sequence, attempt, tool, arguments, outcome, errorCode, errorDetail, authorizationPredicate, scopeActor, resultBytes, evidenceRefs, gapId, hypothesisId, queryId, queryFingerprint, durationMs, startedAt, finishedAt]
       properties:
         invocationId: { type: string, format: uuid }
         sequence: { type: integer, minimum: 1 }
@@ -464,6 +478,23 @@ components:
         evidenceRefs:
           type: array
           items: { type: string, format: uuid }
+        gapId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            A consistency request, not authority. The Kernel verifies the gap belongs to
+            this run and matches the query signal/entity/window before it can move the gap.
+        hypothesisId:
+          type: [string, 'null']
+          format: uuid
+          description: Optional hypothesis/revision the query is meant to test.
+        queryId:
+          type: [string, 'null']
+          format: uuid
+          description: Kernel-generated query identity; never used as an authority claim.
+        queryFingerprint:
+          type: [string, 'null']
+          pattern: '^sha256:[0-9a-f]{64}$'
         durationMs: { type: integer, minimum: 0 }
         startedAt: { type: string, format: date-time }
         finishedAt: { type: string, format: date-time }
@@ -507,6 +538,8 @@ components:
         - priority
         - status
         - resolvedByEvidenceIds
+        - resolvedByInvocationId
+        - resolutionCode
         - createdAt
         - updatedAt
       properties:
@@ -522,10 +555,18 @@ components:
         priority: { type: integer, minimum: 1, maximum: 5 }
         status:
           type: string
-          enum: [OPEN, QUERYING, RESOLVED, UNAVAILABLE, REFUSED, BUDGET_EXHAUSTED]
+          enum: [OPEN, QUERYING, RESOLVED, INCONCLUSIVE, UNAVAILABLE, REFUSED, BUDGET_EXHAUSTED]
+          description: |
+            Backend-owned. OPEN means not queried; QUERYING means a bound query is in
+            flight; RESOLVED requires matching attested evidence for the required signal,
+            entity and window. INCONCLUSIVE is partial or no-data, never success.
         resolvedByEvidenceIds:
           type: array
           items: { type: string, format: uuid }
+        resolvedByInvocationId: { type: [string, 'null'], format: uuid }
+        resolutionCode:
+          type: [string, 'null']
+          description: Stable kernel code for the current state, not a model claim.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     Verification:
@@ -731,6 +772,12 @@ components:
           items: { $ref: '#/components/schemas/HypothesisAssessment' }
         mostPlausibleHypothesisId: { type: [string, 'null'], format: uuid }
         rankingBasis: { type: string }
+        unresolvedEvidenceGaps:
+          type: array
+          description: |
+            The deterministic report projection of gaps that are not RESOLVED. A FINAL
+            answer may be uncertain, but it cannot hide a gap it did not close.
+          items: { $ref: '#/components/schemas/EvidenceGap' }
         reportSnapshot:
           oneOf:
             - $ref: '#/components/schemas/ReportSnapshot'
