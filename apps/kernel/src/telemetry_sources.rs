@@ -201,8 +201,8 @@ pub async fn sync(
         sqlx::query(
             "INSERT INTO kernel.telemetry_sources
                  (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,invalid_reason,
-                  automation_item_ids,automation_window_seconds,updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
+                  automation_item_ids,automation_metric_hosts,automation_window_seconds,updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
              ON CONFLICT (source_id) DO UPDATE
                SET workspace_id=EXCLUDED.workspace_id,
                    plugin_id=EXCLUDED.plugin_id,
@@ -212,6 +212,7 @@ pub async fn sync(
                    state=EXCLUDED.state,
                    invalid_reason=EXCLUDED.invalid_reason,
                    automation_item_ids=EXCLUDED.automation_item_ids,
+                   automation_metric_hosts=EXCLUDED.automation_metric_hosts,
                    automation_window_seconds=EXCLUDED.automation_window_seconds,
                    updated_at=now()",
         )
@@ -224,6 +225,7 @@ pub async fn sync(
         .bind(state)
         .bind(reason)
         .bind(&source.item_ids)
+        .bind(sqlx::types::Json(&source.metric_hosts))
         .bind(source.window_seconds as i32)
         .execute(&mut *tx)
         .await?;
@@ -332,6 +334,7 @@ mod tests {
             secret_ref: "secretref:zabbix/main".into(),
             state: state.into(),
             item_ids: vec!["10401".into()],
+            metric_hosts: std::collections::HashMap::new(),
             window_seconds: 300,
         }
     }

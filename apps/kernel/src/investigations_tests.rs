@@ -168,6 +168,15 @@ mod tests {
         id
     }
 
+    fn test_state(pool: &PgPool) -> crate::state::AppState {
+        crate::state::AppState::new(
+            crate::config::Config::from_env(),
+            pool.clone(),
+            b"task76-test-cursor".to_vec(),
+        )
+        .expect("test AppState")
+    }
+
     async fn seed_hypothesis(pool: &PgPool, run_id: Uuid) -> Uuid {
         let id = Uuid::new_v4();
         sqlx::query(
@@ -719,6 +728,8 @@ mod tests {
         let other_evidence =
             seed_evidence(&pool, other, started, "LOG_EXCERPT", "agent", "UNVERIFIED").await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: owner,
         };
@@ -794,6 +805,8 @@ mod tests {
         let mine = seed_incident(&pool, owner, None, started).await;
         let other = seed_incident(&pool, owner, None, started).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: owner,
         };
@@ -835,6 +848,8 @@ mod tests {
 
         // The scope account itself cannot be resolved: refused before any predicate runs.
         let unresolvable = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: Uuid::new_v4(),
         };
@@ -1047,6 +1062,8 @@ mod tests {
         let their_evidence =
             seed_evidence(&pool, theirs, started, "LOG_EXCERPT", "agent", "UNVERIFIED").await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: owner,
         };
@@ -1108,6 +1125,8 @@ mod tests {
         let other_evidence =
             seed_evidence(&pool, other, started, "LOG_EXCERPT", "agent", "UNVERIFIED").await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: owner,
         };
@@ -1140,6 +1159,8 @@ mod tests {
         let started = Utc::now() - ChronoDuration::hours(1);
         let incident = seed_incident(&pool, owner, None, started).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -1177,6 +1198,8 @@ mod tests {
         let started = Utc::now() - ChronoDuration::hours(1);
         let incident = seed_incident(&pool, owner, None, started).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -1215,6 +1238,8 @@ mod tests {
             .await
             .unwrap();
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -1235,6 +1260,8 @@ mod tests {
         let started = Utc::now() - ChronoDuration::hours(1);
         let incident = seed_incident(&pool, owner, Some("shared-entity"), started).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -1283,6 +1310,8 @@ mod tests {
         let theirs = seed_incident(&pool, stranger, Some("shared-component"), started).await;
         let sources = vec!["incident_index".to_string()];
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: mine,
             scope_user_id: owner,
         };
@@ -1753,6 +1782,378 @@ mod tests {
         cleanup(&pool, &[owner]).await;
     }
 
+    #[tokio::test]
+    async fn a_query_naming_a_peer_run_is_refused_without_spending_its_budget() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run_a = seed_run(&pool, incident, owner).await;
+        let run_b = seed_run(&pool, incident, owner).await;
+        let scope_a = ToolScope {
+            run_id: run_a,
+            incident_id: incident,
+            scope_user_id: owner,
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+        };
+        let arguments = json!({
+            "investigationRunId": run_b,
+            "incidentId": incident,
+            "sourceRef": Uuid::new_v4(),
+            "metricRefs": ["50741"],
+            "from": started.to_rfc3339(),
+            "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+            "purpose": "read the controlled sample"
+        });
+        let failure = execute_tool_with(
+            None,
+            &pool,
+            &[],
+            true,
+            scope_a,
+            TOOL_QUERY_METRICS,
+            &arguments,
+        )
+        .await
+        .expect_err("Run A may not name Run B");
+        assert_eq!(failure.code, "QUERY_RUN_ID_MISMATCH");
+        assert_eq!(failure.outcome, "REFUSED");
+
+        let (queries_a, outbound_a): (i32, i32) = sqlx::query_as(
+            "SELECT queries_used, outbound_calls_used FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run_a)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let (queries_b, outbound_b): (i32, i32) = sqlx::query_as(
+            "SELECT queries_used, outbound_calls_used FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run_b)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!((queries_a, outbound_a), (0, 0));
+        assert_eq!(
+            (queries_b, outbound_b),
+            (0, 0),
+            "a refused cross-run query must not consume the named run's budget"
+        );
+        let evidence: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.incident_evidence WHERE incident_id=$1",
+        )
+        .bind(incident)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(evidence, 0, "a refused query must not write Evidence");
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_mixed_metric_ref_array_is_refused_before_any_budget_or_plugin() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: run,
+            incident_id: incident,
+            scope_user_id: owner,
+        };
+        let arguments = json!({
+            "investigationRunId": run,
+            "incidentId": incident,
+            "sourceRef": Uuid::new_v4(),
+            "metricRefs": ["50741", 42],
+            "from": started.to_rfc3339(),
+            "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+            "purpose": "mixed references must not be silently dropped"
+        });
+
+        let failure = execute_tool_with(
+            None,
+            &pool,
+            &[],
+            true,
+            scope,
+            TOOL_QUERY_METRICS,
+            &arguments,
+        )
+        .await
+        .expect_err("a mixed metricRefs array is not a valid typed intent");
+        assert_eq!(failure.code, "TOOL_ARGUMENT_INVALID");
+        let (queries, outbound): (i32, i32) = sqlx::query_as(
+            "SELECT queries_used, outbound_calls_used FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!((queries, outbound), (0, 0));
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_query_intent_over_i32_or_with_unknown_fields_is_refused() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: run,
+            incident_id: incident,
+            scope_user_id: owner,
+        };
+        for arguments in [
+            json!({
+                "investigationRunId": run,
+                "sourceRef": Uuid::new_v4(),
+                "metricRefs": ["50741"],
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+                "purpose": "oversized point limit",
+                "maxPoints": 9_000_000_000_i64
+            }),
+            json!({
+                "investigationRunId": run,
+                "sourceRef": Uuid::new_v4(),
+                "metricRefs": ["50741"],
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+                "purpose": "unknown field",
+                "sql": "select * from users"
+            }),
+        ] {
+            let failure = execute_tool_with(
+                None,
+                &pool,
+                &[],
+                true,
+                scope,
+                TOOL_QUERY_METRICS,
+                &arguments,
+            )
+            .await
+            .expect_err("the strict intent parser refuses the invalid shape");
+            assert_eq!(failure.code, "TOOL_ARGUMENT_INVALID");
+        }
+
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_query_cannot_use_a_source_from_another_workspace_even_when_the_user_belongs_to_both() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let other_workspace = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.business_workspaces (workspace_id,key,name)
+             VALUES ($1,$2,'TASK-76 other workspace')",
+        )
+        .bind(other_workspace)
+        .bind(format!("task76-{}", other_workspace))
+        .execute(&pool)
+        .await
+        .unwrap();
+        join_workspace(&pool, other_workspace, owner).await;
+        let source = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,
+                  automation_metric_hosts)
+             VALUES ($1,$2,'zabbix-source','secretref:zabbix/main','http://127.0.0.1:18090','VERIFY','READY','{\"50741\":\"10684\"}'::jsonb)",
+        )
+        .bind(source)
+        .bind(other_workspace)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: run,
+            incident_id: incident,
+            scope_user_id: owner,
+        };
+        let state = test_state(&pool);
+        let failure = execute_tool_with(
+            Some(&state),
+            &pool,
+            &[],
+            true,
+            scope,
+            TOOL_QUERY_METRICS,
+            &json!({
+                "incidentId": incident,
+                "investigationRunId": run,
+                "sourceRef": source,
+                "entityRefs": [{"entityType": "HOST", "nativeId": "10684"}],
+                "metricRefs": ["50741"],
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+                "purpose": "cross-workspace metric read"
+            }),
+        )
+        .await
+        .expect_err("general membership in workspace B does not widen incident A's source scope");
+        assert!(
+            matches!(failure.code, "QUERY_FAILED" | "QUERY_FORBIDDEN"),
+            "unexpected refusal code {}",
+            failure.code
+        );
+        let (queries, outbound): (i32, i32) = sqlx::query_as(
+            "SELECT queries_used, outbound_calls_used FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!((queries, outbound), (0, 0));
+        cleanup(&pool, &[owner]).await;
+        let _ = sqlx::query("DELETE FROM kernel.business_workspaces WHERE workspace_id=$1")
+            .bind(other_workspace)
+            .execute(&pool)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_query_cannot_name_an_item_outside_the_trusted_binding_or_another_host() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let source = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,
+                  automation_metric_hosts)
+             VALUES ($1,$2,'zabbix-source','secretref:zabbix/main','http://127.0.0.1:18090','VERIFY','READY','{\"50741\":\"10684\"}'::jsonb)",
+        )
+        .bind(source)
+        .bind(crate::scope::legacy_workspace())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: run,
+            incident_id: incident,
+            scope_user_id: owner,
+        };
+        let state = test_state(&pool);
+        let base = json!({
+            "incidentId": incident,
+            "investigationRunId": run,
+            "sourceRef": source,
+            "entityRefs": [{"entityType": "HOST", "nativeId": "10684"}],
+            "from": started.to_rfc3339(),
+            "to": (started + ChronoDuration::minutes(5)).to_rfc3339(),
+            "purpose": "trusted metric binding"
+        });
+        for (metric, entity) in [
+            ("99999", "10684"),
+            ("50741", "99999"),
+        ] {
+            let mut arguments = base.clone();
+            arguments["metricRefs"] = json!([metric]);
+            arguments["entityRefs"] = json!([{"entityType": "HOST", "nativeId": entity}]);
+            let failure = execute_tool_with(
+                Some(&state),
+                &pool,
+                &[],
+                true,
+                scope,
+                TOOL_QUERY_METRICS,
+                &arguments,
+            )
+            .await
+            .expect_err("the model cannot widen item or host authorization");
+            assert!(
+                matches!(failure.code, "QUERY_FAILED" | "QUERY_FORBIDDEN"),
+                "unexpected refusal code {}",
+                failure.code
+            );
+        }
+        cleanup(&pool, &[owner]).await;
+        let _ = sqlx::query("DELETE FROM kernel.telemetry_sources WHERE source_id=$1")
+            .bind(source)
+            .execute(&pool)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn query_evidence_cannot_commit_after_the_run_was_cancelled() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        sqlx::query(
+            "UPDATE kernel.investigation_runs
+                SET cancel_requested_at=clock_timestamp(), cancel_requested_by=$2
+              WHERE run_id=$1",
+        )
+        .bind(run)
+        .bind(owner)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let state = crate::state::AppState::new(
+            crate::config::Config::from_env(),
+            pool.clone(),
+            b"task77-cancel-fence".to_vec(),
+        )
+        .unwrap();
+        let body = serde_json::json!({
+            "kind": "METRIC_SNAPSHOT",
+            "source": "zabbix:test",
+            "collectedAt": Utc::now(),
+            "contentRef": "sha256:cancel-fence",
+            "claimedTrust": "UNVERIFIED"
+        });
+        let failure = crate::incidents::append_investigation_evidence(
+            &state,
+            run,
+            owner,
+            incident,
+            body,
+        )
+        .await
+        .expect_err("a cancelled run may not commit a late query evidence row");
+        assert_eq!(failure.code, "INVESTIGATION_CANCELLED");
+        let evidence: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.incident_evidence WHERE incident_id=$1",
+        )
+        .bind(incident)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(evidence, 0);
+        cleanup(&pool, &[owner]).await;
+    }
+
     // -----------------------------------------------------------------------
     // G12 F (P1-1 / P1-7): a STORED evidence row is actually read, byte for byte.
     //
@@ -1802,6 +2203,8 @@ mod tests {
         };
         let (owner, incident, evidence) = stored_evidence(&pool, BODY).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -2645,6 +3048,8 @@ mod tests {
         let started = Utc::now() - ChronoDuration::hours(1);
         let incident = seed_incident(&pool, owner, None, started).await;
         let scope = ToolScope {
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            run_id: Uuid::new_v4(),
             incident_id: incident,
             scope_user_id: owner,
         };
@@ -2692,8 +3097,7 @@ mod tests {
             TOOL_QUERY_METRICS,
             &json!({
                 "incidentId": incident,
-                "investigationRunId": Uuid::new_v4(),
-                "queryId": Uuid::new_v4(),
+                "investigationRunId": scope.run_id,
                 "sourceRef": Uuid::new_v4(),
                 "signalKind": "METRIC",
                 "metricRefs": ["item-1"],

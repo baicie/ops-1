@@ -262,6 +262,7 @@ ok "PostgreSQL on ${DB_PORT}"
 if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   step "deterministic HTTP provider for the live query transport"
   TASK70_PROVIDER_PORT=18191 TASK70_DB_URL="$DB_URL" TASK70_ITEM_ID="$ZABBIX_ITEM_ID" \
+    TASK70_HOST_ID="$ZABBIX_HOST_ID" \
     node tests/ci/task70/task70_provider.mjs >"$PROVIDER_LOG" 2>&1 &
   PIDS+=($!)
   for _ in $(seq 1 60); do
@@ -403,12 +404,13 @@ ok "source ${SOURCE_ID} in workspace ${WORKSPACE_A}"
 # It is installed by restarting the Kernel with the source id the Gateway just
 # created; the Node keeps its container, so the plugin's A.2 bindings are
 # unchanged.
-AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_ITEM_ID" <<'PY'
+AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_ITEM_ID" "$ZABBIX_HOST_ID" <<'PY'
 import json, sys
 print(json.dumps({"opsweave.zabbix-source": {sys.argv[1]: {sys.argv[2]: {
   "secretRef": "secretref:zabbix/main",
   "state": "READY",
   "itemIds": [sys.argv[3]],
+  "metricHosts": {sys.argv[3]: sys.argv[4]},
   "windowSeconds": 300,
 }}}}))
 PY
