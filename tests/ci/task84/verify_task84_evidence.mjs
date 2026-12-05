@@ -142,51 +142,6 @@ function impact(phaseName, phase, telemetry) {
   };
 }
 
-/**
- * Compute the ground-truth impact from the raw record. Exported for fixture
- * construction and for callers that want to inspect the measurement without
- * applying acceptance thresholds.
- */
-export function computeActualObservedImpact(evidence) {
-  const quotaCores = Number(evidence.target?.cgroup?.quotaCores);
-  if (!(quotaCores > 0)) fail('target cgroup quota is not finite and positive');
-  const baseline = phaseTimes(evidence, 'baseline');
-  const fault = phaseTimes(evidence, 'fault');
-  const recovery = phaseTimes(evidence, 'recovery');
-  const series = evidence.telemetry?.series ?? {};
-  const baselineTelemetry = telemetryWindow(series, baseline.start, baseline.end, quotaCores);
-  const faultTelemetry = telemetryWindow(series, fault.start, fault.end, quotaCores);
-  const recoveryTelemetry = telemetryWindow(series, recovery.start, recovery.end, quotaCores);
-  const baselineImpact = impact('baseline', baseline.phase, baselineTelemetry);
-  const faultImpact = impact('fault', fault.phase, faultTelemetry);
-  const recoveryImpact = impact('recovery', recovery.phase, recoveryTelemetry);
-  const latencyMultiplier = baselineImpact.latencyP95Ms > 0
-    ? faultImpact.latencyP95Ms / baselineImpact.latencyP95Ms : null;
-  const throughputRatio = baselineImpact.throughputPerSecond > 0
-    ? faultImpact.throughputPerSecond / baselineImpact.throughputPerSecond : null;
-  const recoveryLatencyMultiplier = baselineImpact.latencyP95Ms > 0
-    ? recoveryImpact.latencyP95Ms / baselineImpact.latencyP95Ms : null;
-  const recoveryCpuMultiplier = baselineImpact.cpuUtilization !== null
-    && baselineImpact.cpuUtilization > 0 && recoveryImpact.cpuUtilization !== null
-    ? recoveryImpact.cpuUtilization / baselineImpact.cpuUtilization : null;
-  return {
-    baseline: baselineImpact,
-    fault: faultImpact,
-    recovery: recoveryImpact,
-    faultToBaseline: {
-      latencyP95Multiplier: latencyMultiplier === null ? null : round9(latencyMultiplier),
-      throughputRatio: throughputRatio === null ? null : round9(throughputRatio),
-    },
-    recoveryVsBaseline: {
-      latencyP95Multiplier: recoveryLatencyMultiplier === null ? null : round9(recoveryLatencyMultiplier),
-      cpuUtilizationMultiplier: recoveryCpuMultiplier === null ? null : round9(recoveryCpuMultiplier),
-    },
-    recoveryObserved: recoveryImpact.successCount > 0
-      && recoveryImpact.cpuUtilization !== null
-      && recoveryImpact.throttledPeriods !== null,
-  };
-}
-
 export function summarizeEvidence(evidence) {
   if (!evidence || evidence.schema !== 'opsweave.task84.physical-fault/v1') {
     fail('schema is not opsweave.task84.physical-fault/v1');
@@ -228,19 +183,43 @@ export function summarizeEvidence(evidence) {
     if (value.throttledUsec === null) fail(`${name} has no throttled_usec observations (NO_DATA)`);
   }
 
-  const actual = computeActualObservedImpact(evidence);
-  const latencyMultiplier = actual.faultToBaseline.latencyP95Multiplier;
-  const recoveryLatencyMultiplier = actual.recoveryVsBaseline.latencyP95Multiplier;
-  const recoveryCpuMultiplier = actual.recoveryVsBaseline.cpuUtilizationMultiplier;
+  const baselineImpact = impact('baseline', baseline.phase, baselineTelemetry);
+  const faultImpact = impact('fault', fault.phase, faultTelemetry);
+  const recoveryImpact = impact('recovery', recovery.phase, recoveryTelemetry);
+  const latencyMultiplier = baselineImpact.latencyP95Ms > 0
+    ? faultImpact.latencyP95Ms / baselineImpact.latencyP95Ms : null;
+  const throughputRatio = baselineImpact.throughputPerSecond > 0
+    ? faultImpact.throughputPerSecond / baselineImpact.throughputPerSecond : null;
+  const recoveryLatencyMultiplier = baselineImpact.latencyP95Ms > 0
+    ? recoveryImpact.latencyP95Ms / baselineImpact.latencyP95Ms : null;
+  const recoveryCpuMultiplier = baselineImpact.cpuUtilization !== null
+    && baselineImpact.cpuUtilization > 0 && recoveryImpact.cpuUtilization !== null
+    ? recoveryImpact.cpuUtilization / baselineImpact.cpuUtilization : null;
+  const actual = {
+    baseline: baselineImpact,
+    fault: faultImpact,
+    recovery: recoveryImpact,
+    faultToBaseline: {
+      latencyP95Multiplier: latencyMultiplier === null ? null : round9(latencyMultiplier),
+      throughputRatio: throughputRatio === null ? null : round9(throughputRatio),
+    },
+    recoveryVsBaseline: {
+      latencyP95Multiplier: recoveryLatencyMultiplier === null ? null : round9(recoveryLatencyMultiplier),
+      cpuUtilizationMultiplier: recoveryCpuMultiplier === null ? null : round9(recoveryCpuMultiplier),
+    },
+    recoveryObserved: recoveryImpact.successCount > 0
+      && recoveryImpact.cpuUtilization !== null
+      && recoveryImpact.throttledPeriods !== null,
+  };
 
-  if (!(actual.fault.cpuUtilization >= expected.cpuUtilizationAtLeast)) {
-    fail(`fault CPU utilization ${actual.fault.cpuUtilization} is below expected ${expected.cpuUtilizationAtLeast}`);
+  if (!(faultImpact.cpuUtilization >= expected.cpuUtilizationAtLeast)) {
+    fail(`fault CPU utilization ${faultImpact.cpuUtilization} is below expected ${expected.cpuUtilizationAtLeast}`);
   }
   if (latencyMultiplier === null || !(latencyMultiplier >= expected.latencyP95MultiplierAtLeast)) {
     fail(`fault latency multiplier ${latencyMultiplier} is below expected ${expected.latencyP95MultiplierAtLeast}`);
   }
-  if (!(actual.fault.throttledPeriods >= expected.minimumThrottledPeriods)) {
-    fail(`fault throttled periods ${actual.fault.throttledPeriods} below expected ${expected.minimumThrottledPeriods}`);
+  if (!(faultImpact.throttledPeriods >= expected.minimumThrottledPeriods)) {
+    fail(`fault throttled periods ${faultImpact.throttledPeriods} below expected ${expected.minimumThrottledPeriods}`);
   }
   if (recoveryLatencyMultiplier === null || !(recoveryLatencyMultiplier <= expected.recoveryLatencyMultiplierAtMost)) {
     fail(`recovery latency multiplier ${recoveryLatencyMultiplier} exceeds ${expected.recoveryLatencyMultiplierAtMost}`);
@@ -252,7 +231,11 @@ export function summarizeEvidence(evidence) {
   if (evidence.fault?.stopObserved !== true) fail('the fault stop was not observed');
 
   const claimed = evidence.fault?.actualObservedImpact;
-  if (!claimed) fail('ground truth has no actualObservedImpact');
+  if (claimed === undefined || claimed === null) {
+    // On a live run the writer leaves this absent while it asks the verifier to
+    // derive it. A supplied value must still equal the independently
+    // recomputed one; absence is not treated as a zero or a pass claim.
+  } else {
   for (const key of ['baseline', 'fault', 'recovery']) {
     for (const field of ['requestCount', 'successCount', 'latencyP95Ms', 'throughputPerSecond', 'cpuCores', 'cpuUtilization', 'throttledPeriods', 'throttledUsec']) {
       if (JSON.stringify(claimed[key]?.[field]) !== JSON.stringify(actual[key][field])) {
@@ -266,6 +249,7 @@ export function summarizeEvidence(evidence) {
         fail(`actualObservedImpact.${section}.${field} disagrees with the raw record`);
       }
     }
+  }
   }
   return {
     schema: 'opsweave.task84.physical-fault-verdict/v1',

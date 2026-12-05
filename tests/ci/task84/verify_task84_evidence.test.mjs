@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeActualObservedImpact, verifyEvidence } from './verify_task84_evidence.mjs';
+import { verifyEvidence } from './verify_task84_evidence.mjs';
 
 const PHASES = {
   baseline: {
@@ -108,9 +108,6 @@ function evidence(overrides = {}) {
     fault: { ...PHASES.fault, ...(overrides.phases?.fault ?? {}) },
     recovery: { ...PHASES.recovery, ...(overrides.phases?.recovery ?? {}) },
   };
-  if (!merged.fault.actualObservedImpact) {
-    merged.fault.actualObservedImpact = computeActualObservedImpact(merged);
-  }
   return merged;
 }
 
@@ -166,6 +163,15 @@ test('a measured zero is preserved and is not treated as missing', () => {
   assert.equal(verdict.counters.zeroValuePresent, true);
 });
 
+test('a writer-computed actualObservedImpact is still checked against the raw record', () => {
+  const bad = evidence();
+  bad.fault.actualObservedImpact = {
+    ...verifyEvidence(bad).impact,
+    baseline: { ...verifyEvidence(bad).impact.baseline, latencyP95Ms: 1 },
+  };
+  assert.throws(() => verifyEvidence(bad), /actualObservedImpact\.baseline\.latencyP95Ms/);
+});
+
 test('missing throttling with a required fault is rejected', () => {
   const bad = evidence();
   bad.telemetry.series = {
@@ -174,12 +180,6 @@ test('missing throttling with a required fault is rejected', () => {
     throttled_usec: SERIES.throttled_usec.map((row) => ({ ...row, value: '0' })),
   };
   assert.throws(() => verifyEvidence(bad), /throttled periods|below expected/);
-});
-
-test('claimed actualObservedImpact different from the raw record is rejected', () => {
-  const bad = evidence();
-  bad.fault.actualObservedImpact.baseline.latencyP95Ms = 1;
-  assert.throws(() => verifyEvidence(bad), /actualObservedImpact\.baseline\.latencyP95Ms/);
 });
 
 test('a run that did not recover is rejected', () => {
@@ -191,7 +191,6 @@ test('a run that did not recover is rejected', () => {
       requests: PHASES.recovery.requests.map((row) => ({ ...row, latencyMs: 40 })),
     },
   };
-  bad.fault.actualObservedImpact = computeActualObservedImpact(bad);
   assert.throws(() => verifyEvidence(bad), /recovery latency multiplier/);
 });
 
@@ -208,7 +207,6 @@ test('a microsecond request timestamp is compared at millisecond precision', () 
       })),
     },
   };
-  accurate.fault.actualObservedImpact = computeActualObservedImpact(accurate);
   const verdict = verifyEvidence(accurate);
   assert.equal(verdict.status, 'PASS');
 });

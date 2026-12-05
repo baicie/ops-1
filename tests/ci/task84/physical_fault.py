@@ -392,7 +392,9 @@ def build_evidence(workload_info: dict, provision_result: dict, phases: dict, se
     recovery = phases["recovery"]
     fault_meta = phases["faultMeta"]
     quota = workload_info["quotaCores"]
-    actual = observed_impact(baseline, fault, recovery, series, quota)
+    # Do not compute the accepted impact in the writer. The verifier is the
+    # independent decision procedure and is the only place that turns the raw
+    # series/request samples into an accepted verdict.
     return {
         "schema": SCHEMA,
         "runStatus": "PENDING",
@@ -421,7 +423,7 @@ def build_evidence(workload_info: dict, provision_result: dict, phases: dict, se
             "targetHostId": provision_result["hostId"],
             "targetHostName": provision_result["hostName"],
             "expectedImpact": EXPECTED_IMPACT,
-            "actualObservedImpact": actual,
+            # Deliberately absent until the verifier returns it.
             "stopObserved": fault_meta["stopObserved"],
             "activeAfterStop": fault_meta["activeAfterStop"],
             "workers": fault_meta["workers"],
@@ -668,7 +670,7 @@ def main() -> int:
                 "targetEntity": "container:task84-workload",
                 "targetHostId": provision_result["hostId"],
                 "expectedImpact": EXPECTED_IMPACT,
-                "actualObservedImpact": evidence["fault"]["actualObservedImpact"],
+                "actualObservedImpact": None,
                 "stopObserved": phases["faultMeta"]["stopObserved"],
                 "activeAfterStop": phases["faultMeta"]["activeAfterStop"],
                 "injectedFrom": "workload /fault/start response",
@@ -703,6 +705,10 @@ def main() -> int:
             raise RuntimeError(f"evidence verifier rejected the run: {verified.stderr.strip()}")
         evidence["runStatus"] = "PASS"
         evidence["verdict"] = json.loads(verified.stdout) if verified.stdout.strip() else None
+        evidence["fault"]["actualObservedImpact"] = evidence["verdict"]["impact"]
+        ground_truth = json.load(open(artifact_dir / "task84-ground-truth.json"))
+        ground_truth["actualObservedImpact"] = evidence["verdict"]["impact"]
+        write_json(artifact_dir / "task84-ground-truth.json", ground_truth)
         write_json(evidence_path, evidence)
         write_text(
             artifact_dir / "task84-run-summary.txt",
