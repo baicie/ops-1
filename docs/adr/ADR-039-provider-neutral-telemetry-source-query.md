@@ -120,16 +120,16 @@ transport without forcing a breaking change on the first connector's public API.
 The isolated `task85-real-prometheus.yml` workflow starts a real Prometheus
 server, a controlled exporter, PostgreSQL, the Kernel, Node runtime, Gateway and
 the shipped OCI Prometheus connector. Run
-[`47555932167`](https://github.com/baicie/ops-1/actions/runs/47555932167)
-completed success at PR head `0a786681`, merge ref
-`8daf896e66815f301adf746fe33fac5ee27ee073`; artifact
-`task85-real-prometheus-8daf896e66815f301adf746fe33fac5ee27ee073` recorded
-workspace `c1190852-e2b1-4701-ae53-774a46301a56`, source
-`45164919-bccf-4693-a544-e86f68e30b36`, incident
-`2ebd21c0-a754-471b-9d0d-5b12d9ade34c`, investigation
-`c36edc49-9ace-4486-8406-86b52311be9d`, Evidence
-`bbb29d32-5567-45d8-a8d7-a3a63d43461d`, and query Evidence
-`b18961f8-da80-4a44-9347-af7358e43562`. It exercised:
+[`47559810422`](https://github.com/baicie/ops-1/actions/runs/47559810422)
+completed success at PR head `9cacad6b`, merge ref
+`dc7053e66a4680ed3591fb2aa68873c80358f4b3`; artifact
+`task85-real-prometheus-dc7053e66a4680ed3591fb2aa68873c80358f4b3` recorded
+workspace `11bad1a3-7212-4db8-9431-5fa74e3263c2`, source
+`25b87d19-3b42-4e83-b221-42674c75ff3f`, incident
+`acf9e754-89be-4e4b-b269-8b84fd3e0f7c`, investigation
+`b069b8e3-ca2c-40f5-a677-b178c6e770c1`, Evidence
+`e231ddbd-2b54-4196-8809-851bb84fc381`, and query Evidence
+`a1a889c3-374a-4a20-97f5-b36d0cec6a13`. It exercised:
 
 - a real range query returning a CPU series, an actual zero and two
   multi-series rows;

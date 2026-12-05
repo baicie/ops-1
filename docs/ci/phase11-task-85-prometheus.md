@@ -52,12 +52,12 @@ collection so the Kernel never relabels an unsupported raw result as AVG/MIN/MAX
 ## CI acceptance
 
 Workflow run
-[`47555932167`](https://github.com/baicie/ops-1/actions/runs/47555932167)
+[`47559810422`](https://github.com/baicie/ops-1/actions/runs/47559810422)
 completed **success**. It tested PR head
-`0a786681a7290ad745c29a9baded6ec6f8379b02`; the Actions merge ref was
-`8daf896e66815f301adf746fe33fac5ee27ee073`. Artifact:
-`task85-real-prometheus-8daf896e66815f301adf746fe33fac5ee27ee073`
-(artifact id `15947529180`).
+`9cacad6b4fdc9596a1609643d4c6a5ae8a23a984`; the Actions merge ref was
+`dc7053e66a4680ed3591fb2aa68873c80358f4b3`. Artifact:
+`task85-real-prometheus-dc7053e66a4680ed3591fb2aa68873c80358f4b3`
+(artifact id `15949637042`).
 
 Artifact `task85-run-summary.json` records:
 
@@ -67,12 +67,12 @@ Artifact `task85-run-summary.json` records:
 | exporter | `CONTROLLED_EXPORTER` |
 | provider | `DETERMINISTIC_HTTP_PROVIDER` |
 | realModel | `NOT_RUN` |
-| workspaceId | `c1190852-e2b1-4701-ae53-774a46301a56` |
-| sourceId | `45164919-bccf-4693-a544-e86f68e30b36` |
-| incidentId | `2ebd21c0-a754-471b-9d0d-5b12d9ade34c` |
-| investigationRunId | `c36edc49-9ace-4486-8406-86b52311be9d` |
-| evidenceId | `bbb29d32-5567-45d8-a8d7-a3a63d43461d` |
-| queryEvidenceId | `b18961f8-da80-4a44-9347-af7358e43562` |
+| workspaceId | `11bad1a3-7212-4db8-9431-5fa74e3263c2` |
+| sourceId | `25b87d19-3b42-4e83-b221-42674c75ff3f` |
+| incidentId | `acf9e754-89be-4e4b-b269-8b84fd3e0f7c` |
+| investigationRunId | `b069b8e3-ca2c-40f5-a677-b178c6e770c1` |
+| evidenceId | `e231ddbd-2b54-4196-8809-851bb84fc381` |
+| queryEvidenceId | `a1a889c3-374a-4a20-97f5-b36d0cec6a13` |
 
 The workflow starts:
 
@@ -105,6 +105,10 @@ point budget raised the real query step to at least 600 seconds and recorded
 that change. A forged content digest was refused before trusted Evidence could
 be written. The deterministic provider's `query_metrics` invocation completed
 `OK` and wrote Evidence for the actual-zero series.
+
+The signed query envelope now carries the Kernel-generated `queryId` and
+`queryFingerprint`; the Kernel refuses a missing or altered identity instead of
+re-labelling a valid signature as this request's result.
 
 Counterexample coverage is split by the boundary each test can actually prove:
 
