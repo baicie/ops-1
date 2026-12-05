@@ -849,7 +849,15 @@ if [ "$SCENARIO_A" = "1" ]; then
   PROVIDER_OK="$(python3 -c "import json;d=json.load(open('/tmp/g13a1-body.json'));print('yes' if any(i['providerId']=='scenario-a-provider-v1' for i in d['items']) else 'no')")"
   [ "$PROVIDER_OK" = "yes" ] || { echo "Scenario A provider is not configured: $(cat /tmp/g13a1-body.json)"; exit 1; }
   ASTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"scenario-a-$(date +%s)-$$\",\"providerId\":\"scenario-a-provider-v1\",\"maxSteps\":12,\"maxToolCalls\":12,\"deadlineSeconds\":120}")"
-  case "$ASTART" in 200|201|202) ;; *) echo "Scenario A run did not start: ${ASTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
+  case "$ASTART" in
+    200|201|202) ;;
+    *)
+      echo "Scenario A run did not start: ${ASTART} $(cat /tmp/g13a1-body.json)"
+      capture "$KERNEL_LOG" task90-scenario-a-kernel.log
+      grep -E "unique violation|investigation|Scenario A|CONFLICT" "$KERNEL_LOG" | tail -20 || true
+      exit 1
+      ;;
+  esac
   SCENARIO_A_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
   for _ in $(seq 1 240); do
     ASTATUS="$(json "d['status']" < /tmp/g13a1-body.json)"

@@ -115,6 +115,13 @@ impl From<sqlx::Error> for AppError {
         // kernel log.
         if let Some(db_error) = error.as_database_error() {
             if db_error.is_unique_violation() {
+                // The constraint name is schema metadata, useful to an operator
+                // and not a secret. It is logged, not returned: the client gets
+                // the stable retryable conflict code.
+                tracing::warn!(
+                    constraint = db_error.constraint().unwrap_or("<unnamed>"),
+                    "database unique violation mapped to CONFLICT"
+                );
                 return Self::conflict(
                     "CONFLICT",
                     "another request changed this resource first; re-read it and retry",
