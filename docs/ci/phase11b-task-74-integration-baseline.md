@@ -120,3 +120,58 @@ That is `REAL_TELEMETRY_VERIFIED`, not a real-model result.
   heuristic where TASK-86 requires structured verification.
 - No second connector exists; Prometheus remains an evaluation.
 - Phase 10 staging remains blocked by external credentials/capacity.
+
+## TASK-75/76/77 security slice
+
+Committed as `c1a1e0ae`; the exact-SHA real-Zabbix workflow passed again at
+`20336d27` after the deterministic provider stopped supplying a model-authoritative
+`queryId`.
+
+```text
+gate state        c1a1e0ae — Kernel/web/contracts/ci-gate green
+real Zabbix       20336d27, run 47500857457, attempt 1, success
+artifact          15924483768
+dynamicQuery      VERIFIED
+query samples     12, 18, 21, 19, 91, 96, 97
+realModel         BLOCKED_AUTH
+```
+
+Verified counterexamples on PostgreSQL:
+
+- Run A naming same-incident Run B is refused before any budget reservation;
+  both runs keep zero query/outbound counters and no Evidence is written.
+- Mixed `metricRefs` and unknown/oversized intent fields are refused by the typed
+  parser before a plugin call.
+- A source in another workspace is refused even when the account is a member of
+  both workspaces.
+- An unauthorized item or the wrong host for a bound item is refused.
+- A cancelled run cannot commit a late query Evidence row.
+- Peer-run tests, cross-workspace tests, host/item binding tests and the
+  cancellation fence were run with `OPSWEAVE_REQUIRE_TEST_DATABASE=1`.
+
+Known remaining gaps after this slice:
+
+- The query budget is still a conservative single-call reservation, not a
+  `RESERVED → EXECUTING → CONSUMED/RELEASED` settlement machine.
+- The real path still labels `realModel=BLOCKED_AUTH`; the deterministic HTTP
+  provider is not a model.
+- Entity HTTP routes and source metadata synchronization are not yet mounted.
+- The explicit EvidenceGap → Query → Resolution lifecycle is not yet complete.
+
+## TASK-86 structured evaluation slice
+
+Committed as `a1ba1e53` and corrected in `068fbd1a`.
+
+```text
+contracts      golden-case.v2 + golden-replay.v2
+evaluator      STRUCTURED_V2; v1 retained as explicitly labelled HEURISTIC_V1
+tests          47/47 across v2 + v1 evaluation suites
+contracts      24 schemas, examples valid
+ci wiring      ci.yml + g12-acceptance path filters
+```
+
+The v2 evaluator rejects prose-only cause matching, arbitrary evidence UUIDs,
+foreign-incident citations, digest mismatch, malformed replay metadata, absent
+coverage treated as 100%, empty-run abstention, and over-budget execution. It
+does not yet have a live v2 corpus or evidence-inventory exporter; those remain
+TASK-87/88 work and must not be represented as a quality baseline.

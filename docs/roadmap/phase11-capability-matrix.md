@@ -35,7 +35,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; every accepted answer is from `TEST_FIXTURE`. |
 | 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Schema, citation guards, EvidenceGap/Verification persistence, bound verification and deterministic candidate ranking exist; hypothesis generation remains the deterministic fixture. |
 | 8 | Human review and incident verdict | `REAL_VERIFIED` | Recorded real-HTTP review/verdict acceptance; review cannot create a verdict. |
-| 9 | HTTP model provider | `BLOCKED` | Adapter exists; no real model credential or call. |
+| 9 | HTTP model provider | `BLOCKED_AUTH` | Adapter and deterministic HTTP provider path exist; no real model credential or call. |
 | 10 | Agent budget | `PARTIAL` | Run budgets, the per-run telemetry-query budget, and a live query run exist; the provider-backed token budget is hardened but never exercised against a real model. |
 | 11 | Cancellation | `IMPLEMENTED` | Cancellation observed between steps; the FINAL path re-checks cancellation before any hypothesis write, with a DB-backed counterfactual. |
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
