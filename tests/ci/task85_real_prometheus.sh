@@ -14,7 +14,7 @@ DB_PORT="${TASK85_DB_PORT:-55435}"
 DB_NAME=opsweave_task85
 DB_URL="postgres://postgres:postgres@127.0.0.1:${DB_PORT}/${DB_NAME}"
 PLUGIN_HOST="${OPSWEAVE_TASK85_PLUGIN_HOST:-host.docker.internal}"
-ARTIFACT_DIR="${TASK85_ARTIFACT_DIR:-}"
+ARTIFACT_DIR="${TASK85_ARTIFACT_DIR:-$(mktemp -d /tmp/task85-evidence.XXXXXX)}"
 PROM_PORT="${TASK85_PROMETHEUS_PORT:-19090}"
 PROM_COMPOSE="tests/ci/task85/docker-compose.prometheus.yml"
 PROJECT="task85-prometheus-$$"
@@ -31,8 +31,19 @@ export TASK85_BINDINGS_JSON="${TASK85_BINDINGS_JSON:-{\}}"
 export TASK85_AUTOMATION_JSON="${TASK85_AUTOMATION_JSON:-{\}}"
 
 mkdir -p "$ARTIFACT_DIR"
+touch "$ARTIFACT_DIR/harness-started.txt"
 ok() { printf 'PASS  %s\n' "$*"; }
 step() { printf '\n######## %s ########\n' "$*"; }
+diagnostics() {
+  {
+    echo "== TASK-85 diagnostics =="
+    docker compose -p "$PROJECT" -f "$PROM_COMPOSE" ps 2>&1 || true
+    docker compose -p "$PROJECT" -f "$PROM_COMPOSE" logs --no-color 2>&1 || true
+    docker ps -a --filter "name=task85" 2>&1 || true
+    curl -sS -v "http://127.0.0.1:${PROM_PORT}/-/ready" 2>&1 || true
+    curl -sS -v "http://127.0.0.1:19091/metrics" 2>&1 || true
+  } >"$ARTIFACT_DIR/diagnostics.txt" 2>&1
+}
 json() { python3 -c "import json,sys;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
 token() { python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.opsweave/session.json")))["token"])'; }
 psql_db() { docker exec -e PGPASSWORD=postgres "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc "$1"; }
@@ -148,7 +159,11 @@ for _ in $(seq 1 90); do
   curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null
+if ! curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null; then
+  diagnostics
+  echo "Prometheus did not answer /-/ready; see $ARTIFACT_DIR/diagnostics.txt" >&2
+  exit 1
+fi
 curl -fsS "http://127.0.0.1:${PROM_PORT}/api/v1/query?query=task85_zero" >"$ARTIFACT_DIR/prometheus-zero.json"
 python3 - "$ARTIFACT_DIR/prometheus-zero.json" <<'PY'
 import json, sys
