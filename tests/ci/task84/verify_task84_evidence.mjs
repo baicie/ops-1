@@ -34,6 +34,10 @@ function round9(value) {
   return Math.round(value * 1e9) / 1e9;
 }
 
+function roundMillis(epochMillis) {
+  return Math.round(epochMillis);
+}
+
 function p95(values) {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -61,7 +65,9 @@ function phaseTimes(evidence, name) {
   const start = parseTime(phase.startTime, `phases.${name}.startTime`);
   const end = parseTime(phase.endTime, `phases.${name}.endTime`);
   if (!(end > start)) fail(`phase ${name} has an empty or reversed window`);
-  return { start, end, phase };
+  const roundedStart = roundMillis(start);
+  const roundedEnd = roundMillis(end);
+  return { start: roundedStart, end: roundedEnd, rawStart: start, rawEnd: end, phase };
 }
 
 function requestSummary(phase, name, start, end) {

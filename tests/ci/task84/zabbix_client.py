@@ -196,7 +196,7 @@ def observed_at(row: dict) -> str:
     stamp = datetime.fromtimestamp(int(row["clock"]), timezone.utc)
     nanoseconds = int(row.get("ns") or 0)
     if nanoseconds:
-        stamp += timedelta(microseconds=nanoseconds / 1000)
+        stamp += timedelta(microseconds=nanoseconds // 1000)
     return stamp.isoformat().replace("+00:00", "Z")
 
 

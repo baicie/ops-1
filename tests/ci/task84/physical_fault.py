@@ -49,7 +49,12 @@ EXPECTED_IMPACT = {
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    # Every duration in this scenario is compared by the Node verifier using
+    # millisecond precision. Normalise at the writer so a Python microsecond
+    # timestamp cannot make the independently recomputed throughput disagree
+    # in the tenth decimal place.
+    now = datetime.now(timezone.utc)
+    return now.replace(microsecond=(now.microsecond // 1000) * 1000).isoformat().replace("+00:00", "Z")
 
 
 def parse_ts(value: str) -> datetime:

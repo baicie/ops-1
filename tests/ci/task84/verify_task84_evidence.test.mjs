@@ -195,6 +195,24 @@ test('a run that did not recover is rejected', () => {
   assert.throws(() => verifyEvidence(bad), /recovery latency multiplier/);
 });
 
+test('a microsecond request timestamp is compared at millisecond precision', () => {
+  const accurate = evidence();
+  accurate.phases = {
+    ...PHASES,
+    baseline: {
+      ...PHASES.baseline,
+      startTime: '2026-12-06T10:00:00.123456Z',
+      requests: PHASES.baseline.requests.map((row, index) => ({
+        ...row,
+        observedAt: `2026-12-06T10:00:0${index}.${String(123456 + index).padStart(6, '0')}Z`,
+      })),
+    },
+  };
+  accurate.fault.actualObservedImpact = computeActualObservedImpact(accurate);
+  const verdict = verifyEvidence(accurate);
+  assert.equal(verdict.status, 'PASS');
+});
+
 test('a stopped fault that remains active is rejected', () => {
   const bad = evidence({ fault: { activeAfterStop: true } });
   assert.throws(() => verifyEvidence(bad), /still active after stop/);
