@@ -5788,6 +5788,24 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                 persist_progress(db, run_id, spent).await?;
             }
             ModelDecision::DeclareHypothesis { hypothesis } => {
+                if written_hypotheses as usize >= TOOL_HYPOTHESIS_MAX {
+                    spent.hypotheses = written_hypotheses;
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "FAILED",
+                            stop_reason: "REFUSED",
+                            detail: Some(format!(
+                                "HYPOTHESIS_LIMIT: a run may declare at most {TOOL_HYPOTHESIS_MAX} hypotheses; the extra declaration was refused and not written"
+                            )),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
                 if cancel_requested(db, run_id).await? {
                     spent.hypotheses = written_hypotheses;
                     return finish_run(

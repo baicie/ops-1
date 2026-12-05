@@ -101,7 +101,8 @@ plugin transport and shared Evidence writer; TASK-71 corpus/scorer/replay runner
 Now implemented and verified: TASK-65's budget-safe no-progress stop (`STOPPED` /
 `NO_PROGRESS`), TASK-68's bound correlation/direct verification and deterministic
 `CORRELATED` candidate ranking, TASK-78's trusted typed QueryResult projection,
-TASK-79's scoped Entity API/temporal topology, TASK-80/81's explicit Gap/Revision
+TASK-79's scoped Entity API/temporal topology, TASK-80/81's explicit
+`DECLARE_HYPOTHESIS -> DECLARE_GAP -> query -> RESOLVE -> REVISE_HYPOTHESIS`
 lifecycle, TASK-83's event/correlation identity separation, and TASK-86's structured
 v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
 through the deterministic HTTP provider remains the real-telemetry proof.
