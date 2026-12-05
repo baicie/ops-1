@@ -52,12 +52,12 @@ collection so the Kernel never relabels an unsupported raw result as AVG/MIN/MAX
 ## CI acceptance
 
 Workflow run
-[`47555331465`](https://github.com/baicie/ops-1/actions/runs/47555331465)
+[`47555932167`](https://github.com/baicie/ops-1/actions/runs/47555932167)
 completed **success**. It tested PR head
-`0750cdaca76b69394e54962919230b57fa6f74e9`; the Actions merge ref was
-`1722f9b7de493b5f87d90f00e6f09eaa2e91d594`. Artifact:
-`task85-real-prometheus-1722f9b7de493b5f87d90f00e6f09eaa2e91d594`
-(artifact id `15947576663`).
+`0a786681a7290ad745c29a9baded6ec6f8379b02`; the Actions merge ref was
+`8daf896e66815f301adf746fe33fac5ee27ee073`. Artifact:
+`task85-real-prometheus-8daf896e66815f301adf746fe33fac5ee27ee073`
+(artifact id `15947529180`).
 
 Artifact `task85-run-summary.json` records:
 
@@ -67,12 +67,12 @@ Artifact `task85-run-summary.json` records:
 | exporter | `CONTROLLED_EXPORTER` |
 | provider | `DETERMINISTIC_HTTP_PROVIDER` |
 | realModel | `NOT_RUN` |
-| workspaceId | `d7634a7e-477b-4941-889a-9995a675589a` |
-| sourceId | `a82d3888-08ce-49e9-8f74-449969f51d0c` |
-| incidentId | `4e3c1219-f67a-4c31-a69d-211240f199b8` |
-| investigationRunId | `4f14b9e2-8dcf-45f6-ab7e-7cc7763fae00` |
-| evidenceId | `5eb08365-2fc0-4467-8c1b-1acd1e2f2181` |
-| queryEvidenceId | `071e4e13-7e01-4b92-8a61-2c8e18b7433d` |
+| workspaceId | `c1190852-e2b1-4701-ae53-774a46301a56` |
+| sourceId | `45164919-bccf-4693-a544-e86f68e30b36` |
+| incidentId | `2ebd21c0-a754-471b-9d0d-5b12d9ade34c` |
+| investigationRunId | `c36edc49-9ace-4486-8406-86b52311be9d` |
+| evidenceId | `bbb29d32-5567-45d8-a8d7-a3a63d43461d` |
+| queryEvidenceId | `b18961f8-da80-4a44-9347-af7358e43562` |
 
 The workflow starts:
 
@@ -95,8 +95,8 @@ It checks:
   writing Prometheus Evidence.
 
 The accepted query returned `OK` with four series: the controlled CPU series
-(a real zero at this scrape), the dedicated zero gauge (`value: 0`, not null),
-and two `multi_series` rows with values 1 and 2.
+(value 41 at this scrape), the dedicated zero gauge (`value: 0`, not null), and
+two `multi_series` rows with values 1 and 2.
 The Evidence bytes read back after Kernel storage were byte-identical to the
 attested content and the digest recomputed. The wrong-entity probe returned
 `EMPTY` with no points; the source-failure probe returned `UNAVAILABLE` with no

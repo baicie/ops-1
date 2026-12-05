@@ -17,7 +17,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` and `task79-entity-screenshots` CI jobs; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, recorded fact-only execution trace, hypothesis revision history, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states; entity context with host/source/metric/relation/asOf states; 1440/1024/390 x light/dark x en/zh-CN for the relevant matrices |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47555331391` (SHA `0750cdac`, attempt 1); artifact `task70-real-zabbix-1722f9b7de493b5f87d90f00e6f09eaa2e91d594`; historical run `47434249249` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
-| Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47555331465` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
+| Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47555932167` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED_AUTH`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
@@ -157,7 +157,7 @@ result.
   not a golden quality result; ground truth is `DRAFT`.
 - The Prometheus second connector is implemented with a provider-neutral source
   query envelope and registered metric templates. Its real-container CI
-  acceptance passed on `0750cdac`; the connector does not yet run against a
+  acceptance passed on `0a786681`; the connector does not yet run against a
   production Prometheus deployment.
 - No two-node automation rebind; no real-model acceptance.
 

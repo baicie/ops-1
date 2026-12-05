@@ -72,7 +72,7 @@ isolated real-Prometheus acceptance job; see
 `docs/ci/phase11-task-85-prometheus.md`. The accepted run uses a controlled
 exporter, real PostgreSQL, Kernel, Node proxy, Gateway and shipped OCI connector,
 with a deterministic investigation provider (`realModel=NOT_RUN`). GitHub Actions
-run `47555331465` passed at head `0750cdac`; artifact
-`task85-real-prometheus-1722f9b7de493b5f87d90f00e6f09eaa2e91d594` records the
+run `47555932167` passed at head `0a786681`; artifact
+`task85-real-prometheus-8daf896e66815f301adf746fe33fac5ee27ee073` records the
 connector, Evidence and query identities. It is a code and telemetry proof, not
 a production Prometheus deployment.
