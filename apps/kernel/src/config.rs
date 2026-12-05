@@ -130,6 +130,18 @@ pub struct Config {
     /// provider as `max_tokens`; the run token budget is a separate, run-wide bound.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_http_max_output_tokens: i64,
+    /// Scenario A's provider slot. It is a second deterministic HTTP provider,
+    /// not a model, and it exists only when the deployment supplies all of its
+    /// settings. Keeping it separate lets one acceptance run exercise the
+    /// TASK-70 query provider and the full Scenario A lifecycle in one Kernel.
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_base_url: Option<String>,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_model: Option<String>,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_display_name: String,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_credential_env: Option<String>,
     /// Millionths of the account currency per million tokens, when the deployment knows
     /// what a token costs. Absent means the kernel records tokens and claims no price.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
@@ -249,6 +261,17 @@ impl Config {
             .and_then(|value| value.trim().parse::<i64>().ok())
             .filter(|value| (1..=16_384).contains(value))
             .unwrap_or(2_048),
+            investigation_scenario_a_base_url: env_optional(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_BASE_URL",
+            ),
+            investigation_scenario_a_model: env_optional("OPSWEAVE_SCENARIO_A_PROVIDER_MODEL"),
+            investigation_scenario_a_display_name: env_string(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_NAME",
+                "Scenario A deterministic provider",
+            ),
+            investigation_scenario_a_credential_env: env_optional(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_CREDENTIAL_ENV",
+            ),
             investigation_price_micros_per_mtok: env::var(
                 "OPSWEAVE_INVESTIGATION_PRICE_MICROS_PER_MTOKEN",
             )

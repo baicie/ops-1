@@ -71,6 +71,10 @@ use uuid::Uuid;
 const TEST_FIXTURE_PROVIDER_ID: &str = "test-fixture-v1";
 /// The one real provider kind. It exists only when the deployment configures it.
 const HTTP_PROVIDER_ID: &str = "http-openai-compatible-v1";
+/// Scenario A is a deterministic HTTP provider, not a model. It gets its own
+/// deployment-controlled slot so one acceptance run can exercise both the
+/// TASK-70 query provider and the complete gap/query/revision lifecycle.
+const SCENARIO_A_PROVIDER_ID: &str = "scenario-a-provider-v1";
 
 const ADAPTER_TEST_FIXTURE: &str = "TEST_FIXTURE";
 const ADAPTER_HTTP: &str = "HTTP_OPENAI_COMPATIBLE";
@@ -562,6 +566,44 @@ async fn resolve_provider(db: &PgPool, config: &Config, requested: &str) -> AppR
                 "provider {requested} is seeded by migration 0020 but is missing"
             ))
         });
+    }
+    if requested == SCENARIO_A_PROVIDER_ID {
+        let Some(base_url) = config.investigation_scenario_a_base_url.as_deref() else {
+            return Err(provider_not_configured(requested));
+        };
+        let Some(model_id) = config.investigation_scenario_a_model.as_deref() else {
+            return Err(provider_not_configured(requested));
+        };
+        let Some(credential_env_var) = config.investigation_scenario_a_credential_env.as_deref()
+        else {
+            return Err(provider_not_configured(requested));
+        };
+        sqlx::query(
+            "INSERT INTO kernel.investigation_model_providers
+                 (provider_id, kind, display_name, credential_env_var, base_url, model_id, enabled)
+             VALUES ($1,$2,$3,$4,$5,$6,true)
+             ON CONFLICT (provider_id) DO UPDATE
+                SET credential_env_var=EXCLUDED.credential_env_var,
+                    base_url=EXCLUDED.base_url,
+                    model_id=EXCLUDED.model_id,
+                    enabled=true",
+        )
+        .bind(SCENARIO_A_PROVIDER_ID)
+        .bind(ADAPTER_HTTP)
+        .bind(config.investigation_scenario_a_display_name.as_str())
+        .bind(credential_env_var)
+        .bind(base_url)
+        .bind(model_id)
+        .execute(db)
+        .await?;
+        return sqlx::query_as::<_, ProviderRow>(
+            "SELECT provider_id, kind, credential_env_var, base_url, model_id
+               FROM kernel.investigation_model_providers WHERE provider_id=$1",
+        )
+        .bind(SCENARIO_A_PROVIDER_ID)
+        .fetch_optional(db)
+        .await?
+        .ok_or_else(|| provider_not_configured(requested));
     }
     if requested == HTTP_PROVIDER_ID {
         let Some(base_url) = config.investigation_http_base_url.as_deref() else {
@@ -3420,6 +3462,7 @@ fn bounded_key(raw: &str) -> AppResult<String> {
 fn assemble_provider_list(
     fixture: (String, String, String),
     http_display_name: Option<&str>,
+    scenario_a_display_name: Option<&str>,
     default_provider_id: &str,
 ) -> InvestigationProviderList {
     let mut items = vec![InvestigationProviderView {
@@ -3432,6 +3475,15 @@ fn assemble_provider_list(
     if let Some(display_name) = http_display_name {
         items.push(InvestigationProviderView {
             provider_id: HTTP_PROVIDER_ID.to_string(),
+            kind: ADAPTER_HTTP.to_string(),
+            display_name: display_name.to_string(),
+            enabled: true,
+            is_default: false,
+        });
+    }
+    if let Some(display_name) = scenario_a_display_name {
+        items.push(InvestigationProviderView {
+            provider_id: SCENARIO_A_PROVIDER_ID.to_string(),
             kind: ADAPTER_HTTP.to_string(),
             display_name: display_name.to_string(),
             enabled: true,
@@ -3483,9 +3535,18 @@ pub async fn list_investigation_providers(
     } else {
         None
     };
+    let scenario_a_display_name = if state.config.investigation_scenario_a_base_url.is_some()
+        && state.config.investigation_scenario_a_model.is_some()
+        && state.config.investigation_scenario_a_credential_env.is_some()
+    {
+        Some(state.config.investigation_scenario_a_display_name.as_str())
+    } else {
+        None
+    };
     Ok(Json(assemble_provider_list(
         fixture,
         http_display_name,
+        scenario_a_display_name,
         state.config.investigation_default_provider.as_str(),
     )))
 }

@@ -90,16 +90,18 @@ APPROVED_ENDPOINT="http://${PLUGIN_HOST}:${ZABBIX_API_PORT}/api_jsonrpc.php"
 SCENARIO_A=0
 if [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
   SCENARIO_A=1
-  # Scenario A drives the complete gap/query/resolution life cycle through the
-  # same deterministic HTTP provider seam. It is still a provider, not a model.
-  TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18193/v1"
-  TASK70_PROVIDER_MODEL="scenario-a-deterministic"
-  TASK70_PROVIDER_NAME="Scenario A deterministic HTTP provider"
-  TASK70_PROVIDER_CREDENTIAL_ENV="TASK70_MODEL_CREDENTIAL"
+  # Scenario A is a SECOND deterministic HTTP provider slot. It is still a
+  # provider, not a model, and it must not replace the TASK-70 provider that
+  # the earlier query phase runs through.
+  SCENARIO_A_PROVIDER_BASE_URL="http://127.0.0.1:18193/v1"
+  SCENARIO_A_PROVIDER_MODEL="scenario-a-deterministic"
+  SCENARIO_A_PROVIDER_NAME="Scenario A deterministic provider"
+  SCENARIO_A_PROVIDER_CREDENTIAL_ENV="TASK70_MODEL_CREDENTIAL"
   TASK70_MODEL_CREDENTIAL="test-provider-no-real-credential"
   export TASK70_MODEL_CREDENTIAL
   G13A1_TELEMETRY_QUERIES=1
-elif [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
+fi
+if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   TASK70_PROVIDER_BASE_URL="http://127.0.0.1:18191/v1"
   TASK70_PROVIDER_MODEL="task70-deterministic"
   TASK70_PROVIDER_NAME="TASK-70 deterministic HTTP provider"
@@ -199,6 +201,10 @@ start_kernel() { # $1 = plugin secrets JSON, $2 = credential bindings JSON, $3 =
     OPSWEAVE_INVESTIGATION_PROVIDER_MODEL="${TASK70_PROVIDER_MODEL:-}" \
     OPSWEAVE_INVESTIGATION_PROVIDER_NAME="${TASK70_PROVIDER_NAME:-}" \
     OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV="${TASK70_PROVIDER_CREDENTIAL_ENV:-}" \
+    OPSWEAVE_SCENARIO_A_PROVIDER_BASE_URL="${SCENARIO_A_PROVIDER_BASE_URL:-}" \
+    OPSWEAVE_SCENARIO_A_PROVIDER_MODEL="${SCENARIO_A_PROVIDER_MODEL:-}" \
+    OPSWEAVE_SCENARIO_A_PROVIDER_NAME="${SCENARIO_A_PROVIDER_NAME:-}" \
+    OPSWEAVE_SCENARIO_A_PROVIDER_CREDENTIAL_ENV="${SCENARIO_A_PROVIDER_CREDENTIAL_ENV:-}" \
     RUST_LOG=info ./target/debug/opsweave-kernel >>"$KERNEL_LOG" 2>&1 &
   KERNEL_PID=$!
   PIDS+=($KERNEL_PID)
@@ -838,7 +844,7 @@ fi
 SCENARIO_A_RUN_ID=""
 if [ "$SCENARIO_A" = "1" ]; then
   step "Scenario A: hypothesis -> gap -> attested query -> resolution -> revision"
-  ASTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"scenario-a-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":12,\"maxToolCalls\":12,\"deadlineSeconds\":120}")"
+  ASTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"scenario-a-$(date +%s)-$$\",\"providerId\":\"scenario-a-provider-v1\",\"maxSteps\":12,\"maxToolCalls\":12,\"deadlineSeconds\":120}")"
   case "$ASTART" in 200|201|202) ;; *) echo "Scenario A run did not start: ${ASTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
   SCENARIO_A_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
   for _ in $(seq 1 240); do
