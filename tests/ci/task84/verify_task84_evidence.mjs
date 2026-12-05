@@ -160,7 +160,16 @@ export function summarizeEvidence(evidence) {
   const fault = phaseTimes(evidence, 'fault');
   const recovery = phaseTimes(evidence, 'recovery');
   if (!(baseline.end <= fault.start)) fail('baseline ends after the fault starts');
-  if (!(fault.end <= recovery.start)) fail('recovery starts before the fault ends');
+  const settleSeconds = Number(evidence.fault?.recoverySettleSeconds);
+  if (!Number.isFinite(settleSeconds) || settleSeconds <= 0 || settleSeconds > 5) {
+    fail('fault.recoverySettleSeconds is missing or outside the bounded settle window');
+  }
+  if (!(recovery.start - fault.end >= Math.floor(settleSeconds * 1000))) {
+    // A stopped burner is not a drained workload. Sampling recovery at the stop
+    // instant would count a fault-time request that was already in flight as a
+    // recovery observation, so the tail would decide the verdict.
+    fail('recovery starts before the bounded settle window after the fault ends');
+  }
   if (evidence.fault?.startTime !== evidence.phases?.fault?.startTime
       || evidence.fault?.endTime !== evidence.phases?.fault?.endTime) {
     fail('ground-truth fault window does not equal the fault phase window');

@@ -34,6 +34,10 @@ from zabbix_client import Client, ZabbixError, fetch_series, wait_for_api
 
 SCHEMA = "opsweave.task84.physical-fault/v1"
 FAULT_KIND = "CPU_CONTENTION_WITH_CGROUP_QUOTA"
+# A stop response marks the burners gone, not the workload drained. Recovery is
+# sampled only after this bounded gap so an in-flight fault request cannot be
+# counted as a recovery observation. The verifier enforces the same gap.
+RECOVERY_SETTLE_SECONDS = 1.0
 EXPECTED_IMPACT = {
     "cpuUsageMustRise": True,
     "latencyMustRise": True,
@@ -426,6 +430,7 @@ def build_evidence(workload_info: dict, provision_result: dict, phases: dict, se
             # Deliberately absent until the verifier returns it.
             "stopObserved": fault_meta["stopObserved"],
             "activeAfterStop": fault_meta["activeAfterStop"],
+            "recoverySettleSeconds": fault_meta["recoverySettleSeconds"],
             "workers": fault_meta["workers"],
             "plannedEndAt": fault_meta["plannedEndAt"],
         },
@@ -443,7 +448,7 @@ def build_evidence(workload_info: dict, provision_result: dict, phases: dict, se
                 "summary": request_summary(fault),
             },
             "recovery": {
-                "startTime": fault_meta["endTime"],
+                "startTime": recovery["startTime"],
                 "endTime": recovery["endTime"],
                 "requests": recovery["requests"],
                 "summary": request_summary(recovery),
@@ -603,6 +608,12 @@ def main() -> int:
         status_after = workload.json("/fault/status")
         if status_after.get("active") is not False:
             raise RuntimeError(f"fault remained active after stop: {status_after}")
+        # The stop response is not yet a recovery observation: a request that
+        # began under the fault may still be in flight and would land in the
+        # first recovery samples. Wait one bounded workload request interval so
+        # the recovery window measures requests that started after the stop,
+        # not the tail of the fault. The verifier requires this gap.
+        time.sleep(RECOVERY_SETTLE_SECONDS)
         recovery = workload.sample_phase("recovery", args.recovery_seconds)
         phase_fault = {
             "startTime": fault_started,
@@ -610,7 +621,7 @@ def main() -> int:
             "requests": fault["requests"],
         }
         phase_recovery = {
-            "startTime": fault_ended,
+            "startTime": recovery["startTime"],
             "endTime": recovery["endTime"],
             "requests": recovery["requests"],
         }
@@ -629,6 +640,7 @@ def main() -> int:
                 "plannedEndAt": started_response.get("plannedEndAt"),
                 "stopObserved": bool(stop_response.get("stoppedAt")),
                 "activeAfterStop": status_after.get("active") is True,
+                "recoverySettleSeconds": RECOVERY_SETTLE_SECONDS,
                 "workers": args.burners,
             },
             "startedAt": started,

@@ -22,12 +22,12 @@ const PHASES = {
     ],
   },
   recovery: {
-    startTime: '2026-12-06T10:00:10Z',
-    endTime: '2026-12-06T10:00:14Z',
+    startTime: '2026-12-06T10:00:11Z',
+    endTime: '2026-12-06T10:00:15Z',
     requests: [
-      { observedAt: '2026-12-06T10:00:10.500Z', phase: 'recovery', status: 200, latencyMs: 12 },
-      { observedAt: '2026-12-06T10:00:11.500Z', phase: 'recovery', status: 200, latencyMs: 13 },
-      { observedAt: '2026-12-06T10:00:12.500Z', phase: 'recovery', status: 200, latencyMs: 14 },
+      { observedAt: '2026-12-06T10:00:11.500Z', phase: 'recovery', status: 200, latencyMs: 12 },
+      { observedAt: '2026-12-06T10:00:12.500Z', phase: 'recovery', status: 200, latencyMs: 13 },
+      { observedAt: '2026-12-06T10:00:13.500Z', phase: 'recovery', status: 200, latencyMs: 14 },
     ],
   },
 };
@@ -38,32 +38,32 @@ const SERIES = {
     { occurredAt: '2026-12-06T10:00:03Z', value: '400000' },
     { occurredAt: '2026-12-06T10:00:04Z', value: '500000' },
     { occurredAt: '2026-12-06T10:00:09Z', value: '2500000' },
-    { occurredAt: '2026-12-06T10:00:10Z', value: '2600000' },
-    { occurredAt: '2026-12-06T10:00:13Z', value: '2900000' },
+    { occurredAt: '2026-12-06T10:00:11Z', value: '2600000' },
+    { occurredAt: '2026-12-06T10:00:14Z', value: '2900000' },
   ],
   nr_periods: [
     { occurredAt: '2026-12-06T10:00:00Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:03Z', value: '3' },
     { occurredAt: '2026-12-06T10:00:04Z', value: '4' },
     { occurredAt: '2026-12-06T10:00:09Z', value: '14' },
-    { occurredAt: '2026-12-06T10:00:10Z', value: '15' },
-    { occurredAt: '2026-12-06T10:00:13Z', value: '18' },
+    { occurredAt: '2026-12-06T10:00:11Z', value: '15' },
+    { occurredAt: '2026-12-06T10:00:14Z', value: '18' },
   ],
   nr_throttled: [
     { occurredAt: '2026-12-06T10:00:00Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:03Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:04Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:09Z', value: '5' },
-    { occurredAt: '2026-12-06T10:00:10Z', value: '5' },
-    { occurredAt: '2026-12-06T10:00:13Z', value: '5' },
+    { occurredAt: '2026-12-06T10:00:11Z', value: '5' },
+    { occurredAt: '2026-12-06T10:00:14Z', value: '5' },
   ],
   throttled_usec: [
     { occurredAt: '2026-12-06T10:00:00Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:03Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:04Z', value: '0' },
     { occurredAt: '2026-12-06T10:00:09Z', value: '3000' },
-    { occurredAt: '2026-12-06T10:00:10Z', value: '3000' },
-    { occurredAt: '2026-12-06T10:00:13Z', value: '3000' },
+    { occurredAt: '2026-12-06T10:00:11Z', value: '3000' },
+    { occurredAt: '2026-12-06T10:00:14Z', value: '3000' },
   ],
 };
 
@@ -95,6 +95,7 @@ function evidence(overrides = {}) {
       },
       stopObserved: true,
       activeAfterStop: false,
+      recoverySettleSeconds: 1,
     },
     phases: PHASES,
     telemetry: { source: 'ZABBIX_AGENT_PASSIVE_CGROUP', series: SERIES },
@@ -115,7 +116,7 @@ test('success: a real baseline/fault/recovery record passes', () => {
   const verdict = verifyEvidence(evidence());
   assert.equal(verdict.status, 'PASS');
   assert.equal(verdict.impact.fault.throttledPeriods, 5);
-  assert.equal(verdict.counters.faultUsageDeltaUsec, 2_100_000);
+  assert.equal(verdict.counters.faultUsageDeltaUsec, 2_000_000);
 });
 
 test('wrong window: no request or usage sample in the declared fault window is rejected', () => {
@@ -208,6 +209,31 @@ test('a run that did not recover is rejected', () => {
     },
   };
   assert.throws(() => verifyEvidence(bad), /recovery latency multiplier/);
+});
+
+test('recovery sampled at the stop instant is rejected as not settled', () => {
+  const bad = evidence();
+  bad.phases = {
+    ...PHASES,
+    recovery: {
+      ...PHASES.recovery,
+      startTime: PHASES.fault.endTime,
+      requests: PHASES.recovery.requests.map((row) => ({
+        ...row,
+        observedAt: row.observedAt.replace('10:00:11.500', '10:00:10.500'),
+      })),
+    },
+  };
+  assert.throws(() => verifyEvidence(bad), /bounded settle window/);
+});
+
+test('a missing or unbounded settle window is rejected', () => {
+  const missing = evidence();
+  delete missing.fault.recoverySettleSeconds;
+  assert.throws(() => verifyEvidence(missing), /recoverySettleSeconds/);
+
+  const unbounded = evidence({ fault: { recoverySettleSeconds: 60 } });
+  assert.throws(() => verifyEvidence(unbounded), /recoverySettleSeconds/);
 });
 
 test('a microsecond request timestamp is compared at millisecond precision', () => {
