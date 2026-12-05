@@ -364,6 +364,38 @@ paths:
         '504': { $ref: '#/components/responses/SourceTimeout' }
     parameters:
       - $ref: '#/components/parameters/SourceId'
+  /sources/{sourceId}/query:
+    post:
+      operationId: queryZabbixMetrics
+      summary: Canonical telemetry-source-query/v1 adapter over bounded history
+      description: |
+        This is the provider-neutral path used by the Kernel investigation
+        gateway. The request carries metricRefs that Zabbix treats as item ids,
+        one trusted HOST entity, a bounded window/resolution/limit set and no
+        provider query language. The response is the canonical
+        `telemetry-source-query/v1` collection consumed by the Kernel normalizer.
+
+        The legacy `/collect` endpoint remains for the existing UI and automation
+        path. It is not a second Kernel authority.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/QueryRequest'
+      responses:
+        '200':
+          description: Canonical collection observation
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/CollectionResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
   /collections/{collectionId}/attestation:
     post:
       operationId: attestCollection

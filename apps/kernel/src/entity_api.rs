@@ -331,8 +331,8 @@ async fn source_view(db: &PgPool, entity: &EntityView) -> AppResult<EntitySource
 
 fn source_id_from_ref(source_ref: &str) -> Option<Uuid> {
     source_ref
-        .strip_prefix("zabbix:")
-        .and_then(|value| Uuid::parse_str(value).ok())
+        .split_once(':')
+        .and_then(|(_, value)| Uuid::parse_str(value).ok())
 }
 
 /// `GET /api/v1/entities/{entityId}/relations`

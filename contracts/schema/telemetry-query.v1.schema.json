@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.opsweave.dev/telemetry-query.v1.schema.json",
   "title": "Bounded Telemetry Query v1",
-  "description": "QuerySpec the investigation gateway accepts and QueryResult it may return. Only METRIC has a backend in Phase 11.",
+  "description": "QuerySpec the investigation gateway accepts and QueryResult it may return. Only METRIC has a backend in Phase 11. Provider connectors exchange the separate telemetry-source-query/v1 envelope; QueryResult field names are provider-neutral.",
   "oneOf": [
     { "$ref": "#/$defs/QuerySpec" },
     { "$ref": "#/$defs/QueryResult" }
@@ -100,7 +100,7 @@
       "additionalProperties": false,
       "required": ["metricRef", "status", "outcome", "points"],
       "properties": {
-        "metricRef": { "type": "string" },
+        "metricRef": { "type": "string", "description": "A connector-registered metric reference from the QuerySpec, not a provider-native field name." },
         "status": {
           "enum": ["OBSERVED", "ABSENT", "NOT_VERIFIED"],
           "description": "OBSERVED: points contain at least one numeric observation. ABSENT: the source established an absence. NOT_VERIFIED: no verified query result backs this series."
@@ -125,7 +125,7 @@
           "additionalProperties": { "type": "string", "maxLength": 300 }
         },
         "outcome": {
-          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "INVALID", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
         },
         "points": {
           "type": "array",
@@ -254,6 +254,7 @@
             "NO_DATA",
             "PARTIAL",
             "UNKNOWN",
+            "INVALID",
             "UNAVAILABLE",
             "TIMEOUT",
             "UNSUPPORTED",

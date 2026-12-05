@@ -28,6 +28,7 @@ import {
   listHosts,
   listItems,
   probe,
+  queryMetrics,
   redact,
   resolveBudget,
   signAttestation,
@@ -644,6 +645,95 @@ export function createPlugin(options) {
         budget: effectiveBudget(row.budget, body.budget),
       });
       const bodyBytes = evidenceBodyOf(result);
+      await store.saveCollection({
+        collectionId: result.collectionId,
+        sourceId: row.source_id,
+        workspaceId: row.workspace_id,
+        createdBy: actorId,
+        outcome: result.outcome,
+        contentRef: result.contentRef,
+        body: bodyBytes,
+        observedAt: new Date(result.observedAt),
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+      return send(res, 200, result, id);
+    }
+
+    const queryMatch = path.match(/^\/sources\/([^/]+)\/query$/);
+    if (queryMatch && req.method === 'POST') {
+      requireScope(who, 'telemetry.source.write');
+      const row = await store.getSource(
+        requireUuidPath(queryMatch[1], 'SOURCE_NOT_FOUND'),
+        who.workspaces,
+      );
+      if (!row) {
+        throw Object.assign(new Error('no such source'), {
+          status: 404,
+          code: 'SOURCE_NOT_FOUND',
+        });
+      }
+      const actorId = requireSourceActor(who, row, 'SOURCE_COLLECT');
+      enforceSourceBinding(row);
+      const body = await readJson(req);
+      const limits = {
+        maxSeries: Number(body.limits?.maxSeries),
+        maxPoints: Number(body.limits?.maxPoints),
+        maxBytes: Number(body.limits?.maxBytes),
+      };
+      if (
+        !Number.isInteger(limits.maxSeries) ||
+        limits.maxSeries < 1 ||
+        limits.maxSeries > 32 ||
+        !Number.isInteger(limits.maxPoints) ||
+        limits.maxPoints < 1 ||
+        limits.maxPoints > 2000 ||
+        !Number.isInteger(limits.maxBytes) ||
+        limits.maxBytes < 1 ||
+        limits.maxBytes > 262144
+      ) {
+        throw Object.assign(new Error('limits are outside the connector ceiling'), {
+          status: 400,
+          code: 'ZBX_QUERY_INVALID',
+        });
+      }
+      const from = new Date(body.window?.from).getTime();
+      const to = new Date(body.window?.to).getTime();
+      if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
+        throw Object.assign(new Error('window must be ordered and parseable'), {
+          status: 400,
+          code: 'ZBX_WINDOW_INVALID',
+        });
+      }
+      const queryBudget = effectiveBudget(row.budget, {
+        maxWindowSeconds: Math.ceil((to - from) / 1000),
+        maxItems: Math.min(limits.maxSeries, 500),
+        maxSamplesPerItem: Math.min(limits.maxPoints, 5000),
+        requestTimeoutMs: Math.min(Math.max(Number(body.deadlineMs), 500), 30000),
+        maxConcurrency: 2,
+      });
+      const result = await queryMetrics({
+        source: {
+          sourceId: row.source_id,
+          endpoint: row.endpoint,
+          verifyTls: row.verify_tls,
+          budget: row.budget,
+          secret: resolveSecret(
+            row.workspace_id,
+            row.credential_ref,
+            row.credential_kind,
+          ),
+          credentialKind: row.credential_kind,
+        },
+        request: {
+          ...body,
+          limits,
+        },
+        budget: queryBudget,
+      });
+      const bodyBytes =
+        typeof result.evidenceBody === 'string'
+          ? result.evidenceBody
+          : JSON.stringify(result);
       await store.saveCollection({
         collectionId: result.collectionId,
         sourceId: row.source_id,

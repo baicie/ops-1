@@ -382,6 +382,11 @@ export const NON_GATE_WORKFLOWS = {
   // suite and never a merge criterion; its evidence is uploaded and read
   // separately from the product acceptance chain.
   'phase11-physical-fault.yml': 'physical fault evidence workflow; never a merge criterion',
+  // TASK-85 is the same shape of evidence: Docker, a real Prometheus server,
+  // a controlled exporter, the full Gateway/Kernel path and an OCI connector.
+  // It is triggered by the connector paths it proves, but it is not a merge
+  // criterion; the normal plugin and Kernel suites remain the per-PR gates.
+  'task85-real-prometheus.yml': 'real Prometheus evidence workflow; never a merge criterion',
 
   // Certification, not a merge criterion. It runs on a tag or an explicit
   // dispatch, produces a receipt, and decides nothing about whether code may
