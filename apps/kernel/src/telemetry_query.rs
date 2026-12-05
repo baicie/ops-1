@@ -422,8 +422,11 @@ pub fn plugin_query_body(spec: &QuerySpec) -> serde_json::Value {
         "entityRefs": spec.entity_refs,
         "metricRefs": spec.metric_refs,
         "window": {
-            "from": spec.from.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            "to": spec.to.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            // Sub-second precision is part of the requested window. Truncating it
+            // here makes a connector that faithfully echoes the request appear to
+            // report an effective window outside the Kernel's bounds.
+            "from": spec.from.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+            "to": spec.to.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
         },
         "aggregation": spec.aggregation,
         "resolutionSeconds": spec.resolution_seconds,
@@ -1921,6 +1924,16 @@ mod tests {
         assert_eq!(body["entityRefs"][0]["nativeId"], "host-1");
         assert_eq!(body["limits"]["maxSeries"], 4);
         assert!(body.get("itemIds").is_none());
+    }
+
+    #[test]
+    fn the_connector_receives_the_requested_window_without_precision_loss() {
+        let mut query = spec();
+        query.from += chrono::Duration::milliseconds(123);
+        query.to += chrono::Duration::milliseconds(456);
+        let body = plugin_query_body(&query);
+        assert_eq!(body["window"]["from"], "2026-12-04T00:00:00.123Z");
+        assert_eq!(body["window"]["to"], "2026-12-04T00:05:00.456Z");
     }
 
     const CONTENT_REF: &str =
