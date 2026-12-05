@@ -128,6 +128,15 @@ the Entity Context keys.
 
 `node --test plugins/zabbix-source/backend/server.test.mjs`: 25 passed.
 
+`node tests/ci/check-spec-coverage.mjs`: the TASK-79 browser spec reports
+`COVERED` by `ci.yml` `task79-entity-screenshots`.
+
+`node tests/ci/check-gate-contract.mjs`: 0 problems.
+
+`node tests/ci/check-gate-dag.mjs`: 21 jobs, 20 named by ci-gate, 0 unknown.
+
+`node tests/ci/ci-gate.mjs --selftest`: 93/93 pass.
+
 ## Known gaps
 
 - No real Zabbix API call was made in this workspace; deterministic fixture transport is
