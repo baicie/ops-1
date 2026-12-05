@@ -474,6 +474,55 @@ test('collection bytes and the attestation digest are the same bytes', async () 
   }
 });
 
+test('the canonical query endpoint returns provider-neutral fields and signs those exact bytes', async () => {
+  const upstream = await startFakeZabbix();
+  const { plugin, base } = await startPlugin();
+  try {
+    const sourceId = (await createSource(base, upstream)).body.sourceId;
+    const headers = { 'x-opsweave-user-context': userContext() };
+    const queried = await call(base, `/api/zabbix-source/sources/${sourceId}/query`, {
+      method: 'POST',
+      headers,
+      body: {
+        schemaVersion: 'telemetry-source-query/v1',
+        signalKind: 'METRIC',
+        metricRefs: ['10401'],
+        entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+        window: { from: '2026-11-01T02:00:00Z', to: '2026-11-01T03:00:00Z' },
+        aggregation: 'RAW',
+        resolutionSeconds: 60,
+        limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+        deadlineMs: 5000,
+      },
+    });
+    assert.equal(queried.status, 200, queried.text);
+    assert.equal(queried.body.schemaVersion, 'telemetry-source-query/v1');
+    assert.equal(queried.body.series[0].metricRef, '10401');
+    assert.equal(queried.body.series[0].entityRef.nativeId, '10084');
+    assert.equal(queried.body.series[0].points[0].value, 17.5);
+    assert.equal(queried.text.includes('itemId'), false);
+    assert.match(queried.body.contentRef, /^sha256:[0-9a-f]{64}$/);
+
+    const attested = await call(
+      base,
+      `/api/zabbix-source/collections/${queried.body.collectionId}/attestation`,
+      {
+        method: 'POST',
+        headers,
+        body: { incidentId: INCIDENT_ID, kind: 'METRIC_SNAPSHOT' },
+      },
+    );
+    assert.equal(attested.status, 200, attested.text);
+    assert.equal(attested.body.evidence.contentRef, queried.body.contentRef);
+    const body = JSON.parse(attested.body.evidence.content.body);
+    assert.equal(body.schemaVersion, 'telemetry-source-query/v1');
+    assert.equal(body.series[0].metricRef, '10401');
+  } finally {
+    await plugin.close();
+    await upstream.close();
+  }
+});
+
 test('a collection over the 64 KiB bound is a PARTIAL snapshot, not a truncated lie', async () => {
   const upstream = await startFakeZabbix();
   // Deterministically over the bound: 2000 samples with six-digit values make

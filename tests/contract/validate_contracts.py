@@ -281,6 +281,83 @@ def main() -> int:
         ):
             FAILURES.append("telemetry-query rejected an explained absence")
 
+    source_query_schema = schemas.get("telemetry-source-query.v1.schema.json")
+    if source_query_schema is None:
+        FAILURES.append("telemetry-source-query.v1.schema.json: missing connector envelope")
+    else:
+        def source_validator(definition: str) -> jsonschema.Draft202012Validator:
+            return jsonschema.Draft202012Validator(
+                {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "$defs": source_query_schema["$defs"],
+                    "$ref": f"#/$defs/{definition}",
+                }
+            )
+
+        source_point = source_validator("MetricSample")
+        if source_point.is_valid({"observedAt": "2026-12-05T00:00:00Z", "value": None}):
+            FAILURES.append("telemetry-source-query accepted a null point with no absenceReason")
+        if source_point.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": 0, "absenceReason": "NOT_RECORDED"}
+        ):
+            FAILURES.append("telemetry-source-query accepted zero carrying an absence")
+        if not source_point.is_valid({"observedAt": "2026-12-05T00:00:00Z", "value": 0}):
+            FAILURES.append("telemetry-source-query rejected a real zero")
+        if not source_point.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": None,
+                "absenceReason": "NOT_A_NUMBER",
+            }
+        ):
+            FAILURES.append("telemetry-source-query rejected an explained non-finite absence")
+        source_request = source_validator("QueryRequest")
+        if source_request.is_valid(
+            {
+                "schemaVersion": "telemetry-source-query/v1",
+                "signalKind": "METRIC",
+                "entityRefs": [{"entityType": "HOST", "nativeId": "web-01"}],
+                "metricRefs": ["cpu_utilization"],
+                "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+                "aggregation": "RAW",
+                "resolutionSeconds": 60,
+                "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+                "deadlineMs": 5000,
+                "query": "up{job=\"*\"}",
+            }
+        ):
+            FAILURES.append("telemetry-source-query accepted caller-supplied query text")
+        source_request_missing_entity = {
+            "schemaVersion": "telemetry-source-query/v1",
+            "signalKind": "METRIC",
+            "entityRefs": [],
+            "metricRefs": ["cpu_utilization"],
+            "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+            "aggregation": "RAW",
+            "resolutionSeconds": 60,
+            "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+            "deadlineMs": 5000,
+        }
+        if source_request.is_valid(source_request_missing_entity):
+            FAILURES.append("telemetry-source-query accepted a query with no entity scope")
+        source_series = source_validator("CollectionSeries")
+        if source_series.is_valid(
+            {
+                "metricRef": "cpu_utilization",
+                "outcome": "OK",
+                "points": [
+                    {
+                        "observedAt": "2026-12-05T00:00:00Z",
+                        "value": 0,
+                        "absenceReason": "NOT_A_NUMBER",
+                    }
+                ],
+            }
+        ):
+            FAILURES.append(
+                "telemetry-source-query accepted a numeric point with an absence reason"
+            )
+
     # A schema revision must be a positive immutable version; a preview must
     # declare readOnly=true. These are negative contract tests, not runtime
     # authorization tests.
@@ -414,7 +491,13 @@ def main() -> int:
             "zabbix-source-v1.yaml": [
                 "/sources", "/sources/{sourceId}/probe",
                 "/sources/{sourceId}/hosts", "/sources/{sourceId}/items",
-                "/sources/{sourceId}/collect",
+                "/sources/{sourceId}/collect", "/sources/{sourceId}/query",
+                "/collections/{collectionId}/attestation",
+            ],
+            "prometheus-source-v1.yaml": [
+                "/sources", "/sources/{sourceId}/probe",
+                "/sources/{sourceId}/entities", "/sources/{sourceId}/metrics",
+                "/sources/{sourceId}/query",
                 "/collections/{collectionId}/attestation",
             ],
             # G12 shipped both of these behind this validator's blind spot: the dict above only

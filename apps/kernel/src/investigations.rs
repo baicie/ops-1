@@ -5004,24 +5004,22 @@ fn evidence_body_has_observable_data(body: &Value) -> bool {
     series.iter().any(|item| {
         item.get("outcome").and_then(Value::as_str) == Some("OK")
             && item
-                .get("samples")
+                .get("points")
                 .and_then(Value::as_array)
-                .is_some_and(|samples| !samples.is_empty())
+                .is_some_and(|points| {
+                    points.iter().any(|point| {
+                        point
+                            .get("value")
+                            .and_then(Value::as_f64)
+                            .is_some_and(f64::is_finite)
+                    })
+                })
     })
 }
 
 fn evidence_body_window(body: &Value) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-    let series = body.get("series")?.as_array()?;
-    let mut from: Option<DateTime<Utc>> = None;
-    let mut to: Option<DateTime<Utc>> = None;
-    for item in series {
-        let covered = item.get("coveredWindow")?;
-        let item_from = instant_at(covered, "from")?;
-        let item_to = instant_at(covered, "to")?;
-        from = Some(from.map_or(item_from, |value| value.min(item_from)));
-        to = Some(to.map_or(item_to, |value| value.max(item_to)));
-    }
-    Some((from?, to?))
+    let range = body.get("effectiveTimeRange")?;
+    Some((instant_at(range, "from")?, instant_at(range, "to")?))
 }
 
 /// Decide whether a bound query's attested evidence actually fills its gap.

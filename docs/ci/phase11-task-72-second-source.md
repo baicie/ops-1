@@ -1,6 +1,10 @@
 # TASK-72: second telemetry source evaluation
 
-Status: **evaluation only. No connector implemented and no real source verified.**
+Status: **superseded by TASK-85 for the Prometheus connector.**
+
+TASK-85 implements the Prometheus connector and a real Docker/CI acceptance
+harness. The historical evaluation below is preserved as the design basis; it
+is no longer a statement that no connector exists.
 
 The brief gated this work on the first real Zabbix Golden Path (TASK-70). That path
 has now passed, so the evaluation gate is met, but there is still no reachable
@@ -55,4 +59,7 @@ Non-negotiable reuse:
    cross-workspace/cross-incident refusal, oversized response, timeout, partial,
    attestation failure and digest mismatch.
 
-Until all three exist, this task is **DEFERRED**, not complete.
+The evaluation gate was met by TASK-70. TASK-85 adds the connector and the
+isolated real-Prometheus acceptance job; see
+`docs/ci/phase11-task-85-prometheus.md`. The result is still a code and telemetry
+proof, not a production Prometheus deployment.

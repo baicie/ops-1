@@ -150,8 +150,9 @@ result.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
   not a golden quality result; ground truth is `DRAFT`.
-- No second-source connector; Prometheus remains a candidate with a design
-  contract only.
+- The Prometheus second connector is implemented with a provider-neutral source
+  query envelope and registered metric templates; its real-container CI result
+  remains pending.
 - No two-node automation rebind; no real-model acceptance.
 
 ## Bottom line

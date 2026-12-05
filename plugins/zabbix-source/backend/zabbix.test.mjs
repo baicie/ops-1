@@ -24,6 +24,7 @@ import {
   listHosts,
   listItems,
   probe,
+  queryMetrics,
   redact,
   resolveBudget,
   resolveWindow,
@@ -141,6 +142,65 @@ test('an unconfigured adapter cannot sign at all', () => {
     () => signAttestation({ adapterId: '', workspaceId: '00000000-0000-4000-8000-000000000001', secret: '', incidentId: 'x', kind: 'METRIC_SNAPSHOT', source: 's', collectedAt: WINDOW.to, contentRef: 'sha256:x', issuedAt: WINDOW.to }),
     (error) => error.code === 'ZABBIX_ADAPTER_UNCONFIGURED',
   );
+});
+
+test('the canonical query adapter keeps OK/EMPTY/zero and refuses non-RAW with UNSUPPORTED', async () => {
+  const raw = await queryMetrics({
+    source: SOURCE,
+    request: {
+      schemaVersion: 'telemetry-source-query/v1',
+      metricRefs: ['10003'],
+      entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+      window: WINDOW,
+      aggregation: 'RAW',
+      resolutionSeconds: 60,
+      limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+      deadlineMs: 5000,
+    },
+    budget: {
+      maxWindowSeconds: 3600,
+      maxItems: 4,
+      maxSamplesPerItem: 100,
+      requestTimeoutMs: 5000,
+      maxConcurrency: 2,
+    },
+    transport: answerWith({
+      10003: [row(1762041600, '0'), row(1762041660, '')],
+    }),
+  });
+  assert.equal(raw.outcome, 'OK');
+  assert.equal(raw.series[0].points[0].value, 0);
+  assert.equal(raw.series[0].points[1].value, null);
+  assert.equal(raw.series[0].points[1].absenceReason, 'NOT_RECORDED');
+  assert.match(raw.contentRef, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(raw).includes('itemId'), false);
+
+  const unsupported = await queryMetrics({
+    source: SOURCE,
+    request: {
+      schemaVersion: 'telemetry-source-query/v1',
+      metricRefs: ['10003'],
+      entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+      window: WINDOW,
+      aggregation: 'AVG',
+      resolutionSeconds: 60,
+      limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+      deadlineMs: 5000,
+    },
+    budget: {
+      maxWindowSeconds: 3600,
+      maxItems: 4,
+      maxSamplesPerItem: 100,
+      requestTimeoutMs: 5000,
+      maxConcurrency: 2,
+    },
+    transport: async () => {
+      throw new Error('non-RAW must not reach the source');
+    },
+  });
+  assert.equal(unsupported.outcome, 'UNSUPPORTED');
+  assert.equal(unsupported.series[0].outcome, 'UNSUPPORTED');
+  assert.equal(unsupported.series[0].detail, 'ZBX_AGGREGATION_UNSUPPORTED');
 });
 
 // ---------------------------------------------------------------------------

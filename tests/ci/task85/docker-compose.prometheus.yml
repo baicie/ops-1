@@ -1,0 +1,33 @@
+services:
+  task85-prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2h
+      - --web.enable-lifecycle=false
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "19090:9090"
+    depends_on:
+      - task85-exporter
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:9090/-/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  task85-exporter:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    volumes:
+      - .:/task85:ro
+    command: ["node", "/task85/exporter.mjs"]
+    ports:
+      - "127.0.0.1:19091:19091"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:19091/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 20

@@ -2381,16 +2381,29 @@ mod tests {
         )
         .await;
         let body = json!({
+            "schemaVersion": "telemetry-source-query/v1",
             "outcome": "OK",
             "series": [{
-                "itemId": "50741",
+                "metricRef": "50741",
+                "entityRef": {"entityType": "HOST", "nativeId": "10684"},
                 "outcome": "OK",
-                "coveredWindow": {
-                    "from": started.to_rfc3339(),
-                    "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
-                },
-                "samples": [{"value": 96}]
-            }]
+                "labels": {},
+                "points": [{
+                    "observedAt": (started + ChronoDuration::minutes(1)).to_rfc3339(),
+                    "value": 96,
+                    "absenceReason": null
+                }]
+            }],
+            "requestedMetricRefs": ["50741"],
+            "answeredMetricRefs": ["50741"],
+            "effectiveTimeRange": {
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
+            },
+            "limits": {"maxSeries": 1, "maxPoints": 100, "maxBytes": 65536},
+            "truncation": {"truncated": false, "reason": null},
+            "warnings": [],
+            "observedAt": (started + ChronoDuration::minutes(5)).to_rfc3339()
         });
         sqlx::query(
             "INSERT INTO kernel.incident_evidence_content
@@ -2459,7 +2472,7 @@ mod tests {
         .await
         .unwrap();
         for (sequence, (entity, samples)) in [
-            ("99999", json!([{"value": 96}])),
+            ("99999", json!([96])),
             ("10684", json!([])),
         ]
         .into_iter()
@@ -2493,17 +2506,40 @@ mod tests {
                 "SOURCE_ATTESTED",
             )
             .await;
+            let points = samples
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .map(|(index, value)| {
+                    json!({
+                        "observedAt": (started + ChronoDuration::minutes(index as i64 + 1))
+                            .to_rfc3339(),
+                        "value": value,
+                        "absenceReason": null
+                    })
+                })
+                .collect::<Vec<_>>();
             let body = json!({
+                "schemaVersion": "telemetry-source-query/v1",
                 "outcome": "OK",
                 "series": [{
-                    "itemId": "50741",
+                    "metricRef": "50741",
+                    "entityRef": {"entityType": "HOST", "nativeId": entity},
                     "outcome": "OK",
-                    "coveredWindow": {
-                        "from": started.to_rfc3339(),
-                        "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
-                    },
-                    "samples": samples
-                }]
+                    "labels": {},
+                    "points": points
+                }],
+                "requestedMetricRefs": ["50741"],
+                "answeredMetricRefs": ["50741"],
+                "effectiveTimeRange": {
+                    "from": started.to_rfc3339(),
+                    "to": (started + ChronoDuration::minutes(10)).to_rfc3339()
+                },
+                "limits": {"maxSeries": 1, "maxPoints": 100, "maxBytes": 65536},
+                "truncation": {"truncated": false, "reason": null},
+                "warnings": [],
+                "observedAt": (started + ChronoDuration::minutes(5)).to_rfc3339()
             });
             sqlx::query(
                 "INSERT INTO kernel.incident_evidence_content
@@ -2730,37 +2766,36 @@ mod tests {
         let collected_at = Utc::now() - ChronoDuration::seconds(5);
 
         let collection = serde_json::json!({
+            "schemaVersion": "telemetry-source-query/v1",
             "collectionId": Uuid::new_v4(),
             "sourceId": Uuid::new_v4(),
             "outcome": "OK",
-            "requestedItems": 1,
-            "answeredItems": 1,
-            "clamped": [],
+            "requestedMetricRefs": ["50741"],
+            "answeredMetricRefs": ["50741"],
+            "effectiveTimeRange": {
+                "from": started.to_rfc3339(),
+                "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
+            },
+            "effectiveResolutionSeconds": 60,
+            "effectiveAggregation": "RAW",
+            "limits": {"maxSeries": 1, "maxPoints": 100, "maxBytes": 65536},
+            "truncation": {"truncated": false, "reason": null},
+            "warnings": [],
             "series": [{
-                "itemId": "50741",
-                "hostId": "10684",
-                "name": "CPU utilization",
+                "metricRef": "50741",
+                "entityRef": {"entityType": "HOST", "nativeId": "10684"},
+                "displayName": "CPU utilization",
                 "unit": "%",
                 "outcome": "OK",
-                "requestedWindow": {
-                    "from": started.to_rfc3339(),
-                    "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
-                },
-                "coveredWindow": {
-                    "from": started.to_rfc3339(),
-                    "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
-                },
-                "samples": [
-                    {"occurredAt": (started + ChronoDuration::minutes(1)).to_rfc3339(), "value": 0},
-                    {"occurredAt": (started + ChronoDuration::minutes(2)).to_rfc3339(), "value": 17.5}
+                "labels": {"node": "web-01"},
+                "points": [
+                    {"observedAt": (started + ChronoDuration::minutes(1)).to_rfc3339(), "value": 0, "absenceReason": null},
+                    {"observedAt": (started + ChronoDuration::minutes(2)).to_rfc3339(), "value": 17.5, "absenceReason": null}
                 ]
             }],
-            "budget": {
-                "maxWindowSeconds": 3600,
-                "maxItems": 1,
-                "maxSamplesPerItem": 100,
-                "requestTimeoutMs": 2000,
-                "maxConcurrency": 2
+            "provenance": {
+                "connectorId": "opsweave.zabbix-source",
+                "queryTemplateVersion": "zabbix-history/v1"
             },
             "observedAt": collected_at
         });
@@ -2897,6 +2932,539 @@ mod tests {
         assert_eq!(projection["citationPolicy"], "CITE_THE_EVIDENCE_REF_ONLY");
 
         cleanup(&pool, &[owner]).await;
+    }
+
+    /// The Kernel transport against a real HTTP connector stub.
+    ///
+    /// This is not a Docker test. It proves the shipped Kernel path sends the
+    /// provider-neutral envelope to `/sources/{id}/query`, accepts the canonical
+    /// collection, writes the attested bytes through the shared Evidence writer,
+    /// and normalizes the stored bytes. A unit test over the normalizer alone
+    /// cannot see a wrong route name or a Zabbix field leaking back into the
+    /// request.
+    #[tokio::test]
+    async fn the_query_transport_sends_the_provider_neutral_request_and_normalizes_the_verified_reply() {
+        use axum::routing::post;
+        use base64::Engine;
+        use hmac::{Hmac, Mac};
+        use sha2::Sha256;
+        use std::sync::{Arc, Mutex};
+
+        type HmacSha256 = Hmac<Sha256>;
+        const ADAPTER_ID: &str = "transport-test-adapter";
+        const ADAPTER_SECRET: &str = "transport-test-secret";
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let workspace = crate::scope::legacy_workspace();
+        let started = Utc::now() - ChronoDuration::minutes(10);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let source = Uuid::new_v4();
+        let instance = Uuid::new_v4();
+        let node = Uuid::new_v4();
+        let node_name = format!("transport-test-node-{node}");
+        let deployment = Uuid::new_v4();
+        let package = Uuid::new_v4();
+        let package_digest = format!("sha256:{}", "a".repeat(64));
+        let bundle_digest = format!("bundle-{package}");
+        let package_version = format!("0.0.1-{}", &package.to_string()[..8]);
+        let data_token = "transport-test-node-token";
+        let node_http = "http://127.0.0.1:9108";
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,
+                  automation_metric_hosts)
+             VALUES ($1,$2,'opsweave.prometheus-source','secretref:prom/main',
+                     'http://127.0.0.1:19090','TEST_PLAINTEXT','READY','{\"cpu_utilization\":\"web-01\"}'::jsonb)",
+        )
+        .bind(source)
+        .bind(workspace)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.nodes
+                 (id,name,control_token_hash,data_token,generation,os,arch,status,last_seen_at,data_endpoint)
+             VALUES ($1,$4,'unused',$2,1,'linux','arm64','READY',now(),$3)",
+        )
+        .bind(node)
+        .bind(data_token)
+        .bind(node_http)
+        .bind(&node_name)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_packages
+                 (package_id,plugin_id,version,schema_version,publisher,manifest,
+                  artifact_digest,bundle_digest,payload_digest,status,signature_state)
+             VALUES ($1,'opsweave.prometheus-source',$5,'1.1','trusted-team','{}'::jsonb,
+                     $2,$4,$3,'INSTALLED','VERIFIED')",
+        )
+        .bind(package)
+        .bind(&package_digest)
+        .bind(format!("payload-{package}"))
+        .bind(&bundle_digest)
+        .bind(&package_version)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_deployments
+                 (id,plugin_id,package_id,version,desired_replicas,generation,placement,resources,status)
+             VALUES ($1,'opsweave.prometheus-source',$2,$3,1,1,'{}'::jsonb,'{}'::jsonb,'ACTIVE')",
+        )
+        .bind(deployment)
+        .bind(package)
+        .bind(&package_version)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_instances
+                 (id,deployment_id,node_id,slot,deployment_generation,desired_action,state,
+                  container_id,host_port)
+             VALUES ($1,$2,$3,0,1,'START','READY','test-container',19090)",
+        )
+        .bind(instance)
+        .bind(deployment)
+        .bind(node)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let captured = Arc::new(Mutex::new(Vec::<serde_json::Value>::new()));
+        let counter = Arc::new(Mutex::new(0u64));
+        let record = captured.clone();
+        let count = counter.clone();
+        let app = axum::Router::new()
+            .route(
+                "/internal/v1/proxy/{instance}/sources/{source}/query",
+                post(
+                    move |axum::Json(body): axum::Json<serde_json::Value>| {
+                        let record = record.clone();
+                        async move {
+                            record.lock().unwrap().push(body);
+                            ([("content-type", "application/json")], serde_json::json!({
+                                "collectionId": Uuid::new_v4(),
+                                "sourceId": source,
+                                "outcome": "OK",
+                                "schemaVersion": "telemetry-source-query/v1"
+                            }).to_string())
+                        }
+                    },
+                ),
+            )
+            .route(
+                "/internal/v1/proxy/{instance}/collections/{collection}/attestation",
+                post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+                    let count = count.clone();
+                    async move {
+                        let mut sequence = count.lock().unwrap();
+                        *sequence += 1;
+                        let observed = Utc::now() - ChronoDuration::seconds(5);
+                        let collection = serde_json::json!({
+                            "schemaVersion": "telemetry-source-query/v1",
+                            "sourceId": source,
+                            "outcome": "OK",
+                            "series": [{
+                                "metricRef": "cpu_utilization",
+                                "entityRef": {"entityType": "HOST", "nativeId": "web-01"},
+                                "displayName": "CPU",
+                                "unit": "%",
+                                "labels": {"node": "web-01"},
+                                "outcome": "OK",
+                                "points": [{
+                                    "observedAt": (started + ChronoDuration::minutes(1)).to_rfc3339(),
+                                    "value": 0,
+                                    "absenceReason": null
+                                }]
+                            }],
+                            "requestedMetricRefs": ["cpu_utilization"],
+                            "answeredMetricRefs": ["cpu_utilization"],
+                            "effectiveTimeRange": {
+                                "from": started.to_rfc3339(),
+                                "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
+                            },
+                            "effectiveResolutionSeconds": 60,
+                            "effectiveAggregation": "RAW",
+                            "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+                            "truncation": {"truncated": false, "reason": null},
+                            "warnings": [],
+                            "observedAt": observed.to_rfc3339()
+                        });
+                        let content = crate::investigations::canonical_json(&collection).to_string();
+                        let digest = sha256_hex(content.as_bytes());
+                        let content_ref = format!("sha256:{digest}");
+                        let incident_id = Uuid::parse_str(
+                            body.get("incidentId").and_then(Value::as_str).unwrap(),
+                        )
+                        .unwrap();
+                        let issued_at = Utc::now();
+                        let source_ref = format!("prometheus:{source}");
+                        let tuple = crate::incidents::EvidenceTuple {
+                            incident_id,
+                            workspace_id: workspace,
+                            kind: "METRIC_SNAPSHOT",
+                            source: &source_ref,
+                            collected_at: observed,
+                            content_ref: &content_ref,
+                        };
+                        let payload = crate::incidents::attestation_payload(
+                            ADAPTER_ID,
+                            &tuple,
+                            issued_at,
+                        )
+                        .unwrap();
+                        let mut mac = HmacSha256::new_from_slice(ADAPTER_SECRET.as_bytes()).unwrap();
+                        mac.update(payload.as_bytes());
+                        let signature = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                            .encode(mac.finalize().into_bytes());
+                        ([("content-type", "application/json")], serde_json::json!({
+                            "evidence": {
+                                "kind": "METRIC_SNAPSHOT",
+                                "source": format!("prometheus:{source}"),
+                                "collectedAt": observed,
+                                "contentRef": content_ref,
+                                "content": {"contentType": "application/json", "body": content},
+                                "attestation": {
+                                    "adapterId": ADAPTER_ID,
+                                    "workspaceId": workspace,
+                                    "issuedAt": issued_at,
+                                    "signature": signature
+                                }
+                            },
+                            "outcome": "OK"
+                        }).to_string())
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.ok();
+        });
+        let mut config = crate::config::Config::from_env();
+        config.allow_insecure_node_transport = true;
+        config.allowed_node_data_hosts = vec!["127.0.0.1".to_string(), "localhost".to_string()];
+        config.evidence_adapters.insert(
+            ADAPTER_ID.to_string(),
+            ADAPTER_SECRET.to_string(),
+        );
+        let state =
+            crate::state::AppState::new(config, pool.clone(), b"transport-test-cursor".to_vec())
+                .expect("transport AppState");
+        // The route resolver validates the node data endpoint from the stored
+        // row, so replace the placeholder with the real ephemeral test address.
+        sqlx::query("UPDATE kernel.nodes SET data_endpoint=$2 WHERE id=$1")
+            .bind(node)
+            .bind(format!("http://{address}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let spec = crate::telemetry_query::QuerySpec {
+            query_id: Uuid::new_v4(),
+            investigation_run_id: run,
+            incident_id: incident,
+            source_ref: source,
+            signal_kind: "METRIC".to_string(),
+            entity_refs: vec![crate::telemetry_query::EntityRef {
+                entity_type: "HOST".to_string(),
+                native_id: "web-01".to_string(),
+            }],
+            metric_refs: vec!["cpu_utilization".to_string()],
+            metric_entities: Default::default(),
+            from: started,
+            to: started + ChronoDuration::minutes(5),
+            aggregation: "RAW".to_string(),
+            resolution_seconds: 60,
+            max_series: 4,
+            max_points: 100,
+            max_bytes: 65536,
+            deadline_ms: 5000,
+            purpose: "assert the provider-neutral transport".to_string(),
+        };
+        let reply = crate::telemetry_query::execute_metric_query(
+            &state,
+            run,
+            incident,
+            owner,
+            "operator",
+            &[workspace],
+            &spec,
+        )
+        .await
+        .expect("the Kernel transport reaches the connector and attests the reply");
+        assert_eq!(reply["outcome"], "OK");
+        assert!(reply["evidence"].is_object());
+        let request = captured.lock().unwrap()[0].clone();
+        assert_eq!(request["schemaVersion"], "telemetry-source-query/v1");
+        assert_eq!(request["metricRefs"][0], "cpu_utilization");
+        assert_eq!(request["entityRefs"][0]["nativeId"], "web-01");
+        assert!(request.get("itemIds").is_none());
+        assert!(request.get("query").is_none());
+
+        let evidence = crate::incidents::append_investigation_evidence(
+            &state,
+            run,
+            owner,
+            incident,
+            reply["evidence"].clone(),
+        )
+        .await
+        .expect("the shared Evidence writer accepts the connector's v2 attestation");
+        assert_eq!(evidence.verified_trust, "SOURCE_ATTESTED");
+        let stored: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.incident_evidence WHERE incident_id=$1 AND kind='METRIC_SNAPSHOT'",
+        )
+        .bind(incident)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(stored, 1);
+        let (_, stored_body, stored_digest) =
+            crate::incidents::read_verified_content(&pool, incident, evidence.evidence_id)
+                .await
+                .expect("the stored Prometheus collection is readable");
+        let collection: serde_json::Value = serde_json::from_slice(&stored_body).unwrap();
+        let typed = crate::telemetry_query::normalize_verified_collection(
+            crate::telemetry_query::VerifiedCollection {
+                spec: &spec,
+                collection,
+                original_payload_digest: format!("sha256:{stored_digest}"),
+                evidence_ref: evidence.evidence_id,
+                evidence_content_status: evidence.content_status,
+                evidence_verified_trust: evidence.verified_trust,
+                source_attestation_ref: evidence.verifier_identity,
+            },
+        )
+        .expect("the canonical collection normalizes");
+        assert_eq!(typed.observations, 1);
+        assert_eq!(typed.series[0].points[0].value, Some(0.0));
+        assert_eq!(typed.evidence_ref, Some(evidence.evidence_id));
+        handle.abort();
+        cleanup(&pool, &[owner]).await;
+        let _ = sqlx::query("DELETE FROM kernel.telemetry_sources WHERE source_id=$1")
+            .bind(source)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_instances WHERE id=$1")
+            .bind(instance)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_deployments WHERE id=$1")
+            .bind(deployment)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_packages WHERE package_id=$1")
+            .bind(package)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.nodes WHERE id=$1")
+            .bind(node)
+            .execute(&pool)
+            .await;
+    }
+
+    /// A connector can answer a question successfully and still report that the
+    /// source was unavailable. That is not a measurement: the KERNEL must not
+    /// turn it into Evidence, and no attestation request should be attempted.
+    #[tokio::test]
+    async fn an_unavailable_source_reply_is_not_attested_or_written_as_evidence() {
+        use axum::routing::post;
+        use std::sync::{Arc, Mutex};
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let workspace = crate::scope::legacy_workspace();
+        let started = Utc::now() - ChronoDuration::minutes(10);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let source = Uuid::new_v4();
+        let instance = Uuid::new_v4();
+        let node = Uuid::new_v4();
+        let deployment = Uuid::new_v4();
+        let package = Uuid::new_v4();
+        let package_version = format!("0.0.1-{}", &package.to_string()[..8]);
+        let data_token = "transport-test-node-token";
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,
+                  automation_metric_hosts)
+             VALUES ($1,$2,'opsweave.prometheus-source','secretref:prom/main',
+                     'http://127.0.0.1:19090','TEST_PLAINTEXT','READY','{\"cpu_utilization\":\"web-01\"}'::jsonb)",
+        )
+        .bind(source)
+        .bind(workspace)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.nodes
+                 (id,name,control_token_hash,data_token,generation,os,arch,status,last_seen_at,data_endpoint)
+             VALUES ($1,$4,'unused',$2,1,'linux','arm64','READY',now(),$3)",
+        )
+        .bind(node)
+        .bind(data_token)
+        .bind("http://127.0.0.1:9108")
+        .bind(format!("unavailable-test-node-{node}"))
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_packages
+                 (package_id,plugin_id,version,schema_version,publisher,manifest,
+                  artifact_digest,bundle_digest,payload_digest,status,signature_state)
+             VALUES ($1,'opsweave.prometheus-source',$5,'1.1','trusted-team','{}'::jsonb,
+                     $2,$4,$3,'INSTALLED','VERIFIED')",
+        )
+        .bind(package)
+        .bind(format!("sha256:{}", "a".repeat(64)))
+        .bind(format!("payload-{package}"))
+        .bind(format!("bundle-{package}"))
+        .bind(&package_version)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_deployments
+                 (id,plugin_id,package_id,version,desired_replicas,generation,placement,resources,status)
+             VALUES ($1,'opsweave.prometheus-source',$2,$3,1,1,'{}'::jsonb,'{}'::jsonb,'ACTIVE')",
+        )
+        .bind(deployment)
+        .bind(package)
+        .bind(&package_version)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.plugin_instances
+                 (id,deployment_id,node_id,slot,deployment_generation,desired_action,state,
+                  container_id,host_port)
+             VALUES ($1,$2,$3,0,1,'START','READY','test-container',19090)",
+        )
+        .bind(instance)
+        .bind(deployment)
+        .bind(node)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let attestations = Arc::new(Mutex::new(0u64));
+        let attestation_count = attestations.clone();
+        let app = axum::Router::new()
+            .route(
+                "/internal/v1/proxy/{instance}/sources/{source}/query",
+                post(move |axum::Json(_body): axum::Json<serde_json::Value>| async move {
+                    ([("content-type", "application/json")], serde_json::json!({
+                        "collectionId": Uuid::new_v4(),
+                        "sourceId": source,
+                        "outcome": "UNAVAILABLE",
+                        "schemaVersion": "telemetry-source-query/v1",
+                        "series": []
+                    }).to_string())
+                }),
+            )
+            .route(
+                "/internal/v1/proxy/{instance}/collections/{collection}/attestation",
+                post(move || {
+                    let count = attestation_count.clone();
+                    async move {
+                        *count.lock().unwrap() += 1;
+                        ([("content-type", "application/json")], "{}")
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.ok();
+        });
+        sqlx::query("UPDATE kernel.nodes SET data_endpoint=$2 WHERE id=$1")
+            .bind(node)
+            .bind(format!("http://{address}"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut config = crate::config::Config::from_env();
+        config.allow_insecure_node_transport = true;
+        config.allowed_node_data_hosts = vec!["127.0.0.1".to_string(), "localhost".to_string()];
+        config
+            .evidence_adapters
+            .insert("prom-main".to_string(), "unused".to_string());
+        let state =
+            crate::state::AppState::new(config, pool.clone(), b"unavailable-cursor".to_vec())
+                .expect("unavailable AppState");
+        let spec = crate::telemetry_query::QuerySpec {
+            query_id: Uuid::new_v4(),
+            investigation_run_id: run,
+            incident_id: incident,
+            source_ref: source,
+            signal_kind: "METRIC".to_string(),
+            entity_refs: vec![crate::telemetry_query::EntityRef {
+                entity_type: "HOST".to_string(),
+                native_id: "web-01".to_string(),
+            }],
+            metric_refs: vec!["cpu_utilization".to_string()],
+            metric_entities: Default::default(),
+            from: started,
+            to: started + ChronoDuration::minutes(5),
+            aggregation: "RAW".to_string(),
+            resolution_seconds: 60,
+            max_series: 4,
+            max_points: 100,
+            max_bytes: 65536,
+            deadline_ms: 5000,
+            purpose: "prove an unavailable source is not evidence".to_string(),
+        };
+        let reply = crate::telemetry_query::execute_metric_query(
+            &state,
+            run,
+            incident,
+            owner,
+            "operator",
+            &[workspace],
+            &spec,
+        )
+        .await
+        .expect("an unavailable source is a reported outcome, not a transport panic");
+        assert_eq!(reply["outcome"], "UNAVAILABLE");
+        assert!(reply.get("evidence").is_none());
+        assert_eq!(*attestations.lock().unwrap(), 0);
+        let evidence: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.incident_evidence WHERE incident_id=$1",
+        )
+        .bind(incident)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(evidence, 0);
+        handle.abort();
+        cleanup(&pool, &[owner]).await;
+        let _ = sqlx::query("DELETE FROM kernel.telemetry_sources WHERE source_id=$1")
+            .bind(source)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_instances WHERE id=$1")
+            .bind(instance)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_deployments WHERE id=$1")
+            .bind(deployment)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.plugin_packages WHERE package_id=$1")
+            .bind(package)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM kernel.nodes WHERE id=$1")
+            .bind(node)
+            .execute(&pool)
+            .await;
     }
 
     // -----------------------------------------------------------------------
@@ -4064,6 +4632,7 @@ mod tests {
                 "investigationRunId": scope.run_id,
                 "sourceRef": Uuid::new_v4(),
                 "signalKind": "METRIC",
+                "entityRefs": [{"entityType": "HOST", "nativeId": "item-1"}],
                 "metricRefs": ["item-1"],
                 "from": "2026-12-04T00:00:00Z",
                 "to": "2026-12-04T00:05:00Z",

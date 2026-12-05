@@ -1,0 +1,226 @@
+openapi: 3.1.0
+info:
+  title: OpsWeave Prometheus Source Capability v1
+  version: 0.1.0-draft
+  description: |
+    Provider contract for the `opsweave.prometheus-source` connector. The plugin
+    owns all Prometheus knowledge: endpoint binding, probe, real entity
+    inventory, registered metric templates, PromQL construction, range queries,
+    result-shape parsing and v2 evidence attestation.
+
+    The Kernel sends `telemetry-source-query/v1`, never arbitrary PromQL. A
+    metricRef must match a deployment-registered template. The connector appends
+    only registered selector labels and the trusted entity matcher; caller
+    query text, label matchers, URLs and credentials are not accepted.
+servers:
+  - url: /api/prometheus-source
+security:
+  - cookieSession: []
+  - workloadBearer: []
+paths:
+  /sources:
+    get:
+      operationId: listPrometheusSources
+      summary: List configured Prometheus sources
+      responses:
+        '200':
+          description: Scoped source metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      operationId: createPrometheusSource
+      summary: Register a Prometheus endpoint and metric templates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [workspaceId, name, endpoint, credential, metricTemplates]
+              properties:
+                workspaceId: { type: string, format: uuid }
+                name: { type: string, minLength: 2, maxLength: 120 }
+                endpoint: { type: string, format: uri, maxLength: 500 }
+                credential:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, ref]
+                  properties:
+                    kind: { enum: [api-token, basic] }
+                    ref:
+                      type: string
+                      pattern: '^secretref:[A-Za-z0-9._\-/]{1,180}$'
+                verifyTls: { type: boolean, default: true }
+                budget: { type: object, additionalProperties: true }
+                metricTemplates:
+                  type: array
+                  minItems: 1
+                  maxItems: 32
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [metricRef, expression, entityLabel]
+                    properties:
+                      metricRef: { type: string, minLength: 1, maxLength: 64 }
+                      expression:
+                        type: string
+                        description: A bare Prometheus metric name; arbitrary PromQL is rejected.
+                        maxLength: 300
+                      entityLabel: { type: string, minLength: 1, maxLength: 100 }
+                      displayName: { type: string, maxLength: 300 }
+                      unit: { type: [string, 'null'], maxLength: 40 }
+                      selectorLabels:
+                        type: object
+                        maxProperties: 8
+                        additionalProperties: { type: string, maxLength: 200 }
+      responses:
+        '201':
+          description: Source registered
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/BadRequest' }
+  /sources/{sourceId}/probe:
+    post:
+      operationId: probePrometheusSource
+      summary: Probe a real Prometheus build-info endpoint
+      parameters:
+        - $ref: '#/components/parameters/SourceId'
+      responses:
+        '200':
+          description: Probe observation
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sources/{sourceId}/entities:
+    get:
+      operationId: listPrometheusEntities
+      summary: List bounded real `up` entities
+      parameters:
+        - $ref: '#/components/parameters/SourceId'
+      responses:
+        '200':
+          description: Bounded entity inventory
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sources/{sourceId}/metrics:
+    get:
+      operationId: listPrometheusMetrics
+      summary: List deployment-registered metric templates
+      parameters:
+        - $ref: '#/components/parameters/SourceId'
+      responses:
+        '200':
+          description: Registered templates
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sources/{sourceId}/query:
+    post:
+      operationId: queryPrometheusMetrics
+      summary: Execute a bounded query from registered metric templates
+      description: |
+        Constructs `query_range` or an instant `query` from the registered
+        template and the trusted entity matcher. Supports matrix and vector
+        responses. `EMPTY`, `NO_DATA`, `PARTIAL`, `UNKNOWN`, `UNAVAILABLE`,
+        `TIMEOUT` and `UNSUPPORTED` remain distinct. NaN and Infinity become
+        null points with absence reasons; they never become zero.
+      parameters:
+        - $ref: '#/components/parameters/SourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/QueryRequest'
+      responses:
+        '200':
+          description: Canonical collection result
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/CollectionResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /collections/{collectionId}/attestation:
+    post:
+      operationId: attestPrometheusCollection
+      summary: Sign a retained collection with the Kernel-configured adapter
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [incidentId, kind]
+              properties:
+                incidentId: { type: string, format: uuid }
+                kind: { enum: [METRIC_SNAPSHOT] }
+      responses:
+        '200':
+          description: v2 evidence envelope
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/BadRequest' }
+components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: opsweave_session
+    workloadBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: OpsWeave-Workload-Token
+  parameters:
+    SourceId:
+      name: sourceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Invalid input or policy refusal
+    Unauthenticated:
+      description: Missing or invalid signed identity
+    Forbidden:
+      description: Authenticated but not permitted
+    NotFound:
+      description: Source or collection outside the caller's scope
