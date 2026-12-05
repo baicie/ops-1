@@ -6,10 +6,11 @@
 //! capability. `execute_metric_query` calls the plugin's existing collect and
 //! attestation endpoints; the Kernel never holds the attestation secret.
 //!
-//! Remaining gap: `evidence` is returned to the tool executor but not yet
-//! appended to `kernel.incident_evidence`, so the model does not receive an
-//! evidence id. Until that write path exists the tool reports an unlinked
-//! observation rather than claiming evidence it does not have.
+//! TASK-78 adds the trusted normalization boundary. A plugin collection is
+//! normalized only after the evidence writer has verified its attestation and
+//! stored its exact bytes. The normalizer is provider-agnostic: it consumes the
+//! Zabbix-shaped collection through the closed source contract and emits the
+//! typed QueryResult the model may see.
 
 // The model-facing tool wrapper is TASK-67; the service functions below are
 // exercised by their own tests until it lands.
@@ -17,8 +18,10 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use std::collections::{BTreeMap, HashSet};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
@@ -36,6 +39,8 @@ pub const MAX_METRIC_REFS: usize = 32;
 pub const MAX_ENTITY_REFS: usize = 16;
 pub const MIN_DEADLINE_MS: i64 = 100;
 pub const MAX_DEADLINE_MS: i64 = 30_000;
+pub const NORMALIZER_VERSION: &str = "telemetry-query-normalizer/v1";
+pub const SUPPORTED_AGGREGATIONS: &[&str] = &["RAW"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +61,10 @@ pub struct QuerySpec {
     pub entity_refs: Vec<EntityRef>,
     #[serde(default)]
     pub metric_refs: Vec<String>,
+    /// The trusted entity for each metric, taken from the deployment-owned
+    /// binding. Not serialized into the model-facing QuerySpec.
+    #[serde(skip)]
+    pub metric_entities: BTreeMap<String, EntityRef>,
     pub from: DateTime<Utc>,
     pub to: DateTime<Utc>,
     pub aggregation: String,
@@ -82,6 +91,41 @@ pub enum QueryOutcome {
     Refused,
     BudgetExhausted,
     NotWired,
+}
+
+impl QueryOutcome {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "VERIFIED" | "OK" => Some(Self::Verified),
+            "EMPTY" => Some(Self::Empty),
+            "NO_DATA" => Some(Self::NoData),
+            "PARTIAL" => Some(Self::Partial),
+            "UNKNOWN" => Some(Self::Unknown),
+            "UNAVAILABLE" => Some(Self::Unavailable),
+            "TIMEOUT" => Some(Self::Timeout),
+            "UNSUPPORTED" => Some(Self::Unsupported),
+            "REFUSED" => Some(Self::Refused),
+            "BUDGET_EXHAUSTED" => Some(Self::BudgetExhausted),
+            "TRANSPORT_NOT_WIRED" | "NOT_WIRED" => Some(Self::NotWired),
+            _ => None,
+        }
+    }
+
+    fn rank(&self) -> u8 {
+        match self {
+            Self::Verified => 0,
+            Self::Empty => 1,
+            Self::NoData => 2,
+            Self::Partial => 3,
+            Self::Unknown => 4,
+            Self::Unsupported => 5,
+            Self::Timeout => 6,
+            Self::Unavailable => 7,
+            Self::Refused => 8,
+            Self::BudgetExhausted => 9,
+            Self::NotWired => 10,
+        }
+    }
 }
 
 // The transport wiring lands with the query tool in TASK-65; until then the
@@ -119,6 +163,7 @@ pub fn stable_refusal_code(code: Option<&str>) -> &'static str {
         Some("QUERY_ENTITY_REFS_TOO_MANY") => "QUERY_ENTITY_REFS_TOO_MANY",
         Some("QUERY_ENTITY_REF_INVALID") => "QUERY_ENTITY_REF_INVALID",
         Some("QUERY_AGGREGATION_INVALID") => "QUERY_AGGREGATION_INVALID",
+        Some("QUERY_AGGREGATION_UNSUPPORTED") => "QUERY_AGGREGATION_UNSUPPORTED",
         Some("QUERY_RESOLUTION_INVALID") => "QUERY_RESOLUTION_INVALID",
         Some("QUERY_MAX_SERIES_INVALID") => "QUERY_MAX_SERIES_INVALID",
         Some("QUERY_MAX_POINTS_INVALID") => "QUERY_MAX_POINTS_INVALID",
@@ -214,6 +259,17 @@ pub fn validate_query_spec(spec: &QuerySpec) -> QueryValidation {
             "QUERY_AGGREGATION_INVALID",
             format!("aggregation must be one of {}", AGGREGATIONS.join(", ")),
         );
+    }
+    if !SUPPORTED_AGGREGATIONS.contains(&spec.aggregation.as_str()) {
+        return QueryValidation {
+            outcome: QueryOutcome::Unsupported,
+            code: Some("QUERY_AGGREGATION_UNSUPPORTED".to_string()),
+            detail: Some(format!(
+                "the Zabbix source returns raw history only; aggregation {} was not executed, and raw samples will not be labelled as {}",
+                spec.aggregation, spec.aggregation
+            )),
+            fingerprint: Some(query_fingerprint(spec)),
+        };
     }
     if !(1..=3600).contains(&spec.resolution_seconds) {
         return refuse(
@@ -366,6 +422,890 @@ pub fn plugin_collect_body(spec: &QuerySpec) -> serde_json::Value {
             "maxSamplesPerItem": spec.max_points,
             "requestTimeoutMs": spec.deadline_ms,
             "maxConcurrency": 2
+        }
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryBounds {
+    pub max_series: i32,
+    pub max_points: i32,
+    pub max_bytes: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryTimeRange {
+    pub from: DateTime<Utc>,
+    pub to: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryAggregation {
+    pub requested: String,
+    pub effective: String,
+    pub resolution_seconds: i64,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryLimits {
+    pub max_series: i32,
+    pub max_points: i32,
+    pub max_bytes: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryTruncation {
+    pub truncated: bool,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryNormalization {
+    pub version: String,
+    pub supported_aggregations: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryPoint {
+    pub observed_at: DateTime<Utc>,
+    pub value: Option<f64>,
+    pub absence_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuerySeries {
+    pub metric_ref: String,
+    pub status: String,
+    pub entity_ref: Option<EntityRef>,
+    pub display_name: Option<String>,
+    pub unit: Option<String>,
+    pub labels: BTreeMap<String, String>,
+    pub outcome: String,
+    pub points: Vec<QueryPoint>,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryUsage {
+    pub queries: i64,
+    pub outbound_calls: i64,
+    pub series: i64,
+    pub points: i64,
+    pub bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypedQueryResult {
+    pub query_id: Uuid,
+    pub source_ref: Uuid,
+    pub query_fingerprint: String,
+    pub effective_time_range: QueryTimeRange,
+    pub effective_limits: QueryLimits,
+    pub effective_bounds: QueryBounds,
+    pub requested_bounds: QueryBounds,
+    pub aggregation: QueryAggregation,
+    pub outcome: String,
+    pub series: Vec<QuerySeries>,
+    pub observations: usize,
+    pub warnings: Vec<String>,
+    pub truncation: QueryTruncation,
+    pub observed_at: DateTime<Utc>,
+    pub evidence_ref: Option<Uuid>,
+    pub payload_digest: Option<String>,
+    pub original_payload_digest: Option<String>,
+    pub normalized_payload_digest: Option<String>,
+    pub normalizer_version: String,
+    pub source_attestation_ref: Option<String>,
+    pub evidence_content_status: String,
+    pub evidence_verified_trust: String,
+    pub normalization: QueryNormalization,
+    pub usage: QueryUsage,
+}
+
+impl TypedQueryResult {
+    pub fn into_model_projection(self) -> Value {
+        let verify_summary = serde_json::json!({
+            "originalPayloadDigest": self.original_payload_digest,
+            "normalizedPayloadDigest": self.normalized_payload_digest,
+            "sourceAttestationRef": self.source_attestation_ref,
+            "evidenceContentStatus": self.evidence_content_status,
+            "evidenceVerifiedTrust": self.evidence_verified_trust,
+        });
+        let citations_allowed = self.outcome == "VERIFIED"
+            && self.evidence_content_status == "STORED"
+            && self.evidence_verified_trust == "SOURCE_ATTESTED"
+            && self.evidence_ref.is_some();
+        let series: Vec<Value> = if citations_allowed {
+            self.series
+                .iter()
+                .filter(|series| series.status == "OBSERVED")
+                .map(|series| {
+                    serde_json::json!({
+                        "metricRef": series.metric_ref,
+                        "status": series.status,
+                        "entityRef": series.entity_ref,
+                        "displayName": series.display_name,
+                        "unit": series.unit,
+                        "labels": series.labels,
+                        "outcome": series.outcome,
+                        "points": series.points,
+                        "detail": series.detail,
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        serde_json::json!({
+            "queryId": self.query_id,
+            "sourceRef": self.source_ref,
+            "queryFingerprint": self.query_fingerprint,
+            "outcome": self.outcome,
+            "effectiveTimeRange": self.effective_time_range,
+            "effectiveLimits": self.effective_limits,
+            "aggregation": self.aggregation,
+            "evidenceRef": self.evidence_ref,
+            "verification": verify_summary,
+            "normalizerVersion": self.normalizer_version,
+            "observations": self.observations,
+            "warnings": self.warnings,
+            "truncation": self.truncation,
+            "series": series,
+            "usage": self.usage,
+            "citationPolicy": if citations_allowed {
+                "CITE_THE_EVIDENCE_REF_ONLY"
+            } else {
+                "DO_NOT_CITE_UNVERIFIED_TELEMETRY"
+            }
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VerifiedCollection<'a> {
+    pub spec: &'a QuerySpec,
+    pub collection: Value,
+    pub original_payload_digest: String,
+    pub evidence_ref: Uuid,
+    pub evidence_content_status: String,
+    pub evidence_verified_trust: String,
+    pub source_attestation_ref: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NormalizationFailure {
+    pub code: &'static str,
+    pub detail: String,
+}
+
+impl NormalizationFailure {
+    fn new(code: &'static str, detail: impl Into<String>) -> Self {
+        Self {
+            code,
+            detail: detail.into(),
+        }
+    }
+}
+
+fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, NormalizationFailure> {
+    value.get(name).ok_or_else(|| {
+        NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", format!("missing {name}"))
+    })
+}
+
+fn string_field(value: &Value, name: &str) -> Result<String, NormalizationFailure> {
+    field(value, name)?
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| {
+            NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", format!("{name} must be a string"))
+        })
+}
+
+fn optional_string(value: &Value, name: &str) -> Result<Option<String>, NormalizationFailure> {
+    match value.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(_) => Err(NormalizationFailure::new(
+            "QUERY_NORMALIZE_SHAPE",
+            format!("{name} must be a string or null"),
+        )),
+    }
+}
+
+fn timestamp(value: &Value, name: &str) -> Result<DateTime<Utc>, NormalizationFailure> {
+    let raw = string_field(value, name)?;
+    DateTime::parse_from_rfc3339(&raw)
+        .map(|value| value.with_timezone(&Utc))
+        .map_err(|_| {
+            NormalizationFailure::new(
+                "QUERY_NORMALIZE_TIMESTAMP",
+                format!("{name} is not an RFC 3339 instant"),
+            )
+        })
+}
+
+fn optional_object<'a>(
+    value: &'a Value,
+    name: &str,
+) -> Result<Option<&'a Value>, NormalizationFailure> {
+    match value.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Object(_)) => Ok(Some(value)),
+        Some(_) => Err(NormalizationFailure::new(
+            "QUERY_NORMALIZE_SHAPE",
+            format!("{name} must be an object or null"),
+        )),
+    }
+}
+
+fn canonical_json(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, value)| (key.clone(), canonical_json(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(canonical_json).collect()),
+        other => other.clone(),
+    }
+}
+
+fn digest_hex(bytes: &[u8]) -> String {
+    format!("sha256:{:x}", Sha256::digest(bytes))
+}
+
+fn normalize_outcome(value: &str) -> Option<&'static str> {
+    match value {
+        "OK" | "VERIFIED" => Some("VERIFIED"),
+        "EMPTY" => Some("EMPTY"),
+        "NO_DATA" => Some("NO_DATA"),
+        "PARTIAL" => Some("PARTIAL"),
+        "UNKNOWN" => Some("UNKNOWN"),
+        "UNAVAILABLE" => Some("UNAVAILABLE"),
+        "TIMEOUT" => Some("TIMEOUT"),
+        "UNSUPPORTED" => Some("UNSUPPORTED"),
+        _ => None,
+    }
+}
+
+fn outcome_rank(value: &str) -> u8 {
+    QueryOutcome::parse(value)
+        .map(|outcome| outcome.rank())
+        .unwrap_or(9)
+}
+
+fn more_severe_outcome<'a>(left: &'a str, right: &'a str) -> &'a str {
+    if outcome_rank(left) >= outcome_rank(right) {
+        left
+    } else {
+        right
+    }
+}
+
+fn is_known_unit(value: &str) -> bool {
+    !value.is_empty()
+        && value.chars().count() <= 40
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "%/_-∞μ°²³.".contains(character))
+}
+
+fn parse_point(
+    sample: &Value,
+    window: &QueryTimeRange,
+    normalizer_warnings: &mut Vec<String>,
+) -> Result<QueryPoint, NormalizationFailure> {
+    let observed_at = timestamp(sample, "occurredAt")?;
+    if observed_at < window.from || observed_at > window.to {
+        return Err(NormalizationFailure::new(
+            "QUERY_SAMPLE_OUT_OF_WINDOW",
+            format!(
+                "sample at {observed_at} is outside the requested window {}..{}",
+                window.from, window.to
+            ),
+        ));
+    }
+    let absence_reason = optional_string(sample, "absenceReason")?;
+    let value = match sample.get("value") {
+        Some(Value::Number(number)) => match number.as_f64() {
+            Some(value) if value.is_finite() => Some(value),
+            _ => {
+                return Err(NormalizationFailure::new(
+                    "QUERY_SAMPLE_NOT_FINITE",
+                    "a sample value must be a finite JSON number",
+                ))
+            }
+        },
+        Some(Value::Null) => None,
+        Some(Value::String(raw)) => {
+            let parsed = raw.parse::<f64>().map_err(|_| {
+                NormalizationFailure::new(
+                    "QUERY_SAMPLE_NOT_NUMERIC",
+                    "a string-valued sample that is not a finite number is not a measurement",
+                )
+            })?;
+            if !parsed.is_finite() {
+                return Err(NormalizationFailure::new(
+                    "QUERY_SAMPLE_NOT_FINITE",
+                    "NaN and infinity are not observations",
+                ));
+            }
+            Some(parsed)
+        }
+        Some(_) => {
+            return Err(NormalizationFailure::new(
+                "QUERY_SAMPLE_NOT_NUMERIC",
+                "a sample value must be a number or null",
+            ))
+        }
+        None => {
+            return Err(NormalizationFailure::new(
+                "QUERY_SAMPLE_NOT_NUMERIC",
+                "a sample without a value is not an observation",
+            ))
+        }
+    };
+    match (value, absence_reason.as_deref()) {
+        (Some(_), Some(_)) => Err(NormalizationFailure::new(
+            "QUERY_SAMPLE_ABSENCE_ON_NUMBER",
+            "a numeric sample cannot carry an absenceReason",
+        )),
+        (None, None) => Err(NormalizationFailure::new(
+            "QUERY_SAMPLE_ABSENCE_UNEXPLAINED",
+            "a null sample must carry an absenceReason",
+        )),
+        (None, Some(reason)) if reason.trim().is_empty() || reason.chars().count() > 80 => {
+            Err(NormalizationFailure::new(
+                "QUERY_SAMPLE_ABSENCE_INVALID",
+                "absenceReason must be 1-80 characters",
+            ))
+        }
+        _ => {
+            if value.is_none() {
+                normalizer_warnings.push(format!(
+                    "a sample at {observed_at} carries no observation ({})",
+                    absence_reason.as_deref().unwrap_or("unknown")
+                ));
+            }
+            Ok(QueryPoint {
+                observed_at,
+                value,
+                absence_reason,
+            })
+        }
+    }
+}
+
+pub fn normalize_verified_collection(
+    verified: VerifiedCollection<'_>,
+) -> Result<TypedQueryResult, NormalizationFailure> {
+    let spec = verified.spec;
+    if spec.aggregation != "RAW" {
+        return Err(NormalizationFailure::new(
+            "QUERY_AGGREGATION_UNSUPPORTED",
+            "raw history cannot be presented as an executed aggregation",
+        ));
+    }
+    if !verified.collection.is_object() {
+        return Err(NormalizationFailure::new(
+            "QUERY_NORMALIZE_SHAPE",
+            "collection is not an object",
+        ));
+    }
+
+    let collection_outcome_raw = string_field(&verified.collection, "outcome")?;
+    if !verified.original_payload_digest.starts_with("sha256:")
+        || verified.original_payload_digest.len() != 71
+        || !verified.original_payload_digest[7..]
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err(NormalizationFailure::new(
+            "QUERY_ORIGINAL_DIGEST_MISSING",
+            "the verified collection has no valid original payload digest",
+        ));
+    }
+    if let Some(claimed) = verified
+        .collection
+        .get("contentRef")
+        .and_then(Value::as_str)
+    {
+        if claimed != verified.original_payload_digest {
+            return Err(NormalizationFailure::new(
+                "QUERY_ORIGINAL_DIGEST_MISMATCH",
+                "the verified collection's contentRef does not match the stored evidence digest",
+            ));
+        }
+    }
+    let mut collection_outcome = normalize_outcome(&collection_outcome_raw).ok_or_else(|| {
+        NormalizationFailure::new(
+            "QUERY_NORMALIZE_OUTCOME",
+            format!("unknown collection outcome {collection_outcome_raw:?}"),
+        )
+    })?;
+    let observed_at = timestamp(&verified.collection, "observedAt")?;
+
+    let series_value = field(&verified.collection, "series")?
+        .as_array()
+        .ok_or_else(|| {
+            NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", "series must be an array")
+        })?;
+    let mut warnings = Vec::new();
+    let mut truncation_reasons = Vec::new();
+    if spec.metric_refs.iter().any(|metric| {
+        !series_value
+            .iter()
+            .any(|row| row.get("itemId").and_then(Value::as_str) == Some(metric.as_str()))
+    }) {
+        collection_outcome = more_severe_outcome(collection_outcome, "PARTIAL");
+        warnings.push(
+            "the source did not return every requested metric; this result is partial".to_string(),
+        );
+    }
+    for metric in &spec.metric_refs {
+        for row in series_value
+            .iter()
+            .filter(|row| row.get("itemId").and_then(Value::as_str) == Some(metric.as_str()))
+        {
+            if let Some(covered) = row.get("coveredWindow").filter(|value| !value.is_null()) {
+                let covered_from = timestamp(covered, "from")?;
+                let covered_to = timestamp(covered, "to")?;
+                if covered_from > spec.from || covered_to < spec.to {
+                    collection_outcome = more_severe_outcome(collection_outcome, "PARTIAL");
+                    truncation_reasons.push(format!(
+                        "metric {metric} did not cover the full requested window"
+                    ));
+                }
+            }
+        }
+    }
+    let requested_metrics: HashSet<&str> = spec.metric_refs.iter().map(String::as_str).collect();
+    let expected_entities: HashSet<(&str, &str)> = spec
+        .entity_refs
+        .iter()
+        .map(|entity| (entity.entity_type.as_str(), entity.native_id.as_str()))
+        .collect();
+    let mut seen_series = HashSet::new();
+    let mut series = Vec::with_capacity(series_value.len());
+    let mut observations = 0usize;
+    let mut total_points = 0usize;
+
+    let mut series_truncated = false;
+    for raw_series in series_value {
+        if series.len() >= spec.max_series as usize {
+            series_truncated = true;
+            truncation_reasons.push(format!(
+                "maxSeries {} stopped before every source series was returned",
+                spec.max_series
+            ));
+            break;
+        }
+        let metric_ref = string_field(raw_series, "itemId")?;
+        if !requested_metrics.contains(metric_ref.as_str()) {
+            return Err(NormalizationFailure::new(
+                "QUERY_SERIES_NOT_REQUESTED",
+                format!("the source returned an unrequested metric {metric_ref:?}"),
+            ));
+        }
+        let raw_outcome = string_field(raw_series, "outcome")?;
+        let mut series_outcome = normalize_outcome(&raw_outcome).ok_or_else(|| {
+            NormalizationFailure::new(
+                "QUERY_NORMALIZE_OUTCOME",
+                format!("unknown series outcome {raw_outcome:?}"),
+            )
+        })?;
+
+        let source_host = optional_string(raw_series, "hostId")?;
+        if let Some(host) = source_host.as_deref() {
+            if !entity_refs_match(&expected_entities, host) {
+                return Err(NormalizationFailure::new(
+                    "QUERY_SERIES_WRONG_ENTITY",
+                    format!("the source returned metric {metric_ref:?} for an unrequested host"),
+                ));
+            }
+        }
+        let entity_ref = spec.metric_entities.get(&metric_ref).cloned().or_else(|| {
+            source_host.as_ref().map(|host| EntityRef {
+                entity_type: "HOST".to_string(),
+                native_id: host.clone(),
+            })
+        });
+        if spec.metric_entities.contains_key(&metric_ref) && source_host.is_none() {
+            warnings.push(format!(
+                "metric {metric_ref} did not identify its host in the source response; the trusted binding supplied the entity"
+            ));
+        }
+        let host_identity = entity_ref
+            .as_ref()
+            .map(|entity| entity.native_id.clone())
+            .unwrap_or_default();
+        if !seen_series.insert((metric_ref.clone(), host_identity)) {
+            return Err(NormalizationFailure::new(
+                "QUERY_DUPLICATE_SERIES",
+                format!("series {metric_ref:?} was returned more than once"),
+            ));
+        }
+
+        let unit = optional_string(raw_series, "unit")?;
+        if let Some(unit) = unit.as_deref() {
+            if !is_known_unit(unit) {
+                warnings.push(format!("unknown unit {unit:?} on metric {metric_ref}"));
+            }
+        }
+
+        let mut labels = BTreeMap::new();
+        if let Some(raw_labels) = optional_object(raw_series, "labels")? {
+            for (key, value) in raw_labels.as_object().into_iter().flatten() {
+                if key.chars().count() > 100 {
+                    return Err(NormalizationFailure::new(
+                        "QUERY_LABEL_INVALID",
+                        "a label name is longer than 100 characters",
+                    ));
+                }
+                let text = match value {
+                    Value::String(value) => value.clone(),
+                    Value::Null => "null".to_string(),
+                    other => other.to_string(),
+                };
+                if text.chars().count() > 300 {
+                    return Err(NormalizationFailure::new(
+                        "QUERY_LABEL_INVALID",
+                        "a label value is longer than 300 characters",
+                    ));
+                }
+                labels.insert(key.clone(), text);
+            }
+            if labels.len() > 32 {
+                return Err(NormalizationFailure::new(
+                    "QUERY_LABEL_INVALID",
+                    "a series has more than 32 labels",
+                ));
+            }
+        }
+
+        let raw_samples = field(raw_series, "samples")?.as_array().ok_or_else(|| {
+            NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", "samples must be an array")
+        })?;
+        let mut points = Vec::with_capacity(raw_samples.len());
+        let mut seen_timestamps = HashSet::new();
+        let mut numeric_points = 0usize;
+        let mut limited = false;
+        for sample in raw_samples {
+            if total_points.saturating_add(points.len()) >= spec.max_points as usize {
+                limited = true;
+                truncation_reasons.push(format!(
+                    "maxPoints {} stopped before every source sample was returned",
+                    spec.max_points
+                ));
+                series_outcome = more_severe_outcome(series_outcome, "PARTIAL");
+                break;
+            }
+            let point = parse_point(
+                sample,
+                &QueryTimeRange {
+                    from: spec.from,
+                    to: spec.to,
+                },
+                &mut warnings,
+            )?;
+            if !seen_timestamps.insert(point.observed_at) {
+                return Err(NormalizationFailure::new(
+                    "QUERY_DUPLICATE_TIMESTAMP",
+                    format!(
+                        "series {metric_ref:?} has more than one observation at {}",
+                        point.observed_at
+                    ),
+                ));
+            }
+            if point.value.is_some() {
+                numeric_points += 1;
+            }
+            points.push(point);
+        }
+        total_points = total_points.saturating_add(points.len());
+        observations = observations.saturating_add(numeric_points);
+        if limited {
+            series_outcome = more_severe_outcome(series_outcome, "PARTIAL");
+        }
+
+        if raw_series.get("clamped").and_then(Value::as_bool) == Some(true) {
+            series_outcome = more_severe_outcome(series_outcome, "PARTIAL");
+            truncation_reasons.push(format!("series {metric_ref} reported clamped samples"));
+        }
+        if numeric_points == 0 {
+            match series_outcome {
+                "VERIFIED" | "EMPTY" => {
+                    series_outcome = if series_outcome == "EMPTY" {
+                        "EMPTY"
+                    } else {
+                        "NO_DATA"
+                    };
+                }
+                _ => {}
+            }
+        }
+
+        collection_outcome = more_severe_outcome(collection_outcome, series_outcome);
+        series.push(QuerySeries {
+            metric_ref,
+            status: if numeric_points > 0 {
+                "OBSERVED".to_string()
+            } else {
+                "ABSENT".to_string()
+            },
+            entity_ref,
+            display_name: optional_string(raw_series, "name")?,
+            unit,
+            labels,
+            outcome: series_outcome.to_string(),
+            points,
+            detail: optional_string(raw_series, "errorCode")?,
+        });
+    }
+
+    if series_truncated {
+        collection_outcome = more_severe_outcome(collection_outcome, "PARTIAL");
+    }
+    if let Some(snapshot) = optional_object(&verified.collection, "snapshot")? {
+        if snapshot.get("truncated").and_then(Value::as_bool) == Some(true) {
+            collection_outcome = more_severe_outcome(collection_outcome, "PARTIAL");
+            truncation_reasons.push("the signed collection snapshot was truncated".to_string());
+        }
+    }
+    let clamped = verified
+        .collection
+        .get("clamped")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if !clamped.is_empty() {
+        collection_outcome = more_severe_outcome(collection_outcome, "PARTIAL");
+        for item in clamped {
+            if let Some(item) = item.as_str() {
+                truncation_reasons.push(format!("source budget clamped {item}"));
+            }
+        }
+    }
+    if observations == 0 && collection_outcome == "VERIFIED" {
+        collection_outcome = "NO_DATA";
+    }
+
+    let effective_range = QueryTimeRange {
+        from: spec.from,
+        to: spec.to,
+    };
+    let normalized_core = serde_json::json!({
+        "series": series,
+        "observations": observations,
+        "effectiveTimeRange": effective_range,
+        "aggregation": {
+            "requested": spec.aggregation,
+            "effective": "RAW",
+            "resolutionSeconds": spec.resolution_seconds,
+            "detail": "raw source samples; resolution is not re-bucketed by this normalizer"
+        }
+    });
+    if total_points == 0 && !series.is_empty() {
+        warnings.push("the source returned series with no points".to_string());
+    }
+    let bounds = QueryBounds {
+        max_series: spec.max_series,
+        max_points: spec.max_points,
+        max_bytes: spec.max_bytes,
+    };
+    let series_count = series.len() as i64;
+    let mut result = TypedQueryResult {
+        query_id: spec.query_id,
+        source_ref: spec.source_ref,
+        query_fingerprint: query_fingerprint(spec),
+        effective_time_range: effective_range,
+        effective_limits: QueryLimits {
+            max_series: spec.max_series,
+            max_points: spec.max_points,
+            max_bytes: spec.max_bytes,
+        },
+        effective_bounds: bounds.clone(),
+        requested_bounds: bounds,
+        aggregation: QueryAggregation {
+            requested: spec.aggregation.clone(),
+            effective: "RAW".to_string(),
+            resolution_seconds: spec.resolution_seconds,
+            detail: Some(
+                "raw source samples; the requested resolution is recorded but not re-bucketed"
+                    .to_string(),
+            ),
+        },
+        outcome: collection_outcome.to_string(),
+        series,
+        observations,
+        warnings,
+        truncation: QueryTruncation {
+            truncated: !truncation_reasons.is_empty(),
+            reason: if truncation_reasons.is_empty() {
+                None
+            } else {
+                Some(truncation_reasons.join("; "))
+            },
+        },
+        observed_at,
+        evidence_ref: Some(verified.evidence_ref),
+        payload_digest: Some(verified.original_payload_digest.clone()),
+        original_payload_digest: Some(verified.original_payload_digest),
+        normalized_payload_digest: None,
+        normalizer_version: NORMALIZER_VERSION.to_string(),
+        source_attestation_ref: verified.source_attestation_ref,
+        evidence_content_status: verified.evidence_content_status,
+        evidence_verified_trust: verified.evidence_verified_trust,
+        normalization: QueryNormalization {
+            version: NORMALIZER_VERSION.to_string(),
+            supported_aggregations: SUPPORTED_AGGREGATIONS
+                .iter()
+                .map(|value| value.to_string())
+                .collect(),
+        },
+        usage: QueryUsage {
+            queries: 1,
+            outbound_calls: 2,
+            series: series_count,
+            points: total_points as i64,
+            bytes: 0,
+        },
+    };
+    result.usage.bytes = serde_json::to_vec(&canonical_json(&normalized_core))
+        .map(|bytes| bytes.len().min(i64::MAX as usize) as i64)
+        .unwrap_or_default();
+    let normalized_bytes = serde_json::to_vec(&canonical_json(&serde_json::json!({
+        "outcome": result.outcome,
+        "series": result.series,
+        "observations": result.observations,
+        "warnings": result.warnings,
+        "truncation": result.truncation,
+        "effectiveTimeRange": result.effective_time_range,
+        "effectiveLimits": result.effective_limits,
+        "aggregation": result.aggregation,
+        "observedAt": result.observed_at,
+    })))
+    .map_err(|error| NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", error.to_string()))?;
+    result.normalized_payload_digest = Some(digest_hex(&normalized_bytes));
+    let serialized = serde_json::to_vec(&result)
+        .map_err(|error| NormalizationFailure::new("QUERY_NORMALIZE_SHAPE", error.to_string()))?;
+    if serialized.len() > spec.max_bytes as usize {
+        return Err(NormalizationFailure::new(
+            "QUERY_RESULT_TOO_LARGE",
+            format!(
+                "the normalized result is {} bytes, above maxBytes {}",
+                serialized.len(),
+                spec.max_bytes
+            ),
+        ));
+    }
+    Ok(result)
+}
+
+fn entity_refs_match(expected: &HashSet<(&str, &str)>, host: &str) -> bool {
+    expected.is_empty()
+        || expected
+            .iter()
+            .any(|(entity_type, native_id)| *entity_type == "HOST" && *native_id == host)
+}
+
+pub fn unverified_query_result(spec: &QuerySpec, collection: Option<&Value>) -> Value {
+    let outcome = collection
+        .and_then(|collection| collection.get("outcome"))
+        .and_then(Value::as_str)
+        .and_then(normalize_outcome)
+        .unwrap_or("NO_DATA");
+    let observed_at = collection
+        .and_then(|collection| collection.get("observedAt"))
+        .and_then(Value::as_str)
+        .and_then(|raw| DateTime::parse_from_rfc3339(raw).ok())
+        .map(|value| value.with_timezone(&Utc))
+        .unwrap_or_else(Utc::now);
+    let raw_series = collection
+        .and_then(|collection| collection.get("series"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let series: Vec<Value> = raw_series
+        .iter()
+        .take(spec.max_series.max(0) as usize)
+        .filter_map(|row| {
+            let metric_ref = row.get("itemId").and_then(Value::as_str)?;
+            Some(serde_json::json!({
+                "metricRef": metric_ref,
+                "status": "NOT_VERIFIED",
+                "entityRef": spec
+                    .metric_entities
+                    .get(metric_ref)
+                    .map(|entity| serde_json::to_value(entity).unwrap_or(Value::Null)),
+                "displayName": Value::Null,
+                "unit": Value::Null,
+                "labels": {},
+                "outcome": row
+                    .get("outcome")
+                    .and_then(Value::as_str)
+                    .and_then(normalize_outcome)
+                    .unwrap_or(outcome),
+                "points": [],
+                "detail": row.get("errorCode").cloned().unwrap_or(Value::Null),
+            }))
+        })
+        .collect();
+    let bounds = QueryBounds {
+        max_series: spec.max_series,
+        max_points: spec.max_points,
+        max_bytes: spec.max_bytes,
+    };
+    serde_json::json!({
+        "queryId": spec.query_id,
+        "sourceRef": spec.source_ref,
+        "queryFingerprint": query_fingerprint(spec),
+        "effectiveTimeRange": {"from": spec.from, "to": spec.to},
+        "effectiveLimits": bounds,
+        "effectiveBounds": bounds,
+        "requestedBounds": bounds,
+        "aggregation": {
+            "requested": spec.aggregation,
+            "effective": "RAW",
+            "resolutionSeconds": spec.resolution_seconds,
+            "detail": "no verified samples were obtained; no aggregation was executed and resolution was not re-bucketed"
+        },
+        "outcome": outcome,
+        "series": series,
+        "observations": 0,
+        "warnings": ["no observation was obtained; this is not a zero measurement"],
+        "truncation": {"truncated": false, "reason": Value::Null},
+        "observedAt": observed_at,
+        "evidenceRef": Value::Null,
+        "payloadDigest": Value::Null,
+        "originalPayloadDigest": Value::Null,
+        "normalizedPayloadDigest": Value::Null,
+        "normalizerVersion": NORMALIZER_VERSION,
+        "sourceAttestationRef": Value::Null,
+        "evidenceContentStatus": "LEGACY_REFERENCE",
+        "evidenceVerifiedTrust": "UNVERIFIED",
+        "normalization": {
+            "version": NORMALIZER_VERSION,
+            "supportedAggregations": SUPPORTED_AGGREGATIONS
+        },
+        "usage": {
+            "queries": 1,
+            "outboundCalls": 1,
+            "series": series.len(),
+            "points": 0,
+            "bytes": 0
         }
     })
 }
@@ -669,10 +1609,17 @@ pub async fn execute_metric_query(
             )
         })?;
     if std::time::Instant::now() >= effect_deadline {
-        return Err(AppError::unavailable(
-            "QUERY_DEADLINE_EXCEEDED",
-            "the collection finished after the single query deadline; it was not attested",
-        ));
+        return Ok(serde_json::json!({
+            "queryId": spec.query_id,
+            "sourceRef": spec.source_ref,
+            "collectionId": collection_id,
+            "outcome": "TIMEOUT",
+            "evidence": serde_json::Value::Null,
+            "collection": body,
+            "originalPayloadDigest": serde_json::Value::Null,
+            "sourceAttestationRef": serde_json::Value::Null,
+            "detail": "the collection finished after the deadline and was not attested"
+        }));
     }
     let outcome = body
         .get("outcome")
@@ -688,6 +1635,7 @@ pub async fn execute_metric_query(
             "collectionId": collection_id,
             "evidenceRef": null,
             "payloadDigest": null,
+            "collection": body,
             "detail": "the collection did not obtain a measurement and was not attested"
         }));
     }
@@ -750,10 +1698,17 @@ pub async fn execute_metric_query(
         ));
     }
     if std::time::Instant::now() >= effect_deadline {
-        return Err(AppError::unavailable(
-            "QUERY_DEADLINE_EXCEEDED",
-            "the attestation finished after the single query deadline; no evidence was stored",
-        ));
+        return Ok(serde_json::json!({
+            "queryId": spec.query_id,
+            "sourceRef": spec.source_ref,
+            "collectionId": collection_id,
+            "outcome": "TIMEOUT",
+            "evidence": serde_json::Value::Null,
+            "collection": body,
+            "originalPayloadDigest": serde_json::Value::Null,
+            "sourceAttestationRef": serde_json::Value::Null,
+            "detail": "the attestation finished after the deadline; no evidence was stored"
+        }));
     }
     Ok(serde_json::json!({
         "queryId": spec.query_id,
@@ -761,8 +1716,14 @@ pub async fn execute_metric_query(
         "collectionId": collection_id,
         "outcome": outcome,
         "evidence": attested_body.get("evidence").cloned().unwrap_or(serde_json::Value::Null),
-        "observedAt": body.get("observedAt").cloned().unwrap_or(serde_json::Value::Null),
-        "series": body.get("series").cloned().unwrap_or(serde_json::Value::Null)
+        "collection": body,
+        "originalPayloadDigest": body.get("contentRef").cloned().unwrap_or(serde_json::Value::Null),
+        "sourceAttestationRef": attested_body
+            .get("evidence")
+            .and_then(|evidence| evidence.get("attestation"))
+            .and_then(|attestation| attestation.get("adapterId"))
+            .cloned()
+            .unwrap_or(serde_json::Value::Null)
     }))
 }
 
@@ -783,6 +1744,7 @@ mod tests {
                 native_id: "host-1".to_string(),
             }],
             metric_refs: vec!["item-1".to_string()],
+            metric_entities: BTreeMap::new(),
             from: Utc.with_ymd_and_hms(2026, 12, 4, 0, 0, 0).unwrap(),
             to: Utc.with_ymd_and_hms(2026, 12, 4, 0, 5, 0).unwrap(),
             aggregation: "RAW".to_string(),
@@ -834,5 +1796,410 @@ mod tests {
         let mut second = first.clone();
         second.to = first.to + chrono::Duration::seconds(1);
         assert_ne!(query_fingerprint(&first), query_fingerprint(&second));
+    }
+
+    #[test]
+    fn a_non_raw_aggregation_is_unsupported_before_a_source_can_return_raw_data() {
+        let mut query = spec();
+        query.aggregation = "AVG".to_string();
+        let result = validate_query_spec(&query);
+        assert_eq!(result.outcome, QueryOutcome::Unsupported);
+        assert_eq!(
+            result.code.as_deref(),
+            Some("QUERY_AGGREGATION_UNSUPPORTED")
+        );
+    }
+
+    const CONTENT_REF: &str =
+        "sha256:c2985c5ba6f7d2a55e768f92490ca09388e95bc4cccb9fdf11b15f4d42f93e73";
+
+    fn collection(samples: Value) -> Value {
+        serde_json::json!({
+            "collectionId": Uuid::new_v4(),
+            "sourceId": Uuid::new_v4(),
+            "outcome": "OK",
+            "requestedItems": 1,
+            "answeredItems": 1,
+            "clamped": [],
+            "series": [{
+                "itemId": "item-1",
+                "hostId": "host-1",
+                "name": "CPU utilization",
+                "unit": "%",
+                "outcome": "OK",
+                "requestedWindow": {
+                    "from": "2026-12-04T00:00:00Z",
+                    "to": "2026-12-04T00:05:00Z"
+                },
+                "coveredWindow": {
+                    "from": "2026-12-04T00:00:00Z",
+                    "to": "2026-12-04T00:05:00Z"
+                },
+                "samples": samples
+            }],
+            "budget": {
+                "maxWindowSeconds": 3600,
+                "maxItems": 1,
+                "maxSamplesPerItem": 100,
+                "requestTimeoutMs": 2000,
+                "maxConcurrency": 2
+            },
+            "observedAt": "2026-12-04T00:05:01Z",
+            "contentRef": CONTENT_REF
+        })
+    }
+
+    fn verified(collection: Value) -> VerifiedCollection<'static> {
+        let spec = Box::leak(Box::new(spec()));
+        let collection = Box::leak(Box::new(collection));
+        VerifiedCollection {
+            spec,
+            collection: collection.clone(),
+            original_payload_digest: CONTENT_REF.to_string(),
+            evidence_ref: Uuid::new_v4(),
+            evidence_content_status: "STORED".to_string(),
+            evidence_verified_trust: "SOURCE_ATTESTED".to_string(),
+            source_attestation_ref: Some("zabbix-main".to_string()),
+        }
+    }
+
+    #[test]
+    fn a_real_zero_is_preserved_and_is_not_missing_data() {
+        let result = normalize_verified_collection(verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 0}
+        ]))))
+        .expect("a zero is a valid observation");
+        assert_eq!(result.outcome, "VERIFIED");
+        assert_eq!(result.observations, 1);
+        assert_eq!(result.series[0].points[0].value, Some(0.0));
+        assert_eq!(result.series[0].points[0].absence_reason, None);
+    }
+
+    #[test]
+    fn a_missing_point_stays_null_with_a_reason_and_never_becomes_zero() {
+        let result = normalize_verified_collection(verified(collection(serde_json::json!([
+            {
+                "occurredAt": "2026-12-04T00:01:00Z",
+                "value": null,
+                "absenceReason": "NOT_RECORDED"
+            }
+        ]))))
+        .expect("an explained absence is valid");
+        assert_eq!(result.series[0].points[0].value, None);
+        assert_eq!(
+            result.series[0].points[0].absence_reason.as_deref(),
+            Some("NOT_RECORDED")
+        );
+        assert_ne!(result.outcome, "VERIFIED");
+    }
+
+    #[test]
+    fn an_unexplained_null_is_refused() {
+        let failure = normalize_verified_collection(verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": null}
+        ]))))
+        .expect_err("null with no reason is an unexplained hole");
+        assert_eq!(failure.code, "QUERY_SAMPLE_ABSENCE_UNEXPLAINED");
+    }
+
+    #[test]
+    fn a_numeric_sample_carrying_an_absence_reason_is_refused() {
+        let failure = normalize_verified_collection(verified(collection(serde_json::json!([
+            {
+                "occurredAt": "2026-12-04T00:01:00Z",
+                "value": 0,
+                "absenceReason": "NOT_RECORDED"
+            }
+        ]))))
+        .expect_err("zero is not a missing observation");
+        assert_eq!(failure.code, "QUERY_SAMPLE_ABSENCE_ON_NUMBER");
+    }
+
+    #[test]
+    fn a_nan_string_is_refused_rather_than_converted_to_zero() {
+        let failure = normalize_verified_collection(verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": "NaN"}
+        ]))))
+        .expect_err("NaN is not a measurement");
+        assert_eq!(failure.code, "QUERY_SAMPLE_NOT_FINITE");
+    }
+
+    #[test]
+    fn a_sample_outside_the_requested_window_is_refused() {
+        let failure = normalize_verified_collection(verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-03T23:59:59Z", "value": 12}
+        ]))))
+        .expect_err("returning an out-of-window sample is not a full answer");
+        assert_eq!(failure.code, "QUERY_SAMPLE_OUT_OF_WINDOW");
+    }
+
+    #[test]
+    fn duplicate_timestamps_in_one_series_are_refused() {
+        let failure = normalize_verified_collection(verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 1},
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 2}
+        ]))))
+        .expect_err("two observations at one instant have no defined order");
+        assert_eq!(failure.code, "QUERY_DUPLICATE_TIMESTAMP");
+    }
+
+    #[test]
+    fn a_series_for_another_host_is_refused() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        source["series"][0]["hostId"] = serde_json::json!("host-2");
+        let source = Box::leak(Box::new(source)).clone();
+        let failure = normalize_verified_collection(verified(source))
+            .expect_err("a host the request did not name is not this query's evidence");
+        assert_eq!(failure.code, "QUERY_SERIES_WRONG_ENTITY");
+    }
+
+    #[test]
+    fn more_points_than_the_request_allowed_is_truncated_as_partial() {
+        let source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:00:10Z", "value": 1},
+            {"occurredAt": "2026-12-04T00:00:20Z", "value": 2}
+        ]));
+        let mut query = spec();
+        query.max_points = 1;
+        let spec = Box::leak(Box::new(query));
+        let collection = Box::leak(Box::new(source)).clone();
+        let result = normalize_verified_collection(VerifiedCollection {
+            spec,
+            collection,
+            original_payload_digest: CONTENT_REF.to_string(),
+            evidence_ref: Uuid::new_v4(),
+            evidence_content_status: "STORED".to_string(),
+            evidence_verified_trust: "SOURCE_ATTESTED".to_string(),
+            source_attestation_ref: Some("zabbix-main".to_string()),
+        })
+        .expect("a source over maxPoints is bounded, not turned into NO_DATA");
+        assert_eq!(
+            result.series[0].points.len(),
+            1,
+            "maxPoints bounds the normalized points"
+        );
+        assert_eq!(result.outcome, "PARTIAL");
+        assert!(result.truncation.truncated);
+    }
+
+    #[test]
+    fn more_series_than_the_request_allowed_is_truncated_as_partial() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 1}
+        ]));
+        let mut second = source["series"][0].clone();
+        second["itemId"] = serde_json::json!("item-2");
+        source["series"].as_array_mut().unwrap().push(second);
+        let mut query = spec();
+        query.metric_refs = vec!["item-1".into(), "item-2".into()];
+        query.max_series = 1;
+        let spec = Box::leak(Box::new(query));
+        let collection = Box::leak(Box::new(source)).clone();
+        let result = normalize_verified_collection(VerifiedCollection {
+            spec,
+            collection,
+            original_payload_digest: CONTENT_REF.to_string(),
+            evidence_ref: Uuid::new_v4(),
+            evidence_content_status: "STORED".to_string(),
+            evidence_verified_trust: "SOURCE_ATTESTED".to_string(),
+            source_attestation_ref: Some("zabbix-main".to_string()),
+        })
+        .expect("a source over maxSeries is bounded, not dropped");
+        assert_eq!(result.series.len(), 1);
+        assert_eq!(result.outcome, "PARTIAL");
+        assert!(result.truncation.truncated);
+    }
+
+    #[test]
+    fn an_original_digest_that_does_not_match_the_verified_collection_is_refused() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 1}
+        ]));
+        source["contentRef"] = serde_json::json!(format!("sha256:{}", "c".repeat(64)));
+        let mut verified = verified(source);
+        verified.original_payload_digest = format!("sha256:{}", "b".repeat(64));
+        let failure = normalize_verified_collection(verified)
+            .expect_err("normalization must bind to the bytes the Kernel verified");
+        assert_eq!(failure.code, "QUERY_ORIGINAL_DIGEST_MISMATCH");
+    }
+
+    #[test]
+    fn a_missing_requested_series_is_partial_without_hiding_the_series_that_returned() {
+        let mut query = spec();
+        query.metric_refs = vec!["item-1".into(), "item-2".into()];
+        let spec = Box::leak(Box::new(query));
+        let collection = Box::leak(Box::new(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 10}
+        ]))))
+        .clone();
+        let result = normalize_verified_collection(VerifiedCollection {
+            spec,
+            collection,
+            original_payload_digest: CONTENT_REF.to_string(),
+            evidence_ref: Uuid::new_v4(),
+            evidence_content_status: "STORED".to_string(),
+            evidence_verified_trust: "SOURCE_ATTESTED".to_string(),
+            source_attestation_ref: Some("zabbix-main".to_string()),
+        })
+        .expect("a partial batch is still a result");
+        assert_eq!(result.outcome, "PARTIAL");
+        assert_eq!(result.series.len(), 1);
+        assert!(result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("every requested metric")));
+    }
+
+    #[test]
+    fn a_series_that_covered_less_than_the_window_is_partial() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 10}
+        ]));
+        source["series"][0]["coveredWindow"] = serde_json::json!({
+            "from": "2026-12-04T00:00:30Z",
+            "to": "2026-12-04T00:05:00Z"
+        });
+        let result = normalize_verified_collection(verified(source)).unwrap();
+        assert_eq!(result.outcome, "PARTIAL");
+        assert!(result.truncation.truncated);
+        assert!(result
+            .truncation
+            .reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("full requested window"));
+    }
+
+    #[test]
+    fn a_normalized_payload_over_the_requested_byte_bound_is_refused() {
+        let mut query = spec();
+        query.max_bytes = 64;
+        let spec = Box::leak(Box::new(query));
+        let source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        let collection = Box::leak(Box::new(source)).clone();
+        let failure = normalize_verified_collection(VerifiedCollection {
+            spec,
+            collection,
+            original_payload_digest: CONTENT_REF.to_string(),
+            evidence_ref: Uuid::new_v4(),
+            evidence_content_status: "STORED".to_string(),
+            evidence_verified_trust: "SOURCE_ATTESTED".to_string(),
+            source_attestation_ref: Some("zabbix-main".to_string()),
+        })
+        .expect_err("a normalized payload above maxBytes is not a success");
+        assert_eq!(failure.code, "QUERY_RESULT_TOO_LARGE");
+    }
+
+    #[test]
+    fn unknown_units_are_kept_and_reported_instead_of_being_rewritten() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        source["series"][0]["unit"] = serde_json::json!("widgets per <hour>");
+        let result =
+            normalize_verified_collection(verified(source)).expect("the data is still usable");
+        assert_eq!(result.series[0].unit.as_deref(), Some("widgets per <hour>"));
+        assert!(result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("unknown unit")));
+    }
+
+    #[test]
+    fn a_partial_series_cannot_be_reported_as_a_verified_collection() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        source["series"][0]["outcome"] = serde_json::json!("PARTIAL");
+        let result =
+            normalize_verified_collection(verified(source)).expect("PARTIAL is still a result");
+        assert_eq!(result.outcome, "PARTIAL");
+        assert_eq!(result.series[0].outcome, "PARTIAL");
+    }
+
+    #[test]
+    fn the_original_and_normalized_digests_are_different_commitments() {
+        let original = CONTENT_REF.to_string();
+        let mut verified = verified(collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ])));
+        verified.original_payload_digest = original.clone();
+        let result = normalize_verified_collection(verified).unwrap();
+        assert_eq!(
+            result.original_payload_digest.as_deref(),
+            Some(original.as_str())
+        );
+        let normalized = result
+            .normalized_payload_digest
+            .as_deref()
+            .expect("a normalized result carries its digest");
+        assert!(normalized.starts_with("sha256:"));
+        assert_ne!(normalized, result.original_payload_digest.unwrap());
+        assert_eq!(
+            result.source_attestation_ref.as_deref(),
+            Some("zabbix-main")
+        );
+        assert_eq!(result.normalizer_version, NORMALIZER_VERSION);
+    }
+
+    #[test]
+    fn the_model_projection_omits_raw_provider_fields_and_unverified_points() {
+        let mut source = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        source["series"][0]["key"] = serde_json::json!("system.cpu.util");
+        source["series"][0]["samples"][0]["raw"] = serde_json::json!("provider-only");
+        let result = normalize_verified_collection(verified(source)).unwrap();
+        let projection = result.into_model_projection();
+        assert_eq!(projection["series"][0]["points"][0]["value"], 12.0);
+        assert!(projection["series"][0].get("key").is_none());
+        assert!(projection["series"][0]["points"][0].get("raw").is_none());
+        assert_eq!(
+            projection["verification"]["evidenceVerifiedTrust"],
+            "SOURCE_ATTESTED"
+        );
+        assert_eq!(projection["citationPolicy"], "CITE_THE_EVIDENCE_REF_ONLY");
+
+        let mut unverified = collection(serde_json::json!([
+            {"occurredAt": "2026-12-04T00:01:00Z", "value": 12}
+        ]));
+        unverified["series"][0]["outcome"] = serde_json::json!("PARTIAL");
+        let projection = normalize_verified_collection(verified(unverified))
+            .unwrap()
+            .into_model_projection();
+        assert_eq!(projection["series"].as_array().unwrap().len(), 0);
+        assert_eq!(
+            projection["citationPolicy"],
+            "DO_NOT_CITE_UNVERIFIED_TELEMETRY"
+        );
+    }
+
+    #[test]
+    fn an_unverified_result_has_no_fake_digest_or_evidence_reference() {
+        let query = spec();
+        let result = unverified_query_result(
+            &query,
+            Some(&serde_json::json!({
+                "outcome": "TIMEOUT",
+                "observedAt": "2026-12-04T00:05:01Z",
+                "series": [{
+                    "itemId": "item-1",
+                    "outcome": "TIMEOUT",
+                    "samples": []
+                }]
+            })),
+        );
+        assert_eq!(result["outcome"], "TIMEOUT");
+        assert_eq!(result["observations"], 0);
+        assert!(result["evidenceRef"].is_null());
+        assert!(result["payloadDigest"].is_null());
+        assert!(result["originalPayloadDigest"].is_null());
+        assert!(result["normalizedPayloadDigest"].is_null());
+        assert_eq!(result["evidenceVerifiedTrust"], "UNVERIFIED");
+        assert_eq!(result["series"][0]["status"], "NOT_VERIFIED");
     }
 }

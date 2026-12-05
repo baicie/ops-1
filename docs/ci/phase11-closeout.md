@@ -8,7 +8,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | deliverable | artifact | state |
 |---|---|---|
 | Updated capability matrix | `docs/roadmap/phase11-capability-matrix.md` | present; reconciled with TASK-62/63/64/66 |
-| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking) | present |
+| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking), `ADR-038` (typed QueryResult) | present |
 | Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json` | present; METRIC only |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
 | Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
@@ -106,8 +106,10 @@ result.
 ## Known limitations
 
 - Query Gateway entity scope is not enforced beyond source workspace/incident.
-- QueryResult is relayed plugin JSON; it is not normalized into the contracted
-  series/point/usage shape.
+- TASK-78 normalizes verified query results into the contracted typed
+  series/point/usage shape and keeps raw provider JSON out of the model context.
+  The real Zabbix acceptance was not rerun at this slice; live two-node
+  verification of the typed projection remains open.
 - No HTTP entity routes, no automatic Zabbix trigger-to-Event ingestion, and no
   topology UI.
 - The live replay runner exercises the real Kernel and deterministic

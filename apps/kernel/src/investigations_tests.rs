@@ -2575,6 +2575,197 @@ mod tests {
         cleanup(&pool, &[owner]).await;
     }
 
+    #[tokio::test]
+    async fn a_verified_query_is_projected_with_the_trust_and_digest_the_evidence_writer_stored() {
+        use crate::telemetry_query::{
+            normalize_verified_collection, EntityRef, QuerySpec, VerifiedCollection,
+        };
+        use hmac::{Hmac, Mac};
+        use sha2::Sha256;
+
+        type HmacSha256 = Hmac<Sha256>;
+        const ADAPTER_ID: &str = "task78-test-adapter";
+        const ADAPTER_SECRET: &str = "task78-test-secret";
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let collected_at = Utc::now() - ChronoDuration::seconds(5);
+
+        let collection = serde_json::json!({
+            "collectionId": Uuid::new_v4(),
+            "sourceId": Uuid::new_v4(),
+            "outcome": "OK",
+            "requestedItems": 1,
+            "answeredItems": 1,
+            "clamped": [],
+            "series": [{
+                "itemId": "50741",
+                "hostId": "10684",
+                "name": "CPU utilization",
+                "unit": "%",
+                "outcome": "OK",
+                "requestedWindow": {
+                    "from": started.to_rfc3339(),
+                    "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
+                },
+                "coveredWindow": {
+                    "from": started.to_rfc3339(),
+                    "to": (started + ChronoDuration::minutes(5)).to_rfc3339()
+                },
+                "samples": [
+                    {"occurredAt": (started + ChronoDuration::minutes(1)).to_rfc3339(), "value": 0},
+                    {"occurredAt": (started + ChronoDuration::minutes(2)).to_rfc3339(), "value": 17.5}
+                ]
+            }],
+            "budget": {
+                "maxWindowSeconds": 3600,
+                "maxItems": 1,
+                "maxSamplesPerItem": 100,
+                "requestTimeoutMs": 2000,
+                "maxConcurrency": 2
+            },
+            "observedAt": collected_at
+        });
+        let canonical = canonical_json(&collection);
+        let body = canonical.to_string();
+        let digest = sha256_hex(body.as_bytes());
+        let content_ref = format!("sha256:{digest}");
+        let workspace = crate::scope::legacy_workspace();
+        let issued_at = Utc::now();
+        let tuple = crate::incidents::EvidenceTuple {
+            incident_id: incident,
+            workspace_id: workspace,
+            kind: "METRIC_SNAPSHOT",
+            source: "zabbix:task78-test",
+            collected_at,
+            content_ref: &content_ref,
+        };
+        let payload = crate::incidents::attestation_payload(ADAPTER_ID, &tuple, issued_at).unwrap();
+        let mut mac = HmacSha256::new_from_slice(ADAPTER_SECRET.as_bytes()).unwrap();
+        mac.update(payload.as_bytes());
+        let signature = base64::Engine::encode(
+            &base64::engine::general_purpose::URL_SAFE_NO_PAD,
+            mac.finalize().into_bytes(),
+        );
+        let evidence_request = serde_json::json!({
+            "kind": "METRIC_SNAPSHOT",
+            "source": "zabbix:task78-test",
+            "collectedAt": collected_at,
+            "contentRef": content_ref,
+            "content": {"contentType": "application/json", "body": body},
+            "attestation": {
+                "adapterId": ADAPTER_ID,
+                "workspaceId": workspace,
+                "issuedAt": issued_at,
+                "signature": signature
+            }
+        });
+        let mut config = crate::config::Config::from_env();
+        config
+            .evidence_adapters
+            .insert(ADAPTER_ID.to_string(), ADAPTER_SECRET.to_string());
+        let state = crate::state::AppState::new(config, pool.clone(), b"task78-state".to_vec())
+            .expect("test AppState");
+        let evidence = crate::incidents::append_investigation_evidence(
+            &state,
+            run,
+            owner,
+            incident,
+            evidence_request,
+        )
+        .await
+        .expect("the Kernel verifies the adapter's v2 attestation and stores the bytes");
+        assert_eq!(evidence.verified_trust, "SOURCE_ATTESTED");
+        assert_eq!(evidence.content_status, "STORED");
+        assert_eq!(
+            evidence.content_sha256.as_deref(),
+            Some(digest.as_str()),
+            "the digest on the Evidence row is over the exact bytes the writer stored"
+        );
+        let (_, stored_body, stored_digest) = crate::incidents::read_verified_content(
+            &pool,
+            incident,
+            evidence.evidence_id,
+        )
+        .await
+        .expect("the stored query bytes are readable through the fixity check");
+        assert_eq!(stored_digest, digest);
+        assert_eq!(
+            sha256_hex(&stored_body),
+            digest,
+            "normalization must read the exact stored payload, not a separate plugin response"
+        );
+
+        let spec = QuerySpec {
+            query_id: Uuid::new_v4(),
+            investigation_run_id: run,
+            incident_id: incident,
+            source_ref: Uuid::new_v4(),
+            signal_kind: "METRIC".to_string(),
+            entity_refs: vec![EntityRef {
+                entity_type: "HOST".to_string(),
+                native_id: "10684".to_string(),
+            }],
+            metric_refs: vec!["50741".to_string()],
+            metric_entities: Default::default(),
+            from: started,
+            to: started + ChronoDuration::minutes(5),
+            aggregation: "RAW".to_string(),
+            resolution_seconds: 60,
+            max_series: 1,
+            max_points: 100,
+            max_bytes: 65536,
+            deadline_ms: 2000,
+            purpose: "assert the normalized evidence seam".to_string(),
+        };
+        let stored_collection: serde_json::Value = serde_json::from_slice(&stored_body).unwrap();
+        let typed = normalize_verified_collection(VerifiedCollection {
+            spec: &spec,
+            collection: stored_collection,
+            original_payload_digest: content_ref.clone(),
+            evidence_ref: evidence.evidence_id,
+            evidence_content_status: evidence.content_status.clone(),
+            evidence_verified_trust: evidence.verified_trust.clone(),
+            source_attestation_ref: Some(ADAPTER_ID.to_string()),
+        })
+        .expect("the stored, attested collection normalizes");
+        assert_eq!(typed.outcome, "VERIFIED");
+        assert_eq!(typed.observations, 2);
+        assert_eq!(
+            typed.series[0].points[0].value,
+            Some(0.0),
+            "a real zero remains a zero through the evidence seam"
+        );
+        assert_eq!(
+            typed.original_payload_digest.as_deref(),
+            Some(content_ref.as_str())
+        );
+        assert_eq!(
+            typed.source_attestation_ref.as_deref(),
+            Some(ADAPTER_ID)
+        );
+        let projection = typed.into_model_projection();
+        assert_eq!(projection["evidenceRef"], evidence.evidence_id.to_string());
+        assert_eq!(
+            projection["verification"]["evidenceVerifiedTrust"],
+            "SOURCE_ATTESTED"
+        );
+        assert_eq!(
+            projection["verification"]["originalPayloadDigest"],
+            content_ref
+        );
+        assert!(projection["series"][0]["points"][0].get("raw").is_none());
+        assert!(projection["series"][0].get("samples").is_none());
+        assert_eq!(projection["citationPolicy"], "CITE_THE_EVIDENCE_REF_ONLY");
+
+        cleanup(&pool, &[owner]).await;
+    }
+
     // -----------------------------------------------------------------------
     // G12 F (P1-1 / P1-7): a STORED evidence row is actually read, byte for byte.
     //
@@ -2980,6 +3171,7 @@ mod tests {
                 native_id: "host-1".into(),
             }],
             metric_refs: vec!["item-1".into()],
+            metric_entities: Default::default(),
             from: started,
             to: started + ChronoDuration::minutes(5),
             aggregation: "RAW".into(),

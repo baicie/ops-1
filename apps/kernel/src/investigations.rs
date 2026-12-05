@@ -1205,6 +1205,8 @@ async fn execute_query_tool(
     let intent: MetricQueryIntent = serde_json::from_value(arguments.clone()).map_err(|error| {
         ToolFailure::invalid_argument(format!("query intent is malformed: {error}"))
     })?;
+    let operation_deadline =
+        Instant::now() + Duration::from_millis(intent.deadline_ms.clamp(100, 30_000) as u64);
     // The model may restate the run/incident it sees, but those values are assertions,
     // never the authority. The authority is the Kernel-created ToolScope.
     if let Some(named_run) = intent.investigation_run_id {
@@ -1244,6 +1246,14 @@ async fn execute_query_tool(
         ));
     }
     let effective_deadline = intent.deadline_ms.min(remaining_ms);
+    // The normalized result's host comes from the trusted entityRefs. A source
+    // hostId is a cross-check when present, never the authority.
+    let mut metric_entities = std::collections::BTreeMap::new();
+    if intent.entity_refs.len() == 1 {
+        for metric in &intent.metric_refs {
+            metric_entities.insert(metric.clone(), intent.entity_refs[0].clone());
+        }
+    }
     let spec = crate::telemetry_query::QuerySpec {
         // Kernel-generated identity. A model-supplied queryId is correlation metadata,
         // not an identity the database trusts.
@@ -1254,6 +1264,7 @@ async fn execute_query_tool(
         signal_kind: intent.signal_kind,
         entity_refs: intent.entity_refs,
         metric_refs: intent.metric_refs,
+        metric_entities,
         from: intent.from,
         to: intent.to,
         aggregation: intent.aggregation,
@@ -1366,13 +1377,22 @@ async fn execute_query_tool(
             ToolFailure::error(gate, "QUERY_FAILED", error.to_string())
         }
     })?;
+    if Instant::now() >= operation_deadline && response.get("evidence").is_none_or(Value::is_null) {
+        return Err(ToolFailure::error(
+            GATE_PRE_ARGUMENT,
+            "QUERY_DEADLINE_EXCEEDED",
+            "the query finished after its deadline without a verified collection; no late result was turned into evidence for the model",
+        ));
+    }
     let Some(evidence) = response
         .get("evidence")
         .cloned()
         .filter(|value| !value.is_null())
     else {
+        let unverified =
+            crate::telemetry_query::unverified_query_result(&spec, response.get("collection"));
         return Ok(ToolOutcome {
-            payload: response,
+            payload: unverified,
             predicate: GATE_QUERY_SCOPE,
             evidence_refs: Vec::new(),
             query: Some(QueryOutcomeBinding {
@@ -1384,7 +1404,7 @@ async fn execute_query_tool(
             retention: None,
         });
     };
-    let evidence_id = crate::incidents::append_investigation_evidence(
+    let evidence_view = crate::incidents::append_investigation_evidence(
         state,
         scope.run_id,
         scope.scope_user_id,
@@ -1399,16 +1419,51 @@ async fn execute_query_tool(
             error.to_string(),
         )
     })?;
+    let evidence_id = evidence_view.evidence_id;
+    let (_, stored_body, stored_digest) =
+        crate::incidents::read_verified_content(&state.db, scope.incident_id, evidence_id)
+            .await
+            .map_err(|error| {
+                ToolFailure::error(
+                    GATE_QUERY_SCOPE,
+                    "QUERY_EVIDENCE_READ_FAILED",
+                    error.to_string(),
+                )
+            })?;
+    let collection: Value = serde_json::from_slice(&stored_body).map_err(|error| {
+        ToolFailure::error(
+            GATE_QUERY_SCOPE,
+            "QUERY_NORMALIZATION_FAILED",
+            format!("the stored Evidence content is not JSON: {error}"),
+        )
+    })?;
+    let typed = crate::telemetry_query::normalize_verified_collection(
+        crate::telemetry_query::VerifiedCollection {
+            spec: &spec,
+            collection,
+            original_payload_digest: format!("sha256:{stored_digest}"),
+            evidence_ref: evidence_id,
+            evidence_content_status: evidence_view.content_status,
+            evidence_verified_trust: evidence_view.verified_trust,
+            source_attestation_ref: evidence_view.verifier_identity.clone(),
+        },
+    )
+    .map_err(|failure| {
+        ToolFailure::error(
+            GATE_QUERY_SCOPE,
+            "QUERY_NORMALIZATION_FAILED",
+            format!("{}: {}", failure.code, failure.detail),
+        )
+    })?;
+    let payload = serde_json::to_value(typed.clone().into_model_projection()).map_err(|error| {
+        ToolFailure::error(
+            GATE_QUERY_SCOPE,
+            "QUERY_NORMALIZATION_FAILED",
+            error.to_string(),
+        )
+    })?;
     Ok(ToolOutcome {
-        payload: serde_json::json!({
-            "queryId": response.get("queryId"),
-            "sourceRef": response.get("sourceRef"),
-            "collectionId": response.get("collectionId"),
-            "outcome": response.get("outcome"),
-            "evidenceId": evidence_id,
-            "observedAt": response.get("observedAt"),
-            "series": response.get("series")
-        }),
+        payload,
         predicate: GATE_QUERY_SCOPE,
         evidence_refs: vec![evidence_id],
         query: Some(QueryOutcomeBinding {
@@ -2228,7 +2283,7 @@ fn tool_catalog_with(telemetry_queries_enabled: bool) -> Value {
     if telemetry_queries_enabled {
         tools.push(json!({
             "name": TOOL_QUERY_METRICS,
-            "description": "Query bounded METRIC telemetry from an authorised source. This build declares the tool but has no transport, so it refuses with QUERY_TRANSPORT_NOT_WIRED instead of returning an empty series.",
+            "description": "Query bounded METRIC telemetry from an authorised source. The result is a Kernel-normalized QueryResult tied to verified Evidence; a missing observation is null, never 0.",
             "arguments": {
                 "type": "object",
                 "additionalProperties": false,
@@ -2257,7 +2312,7 @@ fn tool_catalog_with(telemetry_queries_enabled: bool) -> Value {
                     },
                     "from": { "type": "string", "format": "date-time" },
                     "to": { "type": "string", "format": "date-time" },
-                    "aggregation": { "type": "string", "enum": ["RAW", "AVG", "MIN", "MAX"] },
+                    "aggregation": { "type": "string", "enum": ["RAW"] },
                     "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
                     "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
                     "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
