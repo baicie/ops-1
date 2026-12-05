@@ -29,10 +29,10 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 |---|---|---|---|
 | 1 | Incident lifecycle and deduplication | `PARTIAL` | Real lifecycle and claim tests; event-ingest contract gaps remain. |
 | 2 | Evidence append, content digest, attestation | `REAL_VERIFIED` | Recorded HTTP/PostgreSQL acceptance: trusted evidence 51/0, content 84/0. |
-| 3 | Telemetry event ingest | `REAL_VERIFIED` | TASK-83's Kernel poller ingested a fresh real Zabbix PROBLEM event (`7`) into an Incident and attested Evidence, with a deduplicated repeated poll, on GitHub Actions run `47564976131`. No real Zabbix RECOVERY event has yet been accepted. |
+| 3 | Telemetry event ingest | `REAL_VERIFIED` | TASK-83's Kernel poller ingested a fresh real Zabbix PROBLEM event into an Incident with attested Evidence, a deduplicated repeated poll, and a real RECOVERY event onto the same Incident (`47570352140`). |
 | 4 | Zabbix collector | `REAL_TELEMETRY_VERIFIED` | Real Zabbix 7.0.32 Event, `history.get`, attested Evidence and automatic trigger-to-Event ingestion on 2026-12-05; the metric fault remains a labelled `CONTROLLED_TRAPPER_TELEMETRY` drill. |
 | 5 | Automatic collection and Evidence effect | `FIXTURE_ONLY` | Real job/lease/effect path, but the Event is test-injected and the Zabbix upstream is a fixture. |
-| 6 | Investigation run | `IMPLEMENTED` | Recorded real-HTTP run acceptance; explicit Gap/Revision lifecycle and execution trace; real-model path still `BLOCKED_AUTH`. |
+| 6 | Investigation run | `REAL_VERIFIED` | Scenario A (`47570352140`) proves the full hypothesis → gap → attested query → resolution → revision → report lifecycle against real Zabbix through a deterministic provider; real-model path still `BLOCKED_AUTH`. |
 | 7 | Hypothesis and supporting/contradicting evidence | `PARTIAL` | Citation guards, explicit EvidenceGap/Query/Resolution, revision history, typed QueryResult, bound verification and deterministic candidate ranking exist; real-model quality remains unmeasured. |
 | 8 | Human review and incident verdict | `REAL_VERIFIED` | Recorded real-HTTP review/verdict acceptance; review cannot create a verdict. |
 | 9 | HTTP model provider | `BLOCKED_AUTH` | Adapter and deterministic HTTP provider path exist; no real model credential or call. |

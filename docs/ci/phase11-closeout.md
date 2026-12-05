@@ -55,14 +55,15 @@ revision lifecycle is implemented and exercised by deterministic provider/databa
 tests, not by the recorded real-Zabbix run. The standalone Investigation Workspace,
 entity context and recorded execution trace are implemented.
 
-It does not cover a real-model investigation or a reviewed RCA baseline. TASK-83
-adds automatic Zabbix trigger ingestion, but that is a telemetry-to-Evidence chain,
-not the Scenario A Gap loop. The second telemetry source is a connector
-and query acceptance (TASK-85), not a two-source product scenario. Scenario A is
-**NOT EXECUTED end to end**: the recorded real-Zabbix run has no
-`EvidenceGap`/`RESOLVED` transition, and only the lifecycle provider is
-implemented. Scenarios B/C/D remain blocked by missing model authorization or
-are not executed at the product-acceptance layer.
+Scenario A (real telemetry + deterministic provider through the full
+hypothesis → gap → query → resolution → revision → report lifecycle) is **PASS**
+on run `47570352140` at `716b0b2c`; see
+`docs/ci/phase11-task-90-golden-path.md`. It does not cover a real-model
+investigation or a reviewed RCA baseline. TASK-83 adds automatic Zabbix trigger
+ingestion, a separate telemetry-to-Evidence chain. The second telemetry source is a connector
+and query acceptance (TASK-85), not a two-source product scenario. Scenarios B/C
+remain blocked by missing model authorization; Scenario D has not been built as a
+two-source product scenario.
 
 ### RELEASE_STATUS — **NO_GO**
 
@@ -184,7 +185,7 @@ has been accepted, and TASK-84 is a test-only physical-contention observation.
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A is not executed end to end; B/C/D are blocked or not executed; UX matrix is implemented; the second source is connector-level only. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); B/C are `BLOCKED_AUTH`, D is not executed; UX matrix is implemented; the second source is connector-level only. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
