@@ -1,10 +1,10 @@
 # TASK-84 — isolated physical CPU contention scenario
 
 Status: **real Linux execution PASS.** The run is GitHub Actions
-`47551730760`, attempt 1, exact head `730d4bbdbec4deae00b27e4faa81eef7d5339d17`,
+`47552000457`, attempt 1, exact head `66c19dd23332d04643655dac9f5978b11f7e0fe3`,
 job `physical-fault`. The evidence artifact is
-`task84-physical-fault-2c37d4b1d90a9fe0a26d1e030f80cd6d3152747a` (artifact
-`15946455468`, 25,408 bytes). The local macOS attempt remains `NOT_RUN` because
+`task84-physical-fault-da89baa5074181810a1b990250d91c6bfbc9c0b5` (artifact
+`15945839060`, 25,443 bytes). The local macOS attempt remains `NOT_RUN` because
 its Docker daemon is absent; the observed Linux result is the CI artifact, not
 a local claim.
 
@@ -75,15 +75,15 @@ The observed run recorded:
 
 | field | baseline | fault | recovery |
 |---|---:|---:|---:|
-| request latency p95 (ms) | 51.550184 | 191.666665 | 39.000253 |
-| request throughput/s | 3.997601439 | 3.635262042 | 3.997601439 |
-| cgroup CPU cores | 0.186712444 | 0.504535858 | 0.185146667 |
-| CPU quota utilization | 0.373424889 | 1.009071716 | 0.370293333 |
-| throttled periods | 8 | 120 | 6 |
-| throttled time (usec) | 453,075 | 41,826,312 | 200,780 |
+| request latency p95 (ms) | 37.525609 | 152.982338 | 41.933377 |
+| request throughput/s | 3.998001 | 3.639948434 | 3.997201959 |
+| cgroup CPU cores | 0.195906717 | 0.498146461 | 0.188748667 |
+| CPU quota utilization | 0.391813434 | 0.996292922 | 0.377497333 |
+| throttled periods | 10 | 119 | 11 |
+| throttled time (usec) | 433,817 | 32,678,263 | 617,132 |
 
-The fault window was `2026-12-05T18:07:51.442Z` through
-`2026-12-05T18:08:04.646Z`; the target was
+The fault window was `2026-12-05T18:10:16.979Z` through
+`2026-12-05T18:10:30.166Z`; the target was
 `container:task84-workload`; the Zabbix host id was `10683`; the cgroup quota
 was `50000 100000` (0.5 cores); `stopObserved` was true and `activeAfterStop`
 was false. The verifier recomputed the impact from the raw counters and request
