@@ -39,6 +39,8 @@ mod automation_flow;
 #[cfg(feature = "business-ops")]
 mod automation_worker;
 #[cfg(feature = "business-ops")]
+mod entity_api;
+#[cfg(feature = "business-ops")]
 mod incident_claims;
 #[cfg(feature = "business-ops")]
 mod incidents;

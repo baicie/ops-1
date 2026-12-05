@@ -871,6 +871,31 @@ jobs:
         with:
           name: task69-panel-screenshots
           path: artifacts/task69
+  # TASK-79: the Investigation Workspace entity context, measured in the real
+  # component at the required 1440/1024/390 widths, both themes and both
+  # locales. The API is deterministic; the component and stylesheet are shipped.
+  task79-entity-screenshots:
+    if: ${{ needs.scope.outputs.web == 'true' }}
+    needs: [scope]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+      - name: entity context at 1440, 1024 and 390 in both themes and locales
+        env:
+          OPSWEAVE_TASK79_OUT: ${{ github.workspace }}/artifacts/task79
+        # The basename is deliberate: check-spec-coverage attributes a spec to a
+        # workflow by the file name in the command.
+        run: pnpm --filter @opsweave/ui-tests exec playwright test task79-entity.spec.ts --config task79-entity-visual.config.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: task79-entity-screenshots
+          path: artifacts/task79
   g13b14-claim:
     if: ${{ needs.scope.outputs.acceptance == 'true' }}
     needs: [scope]
@@ -2065,6 +2090,8 @@ jobs:
       # TASK-69: a failed screenshot job must block a merge, so the gate reads it
       # like every other job rather than leaving it outside the DAG.
       - task69-panel-screenshots
+      # TASK-79: the entity-context browser matrix is browser evidence too.
+      - task79-entity-screenshots
     # `artifact-budget` was removed from this list when its step folded into
     # `spec-coverage`; the suite is still represented, by `spec-coverage`.
     steps:

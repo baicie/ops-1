@@ -138,6 +138,10 @@ export const JOB_TO_SUITE = {
   // job was in `needs` but unmapped, and a docs/backend-only change that skipped
   // it produced "not mapped ... but it ran" as a gate failure.
   'task69-panel-screenshots': 'browser-e2e',
+  // TASK-79: the entity-context harness runs the shipped component in Chromium
+  // at 1440/1024/390 in both themes and locales. Like TASK-69, its evidence is
+  // browser evidence rather than an L0 check.
+  'task79-entity-screenshots': 'browser-e2e',
   // `artifact-budget` is GONE AS A JOB, not as a check. Its step folded into the
   // `spec-coverage` job (a 7-second check that waited 480s for a runner in a
   // 19-job fanout); the suite is still produced, by `spec-coverage` itself.

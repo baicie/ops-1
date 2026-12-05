@@ -1,7 +1,7 @@
 # TASK-64: entity identity core
 
-Status: **schema + persistence + bounded traversal implemented; HTTP routes are not
-mounted.**
+Status: **core superseded by TASK-79 for HTTP routes and source sync; this record
+documents the original TASK-64 slice.**
 
 ## Implemented
 

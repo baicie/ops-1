@@ -3307,9 +3307,17 @@ mod tests {
         .await;
         assert!(cross.is_err(), "a relation cannot cross a workspace boundary");
 
-        let graph = bounded_subgraph(&pool, workspace, first.entity_id, Some(1), Some(10), Some(10))
-            .await
-            .unwrap();
+        let graph = bounded_subgraph(
+            &pool,
+            workspace,
+            first.entity_id,
+            Utc::now(),
+            Some(1),
+            Some(10),
+            Some(10),
+        )
+        .await
+        .unwrap();
         assert_eq!(graph.nodes.len(), 2);
         assert_eq!(graph.edges.len(), 1);
         assert!(!graph.truncated);
@@ -3329,6 +3337,216 @@ mod tests {
             .bind(other_workspace)
             .execute(&pool)
             .await;
+    }
+
+    #[tokio::test]
+    async fn entity_topology_answers_at_the_requested_instant_not_after_later_relations() {
+        use crate::entities::{
+            bounded_subgraph, declare_relation, resolve_entity, DeclareRelation, ResolveEntity,
+        };
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let workspace = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.business_workspaces (workspace_id,key,name)
+             VALUES ($1,$2,'temporal topology workspace')
+             ON CONFLICT (workspace_id) DO NOTHING",
+        )
+        .bind(workspace)
+        .bind(format!("temporal-{workspace}"))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let fixture = Uuid::new_v4();
+        let source_ref = format!("zabbix:source-{fixture}");
+        let service = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                workspace_id: workspace,
+                entity_type: "SERVICE".into(),
+                display_name: "checkout".into(),
+                source_ref: format!("manual-{fixture}"),
+                native_id: format!("service-{fixture}"),
+                attributes: serde_json::json!({}),
+                observed_at: None,
+            },
+        )
+        .await
+        .unwrap();
+        let host = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                workspace_id: workspace,
+                entity_type: "HOST".into(),
+                display_name: "web-1".into(),
+                source_ref: source_ref.clone(),
+                native_id: format!("host-{fixture}"),
+                attributes: serde_json::json!({"hostid": format!("host-{fixture}")}),
+                observed_at: None,
+            },
+        )
+        .await
+        .unwrap();
+        let database = resolve_entity(
+            &pool,
+            &ResolveEntity {
+                workspace_id: workspace,
+                entity_type: "HOST".into(),
+                display_name: "db-1".into(),
+                source_ref: source_ref.clone(),
+                native_id: format!("db-{fixture}"),
+                attributes: serde_json::json!({}),
+                observed_at: None,
+            },
+        )
+        .await
+        .unwrap();
+        let incident_at = Utc::now() - ChronoDuration::minutes(10);
+        let relation_before = declare_relation(
+            &pool,
+            &DeclareRelation {
+                workspace_id: workspace,
+                source_entity_id: service.entity_id,
+                target_entity_id: host.entity_id,
+                relation_kind: "RUNS_ON".into(),
+                assertion_kind: "DECLARED".into(),
+                valid_from: incident_at - ChronoDuration::hours(1),
+                valid_to: None,
+                observed_at: incident_at - ChronoDuration::hours(1),
+                evidence_ref: None,
+                source_ref: "cmdb".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let relation_after = declare_relation(
+            &pool,
+            &DeclareRelation {
+                workspace_id: workspace,
+                source_entity_id: host.entity_id,
+                target_entity_id: database.entity_id,
+                relation_kind: "CALLS".into(),
+                assertion_kind: "DECLARED".into(),
+                valid_from: incident_at + ChronoDuration::hours(1),
+                valid_to: None,
+                observed_at: incident_at + ChronoDuration::hours(1),
+                evidence_ref: None,
+                source_ref: "cmdb-late".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let closing_relation = declare_relation(
+            &pool,
+            &DeclareRelation {
+                workspace_id: workspace,
+                source_entity_id: service.entity_id,
+                target_entity_id: database.entity_id,
+                relation_kind: "DEPENDS_ON".into(),
+                assertion_kind: "DECLARED".into(),
+                valid_from: incident_at - ChronoDuration::hours(2),
+                valid_to: Some(incident_at - ChronoDuration::minutes(1)),
+                observed_at: incident_at - ChronoDuration::hours(2),
+                evidence_ref: None,
+                source_ref: "cmdb-removed".into(),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(relation_before.relation_kind, "RUNS_ON");
+        assert_eq!(relation_after.relation_kind, "CALLS");
+        assert_eq!(closing_relation.relation_kind, "DEPENDS_ON");
+
+        let at_incident = bounded_subgraph(
+            &pool,
+            workspace,
+            service.entity_id,
+            incident_at,
+            Some(2),
+            Some(10),
+            Some(10),
+        )
+        .await
+        .unwrap();
+        assert_eq!(at_incident.nodes.len(), 2, "only the incident-time host is reachable");
+        assert_eq!(at_incident.edges.len(), 1, "a later and a closed relation are absent");
+        assert_eq!(at_incident.edges[0].relation_id, relation_before.relation_id);
+        assert!(!at_incident.truncated);
+
+        let at_boundary = bounded_subgraph(
+            &pool,
+            workspace,
+            service.entity_id,
+            closing_relation.valid_to.unwrap(),
+            Some(2),
+            Some(10),
+            Some(10),
+        )
+        .await
+        .unwrap();
+        assert!(
+            at_boundary.edges.iter().all(|edge| edge.relation_id != closing_relation.relation_id
+                && edge.relation_id != relation_after.relation_id),
+            "validTo is exclusive: the relation ended before this instant"
+        );
+        let _ = relation_before;
+
+        let at_one_second_before_end = bounded_subgraph(
+            &pool,
+            workspace,
+            service.entity_id,
+            closing_relation.valid_to.unwrap() - ChronoDuration::seconds(1),
+            Some(2),
+            Some(10),
+            Some(10),
+        )
+        .await
+        .unwrap();
+        assert!(
+            at_one_second_before_end
+                .edges
+                .iter()
+                .any(|edge| edge.relation_id == closing_relation.relation_id),
+            "the relation is present while its validity interval still contains the instant"
+        );
+        assert!(
+            at_one_second_before_end
+                .edges
+                .iter()
+                .all(|edge| edge.relation_id != relation_after.relation_id),
+            "a dependency established later remains absent"
+        );
+
+        let after = bounded_subgraph(
+            &pool,
+            workspace,
+            service.entity_id,
+            incident_at + ChronoDuration::hours(2),
+            Some(2),
+            Some(10),
+            Some(10),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            after.nodes.len(),
+            3,
+            "after the new dependency was established, the third node is reachable"
+        );
+        assert!(
+            after
+                .edges
+                .iter()
+                .any(|edge| edge.relation_id == relation_after.relation_id)
+        );
+
+        let _ = sqlx::query("DELETE FROM kernel.business_workspaces WHERE workspace_id=$1")
+            .bind(workspace)
+            .execute(&pool)
+            .await;
+        cleanup(&pool, &[owner]).await;
     }
 
     // -----------------------------------------------------------------------

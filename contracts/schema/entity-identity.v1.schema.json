@@ -2,11 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.opsweave.dev/entity-identity.v1.schema.json",
   "title": "Investigation Entity Identity v1",
-  "description": "Minimal Host/Service/Application/Instance identity and temporal relationships. Not a CMDB.",
+  "description": "Minimal Host/Service/Application/Instance identity, temporal relationships and source-native metric bindings. Not a CMDB.",
   "oneOf": [
     { "$ref": "#/$defs/Entity" },
     { "$ref": "#/$defs/Relationship" },
-    { "$ref": "#/$defs/Subgraph" }
+    { "$ref": "#/$defs/Subgraph" },
+    { "$ref": "#/$defs/EntityPage" },
+    { "$ref": "#/$defs/EntityDetail" },
+    { "$ref": "#/$defs/MetricBinding" },
+    { "$ref": "#/$defs/SourceSyncResult" }
   ],
   "$defs": {
     "Entity": {
@@ -68,15 +72,122 @@
     "Subgraph": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["rootEntityId", "maxDepth", "maxNodes", "maxEdges", "nodes", "edges", "truncated"],
+      "required": ["rootEntityId", "asOf", "maxDepth", "maxNodes", "maxEdges", "nodes", "edges", "truncated"],
       "properties": {
         "rootEntityId": { "type": "string", "format": "uuid" },
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The instant at which relation validity was evaluated. A relation created later is absent from this graph, not attached with its creation time."
+        },
         "maxDepth": { "type": "integer", "minimum": 0, "maximum": 2 },
         "maxNodes": { "type": "integer", "minimum": 1, "maximum": 50 },
         "maxEdges": { "type": "integer", "minimum": 1, "maximum": 100 },
         "nodes": { "type": "array", "items": { "$ref": "#/$defs/Entity" } },
         "edges": { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
         "truncated": { "type": "boolean" }
+      }
+    },
+    "EntityPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "nextCursor", "scope"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/Entity" } },
+        "nextCursor": { "type": ["string", "null"] },
+        "scope": { "$ref": "#/$defs/EntityScope" }
+      }
+    },
+    "EntityScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId", "incidentId", "workspaceCount"],
+      "properties": {
+        "workspaceId": { "type": "string", "format": "uuid" },
+        "incidentId": { "type": ["string", "null"], "format": "uuid" },
+        "workspaceCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "EntityDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asOf", "entity", "source", "metrics", "relations", "relationsTruncated", "relatedEntities"],
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The instant at which relation validity was evaluated for this detail response."
+        },
+        "entity": { "$ref": "#/$defs/Entity" },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceRef", "pluginId", "state"],
+          "properties": {
+            "sourceRef": { "type": "string" },
+            "pluginId": { "type": ["string", "null"] },
+            "state": { "type": ["string", "null"], "enum": ["READY", "DISABLED", "INVALID", null] }
+          }
+        },
+        "metrics": { "type": "array", "items": { "$ref": "#/$defs/MetricBinding" } },
+        "relations": { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
+        "relationsTruncated": { "type": "boolean" },
+        "relatedEntities": {
+          "type": "array",
+          "description": "Counterpart entities of the relations valid at asOf. Names are returned here so the UI does not have to guess a service from a relation id.",
+          "items": { "$ref": "#/$defs/Entity" }
+        }
+      }
+    },
+    "MetricBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bindingId",
+        "workspaceId",
+        "entityId",
+        "sourceRef",
+        "nativeHostId",
+        "metricNativeId",
+        "metricKey",
+        "displayName",
+        "unit",
+        "valueType",
+        "queryable",
+        "firstSeenAt",
+        "lastSeenAt",
+        "observedAt"
+      ],
+      "properties": {
+        "bindingId": { "type": "string", "format": "uuid" },
+        "workspaceId": { "type": "string", "format": "uuid" },
+        "entityId": { "type": "string", "format": "uuid" },
+        "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "nativeHostId": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "metricNativeId": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "metricKey": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "unit": { "type": ["string", "null"], "maxLength": 40 },
+        "valueType": { "enum": ["FLOAT", "INTEGER", "TEXT", "UNSUPPORTED"] },
+        "queryable": { "type": "boolean" },
+        "firstSeenAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SourceSyncResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceRef", "outcome", "hostsSeen", "hostsMapped", "metricsMapped", "metricOutcome", "code", "observedAt"],
+      "properties": {
+        "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "outcome": { "enum": ["OK", "EMPTY", "PARTIAL", "NO_DATA", "UNAVAILABLE", "TIMEOUT", "UNKNOWN"] },
+        "hostsSeen": { "type": "integer", "minimum": 0 },
+        "hostsMapped": { "type": "integer", "minimum": 0 },
+        "metricsMapped": { "type": "integer", "minimum": 0 },
+        "metricOutcome": { "type": ["string", "null"], "maxLength": 40 },
+        "code": { "type": ["string", "null"], "maxLength": 80 },
+        "observedAt": { "type": "string", "format": "date-time" }
       }
     }
   }
