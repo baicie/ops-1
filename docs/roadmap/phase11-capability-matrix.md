@@ -41,6 +41,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | 12 | Related context | `PARTIAL` | Only `incident_index`; config-gated, not a general related-context source. |
 | 13 | Investigation UI | `IMPLEMENTED` | Real Chromium panel/entity matrices at 1440/1024/390 in light/dark and en/zh-CN, standalone `/app/investigations`, Gap/Revision/execution trace and entity context; no real-model run exists. |
 | 14 | Fault evaluation dataset | `PARTIAL` | Structured v2 evaluator/replay contract and 12-case corpus exist. The committed live baseline is TEST_FIXTURE only and ground truth is DRAFT; no reviewed dataset or model/real-source RCA quality baseline. |
+| 15 | Prometheus second source | `REAL_VERIFIED` | Real Prometheus plus controlled exporter through the shipped OCI connector, Kernel, Node proxy and Gateway; actual zero, multi-series, budgets, source failure, wrong entity and digest mismatch are covered (GitHub Actions `47561077668`). Provider is deterministic and `realModel=NOT_RUN`. |
 
 ## Implementation progress since the audit
 
@@ -58,7 +59,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | TASK-66 provider slice | `17a59a86` + current branch | 256 KiB body bound; missing usage becomes `UNKNOWN`; output-token cap also capped by remaining run tokens; explicit `tool_calls` rejection; deadline-bounded 429 retry; post-provider cancellation check; error redaction; unit + real local HTTP counterfactuals | all eight listed provider-hardening risks have code/counterfactual coverage; no real model call, so `REAL_MODEL_VERIFIED` remains unclaimed |
 | TASK-68 RCA report | `7773db13` + current branch | deterministic `opsweave.investigation-report/v1` projection with sha256 digest; bound correlation/direct verification; deterministic `CORRELATED` candidate ranking; persisted once per run | no counterfactual/intervention engine beyond direct observation; no model-quality RCA |
 | TASK-71 golden eval | `859a814a` + current branch | 12-case corpus, `golden-case/v1` schema, deterministic scorer + counterfactuals, offline replay boundary, live Kernel replay through the 12 cases, and a committed TEST_FIXTURE baseline | baseline is fixture-only (root accuracy 0, citation coverage 0.3333); no model or real-source quality baseline; ground truth DRAFT |
-| TASK-72 second source | `a26eb20c` | evaluation + connector contract only | relevant evaluation gate is met by the real TASK-70 run; no connector, no real Prometheus/Nebula access, so still deferred |
+| TASK-85 Prometheus second source | this branch | separate Prometheus connector, provider-neutral `telemetry-source-query/v1`, registered templates, bounded template-generated PromQL, canonical QueryResult, unit/socket tests and a successful real-Prometheus Actions run (`47561077668`, head `3558cbf5`) | CI uses a controlled exporter and deterministic HTTP provider; no arbitrary PromQL, production Prometheus deployment or real-model run |
 | TASK-73/91 closeout | `a26eb20c` + this branch | layered readiness with explicit gaps and current evidence | PLATFORM NOT READY, OBSERVABILITY PARTIAL, INVESTIGATION PARTIAL, REAL_MODEL BLOCKED_AUTH, RCA_QUALITY NOT ESTABLISHED, RELEASE NO_GO |
 
 These are implementation facts, not a release certification. The branch remains a

@@ -686,15 +686,19 @@ PY
     "$URL/api/v1/incidents/${AUTO_INCIDENT}/evidence/${QUERY_EVIDENCE_ID}/content"
   python3 - /tmp/g13a1-query-content "$ZABBIX_ITEM_ID" <<'PY'
 import json, sys
-path, item = sys.argv[1:3]
+path, _ = sys.argv[1:3]
 d = json.load(open(path))
+assert d.get('schemaVersion') == 'telemetry-source-query/v1', d.get('schemaVersion')
+assert d.get('queryFingerprint', '').startswith('sha256:'), 'query evidence must retain its fingerprint'
 assert d.get('outcome') == 'OK', f"query evidence outcome is {d.get('outcome')!r}, not OK"
-series = [s for s in d.get('series') or [] if s.get('itemId') == item]
-assert series, f'query evidence has no series for item {item}'
-samples = [s for s in series[0].get('samples') or [] if s.get('value') is not None]
+series = [s for s in d.get('series') or [] if s.get('points')]
+assert series, 'query evidence has no canonical series with points'
+samples = [p for s in series for p in s.get('points') or [] if p.get('value') is not None]
 assert samples, 'query evidence has no real samples'
 values = [s['value'] for s in samples]
 assert max(values) >= 90, f'query evidence does not contain the controlled saturation: {values}'
+assert all(s.get('metricRef') for s in series), 'canonical evidence must carry metricRef'
+assert all(s.get('entityRef', {}).get('entityType') == 'HOST' for s in series), 'canonical evidence must carry a HOST entityRef'
 PY
   capture /tmp/g13a1-query-content task70-query-evidence-content
   ok "query_metrics run ${QUERY_RUN_ID} wrote evidence ${QUERY_EVIDENCE_ID}"

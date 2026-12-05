@@ -4,6 +4,7 @@
 - **Date**: 2026-12-05
 - **Depends on**: ADR-015 (evidence attestation), ADR-033 (investigation domain), ADR-034 (bounded query gateway), `docs/standards/05-data.md`
 - **Phase**: 11 Batch 2, TASK-78
+- **Amended by**: ADR-039 (aggregation is a per-connector capability)
 
 ## Problem
 
@@ -74,14 +75,22 @@ Clamped, truncated, partially answered, or partly unavailable collections are
 
 ### D5 — Aggregation and resolution are explicit
 
-The Zabbix source returns raw history samples. It does not execute AVG/MIN/MAX or
-time resolution. A request for one of those is refused before an outbound call with
-`QUERY_AGGREGATION_UNSUPPORTED`; returning raw samples while claiming AVG is not an
-allowed success. RAW is the only supported aggregation, and the series' timestamps
-remain the source's observation times rather than being re-bucketed.
+The first Zabbix source returns raw history samples. Zabbix does not execute
+AVG/MIN/MAX or re-bucketing, so a request for one of those is refused with
+`UNSUPPORTED`; returning raw samples while claiming AVG is not an allowed
+success. RAW is the only Zabbix aggregation, and its timestamps remain the
+source's observation times.
 
 `effectiveLimits` reports the bounds actually enforced. `truncation` reports whether
 the source or normalizer dropped any observation; dropping is never silent.
+
+ADR-039 retains the rule that a connector must not claim an aggregation it did not
+execute, but moves the supported set from a global Zabbix-only RAW rule to a
+per-connector capability recorded in `effectiveAggregation`. Zabbix remains
+RAW-only. Prometheus may execute RAW/AVG/MIN/MAX through bounded template-generated
+range functions. `effectiveAggregation` and `effectiveResolutionSeconds` are
+signed connector claims; the Kernel validates that they are permitted, but they
+are not a mathematical proof that the provider computed them correctly.
 
 ### D6 — Validation is fail-closed
 
@@ -111,10 +120,14 @@ Evidence id.
 
 - `telemetry-query.v1.schema.json` evolves additively. New fields are optional for old
   producers and required by the normalizer's own serializer.
+- `telemetry-source-query.v1.schema.json` is a separate connector transport
+  contract. `CollectionResult` is signed and verified; `QueryResult` remains the
+  normalized model-facing projection.
 - No database migration is needed. Evidence content remains the raw signed payload;
   the normalized projection is derived and persisted with the invocation result.
-- Providers that cannot execute a requested aggregation must declare that capability
-  and the gateway must refuse the request rather than silently downgrade it.
+- The gateway validates the common aggregation vocabulary and bounds. A provider
+  that cannot execute the request returns `UNSUPPORTED` (or an equivalent
+  effective semantic) rather than silently downgrading it.
 - Existing Zabbix evidence stays valid and readable; it is normalized only when read
   through the TASK-78 path.
 

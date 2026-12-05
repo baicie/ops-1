@@ -1,0 +1,76 @@
+name: task85-real-prometheus
+
+# TASK-85 needs a real Prometheus server, a real controlled exporter, Docker,
+# PostgreSQL, an OCI Prometheus connector, and the full Kernel/Node/Gateway
+# path. It is a separate workflow so unrelated changes do not pay for it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/task85-real-prometheus.yml'
+      - 'tests/ci/task85/**'
+      - 'tests/ci/task85_real_prometheus.sh'
+      - 'scripts/build-prometheus-plugin.sh'
+      - 'plugins/prometheus-source/**'
+      - 'plugins/zabbix-source/**'
+      - 'contracts/schema/telemetry-source-query.v1.schema.json'
+      - 'contracts/schema/telemetry-query.v1.schema.json'
+      - 'apps/kernel/src/telemetry_query.rs'
+      - 'apps/kernel/src/investigations.rs'
+      - 'apps/kernel/src/entity_api.rs'
+      - 'apps/kernel/src/routes.rs'
+      - 'apps/kernel/migrations/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  real-prometheus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: workspace
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: host tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: build the OpsWeave processes
+        run: cargo build --locked -p opsweave-kernel -p opsweave-node -p opsweave-opsctl
+      - name: sign the test publisher
+        run: ./target/debug/opsctl keygen --out-dir keys
+      - name: install connector dependencies
+        run: |
+          npm ci --prefix plugins/prometheus-source/backend
+          npm ci --prefix plugins/zabbix-source/backend
+      - name: connector unit and socket tests
+        run: |
+          node --test plugins/prometheus-source/backend/prometheus.test.mjs \
+            plugins/prometheus-source/backend/server.test.mjs
+          node --test plugins/zabbix-source/backend/zabbix.test.mjs \
+            plugins/zabbix-source/backend/server.test.mjs
+      - name: real Prometheus -> Gateway -> Kernel -> Evidence
+        env:
+          TASK85_ARTIFACT_DIR: ${{ runner.temp }}/task85-evidence
+          OPSWEAVE_TASK85_PLUGIN_HOST: 172.17.0.1
+        run: |
+          set -euo pipefail
+          bash tests/ci/task85_real_prometheus.sh
+      - name: upload TASK-85 evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: task85-real-prometheus-${{ github.sha }}
+          path: ${{ runner.temp }}/task85-evidence
+          if-no-files-found: error
+          retention-days: 30
