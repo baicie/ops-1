@@ -55,8 +55,11 @@ tests, not by the recorded real-Zabbix run. The standalone Investigation Workspa
 entity context and recorded execution trace are implemented.
 
 It does not cover a real-model investigation, an automatically acquired Zabbix
-trigger, a second telemetry source, or a reviewed RCA baseline. Scenario A is PASS;
-Scenarios B/C/D remain blocked or not executed at the product-acceptance layer.
+trigger, a second telemetry source, or a reviewed RCA baseline. Scenario A is
+**NOT EXECUTED end to end**: the recorded real-Zabbix run has no
+`EvidenceGap`/`RESOLVED` transition, and only the lifecycle provider is
+implemented. Scenarios B/C/D remain blocked by missing model authorization or
+are not executed at the product-acceptance layer.
 
 ### RELEASE_STATUS — **NO_GO**
 
@@ -108,10 +111,11 @@ v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
 through the deterministic HTTP provider remains the real-telemetry proof.
 
 Still missing: an explicit evidence-gap-to-query sequence in the recorded
-real-Zabbix live run, automatic Zabbix trigger ingestion, a passed physical-fault
-run, a second source, a real-model RCA run, and an evaluation baseline with reviewed
-ground truth. The standalone `/app/investigations` workspace, entity context and
-execution trace exist and reuse the shipped panel.
+real-Zabbix live run, automatic Zabbix trigger ingestion, a second source, a
+real-model RCA run, and an evaluation baseline with reviewed ground truth. TASK-84
+adds physical-contention telemetry; it does not close the Gap loop. The standalone
+`/app/investigations` workspace, entity context and execution trace exist and reuse
+the shipped panel.
 
 ### REAL_MODEL_READINESS — **BLOCKED_AUTH**
 
@@ -161,7 +165,7 @@ result.
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A passes; B/C/D are blocked or not executed; UX matrix is implemented. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A is not executed end to end; B/C/D are blocked or not executed; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
