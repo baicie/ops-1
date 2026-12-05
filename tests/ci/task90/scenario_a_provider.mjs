@@ -174,11 +174,14 @@ function decisionFor(prompt) {
 
   const evidenceId = queryEvidenceId(runId);
   const first = hypotheses[0];
+  // A revised hypothesis keeps one successor per revision. The next revision
+  // must point at the LATEST revision, never at revision 1 again.
+  const latest = [...hypotheses].sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0] ?? first;
   if (evidenceId && gaps.every((gap) => gap.status === 'RESOLVED')) {
-    if (first?.revision === 1 || first?.revision == null) {
+    if ((latest?.revision ?? 1) === 1) {
       return {
         action: 'REVISE_HYPOTHESIS',
-        previousHypothesisId: first.hypothesisId,
+        previousHypothesisId: latest.hypothesisId,
         revisionNote: 'The attested query evidence filled the declared observation gap.',
         hypothesis: {
           statement:
@@ -198,12 +201,12 @@ function decisionFor(prompt) {
       action: 'FINAL',
       hypotheses: [
         {
-          statement: first.statement,
-          stance: first.stance,
-          confidence: first.confidence,
-          reasoning: first.reasoning,
-          uncertainty: first.uncertainty,
-          gapCodes: first.gapCodes ?? [],
+          statement: latest.statement,
+          stance: latest.stance,
+          confidence: latest.confidence,
+          reasoning: latest.reasoning,
+          uncertainty: latest.uncertainty,
+          gapCodes: latest.gapCodes ?? [],
           supportingEvidence: [evidenceId],
           contradictingEvidence: [],
         },
