@@ -345,6 +345,7 @@ pub struct HypothesisView {
     pub revision: i32,
     pub previous_revision_id: Option<Uuid>,
     pub revision_note: Option<String>,
+    pub created_at: DateTime<Utc>,
     pub statement: String,
     /// SUPPORTED, CONTRADICTED, UNCERTAIN or CONFLICTED. Never CONFIRMED, REFUTED or
     /// INCONCLUSIVE: those are the human verdict's words and they are not reachable
@@ -1738,6 +1739,8 @@ impl Transcript {
             "ordinal": view.ordinal,
             "revision": view.revision,
             "previousRevisionId": view.previous_revision_id,
+            "revisionNote": view.revision_note,
+            "createdAt": view.created_at,
             "statement": view.statement,
             "stance": view.stance,
             "confidence": view.confidence,
@@ -3853,6 +3856,7 @@ struct HypothesisRow {
     revision: i32,
     previous_hypothesis_id: Option<Uuid>,
     revision_note: Option<String>,
+    created_at: DateTime<Utc>,
     statement: String,
     stance: String,
     confidence: String,
@@ -3874,7 +3878,7 @@ type CitationRow = (
 async fn load_hypotheses(db: &PgPool, run_id: Uuid) -> AppResult<Vec<HypothesisView>> {
     let rows = sqlx::query_as::<_, HypothesisRow>(
         "SELECT hypothesis_id, ordinal, revision, previous_hypothesis_id, revision_note,
-                statement, stance, confidence, reasoning, uncertainty, gap_codes
+                created_at, statement, stance, confidence, reasoning, uncertainty, gap_codes
            FROM kernel.investigation_hypotheses WHERE run_id=$1 ORDER BY ordinal",
     )
     .bind(run_id)
@@ -3928,6 +3932,7 @@ async fn load_hypotheses(db: &PgPool, run_id: Uuid) -> AppResult<Vec<HypothesisV
             revision: row.revision,
             previous_revision_id: row.previous_hypothesis_id,
             revision_note: row.revision_note,
+            created_at: row.created_at,
             statement: row.statement,
             stance: row.stance,
             confidence: row.confidence,
@@ -4232,6 +4237,10 @@ pub fn build_report_snapshot(view: &InvestigationRunView) -> (Value, String) {
             json!({
                 "hypothesisId": hypothesis.hypothesis_id,
                 "ordinal": hypothesis.ordinal,
+                "revision": hypothesis.revision,
+                "previousRevisionId": hypothesis.previous_revision_id,
+                "revisionNote": hypothesis.revision_note,
+                "createdAt": hypothesis.created_at,
                 "statement": hypothesis.statement,
                 "stance": hypothesis.stance,
                 "confidence": hypothesis.confidence,

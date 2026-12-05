@@ -364,7 +364,7 @@ components:
           description: The tool call that returned this row, so the citation is traceable to a read.
     Hypothesis:
       type: object
-      required: [hypothesisId, ordinal, revision, previousRevisionId, revisionNote, statement, stance, confidence, reasoning, uncertainty, gapCodes, supportingEvidence, contradictingEvidence, isHumanVerdict]
+      required: [hypothesisId, ordinal, revision, previousRevisionId, revisionNote, createdAt, statement, stance, confidence, reasoning, uncertainty, gapCodes, supportingEvidence, contradictingEvidence, isHumanVerdict]
       properties:
         hypothesisId: { type: string, format: uuid }
         ordinal: { type: integer, minimum: 1 }
@@ -378,6 +378,10 @@ components:
         revisionNote:
           type: [string, 'null']
           description: Why the investigator revised its claim, in the investigator's words.
+        createdAt:
+          type: string
+          format: date-time
+          description: When this revision row was recorded. It is the timestamp the execution trace orders by; the UI must not substitute the run start.
         statement: { type: string, minLength: 12, maxLength: 1000 }
         stance:
           type: string

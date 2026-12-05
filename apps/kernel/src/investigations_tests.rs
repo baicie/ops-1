@@ -3590,6 +3590,7 @@ mod tests {
             revision: 1,
             previous_revision_id: None,
             revision_note: None,
+            created_at: Utc::now(),
             statement: statement.to_string(),
             stance: "SUPPORTED".to_string(),
             confidence: "HIGH".to_string(),

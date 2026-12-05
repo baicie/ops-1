@@ -9,6 +9,7 @@ import {
   canReview,
   citationsOf,
   confidenceKey,
+  executionTrace,
   gapCodeKey,
   gapReasonKey,
   gapStatusKey,
@@ -285,6 +286,10 @@ describe('citations', () => {
     const hypothesis: InvestigationHypothesis = {
       hypothesisId: '00000000-0000-4000-8000-000000000020',
       ordinal: 1,
+      revision: 1,
+      previousRevisionId: null,
+      revisionNote: null,
+      createdAt: '2026-10-31T08:00:00Z',
       statement: 'a statement long enough to be stored',
       stance: 'SUPPORTED',
       confidence: 'HIGH',
@@ -298,5 +303,103 @@ describe('citations', () => {
     const all = citationsOf([hypothesis, hypothesis]);
     expect(all).toHaveLength(2);
     expect(all.map((item) => item.role).sort()).toEqual(['CONTRADICTING', 'SUPPORTING']);
+  });
+});
+
+describe('the execution trace is a projection of recorded facts', () => {
+  it('orders revisions, gaps, calls and verifications by their own timestamps', () => {
+    const trace = executionTrace(run({
+      startedAt: '2026-10-31T08:00:00Z',
+      hypotheses: [{
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        ordinal: 1,
+        revision: 2,
+        previousRevisionId: '00000000-0000-4000-8000-000000000021',
+        revisionNote: 'the second read contradicted the first',
+        createdAt: '2026-10-31T08:00:04Z',
+        statement: 'the revised statement',
+        stance: 'CONTRADICTED',
+        confidence: 'LOW',
+        reasoning: 'a reasoning sentence long enough',
+        uncertainty: 'the second observation is still partial',
+        gapCodes: ['TOOL_TIMED_OUT'],
+        supportingEvidence: [],
+        contradictingEvidence: [],
+        isHumanVerdict: false,
+      }],
+      evidenceGaps: [{
+        gapId: '00000000-0000-4000-8000-000000000030',
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        requiredSignal: 'cpu.utilization',
+        entityRefs: [],
+        timeFrom: null,
+        timeTo: null,
+        reasonCode: 'NO_DATA',
+        priority: 1,
+        status: 'RESOLVED',
+        resolvedByEvidenceIds: ['00000000-0000-4000-8000-000000000010'],
+        createdAt: '2026-10-31T08:00:01Z',
+        updatedAt: '2026-10-31T08:00:03Z',
+      }],
+      toolInvocations: [{
+        invocationId: '00000000-0000-4000-8000-000000000050',
+        sequence: 1,
+        attempt: 1,
+        tool: 'query_metrics',
+        arguments: {},
+        outcome: 'OK',
+        errorCode: null,
+        errorDetail: null,
+        authorizationPredicate: 'QUERY_SCOPE_PREDICATE',
+        scopeActor: null,
+        resultBytes: 120,
+        evidenceRefs: ['00000000-0000-4000-8000-000000000010'],
+        durationMs: 42,
+        startedAt: '2026-10-31T08:00:02Z',
+        finishedAt: '2026-10-31T08:00:02Z',
+      }],
+      verifications: [{
+        verificationId: '00000000-0000-4000-8000-000000000040',
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        invocationId: '00000000-0000-4000-8000-000000000050',
+        question: 'Did CPU stay above 90% for the whole window?',
+        expectedObservation: 'cpu above 90 for 8 minutes',
+        actualObservation: null,
+        actualEvidenceRefs: [],
+        result: 'INCONCLUSIVE',
+        limitations: null,
+        createdAt: '2026-10-31T08:00:05Z',
+      }],
+    }));
+    expect(trace.map((row) => row.kind)).toEqual([
+      'GAP_DECLARED',
+      'TOOL_INVOCATION',
+      'GAP_UPDATED',
+      'HYPOTHESIS_REVISED',
+      'VERIFICATION',
+    ]);
+    expect(trace.every((row) => keyExists(`investigations.trace.${row.kind}`))).toBe(true);
+    expect(trace.some((row) => row.at === undefined || row.at === null)).toBe(false);
+  });
+
+  it('does not invent a gap update when nothing recorded one', () => {
+    const trace = executionTrace(run({
+      evidenceGaps: [{
+        gapId: '00000000-0000-4000-8000-000000000030',
+        hypothesisId: null,
+        requiredSignal: 'cpu.utilization',
+        entityRefs: [],
+        timeFrom: null,
+        timeTo: null,
+        reasonCode: 'NO_DATA',
+        priority: 1,
+        status: 'OPEN',
+        resolvedByEvidenceIds: [],
+        createdAt: '2026-10-31T08:00:01Z',
+        updatedAt: '2026-10-31T08:00:01Z',
+      }],
+    }));
+    expect(trace).toHaveLength(1);
+    expect(trace[0].kind).toBe('GAP_DECLARED');
   });
 });

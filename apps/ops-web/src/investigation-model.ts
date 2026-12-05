@@ -57,6 +57,10 @@ export interface InvestigationCitation {
 export interface InvestigationHypothesis {
   hypothesisId: string;
   ordinal: number;
+  revision: number;
+  previousRevisionId: string | null;
+  revisionNote: string | null;
+  createdAt: string;
   statement: string;
   stance: HypothesisStance;
   confidence: Confidence;
@@ -212,6 +216,131 @@ export interface InvestigationRun {
   rankingBasis: string;
   toolInvocations: InvestigationInvocation[];
   review: InvestigationReview | null;
+}
+
+export type ExecutionTraceKind =
+  | 'HYPOTHESIS_DECLARED'
+  | 'HYPOTHESIS_REVISED'
+  | 'GAP_DECLARED'
+  | 'GAP_UPDATED'
+  | 'TOOL_INVOCATION'
+  | 'VERIFICATION';
+
+export interface ExecutionTraceRow {
+  key: string;
+  kind: ExecutionTraceKind;
+  at: string;
+  refId: string;
+  status: string;
+  hypothesisId: string | null;
+  gapId: string | null;
+  invocationId: string | null;
+  revision: number | null;
+}
+
+function traceTimestamp(value: string): number {
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+}
+
+/**
+ * TASK-89: project the facts a run already recorded into one ordered trace.
+ *
+ * The Kernel has no model-thought stream and this function must not become
+ * one. It orders hypothesis revisions, gaps, invocations and verifications by
+ * the timestamp each row carries; the stable `order` field breaks ties so the
+ * same replay renders identically. A gap's updated row appears only when it
+ * records a state later than creation.
+ */
+export function executionTrace(run: InvestigationRun): ExecutionTraceRow[] {
+  const rows: Array<ExecutionTraceRow & { order: number }> = [];
+  run.hypotheses.forEach((hypothesis, index) => {
+    rows.push({
+      key: `hypothesis-${hypothesis.hypothesisId}`,
+      kind: hypothesis.revision > 1 ? 'HYPOTHESIS_REVISED' : 'HYPOTHESIS_DECLARED',
+      at: hypothesis.createdAt,
+      refId: hypothesis.previousRevisionId ?? hypothesis.hypothesisId,
+      status: hypothesis.stance,
+      hypothesisId: hypothesis.hypothesisId,
+      gapId: null,
+      invocationId: null,
+      revision: hypothesis.revision,
+      order: 1000 + index,
+    });
+  });
+  run.evidenceGaps.forEach((gap, index) => {
+    rows.push({
+      key: `gap-created-${gap.gapId}`,
+      kind: 'GAP_DECLARED',
+      at: gap.createdAt,
+      refId: gap.gapId,
+      status: 'OPEN',
+      hypothesisId: gap.hypothesisId,
+      gapId: gap.gapId,
+      invocationId: null,
+      revision: null,
+      order: 2000 + index,
+    });
+    if (traceTimestamp(gap.updatedAt) > traceTimestamp(gap.createdAt) || gap.status !== 'OPEN') {
+      rows.push({
+        key: `gap-updated-${gap.gapId}`,
+        kind: 'GAP_UPDATED',
+        at: gap.updatedAt,
+        refId: gap.gapId,
+        status: gap.status,
+        hypothesisId: gap.hypothesisId,
+        gapId: gap.gapId,
+        invocationId: null,
+        revision: null,
+        order: 2000 + index,
+      });
+    }
+  });
+  run.toolInvocations.forEach((invocation, index) => {
+    rows.push({
+      key: `invocation-${invocation.invocationId}`,
+      kind: 'TOOL_INVOCATION',
+      at: invocation.startedAt,
+      refId: invocation.invocationId,
+      status: invocation.outcome,
+      hypothesisId: null,
+      gapId: null,
+      invocationId: invocation.invocationId,
+      revision: null,
+      order: 3000 + index,
+    });
+  });
+  run.verifications.forEach((verification, index) => {
+    rows.push({
+      key: `verification-${verification.verificationId}`,
+      kind: 'VERIFICATION',
+      at: verification.createdAt,
+      refId: verification.verificationId,
+      status: verification.result,
+      hypothesisId: verification.hypothesisId,
+      gapId: null,
+      invocationId: verification.invocationId,
+      revision: null,
+      order: 4000 + index,
+    });
+  });
+  rows.sort((left, right) => {
+    const byTime = traceTimestamp(left.at) - traceTimestamp(right.at);
+    return byTime !== 0 ? byTime : left.order - right.order;
+  });
+  return rows.map(({ order: _order, ...row }) => row);
+}
+
+export function executionTraceKey(kind: string): MessageKey {
+  switch (kind) {
+    case 'HYPOTHESIS_DECLARED': return 'investigations.trace.HYPOTHESIS_DECLARED';
+    case 'HYPOTHESIS_REVISED': return 'investigations.trace.HYPOTHESIS_REVISED';
+    case 'GAP_DECLARED': return 'investigations.trace.GAP_DECLARED';
+    case 'GAP_UPDATED': return 'investigations.trace.GAP_UPDATED';
+    case 'TOOL_INVOCATION': return 'investigations.trace.TOOL_INVOCATION';
+    case 'VERIFICATION': return 'investigations.trace.VERIFICATION';
+    default: return 'investigations.trace.TOOL_INVOCATION';
+  }
 }
 
 export interface StartInvestigationInput {
