@@ -130,6 +130,18 @@ pub struct Config {
     /// provider as `max_tokens`; the run token budget is a separate, run-wide bound.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_http_max_output_tokens: i64,
+    /// Scenario A's provider slot. It is a second deterministic HTTP provider,
+    /// not a model, and it exists only when the deployment supplies all of its
+    /// settings. Keeping it separate lets one acceptance run exercise the
+    /// TASK-70 query provider and the full Scenario A lifecycle in one Kernel.
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_base_url: Option<String>,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_model: Option<String>,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_display_name: String,
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_scenario_a_credential_env: Option<String>,
     /// Millionths of the account currency per million tokens, when the deployment knows
     /// what a token costs. Absent means the kernel records tokens and claims no price.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
@@ -249,6 +261,17 @@ impl Config {
             .and_then(|value| value.trim().parse::<i64>().ok())
             .filter(|value| (1..=16_384).contains(value))
             .unwrap_or(2_048),
+            investigation_scenario_a_base_url: env_optional(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_BASE_URL",
+            ),
+            investigation_scenario_a_model: env_optional("OPSWEAVE_SCENARIO_A_PROVIDER_MODEL"),
+            investigation_scenario_a_display_name: env_string(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_NAME",
+                "Scenario A deterministic provider",
+            ),
+            investigation_scenario_a_credential_env: env_optional(
+                "OPSWEAVE_SCENARIO_A_PROVIDER_CREDENTIAL_ENV",
+            ),
             investigation_price_micros_per_mtok: env::var(
                 "OPSWEAVE_INVESTIGATION_PRICE_MICROS_PER_MTOKEN",
             )
@@ -440,6 +463,11 @@ pub struct AutomationSource {
     /// before it can reach the plugin.
     pub metric_hosts: HashMap<String, String>,
     pub window_seconds: u32,
+    /// TASK-83: the alert-trigger ids this deployment trusts for automatic
+    /// Event ingestion. Empty means no automatic ingestion for the source; the
+    /// poller never reads "all triggers", because that would hand the plugin a
+    /// scope the Operator did not choose.
+    pub event_trigger_ids: Vec<String>,
 }
 
 /// `{"plugin.id":{"<workspace-uuid>":{"secretref:name":{"endpoint":"https://...","tls":"VERIFY"}}}}`
@@ -642,6 +670,37 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                         continue;
                     }
                 };
+                let event_trigger_ids = match entry.get("eventTriggerIds") {
+                    None => Vec::new(),
+                    Some(serde_json::Value::Array(ids)) => {
+                        let mut parsed = Vec::with_capacity(ids.len());
+                        let mut valid = ids.len() <= 32;
+                        for id in ids {
+                            match id.as_str() {
+                                Some(value)
+                                    if !value.is_empty()
+                                        && value.len() <= 64
+                                        && value.chars().all(|c| c.is_ascii_digit()) =>
+                                {
+                                    parsed.push(value.to_string())
+                                }
+                                _ => {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if !valid {
+                            tracing::warn!(source_id = %source_id, "automation eventTriggerIds are invalid; source skipped");
+                            continue;
+                        }
+                        parsed
+                    }
+                    Some(_) => {
+                        tracing::warn!(source_id = %source_id, "automation eventTriggerIds are invalid; source skipped");
+                        continue;
+                    }
+                };
                 if !seen.insert(source_id) {
                     tracing::warn!(
                         source_id = %source_id,
@@ -667,6 +726,7 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                     item_ids,
                     metric_hosts,
                     window_seconds,
+                    event_trigger_ids,
                 });
             }
         }

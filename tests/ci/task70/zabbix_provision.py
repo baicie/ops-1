@@ -376,6 +376,42 @@ def wait_for_problem(client: Client, token: str, trigger_id: str, deadline_secon
     raise ZabbixError(f"the real Zabbix trigger produced no problem event within {deadline_seconds}s: {last}")
 
 
+def create_recovery(
+    client: Client, token: str, item_id: str, trigger_id: str, deadline_seconds: int = 120
+) -> dict:
+    """Push a non-saturating value and wait for Zabbix's own RECOVERY event.
+
+    This is the automatic-ingestion E2E's recovery injector. It writes only to
+    Zabbix; the Kernel must observe the recovery through the same bounded poll.
+    """
+    now = int(datetime.now(timezone.utc).timestamp())
+    push_history(client, token, item_id, 10, now)
+    deadline = time.monotonic() + deadline_seconds
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            events = client.call(
+                "event.get",
+                {
+                    "objectids": [trigger_id],
+                    "source": 0,
+                    "object": 0,
+                    "value": 0,
+                    "sortfield": ["clock", "eventid"],
+                    "sortorder": "DESC",
+                    "output": "extend",
+                    "limit": 1,
+                },
+                token,
+            )
+            if events:
+                return events[0]
+        except ZabbixError as error:
+            last = error
+        time.sleep(2)
+    raise ZabbixError(f"the real Zabbix trigger produced no recovery event within {deadline_seconds}s: {last}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True, help="e.g. http://127.0.0.1:18090/api_jsonrpc.php")

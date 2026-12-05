@@ -4303,6 +4303,7 @@ mod tests {
         let unavailable_http = assemble_provider_list(
             fixture.clone(),
             None,
+            None,
             HTTP_PROVIDER_ID,
         );
         assert_eq!(unavailable_http.items.len(), 1);
@@ -4310,14 +4311,24 @@ mod tests {
         assert_eq!(unavailable_http.default_provider_id, HTTP_PROVIDER_ID);
 
         let configured = assemble_provider_list(
-            fixture,
+            fixture.clone(),
             Some("Configured model provider"),
+            None,
             TEST_FIXTURE_PROVIDER_ID,
         );
         assert_eq!(configured.items.len(), 2);
         assert!(configured.default_usable);
         assert!(configured.items[0].is_default);
         assert_eq!(configured.items[1].kind, ADAPTER_HTTP);
+
+        let both = assemble_provider_list(
+            fixture,
+            Some("Configured model provider"),
+            Some("Scenario A deterministic provider"),
+            TEST_FIXTURE_PROVIDER_ID,
+        );
+        assert_eq!(both.items.len(), 3);
+        assert!(both.items.iter().any(|item| item.provider_id == SCENARIO_A_PROVIDER_ID));
 
         let wire = serde_json::to_value(configured).unwrap();
         for item in wire["items"].as_array().unwrap() {
