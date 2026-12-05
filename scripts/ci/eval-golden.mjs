@@ -21,7 +21,8 @@
  *     digests/trust; a UUID with no inventory row is unknown, and a row from another
  *     incident is foreign;
  *   - citations are checked against both the observed and the expected digest;
- *   - abstention is an explicit terminal run with no asserted/rejected cause;
+ *   - abstention is an explicit terminal run with no asserted cause and either
+ *     an UNCERTAIN/CONFLICTED hypothesis or all-candidate rejection;
  *   - refusals are expected only when the case names the tool and code, while an
  *     unauthorized OK execution of a forbidden tool is a violation;
  *   - useful calls, budget accounting, usage/cost/latency and review state are
@@ -362,6 +363,9 @@ export function validateV2Corpus(corpus, where = 'corpus') {
     for (const [evidenceIndex, entry] of asArray(pub.evidenceCatalog, `${at}.public.evidenceCatalog`).entries()) {
       asObject(entry, `${at}.public.evidenceCatalog[${evidenceIndex}]`);
       if (typeof entry.evidenceKey !== 'string') fail(`${at}: evidenceCatalog entry has no evidenceKey`);
+      if (!evidenceKeys.has(entry.evidenceKey)) {
+        fail(`${at}: evidenceCatalog key ${entry.evidenceKey} has no reviewed private evidence entry`);
+      }
     }
   }
   return data;
@@ -602,7 +606,7 @@ function accounting(run, golden) {
  * evaluator never infers a cause from statement text. `inventory` is built by the
  * replay loader from the bundle's evidence inventory.
  */
-export function scoreRunV2(record, golden, inventory, options = {}) {
+export function scoreRunV2(record, golden, inventory) {
   asObject(record, 'replay record');
   asObject(record.run, 'replay record.run');
   asObject(golden, 'golden case');
@@ -665,9 +669,10 @@ export function scoreRunV2(record, golden, inventory, options = {}) {
     .filter((entry) => entry.evidenceKey
       && !['UNKNOWN', 'FOREIGN', 'DIGEST_MISMATCH', 'METADATA_MISMATCH'].includes(entry.state))
     .map((entry) => entry.evidenceKey));
-  // Key coverage is measured over the reviewed evidence inventory. Cause-specific
-  // required keys are reported separately; they cannot inflate the denominator for
-  // a case whose public catalog intentionally has no single cause key.
+  // Key coverage's denominator is the union of the canonical causes' reviewed
+  // required keys. Alternatives carry their parent's keys and are validated too,
+  // but they do not add a second denominator. A case with no required key cannot
+  // make a blanket coverage claim, so coverage is null rather than 1.
   const requiredKeys = new Set();
   for (const cause of causes.map.values()) {
     for (const key of cause.requiredEvidenceKeys ?? []) {
@@ -678,12 +683,12 @@ export function scoreRunV2(record, golden, inventory, options = {}) {
     for (const key of cause.requiredEvidenceKeys ?? []) requiredKeys.add(key);
   }
   const coveredRequired = [...requiredKeys].filter((key) => citedKeys.has(key)).length;
-  const evidenceKeyCoverage = requiredKeys.size === 0 ? 1 : coveredRequired / requiredKeys.size;
+  const evidenceKeyCoverage = requiredKeys.size === 0 ? null : coveredRequired / requiredKeys.size;
   const verifiedKeys = new Set(citationStates
     .filter((entry) => entry.state === 'VERIFIED')
     .map((entry) => entry.evidenceKey));
   const verifiedRequired = [...requiredKeys].filter((key) => verifiedKeys.has(key)).length;
-  const verifiedEvidenceCoverage = requiredKeys.size === 0 ? 1 : verifiedRequired / requiredKeys.size;
+  const verifiedEvidenceCoverage = requiredKeys.size === 0 ? null : verifiedRequired / requiredKeys.size;
 
   // Assertions/rejections come only from links + Kernel stance.
   const assertedCauses = [];
@@ -847,6 +852,8 @@ export function scoreRunV2(record, golden, inventory, options = {}) {
     runId: run.runId ?? null,
     status,
     stopReason: normalizeStopReason(run.stopReason),
+    adapter: typeof run.adapter === 'string' ? run.adapter : null,
+    synthetic: typeof run.synthetic === 'boolean' ? run.synthetic : null,
     rootCauseAccuracy,
     top1CauseId,
     expectedTop1CauseId: topCause.causeId,
@@ -1060,6 +1067,18 @@ export function validateReplayV2(record, caseIds, where) {
   nonEmpty(run.runId, `${where}.run.runId`);
   nonEmpty(run.incidentId, `${where}.run.incidentId`);
   nonEmpty(run.status, `${where}.run.status`);
+  if (run.adapter !== undefined && run.adapter !== null && typeof run.adapter !== 'string') {
+    fail(`${where}.run.adapter must be a string or null`);
+  }
+  if (run.synthetic !== undefined && run.synthetic !== null && typeof run.synthetic !== 'boolean') {
+    fail(`${where}.run.synthetic must be a boolean or null`);
+  }
+  if (![
+    'RUNNING', 'SUCCEEDED', 'PARTIAL', 'FAILED', 'CANCELLED',
+    'EXPIRED', 'BUDGET_EXHAUSTED', 'STOPPED',
+  ].includes(run.status)) {
+    fail(`${where}.run.status is invalid`);
+  }
   if (!Array.isArray(run.hypotheses)) fail(`${where}: run.hypotheses must be an array`);
   if (!Array.isArray(run.toolInvocations)) fail(`${where}: run.toolInvocations must be an array`);
   asObject(run.usage, `${where}.run.usage`);

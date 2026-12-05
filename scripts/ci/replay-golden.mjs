@@ -284,7 +284,7 @@ function reviewerCompatible(corpus, replay) {
  * Score a v2 replay. The report repeats the bound dataset digest, evaluator
  * version and review state, so a downstream reader can tell which semantics ran.
  */
-export function replayCorpusV2(corpus, replay, options = {}) {
+export function replayCorpusV2(corpus, replay) {
   validateV2Corpus(corpus);
   const known = new Set(corpus.cases.map((c) => c.caseId));
   const unknown = [...replay.records.keys()].filter((caseId) => !known.has(caseId)).sort();
@@ -306,6 +306,13 @@ export function replayCorpusV2(corpus, replay, options = {}) {
   // set must be complete. A partial inventory cannot prove a citation real.
   const expectedKeysByCase = new Map(corpus.cases.map((golden) => [
     golden.caseId,
+    new Set([
+      ...golden.public.evidenceCatalog.map((entry) => entry.evidenceKey),
+      ...golden.private.evidence.map((entry) => entry.evidenceKey),
+    ]),
+  ]));
+  const privateKeysByCase = new Map(corpus.cases.map((golden) => [
+    golden.caseId,
     new Set(golden.private.evidence.map((entry) => entry.evidenceKey)),
   ]));
   const observedKeysByCase = new Map(corpus.cases.map((golden) => [golden.caseId, new Set()]));
@@ -314,17 +321,19 @@ export function replayCorpusV2(corpus, replay, options = {}) {
     const expected = expectedKeysByCase.get(entry.caseId);
     if (!expected.has(entry.evidenceKey)) fail(`evidenceInventory key ${entry.evidenceKey} is not in case ${entry.caseId}`);
     observedKeysByCase.get(entry.caseId).add(entry.evidenceKey);
-    const corpusEntry = corpus.cases
-      .find((golden) => golden.caseId === entry.caseId)
-      .private.evidence.find((item) => item.evidenceKey === entry.evidenceKey);
-    if (corpusEntry.contentDigest !== entry.contentDigest) {
-      fail(`evidenceInventory digest for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
-    }
-    if (corpusEntry.verificationState !== entry.verificationState) {
-      fail(`evidenceInventory verification state for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
+    if (privateKeysByCase.get(entry.caseId).has(entry.evidenceKey)) {
+      const corpusEntry = corpus.cases
+        .find((golden) => golden.caseId === entry.caseId)
+        .private.evidence.find((item) => item.evidenceKey === entry.evidenceKey);
+      if (corpusEntry.contentDigest !== entry.contentDigest) {
+        fail(`evidenceInventory digest for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
+      }
+      if (corpusEntry.verificationState !== entry.verificationState) {
+        fail(`evidenceInventory verification state for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
+      }
     }
   }
-  for (const [caseId, expected] of expectedKeysByCase) {
+  for (const [caseId, expected] of privateKeysByCase) {
     const observed = observedKeysByCase.get(caseId);
     for (const key of expected) {
       if (!observed.has(key)) fail(`evidenceInventory is missing ${caseId}/${key}`);
@@ -339,10 +348,6 @@ export function replayCorpusV2(corpus, replay, options = {}) {
     if (!record) {
       missing.push(golden.caseId);
       continue;
-    }
-    if (options.reviewedOnly !== false && golden.reviewerState?.status === 'DRAFT') {
-      // A draft case can be structurally replayed, but the report must not call
-      // the result a quality baseline. It is scored and marked DRAFT.
     }
     const score = scoreRunV2(record, golden, replay.inventory);
     scores.push(score);
