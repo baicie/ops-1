@@ -506,6 +506,8 @@ jobs:
         run: node --test scripts/ci/eval-golden.test.mjs
       - name: Golden corpus replay and coverage
         run: node --test scripts/ci/replay-golden.test.mjs
+      - name: Structured RCA evaluation semantics and counterfactuals
+        run: node --test scripts/ci/eval-golden-v2.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
       #
       # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's

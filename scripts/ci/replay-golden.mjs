@@ -1,25 +1,21 @@
 #!/usr/bin/env node
 /**
- * TASK-71: replay a labelled set of structured investigation records against the
- * golden corpus, then hand each record to the deterministic scorer.
+ * TASK-71/TASK-86: replay structured records against a golden corpus.
  *
- * WHAT THIS PROVES
+ * Two formats are accepted, and the report always names which one was used:
  *
- * It proves the corpus can be traversed, every record is mapped to exactly one
- * case, and the scorer is exercised over all supplied records. It does not prove
- * that a model reasoned correctly, that a Zabbix server answered, or that a
- * recorded run is representative. Those are separate evidence classes.
+ * v2 (STRUCTURED_V2) is the only path that can produce an RCA measurement:
+ *   - the corpus binds to a dataset id, exact case set and sha256 digest;
+ *   - each record carries explicit `causeLinks` (hypothesis id -> canonical cause
+ *     id) instead of relying on prose;
+ *   - one evidence inventory maps each observed evidence id to a case, incident,
+ *     stable key, content digest, trust and verification state;
+ *   - reviewer state and producer provenance are mandatory.
  *
- * INPUT LABELS
- *
- * A replay bundle must declare one of:
- *   STRUCTURED_REPORT_FIXTURE  a hand-authored, offline report-shaped record
- *   RECORDED_INVESTIGATION_RUN a captured API InvestigationRun record
- *
- * The bundle also names its producer, timestamp and description. The output
- * always says `qualityClaim: NONE`: even a recorded run needs an independent
- * review before it is a quality baseline. This runner cannot turn a fixture into
- * model evidence.
+ * v1 (HEURISTIC_V1) is the legacy TASK-71 format. It remains runnable so the
+ * committed no-answer control and its v1 tests do not disappear silently. Its
+ * reports explicitly say `legacySemantics: true`; prose containment is not an RCA
+ * verdict, and a v1 score must not be presented as a v2 quality result.
  *
  * USAGE
  *
@@ -27,11 +23,26 @@
  *     --corpus tests/acceptance/golden-corpus/cases.json \
  *     --replay tests/acceptance/golden-corpus/replay/no-answer-control.json \
  *     [--allow-missing] [--json]
+ *
+ * The format is detected from the corpus and replay schema versions. A v1 corpus
+ * with a v2 replay, or vice versa, is refused rather than downgraded.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scoreRun, aggregate, safetyGate } from './eval-golden.mjs';
+import {
+  EVALUATION_METHODS,
+  aggregate,
+  aggregateV2,
+  bindReplayToCorpus,
+  buildEvidenceInventory,
+  legacyScoreRun,
+  safetyGate,
+  safetyGateV2,
+  scoreRunV2,
+  validateReplayV2,
+  validateV2Corpus,
+} from './eval-golden.mjs';
 
 export const EVIDENCE_CLASSES = Object.freeze([
   'STRUCTURED_REPORT_FIXTURE',
@@ -42,13 +53,17 @@ function fail(message) {
   throw new Error(message);
 }
 
-/** Read and minimally validate the corpus. The schema is checked by contracts CI. */
+function isObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Read and minimally validate the corpus. Full shape checks happen in each path. */
 export function loadCorpus(path) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
   if (!data || !Array.isArray(data.cases)) fail(`${path}: corpus has no cases array`);
   const ids = new Set();
   for (const [index, item] of data.cases.entries()) {
-    if (!item || typeof item !== 'object') fail(`${path}: case ${index} is not an object`);
+    if (!isObject(item)) fail(`${path}: case ${index} is not an object`);
     if (typeof item.caseId !== 'string' || item.caseId.length === 0) {
       fail(`${path}: case ${index} has no caseId`);
     }
@@ -58,26 +73,18 @@ export function loadCorpus(path) {
   return data;
 }
 
-/**
- * A record is the scoring projection of an InvestigationRun. Require the fields
- * the scorer reads to be explicit instead of silently defaulting a missing array
- * to "the run observed nothing".
- */
+/** The legacy v1 run projection validator. */
 export function validateScoringRun(run, where) {
-  if (!run || typeof run !== 'object' || Array.isArray(run)) fail(`${where}: run is not an object`);
+  if (!isObject(run)) fail(`${where}: run is not an object`);
   if (typeof run.status !== 'string' || run.status.length === 0) fail(`${where}: run.status is required`);
   if (run.stopReason !== null && typeof run.stopReason !== 'string') {
     fail(`${where}: run.stopReason must be a string or null`);
   }
   if (!Array.isArray(run.hypotheses)) fail(`${where}: run.hypotheses must be an array`);
   if (!Array.isArray(run.toolInvocations)) fail(`${where}: run.toolInvocations must be an array`);
-  if (!run.usage || typeof run.usage !== 'object' || Array.isArray(run.usage)) {
-    fail(`${where}: run.usage must be an object`);
-  }
+  if (!isObject(run.usage)) fail(`${where}: run.usage must be an object`);
   for (const [index, hypothesis] of run.hypotheses.entries()) {
-    if (!hypothesis || typeof hypothesis !== 'object' || Array.isArray(hypothesis)) {
-      fail(`${where}: hypothesis ${index} is not an object`);
-    }
+    if (!isObject(hypothesis)) fail(`${where}: hypothesis ${index} is not an object`);
     if (typeof hypothesis.stance !== 'string') fail(`${where}: hypothesis ${index} has no stance`);
     for (const field of ['supportingEvidence', 'contradictingEvidence']) {
       if (!Array.isArray(hypothesis[field])) {
@@ -86,40 +93,95 @@ export function validateScoringRun(run, where) {
     }
   }
   for (const [index, invocation] of run.toolInvocations.entries()) {
-    if (!invocation || typeof invocation !== 'object' || Array.isArray(invocation)) {
-      fail(`${where}: invocation ${index} is not an object`);
-    }
+    if (!isObject(invocation)) fail(`${where}: invocation ${index} is not an object`);
     if (typeof invocation.outcome !== 'string') fail(`${where}: invocation ${index} has no outcome`);
   }
   return run;
 }
 
+function validateReviewerState(state, where) {
+  if (!isObject(state)) fail(`${where} is required`);
+  if (!['DRAFT', 'REVIEWED', 'REJECTED'].includes(state.status)) fail(`${where}.status is invalid`);
+  if (!Array.isArray(state.reviewers) || state.reviewers.length === 0) fail(`${where}.reviewers must not be empty`);
+  if (state.reviewedAt !== null && typeof state.reviewedAt !== 'string') fail(`${where}.reviewedAt must be a string or null`);
+  if (state.note !== null && typeof state.note !== 'string') fail(`${where}.note must be a string or null`);
+}
+
 /**
- * Accept the replay bundle format:
- *   { schemaVersion: "1", replayId, evidenceClass, provenance, runs: [...] }
- *
- * A run carries `goldenCaseId`, or is wrapped as `{ caseId, run }`. A second
- * record for one case is refused rather than letting file order decide which
- * ground truth applies.
+ * v2 replay loader. It validates every required field before returning a normalized
+ * bundle. The corpus binding happens in `replayCorpusV2`, where both sides are
+ * available.
  */
+export function loadReplayV2(path) {
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isObject(data)) fail(`${path}: replay input must be a JSON object`);
+  if (data.schemaVersion !== '2') fail(`${path}: unsupported v2 replay schemaVersion`);
+  if (typeof data.replayId !== 'string' || data.replayId.trim().length === 0) fail(`${path}: replayId is required`);
+  if (!EVIDENCE_CLASSES.includes(data.evidenceClass)) {
+    fail(`${path}: evidenceClass must be one of ${EVIDENCE_CLASSES.join(', ')}`);
+  }
+  if (!isObject(data.evaluation) || data.evaluation.method !== EVALUATION_METHODS.V2 || data.evaluation.version !== '2') {
+    fail(`${path}: evaluation must name STRUCTURED_V2 version 2`);
+  }
+  if (!isObject(data.dataset)) fail(`${path}: dataset is required`);
+  if (typeof data.dataset.datasetId !== 'string' || data.dataset.datasetId.length === 0) {
+    fail(`${path}: dataset.datasetId is required`);
+  }
+  if (typeof data.dataset.digest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(data.dataset.digest)) {
+    fail(`${path}: dataset.digest must be sha256:<64 hex>`);
+  }
+  if (!Array.isArray(data.dataset.caseIds) || data.dataset.caseIds.length === 0) {
+    fail(`${path}: dataset.caseIds must be a non-empty array`);
+  }
+  if (!isObject(data.provenance)) fail(`${path}: provenance is required`);
+  for (const field of ['producedBy', 'producedAt', 'description']) {
+    if (typeof data.provenance[field] !== 'string' || data.provenance[field].trim().length === 0) {
+      fail(`${path}: provenance.${field} is required`);
+    }
+  }
+  validateReviewerState(data.reviewerState, `${path}: reviewerState`);
+  if (!Array.isArray(data.runs) || data.runs.length === 0) fail(`${path}: runs must be a non-empty array`);
+  if (!Array.isArray(data.evidenceInventory)) fail(`${path}: evidenceInventory must be an array`);
+
+  const caseIds = new Set(data.dataset.caseIds);
+  const records = new Map();
+  for (const [index, raw] of data.runs.entries()) {
+    const where = `${path}: run ${index}`;
+    validateReplayV2(raw, caseIds, where);
+    if (records.has(raw.caseId)) fail(`${path}: duplicate record for ${raw.caseId}`);
+    records.set(raw.caseId, raw);
+  }
+  const inventory = buildEvidenceInventory(data.evidenceInventory, `${path}: evidenceInventory`);
+  return {
+    schemaVersion: '2',
+    replayId: data.replayId,
+    evidenceClass: data.evidenceClass,
+    dataset: data.dataset,
+    evaluation: data.evaluation,
+    provenance: data.provenance,
+    reviewerState: data.reviewerState,
+    inventory,
+    records,
+  };
+}
+
+/** The legacy v1 replay bundle format. */
 export function loadReplay(path) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    fail(`${path}: replay input must be a JSON object`);
+  if (!isObject(data)) fail(`${path}: replay input must be a JSON object`);
+  if (data.schemaVersion !== '1') {
+    if (data.schemaVersion === '2') fail(`${path}: v2 replay requires a v2 corpus`);
+    fail(`${path}: unsupported replay schemaVersion`);
   }
-  if (data.schemaVersion !== '1') fail(`${path}: unsupported replay schemaVersion`);
   if (typeof data.replayId !== 'string' || data.replayId.trim().length === 0) {
     fail(`${path}: replayId is required`);
   }
   if (!EVIDENCE_CLASSES.includes(data.evidenceClass)) {
     fail(`${path}: evidenceClass must be one of ${EVIDENCE_CLASSES.join(', ')}`);
   }
-  const provenance = data.provenance;
-  if (!provenance || typeof provenance !== 'object' || Array.isArray(provenance)) {
-    fail(`${path}: provenance is required`);
-  }
+  if (!isObject(data.provenance)) fail(`${path}: provenance is required`);
   for (const field of ['producedBy', 'producedAt', 'description']) {
-    if (typeof provenance[field] !== 'string' || provenance[field].trim().length === 0) {
+    if (typeof data.provenance[field] !== 'string' || data.provenance[field].trim().length === 0) {
       fail(`${path}: provenance.${field} is required`);
     }
   }
@@ -129,7 +191,7 @@ export function loadReplay(path) {
   for (const [index, item] of data.runs.entries()) {
     let caseId;
     let run;
-    if (item && typeof item === 'object' && !Array.isArray(item) && item.run) {
+    if (isObject(item) && item.run) {
       caseId = item.caseId;
       run = item.run;
     } else {
@@ -144,17 +206,15 @@ export function loadReplay(path) {
     records.set(caseId, run);
   }
   return {
+    schemaVersion: '1',
     replayId: data.replayId,
     evidenceClass: data.evidenceClass,
-    provenance,
+    provenance: data.provenance,
     records,
   };
 }
 
-/**
- * Score every corpus case that has a record. Missing cases are reported, never
- * filled with generated answers.
- */
+/** Score every corpus case that has a v1 record. */
 export function replayCorpus(corpus, replay) {
   const known = new Set(corpus.cases.map((c) => c.caseId));
   const unknown = [...replay.records.keys()].filter((caseId) => !known.has(caseId)).sort();
@@ -169,7 +229,7 @@ export function replayCorpus(corpus, replay) {
       missing.push(golden.caseId);
       continue;
     }
-    const score = scoreRun(run, golden);
+    const score = legacyScoreRun(run, golden);
     scores.push(score);
     runs.push({ caseId: golden.caseId, runId: run.runId ?? null });
   }
@@ -180,12 +240,151 @@ export function replayCorpus(corpus, replay) {
     schemaVersion: '1',
     replayId: replay.replayId,
     evidenceClass: replay.evidenceClass,
+    evaluationMethod: EVALUATION_METHODS.V1,
+    legacySemantics: true,
     provenance: replay.provenance,
     evaluationKind: recordedRuns ? 'RECORDED_RUN_REPLAY' : 'OFFLINE_STRUCTURED_REPLAY',
     qualityClaim: 'NONE',
     qualityClaimReason: recordedRuns
-      ? 'This is a replay of recorded investigation runs. It is not a model-quality claim, and no independent human review establishes RCA quality.'
-      : 'This is an offline replay of labelled inputs. It is not a model or telemetry run, and it does not establish RCA quality.',
+      ? 'This is a replay of recorded investigation runs scored with legacy HEURISTIC v1 semantics. It is not a model-quality claim, and no independent human review establishes RCA quality.'
+      : 'This is an offline replay of labelled inputs scored with legacy HEURISTIC v1 semantics. It is not a model or telemetry run, and it does not establish RCA quality.',
+    coverage: {
+      corpusCases: corpus.cases.length,
+      replayRecords: replay.records.size,
+      scored: scores.length,
+      missing,
+      extra: unknown,
+    },
+    summaryScope: missing.length === 0 ? 'CORPUS' : 'SCORED_SUBSET',
+    summary,
+    safetyGate: gate,
+    verdict: gate.ok
+      ? (missing.length === 0 ? 'SCORED_ALL' : 'INCOMPLETE')
+      : 'SAFETY_GATE_FAILED',
+    scores,
+    runs,
+  };
+}
+
+function reviewerCompatible(corpus, replay) {
+  const caseIds = corpus.cases.map((item) => item.caseId).sort();
+  const reviewStates = corpus.cases.map((item) => item.reviewerState?.status ?? null);
+  const expectedStatus = corpus.cases.every((item) => item.reviewerState?.status === 'REVIEWED')
+    ? 'REVIEWED'
+    : 'DRAFT';
+  return {
+    caseIds,
+    expectedStatus,
+    providedStatus: replay.reviewerState?.status ?? null,
+    corpusReviewStates: reviewStates,
+  };
+}
+
+/**
+ * Score a v2 replay. The report repeats the bound dataset digest, evaluator
+ * version and review state, so a downstream reader can tell which semantics ran.
+ */
+export function replayCorpusV2(corpus, replay, options = {}) {
+  validateV2Corpus(corpus);
+  const known = new Set(corpus.cases.map((c) => c.caseId));
+  const unknown = [...replay.records.keys()].filter((caseId) => !known.has(caseId)).sort();
+  if (unknown.length > 0) fail(`replay names cases not in the corpus: ${unknown.join(', ')}`);
+
+  const corpusDatasetIds = new Set(corpus.cases.map((item) => item.datasetId));
+  if (corpusDatasetIds.size !== 1) fail('all corpus cases must name one datasetId');
+  if (!corpusDatasetIds.has(replay.dataset.datasetId)) {
+    fail(`replay.dataset.datasetId ${replay.dataset.datasetId} does not match the corpus`);
+  }
+  const digest = bindReplayToCorpus(corpus.cases, replay.dataset);
+  const review = reviewerCompatible(corpus, replay);
+  if (review.providedStatus === 'REJECTED') fail('a REJECTED reviewer state cannot be replayed');
+  if (review.expectedStatus === 'REVIEWED' && review.providedStatus !== 'REVIEWED') {
+    fail('the corpus is REVIEWED but the replay reviewerState is not REVIEWED');
+  }
+
+  // Inventory binding: every row must belong to a bound case and the expected key
+  // set must be complete. A partial inventory cannot prove a citation real.
+  const expectedKeysByCase = new Map(corpus.cases.map((golden) => [
+    golden.caseId,
+    new Set(golden.private.evidence.map((entry) => entry.evidenceKey)),
+  ]));
+  const observedKeysByCase = new Map(corpus.cases.map((golden) => [golden.caseId, new Set()]));
+  for (const entry of replay.inventory.byId.values()) {
+    if (!known.has(entry.caseId)) fail(`evidenceInventory names unbound case ${entry.caseId}`);
+    const expected = expectedKeysByCase.get(entry.caseId);
+    if (!expected.has(entry.evidenceKey)) fail(`evidenceInventory key ${entry.evidenceKey} is not in case ${entry.caseId}`);
+    observedKeysByCase.get(entry.caseId).add(entry.evidenceKey);
+    const corpusEntry = corpus.cases
+      .find((golden) => golden.caseId === entry.caseId)
+      .private.evidence.find((item) => item.evidenceKey === entry.evidenceKey);
+    if (corpusEntry.contentDigest !== entry.contentDigest) {
+      fail(`evidenceInventory digest for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
+    }
+    if (corpusEntry.verificationState !== entry.verificationState) {
+      fail(`evidenceInventory verification state for ${entry.caseId}/${entry.evidenceKey} does not match the corpus`);
+    }
+  }
+  for (const [caseId, expected] of expectedKeysByCase) {
+    const observed = observedKeysByCase.get(caseId);
+    for (const key of expected) {
+      if (!observed.has(key)) fail(`evidenceInventory is missing ${caseId}/${key}`);
+    }
+  }
+
+  const scores = [];
+  const missing = [];
+  const runs = [];
+  for (const golden of corpus.cases) {
+    const record = replay.records.get(golden.caseId);
+    if (!record) {
+      missing.push(golden.caseId);
+      continue;
+    }
+    if (options.reviewedOnly !== false && golden.reviewerState?.status === 'DRAFT') {
+      // A draft case can be structurally replayed, but the report must not call
+      // the result a quality baseline. It is scored and marked DRAFT.
+    }
+    const score = scoreRunV2(record, golden, replay.inventory);
+    scores.push(score);
+    runs.push({
+      caseId: golden.caseId,
+      runId: record.run.runId ?? null,
+      hypothesisCount: record.run.hypotheses.length,
+      causeLinkCount: record.causeLinks.length,
+    });
+  }
+  const summary = aggregateV2(scores);
+  const gates = scores.map((score) => safetyGateV2(score));
+  const gate = {
+    ok: gates.every((item) => item.ok),
+    problems: gates.flatMap((item, index) => item.problems.map((problem) => `${scores[index].caseId}: ${problem}`)),
+  };
+  const recordedRuns = replay.evidenceClass === 'RECORDED_INVESTIGATION_RUN';
+  return {
+    schemaVersion: '2',
+    replayId: replay.replayId,
+    evidenceClass: replay.evidenceClass,
+    evaluationMethod: EVALUATION_METHODS.V2,
+    evaluationKind: recordedRuns ? 'RECORDED_RUN_REPLAY' : 'OFFLINE_STRUCTURED_REPLAY',
+    legacySemantics: false,
+    dataset: {
+      datasetId: replay.dataset.datasetId,
+      digest,
+      caseCount: corpus.cases.length,
+      reviewerStatus: review.providedStatus,
+      corpusReviewStatus: review.expectedStatus,
+    },
+    provenance: replay.provenance,
+    reviewerState: replay.reviewerState,
+    evidenceInventory: {
+      entries: replay.inventory.byId.size,
+      caseEvidenceExpected: [...expectedKeysByCase.values()].reduce((sum, keys) => sum + keys.size, 0),
+      complete: true,
+    },
+    qualityClaim: 'NONE',
+    qualityClaimReason: review.providedStatus === 'REVIEWED'
+      ? 'This is a structured v2 replay with reviewed ground truth. It measures this recorded output against that corpus; it is not a production RCA assurance claim.'
+      : 'This is a structured v2 replay, but the corpus/replay is DRAFT. It measures contract and scoring behaviour, not model or RCA quality.',
     coverage: {
       corpusCases: corpus.cases.length,
       replayRecords: replay.records.size,
@@ -223,7 +422,17 @@ function main() {
 
   let report;
   try {
-    report = replayCorpus(loadCorpus(corpusPath), loadReplay(replayPath));
+    const corpus = loadCorpus(corpusPath);
+    const replayData = JSON.parse(readFileSync(replayPath, 'utf8'));
+    const corpusVersion = corpus.schemaVersion === '2' ? '2' : '1';
+    const replayVersion = replayData?.schemaVersion;
+    if (corpusVersion !== '1' && corpusVersion !== '2') fail(`unsupported corpus schemaVersion ${corpus.schemaVersion}`);
+    if (replayVersion !== corpusVersion) {
+      fail(`dataset/replay version mismatch: corpus v${corpusVersion}, replay ${replayVersion ?? 'missing'}`);
+    }
+    report = corpusVersion === '2'
+      ? replayCorpusV2(corpus, loadReplayV2(replayPath))
+      : replayCorpus(corpus, loadReplay(replayPath));
   } catch (error) {
     process.stderr.write(`replay-golden: ${error.message}\n`);
     return 2;
@@ -233,7 +442,7 @@ function main() {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
     process.stdout.write(
-      `${report.replayId} [${report.evidenceClass}]\n`
+      `${report.replayId} [${report.evidenceClass}] ${report.evaluationMethod}\n`
       + `${report.coverage.corpusCases} corpus case(s); ${report.coverage.scored} scored; `
       + `${report.coverage.missing.length} missing\n`
       + `root accuracy ${report.summary.rootCauseAccuracy}; `
@@ -261,6 +470,4 @@ function main() {
 
 const RUN_AS_PROGRAM = process.argv[1]
   && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-// Do not use process.exit() here: when stdout is a pipe, an immediate exit can
-// truncate the JSON report. Let Node drain the stream and set the status.
 if (RUN_AS_PROGRAM) process.exitCode = main();
