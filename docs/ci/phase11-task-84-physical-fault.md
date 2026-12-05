@@ -1,10 +1,10 @@
 # TASK-84 — isolated physical CPU contention scenario
 
 Status: **real Linux execution PASS.** The run is GitHub Actions
-`47550043014`, attempt 1, exact head `fe757c224b518053607e7dc7644e3d7127971252`,
+`47550955095`, attempt 1, exact head `67de926066b3339817687bdb060ca8501942aa94`,
 job `physical-fault`. The evidence artifact is
-`task84-physical-fault-97cec819b195bd075aacf0c7ef463d55a4a1974d` (artifact
-`15945845749`, 25,294 bytes). The local macOS attempt remains `NOT_RUN` because
+`task84-physical-fault-d28ce46347eec3e585f985c04500c8c9e581849d` (artifact
+`15944983820`, 25,261 bytes). The local macOS attempt remains `NOT_RUN` because
 its Docker daemon is absent; the observed Linux result is the CI artifact, not
 a local claim.
 
@@ -75,15 +75,15 @@ The observed run recorded:
 
 | field | baseline | fault | recovery |
 |---|---:|---:|---:|
-| request latency p95 (ms) | 62.970404 | 192.235159 | 44.137659 |
-| request throughput/s | 3.998001 | 3.645754215 | 3.998001 |
-| cgroup CPU cores | 0.180388075 | 0.496719701 | 0.175512505 |
-| CPU quota utilization | 0.360776149 | 0.993439403 | 0.35102501 |
-| throttled periods | 6 | 121 | 7 |
-| throttled time (usec) | 317,202 | 43,764,253 | 319,654 |
+| request latency p95 (ms) | 42.69935 | 192.530143 | 39.100211 |
+| request throughput/s | 3.997201959 | 3.637465899 | 3.997601439 |
+| cgroup CPU cores | 0.185583 | 0.500953152 | 0.184545222 |
+| CPU quota utilization | 0.371166 | 1.001906304 | 0.369090444 |
+| throttled periods | 6 | 120 | 6 |
+| throttled time (usec) | 247,578 | 40,769,258 | 268,964 |
 
-The fault window was `2026-12-05T17:50:20.512Z` through
-`2026-12-05T17:50:33.678Z`; the target was
+The fault window was `2026-12-05T17:59:51.779Z` through
+`2026-12-05T18:00:04.975Z`; the target was
 `container:task84-workload`; the Zabbix host id was `10683`; the cgroup quota
 was `50000 100000` (0.5 cores); `stopObserved` was true and `activeAfterStop`
 was false. The verifier recomputed the impact from the raw counters and request

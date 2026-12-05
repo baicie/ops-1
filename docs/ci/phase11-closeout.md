@@ -138,7 +138,7 @@ result.
 - TASK-83 separates Event identity from `correlationKey` at the contract and
   database layers. No real Zabbix RECOVERY acceptance was performed.
 - TASK-84's isolated cgroup/quota CPU-contention harness passed its Linux run
-  (`47550043014`, attempt 1, head `fe757c22`, artifact `15945845749`); it is a
+  (`47550955095`, attempt 1, head `67de9260`, artifact `15944983820`); it is a
   test-only physical-contention observation, not a production or hardware-failure
   drill. TASK-85's Prometheus connector, TASK-87's reviewed non-DRAFT corpus and
   TASK-88's real-model benchmark are not complete.
