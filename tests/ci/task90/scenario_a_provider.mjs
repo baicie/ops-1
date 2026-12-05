@@ -84,9 +84,10 @@ function queryEvidenceId(runId) {
 function decisionFor(prompt) {
   const incidentId = prompt?.incident?.incidentId ?? prompt?.incident?.id ?? null;
   if (!incidentId) return { action: 'TOOL_CALL', tool: 'get_incident', arguments: {} };
-  const invoked = new Set(
-    (prompt.invocations || []).map((entry) => (Array.isArray(entry) ? entry[0] : entry?.tool)),
+  const invokedList = (prompt.invocations || []).map((entry) =>
+    Array.isArray(entry) ? entry[0] : entry?.tool,
   );
+  const invoked = new Set(invokedList);
   if (!invoked.has('list_evidence')) {
     return { action: 'TOOL_CALL', tool: 'list_evidence', arguments: { limit: 25 } };
   }
@@ -139,7 +140,11 @@ function decisionFor(prompt) {
   }
 
   const open = gaps.find((gap) => gap.status === 'OPEN' || gap.status === 'QUERYING');
-  if (open && !invoked.has('query_metrics')) {
+  // A tool may legitimately be called once per hypothesis revision. The bound
+  // here is "at most one successful query per gap", not "query ever seen", so a
+  // refused query can be retried and a later revision can still fill a new gap.
+  const queryCount = invokedList.filter((tool) => tool === 'query_metrics').length;
+  if (open && queryCount < 2) {
     const sourceRef = sourceIdFor(incidentId);
     if (!sourceRef) throw new Error('no source for incident');
     const to = new Date();
