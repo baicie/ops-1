@@ -67,7 +67,7 @@ export const ROLE_SCOPES = {
 };
 // The automation operations this plugin serves, and what each is worth.
 export const AUTOMATION_SCOPES = {
-  EVENT_POLL: ['telemetry.source.read'],
+  SOURCE_EVENT: ['telemetry.source.read'],
   SOURCE_COLLECT: ['telemetry.source.write'],
   EVIDENCE_APPEND: ['telemetry.source.write'],
 };
@@ -300,11 +300,11 @@ export function createPlugin(options) {
       who.workspaceId === row.workspace_id &&
       who.sourceId === row.source_id &&
       Array.isArray(who.ops) &&
-      who.ops.includes('EVENT_POLL')
+      who.ops.includes('SOURCE_EVENT')
     ) {
       return who.principalId;
     }
-    throw Object.assign(new Error('event polling requires a signed user or an authorized EVENT_POLL principal'), {
+    throw Object.assign(new Error('event polling requires a signed user or an authorized SOURCE_EVENT principal'), {
       status: 403,
       code: 'ZBX_EVENT_ACTOR_REQUIRED',
     });
@@ -649,7 +649,7 @@ export function createPlugin(options) {
     const eventsMatch = path.match(/^\/sources\/([^/]+)\/events\/poll$/);
     if (eventsMatch && req.method === 'POST') {
       // Polling reads the source; a viewer may trigger a read, an automation
-      // poller must hold EVENT_POLL. It writes no collection, so this is a read
+      // poller must hold SOURCE_EVENT. It writes no collection, so this is a read
       // scope rather than the write scope collect/attestation require.
       requireScope(who, 'telemetry.source.read');
       const row = await store.getSource(
