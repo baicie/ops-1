@@ -7,16 +7,17 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 
 | deliverable | artifact | state |
 |---|---|---|
-| Updated capability matrix | `docs/roadmap/phase11-capability-matrix.md` | present; reconciled with TASK-62/63/64/66/78/79/83/86/89 |
-| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking), `ADR-038` (typed QueryResult) | present |
-| Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json` | present; METRIC only; TASK-78 typed normalization and explicit aggregation limits |
+| Updated capability matrix | `docs/roadmap/phase11-capability-matrix.md` | present; reconciled with TASK-62/63/64/66/78/79/83/85/86/89 |
+| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking), `ADR-038` (typed QueryResult), `ADR-039` (provider-neutral source query) | present |
+| Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json`; `contracts/schema/telemetry-source-query.v1.schema.json` | present; METRIC only; TASK-78 typed normalization; TASK-85 provider-neutral connector transport with explicit effective aggregation/resolution |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
-| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json` | present; live run against real Zabbix through a deterministic HTTP provider |
+| Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json`; `docs/ci/phase11-task-85-prometheus.md` | present; live Zabbix query and real-Prometheus connector/Gateway acceptance, each through a deterministic HTTP provider |
 | Entity Relationship Contract | `contracts/schema/entity-identity.v1.schema.json` | TASK-79 adds scoped read routes, explicit temporal `asOf`, metric bindings and fixture-backed source sync |
 | RCA Report Contract | `contracts/schema/investigation-report.v1.schema.json` | present; deterministic assessments/ranking, not a causal-proof engine |
 | Golden Dataset Schema | `contracts/schema/golden-case.v1.schema.json` + 12-case corpus | present; offline replay boundary and live 12-case Kernel replay |
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` and `task79-entity-screenshots` CI jobs; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, recorded fact-only execution trace, hypothesis revision history, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states; entity context with host/source/metric/relation/asOf states; 1440/1024/390 x light/dark x en/zh-CN for the relevant matrices |
-| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47434249249` (SHA `8c0b64cc`, attempt 1); `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
+| Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47555331391` (SHA `0750cdac`, attempt 1); artifact `task70-real-zabbix-1722f9b7de493b5f87d90f00e6f09eaa2e91d594`; historical run `47434249249` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
+| Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47555331465` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
 | Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED_AUTH`) |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
@@ -108,14 +109,17 @@ TASK-79's scoped Entity API/temporal topology, TASK-80/81's explicit
 `DECLARE_HYPOTHESIS -> DECLARE_GAP -> query -> RESOLVE -> REVISE_HYPOTHESIS`
 lifecycle, TASK-83's event/correlation identity separation, and TASK-86's structured
 v2 evaluation semantics. A live `query_metrics` boundary run against real Zabbix
-through the deterministic HTTP provider remains the real-telemetry proof.
+through the deterministic HTTP provider remains the event-to-verdict telemetry
+proof; TASK-85 adds a second-connector query/Evidence proof against real
+Prometheus.
 
 Still missing: an explicit evidence-gap-to-query sequence in the recorded
-real-Zabbix live run, automatic Zabbix trigger ingestion, a second source, a
-real-model RCA run, and an evaluation baseline with reviewed ground truth. TASK-84
-adds physical-contention telemetry; it does not close the Gap loop. The standalone
-`/app/investigations` workspace, entity context and execution trace exist and reuse
-the shipped panel.
+real-Zabbix live run, automatic Zabbix trigger ingestion, a production
+Prometheus deployment, a real-model RCA run, and an evaluation baseline with
+reviewed ground truth. TASK-84 adds physical-contention telemetry and TASK-85
+adds a second connector; neither closes the Gap loop. The standalone
+`/app/investigations` workspace, entity context and execution trace exist and
+reuse the shipped panel.
 
 ### REAL_MODEL_READINESS — **BLOCKED_AUTH**
 
@@ -145,24 +149,31 @@ result.
   (`47556434293`, attempt 1, head `dc5fa6e3`, artifact
   `task84-physical-fault-95fc9bbfb4aec6bce05e5b8cd7fd7dcde2072f57`); it is a
   test-only physical-contention observation, not a production or hardware-failure
-  drill. TASK-85's Prometheus connector, TASK-87's reviewed non-DRAFT corpus and
-  TASK-88's real-model benchmark are not complete.
+  drill. TASK-85's Prometheus connector passed its real-container CI acceptance;
+  local Docker execution is still unavailable. TASK-87's reviewed non-DRAFT
+  corpus and TASK-88's real-model benchmark are not complete.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
   not a golden quality result; ground truth is `DRAFT`.
 - The Prometheus second connector is implemented with a provider-neutral source
-  query envelope and registered metric templates; its real-container CI result
-  remains pending.
+  query envelope and registered metric templates. Its real-container CI
+  acceptance passed on `0750cdac`; the connector does not yet run against a
+  production Prometheus deployment.
 - No two-node automation rebind; no real-model acceptance.
 
 ## Bottom line
 
 ### TASK-91 layered verdicts at `9d519f16`
 
+This table is the historical TASK-91 snapshot at `9d519f16`. TASK-85 later adds
+the second connector and changes the evidence behind OBSERVABILITY_READINESS,
+but not its verdict: physical-fault proof and automatic trigger ingestion remain
+missing.
+
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query verified; TASK-84 physical-contention run passed on Linux; automatic trigger ingest and a second connector missing. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query and TASK-84 physical-contention run verified; TASK-85 adds a real Prometheus connector path. Automatic trigger ingest still prevents a higher verdict. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
@@ -201,7 +212,9 @@ Golden Path, a live bounded query transport with non-empty samples, typed verifi
 QueryResults, a scoped Entity API with temporal topology, an explicit Gap/Revision
 lifecycle, an execution trace, a standalone `/app/investigations` workspace, a real
 Chromium entity matrix, deterministic RCA ranking and structured v2 evaluation
-semantics. It still lacks a real model result, a Gap loop in the recorded
-real-Zabbix run, automatic trigger ingestion, a passed physical-fault run, a second
-source, a reviewed golden corpus and a real-model RCA benchmark. The Roadmap Scope
-Gate is unchanged, and this branch does not enter the 0.1.0 release line.
+semantics. It now also has a real-Prometheus connector/query/Evidence proof
+through the shipped OCI plugin and Gateway. It still lacks a real model result,
+a Gap loop in the recorded real-Zabbix run, automatic trigger ingestion, a
+production Prometheus deployment, a reviewed golden corpus and a real-model RCA
+benchmark. The Roadmap Scope Gate is unchanged, and this branch does not enter
+the 0.1.0 release line.

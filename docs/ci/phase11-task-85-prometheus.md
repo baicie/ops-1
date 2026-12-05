@@ -1,12 +1,13 @@
 # TASK-85: Prometheus second connector
 
-Status as of 2026-12-06: **implemented; real-Prometheus CI acceptance is
-defined but has not been run in this local workspace because the Docker daemon
-is unavailable.**
+Status as of 2026-12-06: **implemented and accepted by the isolated
+real-Prometheus CI workflow.** The Docker-backed harness was not run in the
+local authoring workspace because its Docker daemon is unavailable; the
+recorded acceptance is a GitHub Actions run on a Linux runner.
 
 This record is not a release certification and does not claim a real model
-investigation. It records what changed, which boundaries were reused, and what
-must be executed by the isolated workflow.
+investigation. It records what changed, which boundaries were reused, and the
+actual acceptance evidence.
 
 ## Scope
 
@@ -50,6 +51,29 @@ collection so the Kernel never relabels an unsupported raw result as AVG/MIN/MAX
 
 ## CI acceptance
 
+Workflow run
+[`47555331465`](https://github.com/baicie/ops-1/actions/runs/47555331465)
+completed **success**. It tested PR head
+`0750cdaca76b69394e54962919230b57fa6f74e9`; the Actions merge ref was
+`1722f9b7de493b5f87d90f00e6f09eaa2e91d594`. Artifact:
+`task85-real-prometheus-1722f9b7de493b5f87d90f00e6f09eaa2e91d594`
+(artifact id `15947576663`).
+
+Artifact `task85-run-summary.json` records:
+
+| field | value |
+|---|---|
+| source | `REAL_PROMETHEUS` |
+| exporter | `CONTROLLED_EXPORTER` |
+| provider | `DETERMINISTIC_HTTP_PROVIDER` |
+| realModel | `NOT_RUN` |
+| workspaceId | `d7634a7e-477b-4941-889a-9995a675589a` |
+| sourceId | `a82d3888-08ce-49e9-8f74-449969f51d0c` |
+| incidentId | `4e3c1219-f67a-4c31-a69d-211240f199b8` |
+| investigationRunId | `4f14b9e2-8dcf-45f6-ab7e-7cc7763fae00` |
+| evidenceId | `5eb08365-2fc0-4467-8c1b-1acd1e2f2181` |
+| queryEvidenceId | `071e4e13-7e01-4b92-8a61-2c8e18b7433d` |
+
 The workflow starts:
 
 1. PostgreSQL and a real `prom/prometheus:v2.55.1` container.
@@ -70,19 +94,74 @@ It checks:
 - deterministic HTTP provider calling `query_metrics` through the Kernel and
   writing Prometheus Evidence.
 
+The accepted query returned `OK` with four series: the controlled CPU series
+(a real zero at this scrape), the dedicated zero gauge (`value: 0`, not null),
+and two `multi_series` rows with values 1 and 2.
+The Evidence bytes read back after Kernel storage were byte-identical to the
+attested content and the digest recomputed. The wrong-entity probe returned
+`EMPTY` with no points; the source-failure probe returned `UNAVAILABLE` with no
+points; the series budget kept one real series and reported `PARTIAL`; and the
+point budget raised the real query step to at least 600 seconds and recorded
+that change. A forged content digest was refused before trusted Evidence could
+be written. The deterministic provider's `query_metrics` invocation completed
+`OK` and wrote Evidence for the actual-zero series.
+
+Counterexample coverage is split by the boundary each test can actually prove:
+
+| case | evidence |
+|---|---|
+| correct query, actual zero, no data, multiple series, series/point budgets, source failure, digest mismatch | real-Prometheus CI run above |
+| unauthorized or unbound entity | Kernel PostgreSQL test `a_query_cannot_name_an_item_outside_the_trusted_binding_or_another_host`; connector HTTP test rejects non-HOST/empty entities and ignores injected `query`/`selectorLabels` fields |
+| cross-workspace source/collection access | plugin server tests; Kernel cross-workspace query test |
+| NaN, `+Inf`, `-Inf`, timeout, invalid query, matrix/vector | Prometheus unit tests (no fabricated points, no zero substitution) |
+| real zero vs absent | both the real CI query and Rust normalizer tests |
+
 The provider is explicitly `DETERMINISTIC_HTTP_PROVIDER`; it is not a real
 model.
 
 ## Local verification
 
 Local Docker is unavailable (`docker info` fails to connect to the daemon), so
-the real-container harness is **NOT_RUN locally**. Unit/socket tests, Rust
-query tests and contract validation are run separately; see the final task
-report for exact commands and results.
+the real-container harness is **NOT_RUN locally**. The remote CI run above is
+the real-container execution. These local commands were run against the code
+before the documentation-only closeout:
+
+```text
+cargo test -p opsweave-kernel telemetry_query::tests
+27 passed
+
+OPSWEAVE_TEST_DATABASE_URL=postgres://postgres@127.0.0.1/task85_test \
+OPSWEAVE_REQUIRE_TEST_DATABASE=1 \
+cargo test -p opsweave-kernel investigations::tests
+84 passed
+
+node --test plugins/prometheus-source/backend/prometheus.test.mjs \
+  plugins/prometheus-source/backend/server.test.mjs
+22 passed
+
+node --test plugins/zabbix-source/backend/zabbix.test.mjs \
+  plugins/zabbix-source/backend/server.test.mjs
+54 passed
+
+cargo clippy -p opsweave-kernel --all-targets -- -D warnings
+passed
+
+cargo fmt --all -- --check
+passed
+
+python3 tests/contract/validate_contracts.py
+25 schemas, 7 examples, passed
+```
+
+The local checks also include the gate contract, path integrity, L0 action
+pinning, plugin identity, and the staged change-scope review.
 
 ## Gaps
 
-- Real Prometheus CI result and artifact are not yet available.
+- The real container is CI-only in this workspace; no local Docker execution is
+  claimed.
+- The CI harness uses a repository-owned controlled exporter, not a production
+  Prometheus installation.
 - No arbitrary PromQL, Logs or Traces.
 - No real-model run.
 - The connector does not automatically enroll a source; source enrollment

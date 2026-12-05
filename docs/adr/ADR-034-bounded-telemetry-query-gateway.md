@@ -1,10 +1,11 @@
 # ADR-034: bounded telemetry query gateway
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-04
 - **Baseline**: `954430a5`
 - **Depends on**: ADR-018 (automation principal), ADR-033 (investigation domain contract), `docs/standards/05-data.md`
 - **Phase**: 11 Batch B, TASK-63
+- **Amended by**: ADR-039 (provider-neutral connector query and connector-owned aggregation)
 
 ## 问题陈述
 
@@ -12,7 +13,8 @@ Investigation Agent 已有五个只读工具，但没有动态遥测查询。现
 source probe、host/item listing、metric collection 和 attestation。若在 Kernel 再写一个
 Zabbix Collector，会产生第二套凭据、SSRF 策略、预算和证据格式。
 
-本任务要补的是 **受限查询网关**，不是遥测数据库，也不是第二套采集器。
+本任务要补的是 **受限查询网关**，不是遥测数据库。它禁止在 Kernel 内复制第二套
+collector；各 provider 仍以独立 plugin/connector 实现自己的能力。
 
 ## 决定
 
@@ -23,11 +25,14 @@ Zabbix Collector，会产生第二套凭据、SSRF 策略、预算和证据格�
 - `sourceRef`：Kernel 已注册的 `telemetry_sources.source_id`；
 - `signalKind`：`METRIC` 本阶段实现；`LOG/TRACE/EVENT/TOPOLOGY` 返回
   `UNSUPPORTED`，不降级成 METRIC；
-- `entityRefs`：当前只接受 schema 形状，TASK-64 之前不能据此扩大权限；
-- `metricRefs`：受信 source policy 中的 item id；
+- `entityRefs`：必须落在当前 Run 的授权 source/entity binding 内；schema 形状本身
+  不授予任何权限；
+- `metricRefs`：受信 source policy 中注册的 metric reference，由 connector 用自己的
+  模板解析；它不是模型可自由提交的 provider item id 或 query text；
 - 有界时间窗（30–3600 s）、聚合、分辨率、series/points/bytes/deadline/purpose。
 
-模型不能指定 endpoint、凭据引用、workspace、SQL、shell 或 Zabbix method。
+模型不能指定 endpoint、凭据引用、workspace、SQL、shell、PromQL 或任意 provider
+query method。
 
 ### D1a — Run identity 来自 Kernel，不来自模型参数
 
@@ -78,11 +83,10 @@ Evidence。模型不能持有 attestation secret，不能指定 trust level。`e
 ## 当前实现边界
 
 已实现：schema、QuerySpec 验证、封闭 signal vocabulary、fingerprint、run 级原子预算预留、
-数据库上限约束、纯单元测试与真实 PostgreSQL 预算测试。
-
-未实现：调用现有 Zabbix Plugin 的 transport、QueryResult 归一化、Evidence 写入与
-`query_metrics` Tool 注册。这些需要把 `AppState` 传入 investigation tool executor，并
-复用 `automation_flow` 的 Node data proxy/attestation 路径；本 ADR 不把它们伪装成已完成。
+数据库上限约束、真实 Plugin transport、QueryResult 归一化和 Evidence 绑定。
+TASK-85 通过 `telemetry-source-query/v1` 完成了 Zabbix 与 Prometheus 共用的
+connector transport。transport 仍然只复用现有 Node data proxy/Gateway/attestation
+路径，Kernel 不包含 provider-specific client。详见 ADR-038 与 ADR-039。
 
 ## 回滚
 
