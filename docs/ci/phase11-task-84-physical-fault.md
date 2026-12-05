@@ -1,12 +1,13 @@
 # TASK-84 — isolated physical CPU contention scenario
 
 Status: **real Linux execution PASS.** The run is GitHub Actions
-`47552385864`, attempt 1, exact head `82bb2350707b1d0ab17d86352218bcb474920c59`,
+`47556434293`, attempt 1, exact head `dc5fa6e3105b71d4dbc7bacc3675bb20ba4f4623`,
 job `physical-fault`. The evidence artifact is
-`task84-physical-fault-a4981ec13fa6102db3213880765421ad11544896` (artifact
-`15946062850`, 24,715 bytes). The local macOS attempt remains `NOT_RUN` because
-its Docker daemon is absent; the observed Linux result is the CI artifact, not
-a local claim.
+`task84-physical-fault-95fc9bbfb4aec6bce05e5b8cd7fd7dcde2072f57` (24,540
+bytes). An earlier run at `82bb2350` also passed the live scenario; the current
+record cites the run whose head includes the bounded recovery-settle fix. The
+local macOS attempt remains `NOT_RUN` because its Docker daemon is absent; the
+observed Linux result is the CI artifact, not a local claim.
 
 This is deliberately separate from TASK-70. TASK-70 remains the
 `CONTROLLED_TRAPPER_TELEMETRY` drill: its item values are written by a test
@@ -75,19 +76,24 @@ The observed run recorded:
 
 | field | baseline | fault | recovery |
 |---|---:|---:|---:|
-| request latency p95 (ms) | 36.901716 | 194.556065 | 43.425582 |
-| request throughput/s | 3.997601439 | 3.661327231 | 3.997201959 |
-| cgroup CPU cores | 0.181847427 | 0.501173274 | 0.183127391 |
-| CPU quota utilization | 0.363694855 | 1.002346548 | 0.366254782 |
-| throttled periods | 5 | 121 | 6 |
-| throttled time (usec) | 413,828 | 41,626,647 | 209,451 |
+| request latency p95 (ms) | 36.704510 | 149.387875 | 41.888372 |
+| request throughput/s | 3.998001 | 3.641329085 | 3.99840064 |
+| cgroup CPU cores | 0.193120778 | 0.49915582 | 0.190175249 |
+| CPU quota utilization | 0.386241556 | 0.998311641 | 0.380350498 |
+| throttled periods | 8 | 100 | 7 |
+| throttled time (usec) | 431,205 | 35,158,793 | 370,379 |
 
-The fault window was `2026-12-05T18:15:15.634Z` through
-`2026-12-05T18:15:28.744Z`; the target was
-`container:task84-workload`; the Zabbix host id was `10683`; the cgroup quota
-was `50000 100000` (0.5 cores); `stopObserved` was true and `activeAfterStop`
-was false. The verifier recomputed the impact from the raw counters and request
-samples and returned `PASS`; it did not take the writer's summary on trust.
+The fault window was `2026-12-05T18:55:09.036Z` through
+`2026-12-05T18:55:22.218Z`; recovery sampling began after a bounded 1 s settle
+window at `2026-12-05T18:55:23.220Z`, so a request started under the fault
+cannot be counted as a recovery observation. The target was
+`container:task84-workload`; the cgroup quota was `50000 100000` (0.5 cores);
+`stopObserved` was true, `activeAfterStop` was false, and
+`recoverySettleSeconds` was `1`. The verifier recomputed the impact from the
+raw counters and request samples and returned `PASS`; it did not take the
+writer's summary on trust. The exact ratios were `4.070014148` fault/baseline
+latency, `0.910787437` fault/baseline throughput, `1.14123229` recovery/baseline
+latency and `0.984747736` recovery/baseline CPU.
 
 ## Evidence paths
 
