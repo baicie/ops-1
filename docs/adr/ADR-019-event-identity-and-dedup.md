@@ -30,6 +30,7 @@ G13-B0 要求的去重键是 `workspaceId + sourceId + nativeId`。直接改唯�
 |---|---|
 | `eventId` | Kernel 生成的 UUID；客户端重试提交同一 `idempotencyKey` 返回同一 `eventId` |
 | `nativeId` | 上游 Trigger/Event 的稳定标识（Zabbix eventid），长度 1–200 |
+| `correlationKey` | 告警实例的稳定关联键；Zabbix 的 PROBLEM 与 RECOVERY 事件 `eventid` 不同，但共享同一 trigger 关联。缺省时回退到 `nativeId`，兼容既有生产者。 |
 | `sourceId` | Kernel 注册的 telemetry source UUID（ADR-018 §2.1） |
 | `workspaceId` | **权威值来自 Kernel 注册表**，请求体中的值只用于一致性校验；不一致 403 `EVENT_WORKSPACE_MISMATCH` |
 | `occurredAt` / `observedAt` | UTC ISO 8601；`occurredAt` 允许乱序与延迟，`observedAt` 是 Kernel 接收时间 |
@@ -54,7 +55,9 @@ G13-B0 要求的去重键是 `workspaceId + sourceId + nativeId`。直接改唯�
 
 ## 3. 去重键与并发
 
-目标键：`workspaceId + sourceId + nativeId`。
+事件捕获取代键：`workspaceId + sourceId + idempotencyKey`。
+Incident 关联键：`workspaceId + sourceId + correlationKey`；省略
+`correlationKey` 的旧 Event 使用 `nativeId`。
 
 迁移（B1）：
 

@@ -57,6 +57,49 @@ def main() -> int:
     for example, schema in mapping.items():
         validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema)
 
+    # TASK-86: the v2 golden schemas are decision contracts, so their examples
+    # are validated, not merely parsed as schemas. The weakenings below prove
+    # the schema rejects prose-only evidence, a UUID-only inventory row and a
+    # replay that omits its dataset binding.
+    v2_pairs = {
+        "golden-case.v2.json": "golden-case.v2.schema.json",
+        "golden-replay.v2.json": "golden-replay.v2.schema.json",
+    }
+    for example, schema_name in v2_pairs.items():
+        validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema_name)
+
+    golden_case_schema = schemas.get("golden-case.v2.schema.json")
+    if golden_case_schema:
+        no_digest = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        del no_digest["private"]["evidence"][0]["contentDigest"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_digest):
+            FAILURES.append("golden-case.v2 accepted evidence without a content digest")
+        no_public_split = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        no_public_split["acceptableHypotheses"] = ["CPU saturation"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_public_split):
+            FAILURES.append("golden-case.v2 accepted a v1 prose field")
+
+    golden_replay_schema = schemas.get("golden-replay.v2.schema.json")
+    if golden_replay_schema:
+        no_dataset = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del no_dataset["dataset"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(no_dataset):
+            FAILURES.append("golden-replay.v2 accepted a replay with no dataset binding")
+        uuid_only_inventory = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del uuid_only_inventory["evidenceInventory"][0]["evidenceKey"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(uuid_only_inventory):
+            FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
+
+    # TASK-79: the temporal topology contract must require the instant it
+    # evaluated. A subgraph with no asOf is not a valid incident-time answer.
+    entity_schema = schemas.get("entity-identity.v1.schema.json")
+    if entity_schema:
+        subgraph = entity_schema["$defs"]["Subgraph"]
+        if "asOf" not in subgraph.get("required", []):
+            FAILURES.append("entity-identity accepted a Subgraph without asOf")
+        if "asOf" not in subgraph.get("properties", {}):
+            FAILURES.append("entity-identity Subgraph has no asOf property")
+
     # Negative contract checks: v1.0 must not be read as v1.1, tag images must be rejected.
     manifest_schema = schemas["plugin-manifest.v1.schema.json"]
     v10 = load(CONTRACTS / "examples" / "plugin-manifest.json")
@@ -193,6 +236,50 @@ def main() -> int:
                 key=lambda item: list(item.path),
             ):
                 FAILURES.append(f"{example_name}: {error.message}")
+
+    # TASK-78: a verified QueryResult has two independent commitments (raw and
+    # normalized) and a point-level absence rule. These are negative checks, so
+    # a schema that accepts everything cannot satisfy them.
+    telemetry_query_schema = schemas.get("telemetry-query.v1.schema.json")
+    if telemetry_query_schema:
+        query_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryResult",
+            }
+        )
+        point_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryPoint",
+            }
+        )
+        if point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": None}
+        ):
+            FAILURES.append("telemetry-query accepted a null point with no absenceReason")
+        if point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": 0,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query accepted a zero carrying an absenceReason")
+        if not point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": 0}
+        ):
+            FAILURES.append("telemetry-query rejected a real zero")
+        if not point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": None,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query rejected an explained absence")
 
     # A schema revision must be a positive immutable version; a preview must
     # declare readOnly=true. These are negative contract tests, not runtime
@@ -348,6 +435,11 @@ def main() -> int:
                 "/incidents/{incidentId}/timeline",
             ],
             "investigation-v1.yaml": [
+                "/entities",
+                "/entities/{entityId}",
+                "/entities/{entityId}/relations",
+                "/entities/{entityId}/subgraph",
+                "/telemetry/sources/{sourceId}/entities/sync",
                 "/incidents/{incidentId}/investigations",
                 "/incidents/{incidentId}/investigations/{runId}",
                 "/incidents/{incidentId}/investigations/{runId}/cancel",

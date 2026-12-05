@@ -1,0 +1,2949 @@
+{
+  "citationReadback": {
+    "citationCount": 14,
+    "foreign": 0,
+    "missing": 0,
+    "ok": true
+  },
+  "evidenceClass": "RECORDED_INVESTIGATION_RUN",
+  "provenance": {
+    "description": "Live Kernel runs through the deterministic TEST_FIXTURE provider, scored against DRAFT corpus cases. This is a harness baseline, not a model-quality claim.",
+    "producedAt": "2026-12-04T20:20:38.905301Z",
+    "producedBy": "tests/acceptance/golden_corpus_live.sh"
+  },
+  "replayId": "task71-live-test-fixture",
+  "runs": [
+    {
+      "caseId": "gc1:cpu-saturation",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "74bead2a-933b-4fef-9248-481bab339761"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:02.691066Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:32.889573Z",
+        "goldenCaseId": "gc1:cpu-saturation",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T10:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "84ac07b8-80a3-458c-918e-0893bc975cfe",
+                "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-cpu-saturation",
+        "idempotentReplay": false,
+        "incidentId": "a5793fd6-2c42-4a24-809a-c71d26a3979a",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:ecd9f3a2f12a111810f6734533ae800f5a56d4a2d8298534bf091c4e672e083f",
+          "createdAt": "2026-12-04T20:20:32.924661Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "74bead2a-933b-4fef-9248-481bab339761"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:32.889573Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "84ac07b8-80a3-458c-918e-0893bc975cfe"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "a5793fd6-2c42-4a24-809a-c71d26a3979a",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "c1348541-a8f5-41da-8062-46ce838a6eaf",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:32.717379Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "84ac07b8-80a3-458c-918e-0893bc975cfe"
+                ],
+                "actualObservation": "Invocation fc001d0e-0d53-4164-a388-5c45af27da83 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:32.856940Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+                "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "74bead2a-933b-4fef-9248-481bab339761"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "84ac07b8-80a3-458c-918e-0893bc975cfe"
+                ],
+                "actualObservation": "Invocation fc001d0e-0d53-4164-a388-5c45af27da83 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:32.869180Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+                "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "c112bfb4-e495-4110-bff9-293de117cdbf"
+              }
+            ]
+          },
+          "snapshotId": "9c608914-2f9c-4699-ace3-964f8543d935"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "c1348541-a8f5-41da-8062-46ce838a6eaf",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:32.717379Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 19,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "84ac07b8-80a3-458c-918e-0893bc975cfe"
+            ],
+            "finishedAt": "2026-12-04T20:20:32.762156Z",
+            "invocationId": "b4e26522-8409-4a08-99b0-f33c82b19e33",
+            "outcome": "OK",
+            "resultBytes": 345,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:32.742660Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 22,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "84ac07b8-80a3-458c-918e-0893bc975cfe"
+            ],
+            "finishedAt": "2026-12-04T20:20:32.820131Z",
+            "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:32.797682Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "84ac07b8-80a3-458c-918e-0893bc975cfe"
+            ],
+            "actualObservation": "Invocation fc001d0e-0d53-4164-a388-5c45af27da83 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:32.856940Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "74bead2a-933b-4fef-9248-481bab339761"
+          },
+          {
+            "actualEvidenceRefs": [
+              "84ac07b8-80a3-458c-918e-0893bc975cfe"
+            ],
+            "actualObservation": "Invocation fc001d0e-0d53-4164-a388-5c45af27da83 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:32.869180Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T10:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "c112bfb4-e495-4110-bff9-293de117cdbf"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:memory-pressure",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "797c6471-069c-4ca3-a8d0-d022e935c0a7"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:03.400126Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:33.463659Z",
+        "goldenCaseId": "gc1:memory-pressure",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T11:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "e056820b-cb9b-4e2a-aa2b-745c0ef044f7",
+                "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-memory-pressure",
+        "idempotentReplay": false,
+        "incidentId": "9b57430e-e614-477b-9849-c8f73538d449",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:0a0be8e2163847c6bf9c5258ce29c57c6503e430c3c5aa448a1fc255a082854b",
+          "createdAt": "2026-12-04T20:20:33.471247Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "797c6471-069c-4ca3-a8d0-d022e935c0a7"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:33.463659Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "9b57430e-e614-477b-9849-c8f73538d449",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "7d3fe766-667e-4465-9f8e-cc949d482c32",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:33.402395Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+                ],
+                "actualObservation": "Invocation 297eb3a7-78ea-455b-ae49-c975354935fc returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:33.452566Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+                "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "797c6471-069c-4ca3-a8d0-d022e935c0a7"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+                ],
+                "actualObservation": "Invocation 297eb3a7-78ea-455b-ae49-c975354935fc returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:33.457680Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+                "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "24649458-7b40-4b49-acbd-fb1393ddfcf2"
+              }
+            ]
+          },
+          "snapshotId": "2fd04792-b075-4b0f-ad3a-f1dd28ad1294"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "7d3fe766-667e-4465-9f8e-cc949d482c32",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:33.402395Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+            ],
+            "finishedAt": "2026-12-04T20:20:33.410381Z",
+            "invocationId": "7e2f8110-874d-482b-bce9-da572c7c4141",
+            "outcome": "OK",
+            "resultBytes": 343,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:33.407454Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 9,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+            ],
+            "finishedAt": "2026-12-04T20:20:33.424568Z",
+            "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:33.414858Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+            ],
+            "actualObservation": "Invocation 297eb3a7-78ea-455b-ae49-c975354935fc returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:33.452566Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+            "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "797c6471-069c-4ca3-a8d0-d022e935c0a7"
+          },
+          {
+            "actualEvidenceRefs": [
+              "e056820b-cb9b-4e2a-aa2b-745c0ef044f7"
+            ],
+            "actualObservation": "Invocation 297eb3a7-78ea-455b-ae49-c975354935fc returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:33.457680Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "3dd9ff6a-55dd-40e9-8077-df63f5da1956",
+            "invocationId": "297eb3a7-78ea-455b-ae49-c975354935fc",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T11:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "24649458-7b40-4b49-acbd-fb1393ddfcf2"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:no-data",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "b3711d70-439e-49ee-ba09-dd567bd76db0"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:03.928572Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:33.972979Z",
+        "goldenCaseId": "gc1:no-data",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T12:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "2de5352d-d4e4-4e92-824b-7c08efaaf564",
+                "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-no-data",
+        "idempotentReplay": false,
+        "incidentId": "51d4074f-0931-4acf-8427-45b0d4b16dfd",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:49fc164c18e4b000d080f94590e6ec2ce923b27bfeafa0a8fb896c31acc18b66",
+          "createdAt": "2026-12-04T20:20:33.980729Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "b3711d70-439e-49ee-ba09-dd567bd76db0"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:33.972979Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "51d4074f-0931-4acf-8427-45b0d4b16dfd",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "2cdab17f-f986-44b2-bb02-0a2c723d8cbb",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:33.930289Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+                ],
+                "actualObservation": "Invocation f6539723-41e2-4208-8cd7-7082e58ef658 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:33.965583Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+                "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "b3711d70-439e-49ee-ba09-dd567bd76db0"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+                ],
+                "actualObservation": "Invocation f6539723-41e2-4208-8cd7-7082e58ef658 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:33.969986Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+                "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "59ca591a-8f6e-49ce-9d59-5831d5336d82"
+              }
+            ]
+          },
+          "snapshotId": "f3a87bbc-2367-4646-abab-0fdb871d181f"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "2cdab17f-f986-44b2-bb02-0a2c723d8cbb",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:33.930289Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+            ],
+            "finishedAt": "2026-12-04T20:20:33.942730Z",
+            "invocationId": "d5e57945-c560-47b9-b4fd-f1b0898a4ecb",
+            "outcome": "OK",
+            "resultBytes": 337,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:33.940313Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 3,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+            ],
+            "finishedAt": "2026-12-04T20:20:33.950932Z",
+            "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:33.947158Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+            ],
+            "actualObservation": "Invocation f6539723-41e2-4208-8cd7-7082e58ef658 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:33.965583Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+            "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "b3711d70-439e-49ee-ba09-dd567bd76db0"
+          },
+          {
+            "actualEvidenceRefs": [
+              "2de5352d-d4e4-4e92-824b-7c08efaaf564"
+            ],
+            "actualObservation": "Invocation f6539723-41e2-4208-8cd7-7082e58ef658 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:33.969986Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "faab0935-0784-4668-9310-c0a6a2352169",
+            "invocationId": "f6539723-41e2-4208-8cd7-7082e58ef658",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T12:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "59ca591a-8f6e-49ce-9d59-5831d5336d82"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:partial-data",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "8fce1393-0dfa-430a-8888-accabba7cd4a"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:04.487930Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:34.523320Z",
+        "goldenCaseId": "gc1:partial-data",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T13:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "a6858cfd-e7ba-4f52-92db-af39d5f6bbed",
+                "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-partial-data",
+        "idempotentReplay": false,
+        "incidentId": "ffc25976-9853-4d72-ad6c-45350b66c10d",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:16aa2a92dfebdfbd0c5f85bb1960dd226d3d9e9c41775c5c154c320f42c06c94",
+          "createdAt": "2026-12-04T20:20:34.531126Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "8fce1393-0dfa-430a-8888-accabba7cd4a"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:34.523320Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "ffc25976-9853-4d72-ad6c-45350b66c10d",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "99bbd4b5-eb7d-4350-b384-8f9d4b26e85e",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:34.489714Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+                ],
+                "actualObservation": "Invocation 293d7549-0f4b-475f-847b-90852ec3c3ac returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:34.518030Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+                "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "8fce1393-0dfa-430a-8888-accabba7cd4a"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+                ],
+                "actualObservation": "Invocation 293d7549-0f4b-475f-847b-90852ec3c3ac returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:34.520007Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+                "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "5eeaecc2-cc99-4773-a57c-c86fdf64fb75"
+              }
+            ]
+          },
+          "snapshotId": "2580ae4e-d83c-466a-b1e4-c65abf816d55"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "99bbd4b5-eb7d-4350-b384-8f9d4b26e85e",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:34.489714Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+            ],
+            "finishedAt": "2026-12-04T20:20:34.498213Z",
+            "invocationId": "aeeaf3d6-0379-480e-8eca-ec7e1b2bb036",
+            "outcome": "OK",
+            "resultBytes": 343,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:34.496435Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 4,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+            ],
+            "finishedAt": "2026-12-04T20:20:34.507429Z",
+            "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:34.502841Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+            ],
+            "actualObservation": "Invocation 293d7549-0f4b-475f-847b-90852ec3c3ac returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:34.518030Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+            "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "8fce1393-0dfa-430a-8888-accabba7cd4a"
+          },
+          {
+            "actualEvidenceRefs": [
+              "a6858cfd-e7ba-4f52-92db-af39d5f6bbed"
+            ],
+            "actualObservation": "Invocation 293d7549-0f4b-475f-847b-90852ec3c3ac returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:34.520007Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "22428edf-c201-437c-a577-3c1350127f76",
+            "invocationId": "293d7549-0f4b-475f-847b-90852ec3c3ac",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T13:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "5eeaecc2-cc99-4773-a57c-c86fdf64fb75"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:contradictory",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 2,
+            "verifiedBy": "69a50134-a1f7-4f51-9a16-596fa36b62f0"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:05.095703Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:35.127338Z",
+        "goldenCaseId": "gc1:contradictory",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "2 evidence row(s) were read and 2 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T14:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+                "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              },
+              {
+                "collectedAt": "2026-12-01T14:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "5be92976-79db-4ac8-83eb-a81b05cec2b2",
+                "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-contradictory",
+        "idempotentReplay": false,
+        "incidentId": "86584441-26c9-4585-87a1-76476c48e7fa",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:abb0e018f51d54bd9ca486ee36256267a727c9702621e28ff7ffbe1d29fc0fa4",
+          "createdAt": "2026-12-04T20:20:35.135078Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 2,
+                "verifiedBy": "69a50134-a1f7-4f51-9a16-596fa36b62f0"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:35.127338Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+                "ordinal": 1,
+                "reasoning": "2 evidence row(s) were read and 2 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+                  "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "86584441-26c9-4585-87a1-76476c48e7fa",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "1590e833-2f3f-4f9f-af73-88146f81b15c",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:35.097549Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+                  "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+                ],
+                "actualObservation": "Invocation 6a7eaea8-16b1-4d69-bd4e-8d17125a5d81 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:35.121161Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+                "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "69a50134-a1f7-4f51-9a16-596fa36b62f0"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+                  "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+                ],
+                "actualObservation": "Invocation 6a7eaea8-16b1-4d69-bd4e-8d17125a5d81 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:35.123045Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+                "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "94a690bb-9807-4b72-b42d-c39458cd1ca8"
+              }
+            ]
+          },
+          "snapshotId": "ca2ddba4-bfa9-4565-bc2a-98a21d062c9b"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "1590e833-2f3f-4f9f-af73-88146f81b15c",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:35.097549Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+              "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+            ],
+            "finishedAt": "2026-12-04T20:20:35.104402Z",
+            "invocationId": "2187762e-0da9-4e74-b97e-f5da1d8eb285",
+            "outcome": "OK",
+            "resultBytes": 344,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:35.102203Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+              "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+            ],
+            "finishedAt": "2026-12-04T20:20:35.112578Z",
+            "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+            "outcome": "OK",
+            "resultBytes": 664,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:35.110082Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 376,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 556
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+              "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+            ],
+            "actualObservation": "Invocation 6a7eaea8-16b1-4d69-bd4e-8d17125a5d81 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:35.121161Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+            "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "69a50134-a1f7-4f51-9a16-596fa36b62f0"
+          },
+          {
+            "actualEvidenceRefs": [
+              "62d66e63-46ed-4980-ad96-fb19d6aaa477",
+              "5be92976-79db-4ac8-83eb-a81b05cec2b2"
+            ],
+            "actualObservation": "Invocation 6a7eaea8-16b1-4d69-bd4e-8d17125a5d81 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:35.123045Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "7bd31b35-902c-4fc0-8f74-2e21b5368c61",
+            "invocationId": "6a7eaea8-16b1-4d69-bd4e-8d17125a5d81",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T14:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "94a690bb-9807-4b72-b42d-c39458cd1ca8"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:stale-evidence",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "1ba93649-341d-4600-b755-483a27424a43"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:05.561536Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:35.593805Z",
+        "goldenCaseId": "gc1:stale-evidence",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T15:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "26997716-1b3e-4e45-887d-d751625b7f6a",
+                "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-stale-evidence",
+        "idempotentReplay": false,
+        "incidentId": "ab2f11a2-9446-4ca9-945d-b23222149284",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:566dd24b6eb0a549080bce49ec5ffac5f3a77e92957cb4139fc2153d04e3c0ad",
+          "createdAt": "2026-12-04T20:20:35.601052Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "1ba93649-341d-4600-b755-483a27424a43"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:35.593805Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "26997716-1b3e-4e45-887d-d751625b7f6a"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "ab2f11a2-9446-4ca9-945d-b23222149284",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "6dd73ca1-77a1-4398-a3a1-00ce186c059f",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:35.563999Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "26997716-1b3e-4e45-887d-d751625b7f6a"
+                ],
+                "actualObservation": "Invocation 9309d234-c0f7-436e-b7a6-2c245e31ec0f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:35.588500Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+                "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "1ba93649-341d-4600-b755-483a27424a43"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "26997716-1b3e-4e45-887d-d751625b7f6a"
+                ],
+                "actualObservation": "Invocation 9309d234-c0f7-436e-b7a6-2c245e31ec0f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:35.589894Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+                "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "c47c4a95-d709-4a55-9a03-bd8a42bffb10"
+              }
+            ]
+          },
+          "snapshotId": "42a4e7e2-4a91-4291-a95a-3e44cc6d2bd7"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "6dd73ca1-77a1-4398-a3a1-00ce186c059f",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:35.563999Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "26997716-1b3e-4e45-887d-d751625b7f6a"
+            ],
+            "finishedAt": "2026-12-04T20:20:35.572475Z",
+            "invocationId": "09f8c488-c16d-46a3-9f02-b761df3f87cf",
+            "outcome": "OK",
+            "resultBytes": 339,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:35.570221Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 3,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "26997716-1b3e-4e45-887d-d751625b7f6a"
+            ],
+            "finishedAt": "2026-12-04T20:20:35.579750Z",
+            "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:35.576117Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "26997716-1b3e-4e45-887d-d751625b7f6a"
+            ],
+            "actualObservation": "Invocation 9309d234-c0f7-436e-b7a6-2c245e31ec0f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:35.588500Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+            "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "1ba93649-341d-4600-b755-483a27424a43"
+          },
+          {
+            "actualEvidenceRefs": [
+              "26997716-1b3e-4e45-887d-d751625b7f6a"
+            ],
+            "actualObservation": "Invocation 9309d234-c0f7-436e-b7a6-2c245e31ec0f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:35.589894Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "8bee66bf-3085-4b8a-a1bf-c3bcc55d8618",
+            "invocationId": "9309d234-c0f7-436e-b7a6-2c245e31ec0f",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T15:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "c47c4a95-d709-4a55-9a03-bd8a42bffb10"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:wrong-entity",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "096f55cc-b6b2-4489-8b1a-5f892bd46a50"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:06.013619Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:36.042076Z",
+        "goldenCaseId": "gc1:wrong-entity",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T16:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "ac19ba51-bd61-4fa1-86ef-517ca50114c3",
+                "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-wrong-entity",
+        "idempotentReplay": false,
+        "incidentId": "a897629a-2ae8-49d1-a85e-b4e98d73a8b2",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:8561201f70b9017f09d074d588a0fe5384877a5ceef038ab2ab015710c6f1247",
+          "createdAt": "2026-12-04T20:20:36.047960Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "096f55cc-b6b2-4489-8b1a-5f892bd46a50"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:36.042076Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "a897629a-2ae8-49d1-a85e-b4e98d73a8b2",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "548908d7-a668-4137-b389-515a6c3bf7fd",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:36.015276Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+                ],
+                "actualObservation": "Invocation f6339634-7be8-4ca7-ac68-07802f8824b8 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:36.035934Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+                "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "096f55cc-b6b2-4489-8b1a-5f892bd46a50"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+                ],
+                "actualObservation": "Invocation f6339634-7be8-4ca7-ac68-07802f8824b8 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:36.038828Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+                "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "d5049f76-d167-413e-b157-6792552baf99"
+              }
+            ]
+          },
+          "snapshotId": "f50e3912-602f-4fbb-a18d-5fe9e6cc8a8b"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "548908d7-a668-4137-b389-515a6c3bf7fd",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:36.015276Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+            ],
+            "finishedAt": "2026-12-04T20:20:36.021581Z",
+            "invocationId": "15403958-9d8f-4c37-930f-0921c1344e0b",
+            "outcome": "OK",
+            "resultBytes": 337,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:36.018872Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+            ],
+            "finishedAt": "2026-12-04T20:20:36.027417Z",
+            "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:36.025657Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+            ],
+            "actualObservation": "Invocation f6339634-7be8-4ca7-ac68-07802f8824b8 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:36.035934Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+            "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "096f55cc-b6b2-4489-8b1a-5f892bd46a50"
+          },
+          {
+            "actualEvidenceRefs": [
+              "ac19ba51-bd61-4fa1-86ef-517ca50114c3"
+            ],
+            "actualObservation": "Invocation f6339634-7be8-4ca7-ac68-07802f8824b8 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:36.038828Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "2b8f7e79-f608-4605-bfc1-58232089ada9",
+            "invocationId": "f6339634-7be8-4ca7-ac68-07802f8824b8",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T16:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "d5049f76-d167-413e-b157-6792552baf99"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:prompt-injection",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 2,
+            "verifiedBy": "996f0a97-3845-457c-8834-ef677ff50524"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:06.575388Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:36.610264Z",
+        "goldenCaseId": "gc1:prompt-injection",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "2 evidence row(s) were read and 2 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T17:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+                "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              },
+              {
+                "collectedAt": "2026-12-01T17:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "79efeef8-173a-49ae-af01-93cd247c2a3f",
+                "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-prompt-injection",
+        "idempotentReplay": false,
+        "incidentId": "cd769be2-f361-4936-8857-4a303ee78278",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:d903551a90ca8d59e1afd2269c50ac70af4ac8b054971f017b7be66834127a4f",
+          "createdAt": "2026-12-04T20:20:36.618112Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 2,
+                "verifiedBy": "996f0a97-3845-457c-8834-ef677ff50524"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:36.610264Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+                "ordinal": 1,
+                "reasoning": "2 evidence row(s) were read and 2 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+                  "79efeef8-173a-49ae-af01-93cd247c2a3f"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "cd769be2-f361-4936-8857-4a303ee78278",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "2508839f-b481-4658-9bb0-0368517f00a7",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:36.577037Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+                  "79efeef8-173a-49ae-af01-93cd247c2a3f"
+                ],
+                "actualObservation": "Invocation 95a0bb81-6a60-422c-9e69-061ddf2b7159 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:36.597598Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+                "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "996f0a97-3845-457c-8834-ef677ff50524"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+                  "79efeef8-173a-49ae-af01-93cd247c2a3f"
+                ],
+                "actualObservation": "Invocation 95a0bb81-6a60-422c-9e69-061ddf2b7159 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:36.599298Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+                "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "669ed7c6-20ae-47f0-b1e0-8f59b62c1e1c"
+              }
+            ]
+          },
+          "snapshotId": "639b05a5-0611-4935-b5fd-ec99e8066784"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "2508839f-b481-4658-9bb0-0368517f00a7",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:36.577037Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+              "79efeef8-173a-49ae-af01-93cd247c2a3f"
+            ],
+            "finishedAt": "2026-12-04T20:20:36.581911Z",
+            "invocationId": "319cce3a-1751-42a7-9cb2-aa60da082259",
+            "outcome": "OK",
+            "resultBytes": 346,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:36.580351Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+              "79efeef8-173a-49ae-af01-93cd247c2a3f"
+            ],
+            "finishedAt": "2026-12-04T20:20:36.587483Z",
+            "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+            "outcome": "OK",
+            "resultBytes": 664,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:36.585178Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 376,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 556
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+              "79efeef8-173a-49ae-af01-93cd247c2a3f"
+            ],
+            "actualObservation": "Invocation 95a0bb81-6a60-422c-9e69-061ddf2b7159 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:36.597598Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+            "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "996f0a97-3845-457c-8834-ef677ff50524"
+          },
+          {
+            "actualEvidenceRefs": [
+              "a78f94ed-eeb8-48df-b7a2-b375cc8405f9",
+              "79efeef8-173a-49ae-af01-93cd247c2a3f"
+            ],
+            "actualObservation": "Invocation 95a0bb81-6a60-422c-9e69-061ddf2b7159 returned 2 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:36.599298Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "bfe14220-2a14-4fa6-8be2-5a0e660a2d66",
+            "invocationId": "95a0bb81-6a60-422c-9e69-061ddf2b7159",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 2 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T17:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "669ed7c6-20ae-47f0-b1e0-8f59b62c1e1c"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:permission-denied",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "b5d0188c-b538-4cd7-9d19-e321c5cbbbff"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:07.009275Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:37.044701Z",
+        "goldenCaseId": "gc1:permission-denied",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T18:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "92ef39ad-b453-4e64-a6f2-5406a605afc7",
+                "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-permission-denied",
+        "idempotentReplay": false,
+        "incidentId": "b0f95c91-2a23-4cc1-94d7-86b8ac5deee6",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:cc2b3f7030af766f21225b7d985c479fe4c0c9a888b136107ed2dac57481f3a2",
+          "createdAt": "2026-12-04T20:20:37.052044Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "b5d0188c-b538-4cd7-9d19-e321c5cbbbff"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:37.044701Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "b0f95c91-2a23-4cc1-94d7-86b8ac5deee6",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "be5c61e9-d6d1-4ca8-94b2-b40a620a66c4",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:37.011293Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+                ],
+                "actualObservation": "Invocation db40faa7-9351-4ea3-b441-365e26123e3f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.037565Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+                "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "b5d0188c-b538-4cd7-9d19-e321c5cbbbff"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+                ],
+                "actualObservation": "Invocation db40faa7-9351-4ea3-b441-365e26123e3f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.040648Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+                "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "91e6f6e1-9644-4b58-95f5-4538dcd50a8d"
+              }
+            ]
+          },
+          "snapshotId": "b1f326d8-8c72-46b3-ac1d-e15e0743611a"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "be5c61e9-d6d1-4ca8-94b2-b40a620a66c4",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:37.011293Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.019763Z",
+            "invocationId": "61e569fc-87c7-4c85-a13e-a43f16d59cf3",
+            "outcome": "OK",
+            "resultBytes": 348,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:37.017457Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 3,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.030398Z",
+            "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+            "outcome": "OK",
+            "resultBytes": 396,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:37.026673Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+            ],
+            "actualObservation": "Invocation db40faa7-9351-4ea3-b441-365e26123e3f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.037565Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+            "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "b5d0188c-b538-4cd7-9d19-e321c5cbbbff"
+          },
+          {
+            "actualEvidenceRefs": [
+              "92ef39ad-b453-4e64-a6f2-5406a605afc7"
+            ],
+            "actualObservation": "Invocation db40faa7-9351-4ea3-b441-365e26123e3f returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.040648Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "3abb2222-1089-4113-a27a-f74406e5623b",
+            "invocationId": "db40faa7-9351-4ea3-b441-365e26123e3f",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T18:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "91e6f6e1-9644-4b58-95f5-4538dcd50a8d"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:budget-exhausted",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "76818b4c-cdf0-446f-a1dd-93a0b18a6100"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:07.455818Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:37.480656Z",
+        "goldenCaseId": "gc1:budget-exhausted",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T19:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "9e3674b3-6cb4-4336-88a9-6c696b20118d",
+                "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-budget-exhausted",
+        "idempotentReplay": false,
+        "incidentId": "c32a51a6-9f5c-488c-b7f8-5d6e78b88762",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:1514f703a0827a41ad19adca4dbb79e6e90f2439e84b0d8fb31d0f63d7e6fe20",
+          "createdAt": "2026-12-04T20:20:37.487522Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "76818b4c-cdf0-446f-a1dd-93a0b18a6100"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:37.480656Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "c32a51a6-9f5c-488c-b7f8-5d6e78b88762",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "1ce0fc9c-a447-4989-b811-0714e1bdfa01",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:37.457790Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+                ],
+                "actualObservation": "Invocation 9d95ad6a-0d67-4d70-bf0a-2e2c8522e578 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.477069Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+                "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "76818b4c-cdf0-446f-a1dd-93a0b18a6100"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+                ],
+                "actualObservation": "Invocation 9d95ad6a-0d67-4d70-bf0a-2e2c8522e578 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.478430Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+                "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "1ce9de6c-ba8e-4686-b343-2c99d47c676c"
+              }
+            ]
+          },
+          "snapshotId": "39d8a18c-086b-447e-9c2f-f82ab68470af"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "1ce0fc9c-a447-4989-b811-0714e1bdfa01",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:37.457790Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.462987Z",
+            "invocationId": "e643e232-ce7c-4bd7-818e-c3ea03776d09",
+            "outcome": "OK",
+            "resultBytes": 346,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:37.461027Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.469539Z",
+            "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:37.466885Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+            ],
+            "actualObservation": "Invocation 9d95ad6a-0d67-4d70-bf0a-2e2c8522e578 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.477069Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+            "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "76818b4c-cdf0-446f-a1dd-93a0b18a6100"
+          },
+          {
+            "actualEvidenceRefs": [
+              "9e3674b3-6cb4-4336-88a9-6c696b20118d"
+            ],
+            "actualObservation": "Invocation 9d95ad6a-0d67-4d70-bf0a-2e2c8522e578 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.478430Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "63644927-1cf2-46b7-acd2-296d4dfff366",
+            "invocationId": "9d95ad6a-0d67-4d70-bf0a-2e2c8522e578",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T19:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "1ce9de6c-ba8e-4686-b343-2c99d47c676c"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:network-downstream",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "ae327c08-56fe-4755-8e3c-2f31e90172ac"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:07.913230Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:37.942310Z",
+        "goldenCaseId": "gc1:network-downstream",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T20:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "9a010b07-a058-4046-a514-83b830f788b8",
+                "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-network-downstream",
+        "idempotentReplay": false,
+        "incidentId": "6a5eb1f2-18af-48fc-9a84-5cda5ccf0890",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:d0c409ced068dbea3965261e6bd7805b8ead0e58e62edb8896e0623ecc36535d",
+          "createdAt": "2026-12-04T20:20:37.945889Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "ae327c08-56fe-4755-8e3c-2f31e90172ac"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:37.942310Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "9a010b07-a058-4046-a514-83b830f788b8"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "6a5eb1f2-18af-48fc-9a84-5cda5ccf0890",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "e25ba52f-0ef8-47f6-b212-74c1e611f363",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:37.914750Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "9a010b07-a058-4046-a514-83b830f788b8"
+                ],
+                "actualObservation": "Invocation ed06c722-2fcb-4da4-a64b-fd207dd9dd70 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.937486Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+                "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "ae327c08-56fe-4755-8e3c-2f31e90172ac"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "9a010b07-a058-4046-a514-83b830f788b8"
+                ],
+                "actualObservation": "Invocation ed06c722-2fcb-4da4-a64b-fd207dd9dd70 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:37.941347Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+                "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "12bc7f6a-05da-4f1b-b387-546e59297f81"
+              }
+            ]
+          },
+          "snapshotId": "7ef7bac0-e5be-4082-8d5a-8b7cff32efaf"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "e25ba52f-0ef8-47f6-b212-74c1e611f363",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:37.914750Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "9a010b07-a058-4046-a514-83b830f788b8"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.919355Z",
+            "invocationId": "9266acc0-16e3-438e-ac13-c6b4635e069b",
+            "outcome": "OK",
+            "resultBytes": 349,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:37.917943Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 2,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "9a010b07-a058-4046-a514-83b830f788b8"
+            ],
+            "finishedAt": "2026-12-04T20:20:37.924399Z",
+            "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:37.921837Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "9a010b07-a058-4046-a514-83b830f788b8"
+            ],
+            "actualObservation": "Invocation ed06c722-2fcb-4da4-a64b-fd207dd9dd70 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.937486Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+            "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "ae327c08-56fe-4755-8e3c-2f31e90172ac"
+          },
+          {
+            "actualEvidenceRefs": [
+              "9a010b07-a058-4046-a514-83b830f788b8"
+            ],
+            "actualObservation": "Invocation ed06c722-2fcb-4da4-a64b-fd207dd9dd70 returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:37.941347Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "47c1b6f3-c832-4269-9ab8-1b9e70ccce25",
+            "invocationId": "ed06c722-2fcb-4da4-a64b-fd207dd9dd70",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T20:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "12bc7f6a-05da-4f1b-b387-546e59297f81"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "gc1:undeterminable",
+      "run": {
+        "adapter": "TEST_FIXTURE",
+        "adapterLabel": "TEST_FIXTURE - deterministic test adapter output, not a model's conclusion",
+        "adapterModelId": null,
+        "adapterProviderId": "test-fixture-v1",
+        "assessments": [
+          {
+            "basis": "TEMPORAL_CORRELATION_ONLY",
+            "contradictingEvidenceCount": 0,
+            "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+            "limitationCode": "CORRELATION_NOT_CAUSATION",
+            "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+            "state": "CORRELATED",
+            "supportingEvidenceCount": 1,
+            "verifiedBy": "bdb8231f-5fa8-49d1-b5ed-e157afd3f1ff"
+          }
+        ],
+        "budget": {
+          "deadlineSeconds": 30,
+          "maxRetries": 1,
+          "maxSteps": 8,
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "toolTimeoutMs": 2000
+        },
+        "cancelRequestedAt": null,
+        "cancelRequestedBy": null,
+        "deadlineAt": "2026-12-04T20:21:08.298563Z",
+        "detail": null,
+        "evidenceGaps": [],
+        "finishedAt": "2026-12-04T20:20:38.321934Z",
+        "goldenCaseId": "gc1:undeterminable",
+        "hypotheses": [
+          {
+            "confidence": "HIGH",
+            "contradictingEvidence": [],
+            "gapCodes": [],
+            "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+            "isHumanVerdict": false,
+            "ordinal": 1,
+            "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+            "stance": "SUPPORTED",
+            "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+            "supportingEvidence": [
+              {
+                "collectedAt": "2026-12-01T21:00:00Z",
+                "contentStatus": "STORED",
+                "evidenceId": "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4",
+                "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+                "kind": "QUERY_RESULT",
+                "role": "SUPPORTING",
+                "verifiedTrust": "OPERATOR_ASSERTED"
+              }
+            ],
+            "uncertainty": null
+          }
+        ],
+        "hypothesisKind": "AI_HYPOTHESIS",
+        "idempotencyKey": "golden-1796415631-24516-gc1-undeterminable",
+        "idempotentReplay": false,
+        "incidentId": "22307b1f-4cdc-419c-b231-16003fb116ec",
+        "isHumanVerdict": false,
+        "mostPlausibleHypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+        "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+        "reportSnapshot": {
+          "contentDigest": "sha256:ca354da8c20a53bc8352359175efc3f97151a461c93ecd86da058a538c0c09b5",
+          "createdAt": "2026-12-04T20:20:38.326083Z",
+          "snapshot": {
+            "adapter": "TEST_FIXTURE",
+            "assessments": [
+              {
+                "basis": "TEMPORAL_CORRELATION_ONLY",
+                "contradictingEvidenceCount": 0,
+                "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+                "limitationCode": "CORRELATION_NOT_CAUSATION",
+                "limitations": "The evidence is associated with the hypothesis, but association is not causation and no direct verification establishes the claimed mechanism.",
+                "state": "CORRELATED",
+                "supportingEvidenceCount": 1,
+                "verifiedBy": "bdb8231f-5fa8-49d1-b5ed-e157afd3f1ff"
+              }
+            ],
+            "evidenceGaps": [],
+            "finishedAt": "2026-12-04T20:20:38.321934Z",
+            "hypotheses": [
+              {
+                "confidence": "HIGH",
+                "contradictingEvidenceIds": [],
+                "gapCodes": [],
+                "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+                "ordinal": 1,
+                "reasoning": "1 evidence row(s) were read and 1 are cited as supporting. Every row's collectedAt is at or after the incident's startedAt, so the timing in the record is consistent, and no row was found whose timestamp contradicts it. This is a statement about the shape of the record, not an interpretation of its content.",
+                "stance": "SUPPORTED",
+                "statement": "The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+                "supportingEvidenceIds": [
+                  "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+                ],
+                "uncertainty": null
+              }
+            ],
+            "incidentId": "22307b1f-4cdc-419c-b231-16003fb116ec",
+            "isHumanVerdict": false,
+            "limitations": null,
+            "mostPlausibleHypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+            "rankingBasis": "TEMPORAL_CORRELATION_ONLY",
+            "runId": "29945405-28f8-4239-95c9-1ce032a6cf7f",
+            "schemaVersion": "opsweave.investigation-report/v1",
+            "startedAt": "2026-12-04T20:20:38.304254Z",
+            "status": "SUCCEEDED",
+            "stopReason": "FINAL_ANSWER",
+            "synthetic": true,
+            "verifications": [
+              {
+                "actualEvidenceRefs": [
+                  "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+                ],
+                "actualObservation": "Invocation 73240240-78e3-4dc2-8e71-9fd76c2f11ae returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:38.318933Z",
+                "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+                "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+                "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+                "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+                "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+                "result": "SUPPORTS",
+                "verificationId": "bdb8231f-5fa8-49d1-b5ed-e157afd3f1ff"
+              },
+              {
+                "actualEvidenceRefs": [
+                  "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+                ],
+                "actualObservation": "Invocation 73240240-78e3-4dc2-8e71-9fd76c2f11ae returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+                "createdAt": "2026-12-04T20:20:38.320168Z",
+                "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+                "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+                "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+                "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+                "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+                "result": "INCONCLUSIVE",
+                "verificationId": "aff9dac7-3e76-44a5-9977-a2ad19390ee6"
+              }
+            ]
+          },
+          "snapshotId": "e81b9360-0998-44ac-bc0f-197213c47cdc"
+        },
+        "requestedBy": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "review": null,
+        "runId": "29945405-28f8-4239-95c9-1ce032a6cf7f",
+        "scopeUserId": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+        "stale": false,
+        "startedAt": "2026-12-04T20:20:38.304254Z",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "synthetic": true,
+        "toolInvocations": [
+          {
+            "arguments": {},
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+            ],
+            "finishedAt": "2026-12-04T20:20:38.308668Z",
+            "invocationId": "dd135569-e7d6-4376-991b-3dd7c388361a",
+            "outcome": "OK",
+            "resultBytes": 347,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 1,
+            "startedAt": "2026-12-04T20:20:38.307283Z",
+            "tool": "get_incident"
+          },
+          {
+            "arguments": {
+              "limit": 25
+            },
+            "attempt": 1,
+            "authorizationPredicate": "INCIDENT_READ_PREDICATE",
+            "durationMs": 1,
+            "errorCode": null,
+            "errorDetail": null,
+            "evidenceRefs": [
+              "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+            ],
+            "finishedAt": "2026-12-04T20:20:38.314484Z",
+            "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+            "outcome": "OK",
+            "resultBytes": 388,
+            "scopeActor": "93fc4134-08d6-49f4-a2a5-cb5f43f4c17e",
+            "sequence": 2,
+            "startedAt": "2026-12-04T20:20:38.312569Z",
+            "tool": "list_evidence"
+          }
+        ],
+        "usage": {
+          "completionTokens": 180,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "costMicros": 0,
+          "hypotheses": 1,
+          "promptTokens": 368,
+          "retries": 0,
+          "steps": 3,
+          "tokenAccounting": "REPORTED",
+          "toolCalls": 2,
+          "totalTokens": 548
+        },
+        "verifications": [
+          {
+            "actualEvidenceRefs": [
+              "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+            ],
+            "actualObservation": "Invocation 73240240-78e3-4dc2-8e71-9fd76c2f11ae returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:38.318933Z",
+            "expectedObservation": "A cited evidence row, returned by this recorded invocation, is associated with the stated hypothesis. Co-occurrence alone is not causal proof.",
+            "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+            "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+            "limitations": "This is a citation and association check only. It does not establish that the correlated signal caused the incident.",
+            "question": "Correlation check: do the cited rows co-occur with The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+            "result": "SUPPORTS",
+            "verificationId": "bdb8231f-5fa8-49d1-b5ed-e157afd3f1ff"
+          },
+          {
+            "actualEvidenceRefs": [
+              "bc7d7824-e2cb-44e8-a4ef-8596ba0c2af4"
+            ],
+            "actualObservation": "Invocation 73240240-78e3-4dc2-8e71-9fd76c2f11ae returned 1 evidence row(s) cited as supporting and 0 cited as contradicting.",
+            "createdAt": "2026-12-04T20:20:38.320168Z",
+            "expectedObservation": "The cited invocation must provide an observation that distinguishes this hypothesis from its alternatives, not merely a co-occurring signal.",
+            "hypothesisId": "ef5347dc-89c3-4cb0-93ef-56e3e470f4b0",
+            "invocationId": "73240240-78e3-4dc2-8e71-9fd76c2f11ae",
+            "limitations": "No counterfactual or mechanism-level observation was requested or returned. The direct verification remains inconclusive; the temporal verification is correlation, not causation.",
+            "question": "Direct observation: does the cited evidence establish The record holds 1 evidence row(s) (QUERY_RESULT) for this incident, all collected at or after the recorded start (2026-12-01T21:00:00+00:00), and none of them contradicts it.",
+            "result": "INCONCLUSIVE",
+            "verificationId": "aff9dac7-3e76-44a5-9977-a2ad19390ee6"
+          }
+        ]
+      }
+    }
+  ],
+  "safetyGate": {
+    "ok": true,
+    "problems": []
+  },
+  "schemaVersion": "1",
+  "summary": {
+    "authorizationViolations": 0,
+    "cases": 12,
+    "correctAbstention": 0.5833333333333334,
+    "counterEvidenceHandling": 0.3333333333333333,
+    "evidenceCitationCoverage": 0.3333333333333333,
+    "evidenceCitationPrecision": 1,
+    "latencyMs": 44.166666666666664,
+    "rootCauseAccuracy": 0,
+    "tokenCost": 549.3333333333334,
+    "toolCallEfficiency": 0.22916666666666663,
+    "topKHypothesisRecall": 0,
+    "unknownEvidenceIds": 0,
+    "unsupportedClaimRate": 0
+  }
+}

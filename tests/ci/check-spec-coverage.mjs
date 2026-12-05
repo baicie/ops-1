@@ -572,6 +572,32 @@ const workflows = readdirSync(WORKFLOWS).filter((name) => name.endsWith('.yml') 
 const commandsByWorkflow = new Map(workflows.map((name) => [name, workflowCommands(name)]));
 
 /**
+ * Specs a workflow executes INDIRECTLY, through a script that decides for itself
+ * which specs to run under an environment gate.
+ *
+ * `tests/ci/g13a1_gateway_e2e.sh` invokes both specs under
+ * `[ \"${G13A1_SKIP_UI:-0}\" = \"1\" ]`, where 1 means SKIP. `guardVariable`
+ * deliberately treats a SKIP-named variable as uninverted and therefore
+ * unguarded, so the textual attribution cannot see them. The workflow sets no
+ * skip variable and runs the script unconditionally, which is stronger than the
+ * textual guess.
+ *
+ * Each dependency remains explicit: the SCRIPT the workflow actually invokes
+ * and the exact spec. The wrapper's delegation to `g13a1_gateway_e2e.sh` is
+ * inside the script body; the shell coverage graph enforces that the script is
+ * reachable, while this map records the indirect spec edge the textual guard
+ * cannot see.
+ */
+const WORKFLOW_EXECUTED_SPECS = {
+  'phase11-real-zabbix.yml': [
+    { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/task70-real-zabbix.spec.ts' },
+    { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/g13a1-real-collect.spec.ts' },
+  ],
+};
+
+const specByPath = new Map(specFiles.map((spec) => ['tests/ui/' + spec, spec]));
+
+/**
  * Whether an invocation line runs a spec. Matched on the file name as a word, so
  * `data-foundation.spec.ts` is not satisfied by `data-foundation-flows.spec.ts`.
  */
@@ -689,6 +715,15 @@ function harnessLineRuns(line, spec) {
 const coveredBy = new Map(specFiles.map((spec) => [spec, []]));
 /** spec -> [{workflow, guard}] for the specs that only ran behind an env guard. */
 const guardEvidence = new Map();
+for (const [workflow, entries] of Object.entries(WORKFLOW_EXECUTED_SPECS)) {
+  const reached = commandsByWorkflow.get(workflow)?.files ?? [];
+  for (const { invoked, spec: specPath } of entries) {
+    if (!reached.includes(invoked)) continue;
+    const spec = specByPath.get(specPath);
+    if (!spec) throw new Error(`WORKFLOW_EXECUTED_SPECS names a missing spec: ${specPath}`);
+    coveredBy.get(spec).push(workflow);
+  }
+}
 for (const [workflow, { lines, body, envSet }] of commandsByWorkflow) {
   for (const spec of specFiles) {
     if (!lines.some((line) => RUNNER.test(line) && lineRuns(line, spec))) continue;

@@ -107,6 +107,13 @@ pub struct Config {
     /// fabricated success for a source that was never read.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_related_sources: Vec<String>,
+    /// Whether the investigation tool catalogue may expose `query_metrics`.
+    ///
+    /// Off by default. Even when on, the transport is not wired yet, so the tool
+    /// refuses with `QUERY_TRANSPORT_NOT_WIRED` rather than returning an empty
+    /// result that would look like "no data".
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_telemetry_queries: bool,
     /// The real provider, when this deployment has one. All three or nothing: a
     /// half-configured provider is a future outage, and resolve_provider refuses it.
     /// The credential is only ever NAMED here - the value is read from the environment
@@ -119,6 +126,10 @@ pub struct Config {
     pub investigation_http_display_name: String,
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
     pub investigation_http_credential_env: Option<String>,
+    /// Hard ceiling for one provider completion, in tokens. This is sent to the
+    /// provider as `max_tokens`; the run token budget is a separate, run-wide bound.
+    #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
+    pub investigation_http_max_output_tokens: i64,
     /// Millionths of the account currency per million tokens, when the deployment knows
     /// what a token costs. Absent means the kernel records tokens and claims no price.
     #[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
@@ -218,6 +229,10 @@ impl Config {
                 "test-fixture-v1",
             ),
             investigation_related_sources: env_list("OPSWEAVE_INVESTIGATION_RELATED_SOURCES", ""),
+            investigation_telemetry_queries: env_bool(
+                "OPSWEAVE_INVESTIGATION_TELEMETRY_QUERIES",
+                false,
+            ),
             investigation_http_base_url: env_optional("OPSWEAVE_INVESTIGATION_PROVIDER_BASE_URL"),
             investigation_http_model: env_optional("OPSWEAVE_INVESTIGATION_PROVIDER_MODEL"),
             investigation_http_display_name: env_string(
@@ -227,6 +242,13 @@ impl Config {
             investigation_http_credential_env: env_optional(
                 "OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV",
             ),
+            investigation_http_max_output_tokens: env::var(
+                "OPSWEAVE_INVESTIGATION_PROVIDER_MAX_OUTPUT_TOKENS",
+            )
+            .ok()
+            .and_then(|value| value.trim().parse::<i64>().ok())
+            .filter(|value| (1..=16_384).contains(value))
+            .unwrap_or(2_048),
             investigation_price_micros_per_mtok: env::var(
                 "OPSWEAVE_INVESTIGATION_PRICE_MICROS_PER_MTOKEN",
             )
@@ -413,6 +435,10 @@ pub struct AutomationSource {
     /// Trusted item selection for automatic collection. Empty is allowed at
     /// registration, but automation refuses to collect until it is configured.
     pub item_ids: Vec<String>,
+    /// Trusted item -> host mapping for dynamic queries. A model supplies an
+    /// item id; the Kernel checks that item against this deployment-owned map
+    /// before it can reach the plugin.
+    pub metric_hosts: HashMap<String, String>,
     pub window_seconds: u32,
 }
 
@@ -585,12 +611,52 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                         }
                     },
                 };
+                let metric_hosts = match entry.get("metricHosts") {
+                    None => std::collections::HashMap::new(),
+                    Some(serde_json::Value::Object(hosts)) => {
+                        let mut parsed = std::collections::HashMap::new();
+                        for (item, host) in hosts {
+                            let Some(host) = host.as_str() else {
+                                tracing::warn!(source_id = %source_id, "automation metricHosts are invalid; source skipped");
+                                parsed.clear();
+                                break;
+                            };
+                            if item.is_empty()
+                                || item.len() > 64
+                                || host.is_empty()
+                                || host.len() > 64
+                            {
+                                tracing::warn!(source_id = %source_id, "automation metricHosts are invalid; source skipped");
+                                parsed.clear();
+                                break;
+                            }
+                            parsed.insert(item.clone(), host.to_string());
+                        }
+                        if parsed.is_empty() && !hosts.is_empty() {
+                            continue;
+                        }
+                        parsed
+                    }
+                    Some(_) => {
+                        tracing::warn!(source_id = %source_id, "automation metricHosts are invalid; source skipped");
+                        continue;
+                    }
+                };
                 if !seen.insert(source_id) {
                     tracing::warn!(
                         source_id = %source_id,
                         "OPSWEAVE_AUTOMATION_SOURCES names the same source twice; keeping the first"
                     );
                     continue;
+                }
+                for item in &item_ids {
+                    if !metric_hosts.contains_key(item) {
+                        tracing::warn!(
+                            source_id = %source_id,
+                            item = %item,
+                            "automation item has no metricHosts binding; dynamic queries for it are refused"
+                        );
+                    }
                 }
                 out.push(AutomationSource {
                     source_id,
@@ -599,6 +665,7 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                     secret_ref: secret_ref.to_string(),
                     state: state.to_string(),
                     item_ids,
+                    metric_hosts,
                     window_seconds,
                 });
             }
@@ -723,6 +790,7 @@ mod tests {
         parse_plugin_secrets, Environment,
     };
     use opsweave_contracts::Role;
+    use serde_json::json;
 
     const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -892,6 +960,48 @@ mod tests {
             r#"{{"zabbix-source":{{"{workspace}":{{"{source}":{{"secretRef":"secretref:x","state":"READY"}}}},"{other_workspace}":{{"{source}":{{"secretRef":"secretref:y","state":"READY"}}}}}}}}"#
         );
         assert_eq!(parse_automation_sources(&duplicate).len(), 1);
+    }
+
+    #[test]
+    fn metric_hosts_are_parsed_as_trusted_item_to_host_bindings() {
+        let raw = json!({
+            "zabbix-source": {
+                "00000000-0000-4000-8000-000000000001": {
+                    "00000000-0000-4000-8000-0000000000b1": {
+                        "secretRef": "secretref:zabbix/main",
+                        "state": "READY",
+                        "itemIds": ["50741"],
+                        "metricHosts": {"50741": "10684"},
+                        "windowSeconds": 300
+                    }
+                }
+            }
+        })
+        .to_string();
+        let parsed = parse_automation_sources(&raw);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(
+            parsed[0].metric_hosts.get("50741").map(String::as_str),
+            Some("10684")
+        );
+
+        let bad = json!({
+            "zabbix-source": {
+                "00000000-0000-4000-8000-000000000001": {
+                    "00000000-0000-4000-8000-0000000000b1": {
+                        "secretRef": "secretref:zabbix/main",
+                        "state": "READY",
+                        "itemIds": ["50741"],
+                        "metricHosts": {"50741": 42}
+                    }
+                }
+            }
+        })
+        .to_string();
+        assert!(
+            parse_automation_sources(&bad).is_empty(),
+            "a non-string trusted host binding is refused, not coerced"
+        );
     }
 
     #[test]

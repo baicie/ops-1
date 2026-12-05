@@ -230,6 +230,11 @@ const RULES = [
 /** Paths that cannot affect any suite's outcome. Everything else is matched. */
 const IGNORED = [
   /^docs\//,
+  // Committed evidence bundles are inert JSON/text/PNG captures. They are read by
+  // reviewers and cited by docs; no test or build consumes them, and treating
+  // them as unmapped forces every suite on for a documentation-only run. The
+  // tracked-PNG budget still governs the screenshots in the `lint` gate.
+  /^artifacts\/phase11\//,
   /^README\.md$/,
   /^AGENTS\.md$/,
   /^CONTRIBUTING\.md$/,

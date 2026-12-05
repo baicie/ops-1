@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod deployments;
 mod diagnostics;
+mod entities;
 mod error;
 mod gateway;
 mod jobs;
@@ -38,6 +39,8 @@ mod automation_flow;
 #[cfg(feature = "business-ops")]
 mod automation_worker;
 #[cfg(feature = "business-ops")]
+mod entity_api;
+#[cfg(feature = "business-ops")]
 mod incident_claims;
 #[cfg(feature = "business-ops")]
 mod incidents;
@@ -47,6 +50,8 @@ mod investigations;
 mod ops_observability;
 #[cfg(feature = "business-ops")]
 mod telemetry_events;
+#[cfg(feature = "business-ops")]
+mod telemetry_query;
 #[cfg(feature = "business-ops")]
 mod telemetry_sources;
 

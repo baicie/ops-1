@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/telemetry-query.v1.schema.json",
+  "title": "Bounded Telemetry Query v1",
+  "description": "QuerySpec the investigation gateway accepts and QueryResult it may return. Only METRIC has a backend in Phase 11.",
+  "oneOf": [
+    { "$ref": "#/$defs/QuerySpec" },
+    { "$ref": "#/$defs/QueryResult" }
+  ],
+  "$defs": {
+    "EntityRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityType", "nativeId"],
+      "properties": {
+        "entityType": { "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+        "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "QuerySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queryId",
+        "investigationRunId",
+        "incidentId",
+        "sourceRef",
+        "signalKind",
+        "entityRefs",
+        "metricRefs",
+        "from",
+        "to",
+        "aggregation",
+        "resolutionSeconds",
+        "maxSeries",
+        "maxPoints",
+        "maxBytes",
+        "deadlineMs",
+        "purpose"
+      ],
+      "properties": {
+        "queryId": { "type": "string", "format": "uuid" },
+        "investigationRunId": { "type": "string", "format": "uuid" },
+        "incidentId": { "type": "string", "format": "uuid" },
+        "sourceRef": { "type": "string", "format": "uuid" },
+        "signalKind": { "enum": ["METRIC", "LOG", "TRACE", "EVENT", "TOPOLOGY"] },
+        "entityRefs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/EntityRef" }
+        },
+        "metricRefs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "from": { "type": "string", "format": "date-time" },
+        "to": { "type": "string", "format": "date-time" },
+        "aggregation": { "enum": ["RAW", "AVG", "MIN", "MAX"] },
+        "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+        "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 },
+        "deadlineMs": { "type": "integer", "minimum": 100, "maximum": 30000 },
+        "purpose": { "type": "string", "minLength": 3, "maxLength": 200 }
+      }
+    },
+    "QueryPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observedAt", "value"],
+      "properties": {
+        "observedAt": { "type": "string", "format": "date-time" },
+        "value": {
+          "type": ["number", "null"],
+          "description": "A real 0 is 0; null means no observation was obtained."
+        },
+        "absenceReason": {
+          "type": ["string", "null"],
+          "maxLength": 80,
+          "description": "Non-null exactly when value is null, so a missing observation carries the reason rather than becoming 0. A numeric point must carry null here."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "value": { "type": "null" } }, "required": ["value"] },
+          "then": {
+            "required": ["absenceReason"],
+            "properties": { "absenceReason": { "type": "string", "minLength": 1 } }
+          },
+          "else": {
+            "properties": { "absenceReason": { "type": "null" } }
+          }
+        }
+      ]
+    },
+    "QuerySeries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metricRef", "status", "outcome", "points"],
+      "properties": {
+        "metricRef": { "type": "string" },
+        "status": {
+          "enum": ["OBSERVED", "ABSENT", "NOT_VERIFIED"],
+          "description": "OBSERVED: points contain at least one numeric observation. ABSENT: the source established an absence. NOT_VERIFIED: no verified query result backs this series."
+        },
+        "entityRef": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "The entity this series belongs to, when the source supplied it. null means the source did not identify one, never an invented host.",
+          "required": ["entityType", "nativeId"],
+          "properties": {
+            "entityType": { "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+            "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 }
+          }
+        },
+        "displayName": { "type": ["string", "null"], "maxLength": 300 },
+        "unit": { "type": ["string", "null"], "maxLength": 40 },
+        "labels": {
+          "type": "object",
+          "description": "Source labels copied as strings. A value that is not a scalar string is represented by its JSON text, never dropped silently.",
+          "maxProperties": 32,
+          "propertyNames": { "maxLength": 100 },
+          "additionalProperties": { "type": "string", "maxLength": 300 }
+        },
+        "outcome": {
+          "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+        },
+        "points": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/QueryPoint" }
+        },
+        "detail": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "QueryUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queries", "outboundCalls", "series", "points", "bytes"],
+      "properties": {
+        "queries": { "type": "integer", "minimum": 0 },
+        "outboundCalls": { "type": "integer", "minimum": 0 },
+        "series": { "type": "integer", "minimum": 0 },
+        "points": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "QueryResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queryId",
+        "sourceRef",
+        "queryFingerprint",
+        "effectiveLimits",
+        "effectiveTimeRange",
+        "requestedBounds",
+        "effectiveBounds",
+        "outcome",
+        "series",
+        "observations",
+        "warnings",
+        "truncation",
+        "observedAt",
+        "evidenceRef",
+        "payloadDigest",
+        "originalPayloadDigest",
+        "normalizedPayloadDigest",
+        "normalizerVersion",
+        "sourceAttestationRef",
+        "evidenceContentStatus",
+        "evidenceVerifiedTrust",
+        "normalization",
+        "usage"
+      ],
+      "properties": {
+        "queryId": { "type": "string", "format": "uuid" },
+        "sourceRef": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "effectiveTimeRange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" }
+          }
+        },
+        "aggregation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requested", "effective", "resolutionSeconds"],
+          "properties": {
+            "requested": { "enum": ["RAW", "AVG", "MIN", "MAX"] },
+            "effective": { "enum": ["RAW", "AVG", "MIN", "MAX", "UNSUPPORTED"] },
+            "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+            "detail": { "type": ["string", "null"], "maxLength": 1000 }
+          },
+          "description": "The aggregation the result actually has. A source that returned raw samples cannot have effective=AVG/MIN/MAX; when the requested aggregation was not executed, effective is UNSUPPORTED and the outcome is not VERIFIED."
+        },
+        "requestedBounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSeries", "maxPoints", "maxBytes"],
+          "properties": {
+            "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 }
+          }
+        },
+        "effectiveBounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSeries", "maxPoints", "maxBytes"],
+          "properties": {
+            "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 }
+          },
+          "description": "The limits actually enforced. This is the contract's original effectiveLimits field under its existing name."
+        },
+        "effectiveLimits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSeries", "maxPoints", "maxBytes"],
+          "properties": {
+            "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 }
+          },
+          "description": "TASK-78 name for the same limits also exposed as effectiveBounds. Both are emitted additively so existing readers keep working."
+        },
+        "normalization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "supportedAggregations"],
+          "properties": {
+            "version": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "supportedAggregations": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": { "enum": ["RAW", "AVG", "MIN", "MAX"] }
+            }
+          }
+        },
+        "outcome": {
+          "enum": [
+            "VERIFIED",
+            "EMPTY",
+            "NO_DATA",
+            "PARTIAL",
+            "UNKNOWN",
+            "UNAVAILABLE",
+            "TIMEOUT",
+            "UNSUPPORTED",
+            "REFUSED",
+            "BUDGET_EXHAUSTED",
+            "TRANSPORT_NOT_WIRED"
+          ]
+        },
+        "series": { "type": "array", "items": { "$ref": "#/$defs/QuerySeries" } },
+        "observations": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "truncation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["truncated", "reason"],
+          "properties": {
+            "truncated": { "type": "boolean" },
+            "reason": { "type": ["string", "null"] }
+          }
+        },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "evidenceRef": { "type": ["string", "null"], "format": "uuid" },
+        "payloadDigest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+        "originalPayloadDigest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+        "normalizedPayloadDigest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+        "normalizerVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceAttestationRef": {
+          "type": ["string", "null"],
+          "maxLength": 200,
+          "description": "The configured source adapter identity that attested the original payload, or null when no attestation was established. Never a caller-supplied trust claim."
+        },
+        "evidenceContentStatus": {
+          "enum": ["STORED", "LEGACY_REFERENCE"],
+          "description": "Whether the Kernel holds and can verify the normalized source bytes. Only STORED with SOURCE_ATTESTED evidence may be presented as verified."
+        },
+        "evidenceVerifiedTrust": {
+          "enum": ["SOURCE_ATTESTED", "OPERATOR_ASSERTED", "UNVERIFIED"],
+          "description": "The Kernel's recorded trust for the Evidence row, not a source or model claim."
+        },
+        "usage": { "$ref": "#/$defs/QueryUsage" }
+      }
+    }
+  }
+}
