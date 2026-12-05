@@ -535,16 +535,13 @@ if [ "$AUTO_INGEST" = "1" ]; then
   AUTO_INCIDENT=""
   AUTO_EVENT=""
   for _ in $(seq 1 120); do
-    api GET "/api/v1/incidents?limit=200" >/dev/null
+    # The Event row is written by the poller; this read is only an observation.
+    # It joins the Event to its Incident and reads both ids plus the trusted
+    # trigger correlation, none of which the bounded API list exposes.
     read -r AUTO_INCIDENT AUTO_EVENT <<EOF2
-$(python3 - "$AUTO_NATIVE" <<'PY2'
-import json, sys
-d = json.load(open('/tmp/g13a1-body.json'))
-items = d.get('items', d) if isinstance(d, dict) else d
-hit = next((i for i in items if i.get('nativeId') == sys.argv[1] and i.get('sourceId')), None)
-print((hit or {}).get('id',''), (hit or {}).get('nativeId',''))
-PY2
-)
+$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+      "SELECT i.incident_id, e.event_id FROM kernel.telemetry_events e JOIN kernel.incidents i ON i.incident_id=e.incident_id WHERE e.source_id='${SOURCE_ID}' AND e.native_id='${AUTO_NATIVE}' AND e.correlation_key='${ZABBIX_TRIGGER_ID}' LIMIT 1" \
+      | tr -d '[:space:]' | sed 's/|/ /')
 EOF2
     [ -n "$AUTO_INCIDENT" ] && break
     sleep 1
