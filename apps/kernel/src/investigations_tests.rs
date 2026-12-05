@@ -555,6 +555,55 @@ mod tests {
             };
             assert_eq!(arguments, json!({}));
         }
+
+        #[test]
+        fn declare_hypothesis_is_strict_and_keeps_the_kernel_id_boundary() {
+            let body = json!({
+                "action": "DECLARE_HYPOTHESIS",
+                "hypothesis": {
+                    "statement": "a first hypothesis before any gap",
+                    "stance": "UNCERTAIN",
+                    "confidence": "LOW",
+                    "reasoning": "the record has not yet supplied the observation",
+                    "uncertainty": "the metric observation is missing",
+                    "gapCodes": ["NO_EVIDENCE_ROWS"],
+                    "supportingEvidence": [],
+                    "contradictingEvidence": []
+                }
+            });
+            let ModelDecision::DeclareHypothesis { hypothesis } =
+                parse_model_decision(&body).expect("a valid first hypothesis parses")
+            else {
+                panic!("expected DeclareHypothesis");
+            };
+            assert_eq!(hypothesis.stance, "UNCERTAIN");
+            assert_eq!(hypothesis.gap_codes, vec!["NO_EVIDENCE_ROWS"]);
+
+            for bad in [
+                json!({ "action": "DECLARE_HYPOTHESIS" }),
+                json!({
+                    "action": "DECLARE_HYPOTHESIS",
+                    "hypothesis": {
+                        "statement": "a statement long enough",
+                        "stance": "CONFIRMED",
+                        "confidence": "HIGH",
+                        "reasoning": "a verdict word is not a hypothesis"
+                    }
+                }),
+                json!({
+                    "action": "DECLARE_HYPOTHESIS",
+                    "hypothesis": {
+                        "statement": "a statement long enough",
+                        "stance": "UNCERTAIN",
+                        "confidence": "LOW",
+                        "reasoning": "missing uncertainty and gap"
+                    }
+                }),
+            ] {
+                let failure = parse_model_decision(&bad).expect_err("must be refused");
+                assert_eq!(failure.code, "MODEL_RESPONSE_INVALID");
+            }
+        }
     }
 
     /// D1: a FINAL answer that states nothing is not a successful diagnosis.
@@ -2179,6 +2228,90 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(bound_gap, Some(gap.gap_id));
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
+    async fn a_first_hypothesis_can_exist_before_a_gap_and_survive_a_revision() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        let run = seed_run(&pool, incident, owner).await;
+        let first = record_hypothesis(
+            &pool,
+            run,
+            1,
+            ADAPTER_TEST_FIXTURE,
+            &ProposedHypothesis {
+                statement: "the record may explain the saturation without a query".to_string(),
+                stance: "UNCERTAIN".to_string(),
+                confidence: "LOW".to_string(),
+                reasoning: "the initial evidence list has not yet acquired the metric".to_string(),
+                uncertainty: Some("the metric observation is missing".to_string()),
+                gap_codes: vec!["NO_EVIDENCE_ROWS".to_string()],
+                supporting: Vec::new(),
+                contradicting: Vec::new(),
+            },
+            &HashMap::new(),
+        )
+        .await
+        .expect("a first hypothesis is written before FINAL");
+
+        let gap = record_declared_gap(
+            &pool,
+            run,
+            &ProposedGap {
+                hypothesis_id: Some(first),
+                required_signal: "METRIC".to_string(),
+                entity_refs: vec![crate::telemetry_query::EntityRef {
+                    entity_type: "HOST".to_string(),
+                    native_id: "10684".to_string(),
+                }],
+                time_from: Some(started),
+                time_to: Some(started + ChronoDuration::minutes(10)),
+                reason_code: "CPU_SATURATION_OBSERVATION".to_string(),
+                priority: 1,
+            },
+            1,
+            &HashMap::from([(first, (1, None))]),
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(gap.hypothesis_id, Some(first));
+        assert_eq!(gap.status, "OPEN");
+
+        let revision = record_hypothesis_revision(
+            &pool,
+            run,
+            2,
+            ADAPTER_TEST_FIXTURE,
+            &ProposedHypothesis {
+                statement: "the observation changed the conclusion after the first gap".to_string(),
+                stance: "SUPPORTED".to_string(),
+                confidence: "MEDIUM".to_string(),
+                reasoning: "the second statement remains a new row, not an overwrite".to_string(),
+                uncertainty: None,
+                gap_codes: Vec::new(),
+                supporting: Vec::new(),
+                contradicting: Vec::new(),
+            },
+            &HashMap::new(),
+            2,
+            Some(first),
+            Some("the observation changed the conclusion"),
+        )
+        .await
+        .unwrap();
+        let rows = load_hypotheses(&pool, run).await.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].previous_revision_id, Some(first));
+        assert_eq!(rows[1].revision, 2);
+        assert_eq!(rows[1].hypothesis_id, revision);
+
         cleanup(&pool, &[owner]).await;
     }
 

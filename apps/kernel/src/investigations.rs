@@ -1650,6 +1650,7 @@ fn truncate_chars(body: &str, max_chars: usize) -> (String, bool) {
 #[derive(Debug)]
 enum ModelDecision {
     ToolCall { tool: String, arguments: Value },
+    DeclareHypothesis { hypothesis: ProposedHypothesis },
     DeclareGap { gap: ProposedGap },
     ReviseHypothesis { revision: ProposedRevision },
     Final { hypotheses: Vec<ProposedHypothesis> },
@@ -2332,6 +2333,19 @@ fn tool_catalog_with(telemetry_queries_enabled: bool) -> Value {
 fn decision_catalog() -> Value {
     json!([
         {
+            "action": "DECLARE_HYPOTHESIS",
+            "hypothesis": {
+                "statement": "12..1000 chars",
+                "stance": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"],
+                "confidence": ["HIGH", "MEDIUM", "LOW"],
+                "reasoning": "10..4000 chars",
+                "uncertainty": "string or null",
+                "gapCodes": ["STABLE_UPPER_CODE"],
+                "supportingEvidence": ["uuid"],
+                "contradictingEvidence": ["uuid"]
+            }
+        },
+        {
             "action": "DECLARE_GAP",
             "gap": {
                 "hypothesisId": "uuid or null",
@@ -2370,7 +2384,7 @@ fn decision_catalog() -> Value {
     ])
 }
 
-const SYSTEM_PROMPT: &str = "You are a read-only incident investigator. You may call exactly the tools you are given. You must never state a conclusion that is not supported by an evidence id you actually received from a tool. Before FINAL, declare an evidence gap with DECLARE_GAP when the record is missing an observation, and bind the query that fills it by repeating gapId. A query is a consistency request, not authority: the Kernel decides whether its attested result resolves the gap. When new evidence changes your claim, use REVISE_HYPOTHESIS with previousHypothesisId; never restate an old hypothesis as if it were unchanged. When the evidence is insufficient, return a FINAL answer with stance UNCERTAIN and at least one gap code, and leave the gap visible. When two evidence rows disagree, return stance CONFLICTED and cite both sides. You cannot write, cannot execute commands and cannot sign a verdict.";
+const SYSTEM_PROMPT: &str = "You are a read-only incident investigator. You may call exactly the tools you are given. You must never state a conclusion that is not supported by an evidence id you actually received from a tool. Declare a testable hypothesis with DECLARE_HYPOTHESIS before you declare a gap against it. Before FINAL, declare an evidence gap with DECLARE_GAP when the record is missing an observation, and bind the query that fills it by repeating gapId. A query is a consistency request, not authority: the Kernel decides whether its attested result resolves the gap. When new evidence changes your claim, use REVISE_HYPOTHESIS with previousHypothesisId; never restate an old hypothesis as if it were unchanged. When the evidence is insufficient, return a FINAL answer with stance UNCERTAIN and at least one gap code, and leave the gap visible. When two evidence rows disagree, return stance CONFLICTED and cite both sides. You cannot write, cannot execute commands and cannot sign a verdict.";
 
 #[cfg(test)]
 async fn http_decide(
@@ -2590,6 +2604,7 @@ fn parse_model_decision(value: &Value) -> Result<ModelDecision, ModelFailure> {
             })
         }
         "DECLARE_GAP" => parse_declare_gap(object),
+        "DECLARE_HYPOTHESIS" => parse_declare_hypothesis(object),
         "REVISE_HYPOTHESIS" => parse_revise_hypothesis(object),
         "FINAL" => {
             let raw = value
@@ -2656,7 +2671,7 @@ fn parse_model_decision(value: &Value) -> Result<ModelDecision, ModelFailure> {
         other => Err(ModelFailure {
             code: "MODEL_RESPONSE_INVALID",
             message: format!(
-                "action must be TOOL_CALL, DECLARE_GAP, REVISE_HYPOTHESIS or FINAL, not {other}"
+                "action must be TOOL_CALL, DECLARE_HYPOTHESIS, DECLARE_GAP, REVISE_HYPOTHESIS or FINAL, not {other}"
             ),
         }),
     }
@@ -2844,6 +2859,95 @@ fn parse_declare_gap(
         })?;
     Ok(ModelDecision::DeclareGap {
         gap: parse_gap(gap_object)?,
+    })
+}
+
+fn parse_declare_hypothesis(
+    object: &serde_json::Map<String, Value>,
+) -> Result<ModelDecision, ModelFailure> {
+    let hypothesis = object
+        .get("hypothesis")
+        .and_then(Value::as_object)
+        .ok_or_else(|| ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "a DECLARE_HYPOTHESIS decision must carry hypothesis".to_string(),
+        })?;
+    let statement = bounded_required_str(hypothesis, "statement", 12, 1000)?.to_string();
+    let stance = bounded_required_str(hypothesis, "stance", 1, 32)?.to_string();
+    let confidence = bounded_required_str(hypothesis, "confidence", 1, 16)?.to_string();
+    if !STANCES.contains(&stance.as_str()) || !CONFIDENCES.contains(&confidence.as_str()) {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: format!(
+                "stance must be one of {} and confidence one of {}",
+                STANCES.join(", "),
+                CONFIDENCES.join(", ")
+            ),
+        });
+    }
+    let uncertainty = match hypothesis.get("uncertainty") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(value)) => {
+            let value = value.trim();
+            if value.chars().count() < 10 || value.chars().count() > 2000 {
+                return Err(ModelFailure {
+                    code: "MODEL_RESPONSE_INVALID",
+                    message: "uncertainty must be between 10 and 2000 characters".to_string(),
+                });
+            }
+            Some(value.to_string())
+        }
+        Some(_) => {
+            return Err(ModelFailure {
+                code: "MODEL_RESPONSE_INVALID",
+                message: "uncertainty must be a string or null".to_string(),
+            })
+        }
+    };
+    let gap_codes: Vec<String> = hypothesis
+        .get("gapCodes")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    if gap_codes.len() > GAP_CODES_PER_HYPOTHESIS
+        || gap_codes.iter().any(|code| {
+            code.len() < 3
+                || code.len() > 64
+                || !code
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        })
+    {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "gapCodes must be at most 8 stable upper-case codes".to_string(),
+        });
+    }
+    if matches!(stance.as_str(), "UNCERTAIN" | "CONFLICTED")
+        && (uncertainty.is_none() || gap_codes.is_empty())
+    {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_INVALID",
+            message: "an UNCERTAIN or CONFLICTED hypothesis must state uncertainty and at least one gap code".to_string(),
+        });
+    }
+    Ok(ModelDecision::DeclareHypothesis {
+        hypothesis: ProposedHypothesis {
+            statement,
+            stance,
+            confidence,
+            reasoning: bounded_required_str(hypothesis, "reasoning", 10, 4000)?.to_string(),
+            uncertainty,
+            gap_codes,
+            supporting: uuid_list(hypothesis.get("supportingEvidence")),
+            contradicting: uuid_list(hypothesis.get("contradictingEvidence")),
+        },
     })
 }
 
@@ -5680,6 +5784,63 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
                 )
                 .await?;
                 transcript.remember_gap(&view);
+                spent.hypotheses = written_hypotheses;
+                persist_progress(db, run_id, spent).await?;
+            }
+            ModelDecision::DeclareHypothesis { hypothesis } => {
+                if cancel_requested(db, run_id).await? {
+                    spent.hypotheses = written_hypotheses;
+                    return finish_run(
+                        db,
+                        run_id,
+                        incident_id,
+                        input.requested_by,
+                        &RunOutcome {
+                            status: "CANCELLED",
+                            stop_reason: "CANCELLED",
+                            detail: Some("an operator cancelled this investigation while the provider was declaring a hypothesis; the late hypothesis was not recorded".to_string()),
+                        },
+                        spent,
+                    )
+                    .await;
+                }
+                match record_hypothesis(
+                    db,
+                    run_id,
+                    written_hypotheses as i32 + 1,
+                    adapter.kind(),
+                    &hypothesis,
+                    &invocation_by_evidence,
+                )
+                .await
+                {
+                    Ok(hypothesis_id) => {
+                        written_hypotheses += 1;
+                        hypothesis_ids.insert(hypothesis_id, (1, None));
+                        let view = load_hypothesis(db, run_id, hypothesis_id).await?;
+                        transcript.remember_hypothesis(&view);
+                    }
+                    Err(HypothesisRefusal::CitationOutOfScope { evidence_id }) => {
+                        spent.hypotheses = written_hypotheses;
+                        return finish_run(
+                            db,
+                            run_id,
+                            incident_id,
+                            input.requested_by,
+                            &RunOutcome {
+                                status: "FAILED",
+                                stop_reason: "REFUSED",
+                                detail: Some(format!(
+                                    "CITATION_OUT_OF_SCOPE: hypothesis {} cited evidence {evidence_id}, which does not belong to incident {incident_id}; the hypothesis was refused and not written",
+                                    written_hypotheses + 1
+                                )),
+                            },
+                            spent,
+                        )
+                        .await;
+                    }
+                    Err(HypothesisRefusal::Internal(error)) => return Err(error),
+                }
                 spent.hypotheses = written_hypotheses;
                 persist_progress(db, run_id, spent).await?;
             }
