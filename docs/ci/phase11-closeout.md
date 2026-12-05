@@ -56,7 +56,8 @@ tests, not by the recorded real-Zabbix run. The standalone Investigation Workspa
 entity context and recorded execution trace are implemented.
 
 It does not cover a real-model investigation, an automatically acquired Zabbix
-trigger, a second telemetry source, or a reviewed RCA baseline. Scenario A is
+trigger, or a reviewed RCA baseline. The second telemetry source is a connector
+and query acceptance (TASK-85), not a two-source product scenario. Scenario A is
 **NOT EXECUTED end to end**: the recorded real-Zabbix run has no
 `EvidenceGap`/`RESOLVED` transition, and only the lifecycle provider is
 implemented. Scenarios B/C/D remain blocked by missing model authorization or
@@ -165,20 +166,21 @@ result.
 
 ### TASK-91 layered verdicts at `9d519f16`
 
-This table is the historical TASK-91 snapshot at `9d519f16`. TASK-85 later adds
-the second connector and changes the evidence behind OBSERVABILITY_READINESS,
-but not its verdict: physical-fault proof and automatic trigger ingestion remain
-missing.
+This table is the TASK-91 snapshot after TASK-84 (`fd631329`) and TASK-85
+(`678557dd`) merged into `phase11/ai-investigation`. It keeps the pre-TASK-84/85
+snapshot at `9d519f16` in history; the reason cells below are updated. The
+verdicts do not rise: automatic trigger ingestion and a real-model run are still
+missing, and TASK-84 is a test-only physical-contention observation.
 
 | Layer | Verdict | Reason |
 |---|---|---|
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
-| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query and TASK-84 physical-contention run verified; TASK-85 adds a real Prometheus connector path. Automatic trigger ingest still prevents a higher verdict. |
+| `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. Automatic trigger ingestion is not yet accepted, so a higher verdict is not justified. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented and CI-tested; no real-model or real-Zabbix Gap loop. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A is not executed end to end; B/C/D are blocked or not executed; UX matrix is implemented. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A is not executed end to end; B/C/D are blocked or not executed; UX matrix is implemented; the second source is connector-level only. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
