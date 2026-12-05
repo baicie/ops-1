@@ -440,6 +440,11 @@ pub struct AutomationSource {
     /// before it can reach the plugin.
     pub metric_hosts: HashMap<String, String>,
     pub window_seconds: u32,
+    /// TASK-83: the alert-trigger ids this deployment trusts for automatic
+    /// Event ingestion. Empty means no automatic ingestion for the source; the
+    /// poller never reads "all triggers", because that would hand the plugin a
+    /// scope the Operator did not choose.
+    pub event_trigger_ids: Vec<String>,
 }
 
 /// `{"plugin.id":{"<workspace-uuid>":{"secretref:name":{"endpoint":"https://...","tls":"VERIFY"}}}}`
@@ -642,6 +647,37 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                         continue;
                     }
                 };
+                let event_trigger_ids = match entry.get("eventTriggerIds") {
+                    None => Vec::new(),
+                    Some(serde_json::Value::Array(ids)) => {
+                        let mut parsed = Vec::with_capacity(ids.len());
+                        let mut valid = ids.len() <= 32;
+                        for id in ids {
+                            match id.as_str() {
+                                Some(value)
+                                    if !value.is_empty()
+                                        && value.len() <= 64
+                                        && value.chars().all(|c| c.is_ascii_digit()) =>
+                                {
+                                    parsed.push(value.to_string())
+                                }
+                                _ => {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if !valid {
+                            tracing::warn!(source_id = %source_id, "automation eventTriggerIds are invalid; source skipped");
+                            continue;
+                        }
+                        parsed
+                    }
+                    Some(_) => {
+                        tracing::warn!(source_id = %source_id, "automation eventTriggerIds are invalid; source skipped");
+                        continue;
+                    }
+                };
                 if !seen.insert(source_id) {
                     tracing::warn!(
                         source_id = %source_id,
@@ -667,6 +703,7 @@ pub fn parse_automation_sources(raw: &str) -> Vec<AutomationSource> {
                     item_ids,
                     metric_hosts,
                     window_seconds,
+                    event_trigger_ids,
                 });
             }
         }

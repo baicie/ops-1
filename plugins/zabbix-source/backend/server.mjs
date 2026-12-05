@@ -27,6 +27,7 @@ import {
   evidenceBodyOf,
   listHosts,
   listItems,
+  pollEvents,
   probe,
   queryMetrics,
   redact,
@@ -66,6 +67,7 @@ export const ROLE_SCOPES = {
 };
 // The automation operations this plugin serves, and what each is worth.
 export const AUTOMATION_SCOPES = {
+  EVENT_POLL: ['telemetry.source.read'],
   SOURCE_COLLECT: ['telemetry.source.write'],
   EVIDENCE_APPEND: ['telemetry.source.write'],
 };
@@ -275,6 +277,36 @@ export function createPlugin(options) {
     throw Object.assign(new Error('this operation requires a user or an authorized automation principal'), {
       status: 403,
       code: 'ZBX_USER_REQUIRED',
+    });
+  }
+
+  /**
+   * Event polling reads the source but must be attributable. Unlike a
+   * collection it writes no collection row, so only the source binding and the
+   * operation matter; a user session is accepted for manual verification.
+   */
+  function requireEventActor(who, row) {
+    if (who.kind === 'user' && UUID_RE.test(String(who.userId || ''))) {
+      if (!workspaceAllowed(who, row.workspace_id)) {
+        throw Object.assign(new Error('this source is outside the caller workspaces'), {
+          status: 403,
+          code: 'FORBIDDEN',
+        });
+      }
+      return who.userId;
+    }
+    if (
+      who.kind === 'automation' &&
+      who.workspaceId === row.workspace_id &&
+      who.sourceId === row.source_id &&
+      Array.isArray(who.ops) &&
+      who.ops.includes('EVENT_POLL')
+    ) {
+      return who.principalId;
+    }
+    throw Object.assign(new Error('event polling requires a signed user or an authorized EVENT_POLL principal'), {
+      status: 403,
+      code: 'ZBX_EVENT_ACTOR_REQUIRED',
     });
   }
 
@@ -610,6 +642,43 @@ export function createPlugin(options) {
         credentialKind: row.credential_kind,
         },
         url.searchParams.get('hostId'),
+      );
+      return send(res, 200, result, id);
+    }
+
+    const eventsMatch = path.match(/^\/sources\/([^/]+)\/events\/poll$/);
+    if (eventsMatch && req.method === 'POST') {
+      // Polling reads the source; a viewer may trigger a read, an automation
+      // poller must hold EVENT_POLL. It writes no collection, so this is a read
+      // scope rather than the write scope collect/attestation require.
+      requireScope(who, 'telemetry.source.read');
+      const row = await store.getSource(
+        requireUuidPath(eventsMatch[1], 'SOURCE_NOT_FOUND'),
+        who.workspaces,
+      );
+      if (!row) {
+        throw Object.assign(new Error('no such source'), {
+          status: 404,
+          code: 'SOURCE_NOT_FOUND',
+        });
+      }
+      requireEventActor(who, row);
+      enforceSourceBinding(row);
+      const body = await readJson(req);
+      const result = await pollEvents(
+        {
+          sourceId: row.source_id,
+          endpoint: row.endpoint,
+          verifyTls: row.verify_tls,
+          budget: row.budget,
+          secret: resolveSecret(row.workspace_id, row.credential_ref, row.credential_kind),
+          credentialKind: row.credential_kind,
+        },
+        {
+          afterEventId: typeof body.afterEventId === 'string' ? body.afterEventId : '0',
+          maxEvents: Number(body.maxEvents),
+          budget: effectiveBudget(row.budget, body.budget),
+        },
       );
       return send(res, 200, result, id);
     }

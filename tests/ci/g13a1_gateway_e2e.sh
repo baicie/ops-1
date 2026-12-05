@@ -82,6 +82,8 @@ ZABBIX_HOST_ID="${G13A1_ZABBIX_HOST_ID:-10084}"
 ZABBIX_ITEM_ID="${G13A1_ZABBIX_ITEM_ID:-10401}"
 ZABBIX_TOKEN="${G13A1_ZABBIX_TOKEN:-fixture-token}"
 ZABBIX_EVENT_ID="${G13A1_ZABBIX_EVENT_ID:-g13b1-auto-1}"
+ZABBIX_TRIGGER_ID="${G13A1_ZABBIX_TRIGGER_ID:-fixture-trigger}"
+AUTO_INGEST="${G13A1_TASK70_AUTO_INGEST:-0}"
 ARTIFACT_DIR="${G13A1_ARTIFACT_DIR:-}"
 SCREENSHOT_DIR="${G13A1_TASK70_SCREENSHOT_DIR:-}"
 APPROVED_ENDPOINT="http://${PLUGIN_HOST}:${ZABBIX_API_PORT}/api_jsonrpc.php"
@@ -404,13 +406,18 @@ ok "source ${SOURCE_ID} in workspace ${WORKSPACE_A}"
 # It is installed by restarting the Kernel with the source id the Gateway just
 # created; the Node keeps its container, so the plugin's A.2 bindings are
 # unchanged.
-AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_ITEM_ID" "$ZABBIX_HOST_ID" <<'PY'
+TRIGGER_ALLOWLIST="[]"
+if [ "${G13A1_TASK70_AUTO_INGEST:-0}" = "1" ]; then
+  TRIGGER_ALLOWLIST="[\"${G13A1_ZABBIX_TRIGGER_ID:?automatic ingestion needs the provisioned trigger id}\"]"
+fi
+AUTOMATION_JSON="$(python3 - "$WORKSPACE_A" "$SOURCE_ID" "$ZABBIX_ITEM_ID" "$ZABBIX_HOST_ID" "$TRIGGER_ALLOWLIST" <<'PY'
 import json, sys
 print(json.dumps({"opsweave.zabbix-source": {sys.argv[1]: {sys.argv[2]: {
   "secretRef": "secretref:zabbix/main",
   "state": "READY",
   "itemIds": [sys.argv[3]],
   "metricHosts": {sys.argv[3]: sys.argv[4]},
+  "eventTriggerIds": json.loads(sys.argv[5]),
   "windowSeconds": 300,
 }}}}))
 PY
@@ -514,6 +521,74 @@ assert hashlib.sha256(served).hexdigest() == sent['contentRef'].split(':', 1)[1]
 assert served.decode() == sent['content']['body'], 'served bytes differ from the signed body'
 PY
 ok "evidence ${EVIDENCE_ID} SOURCE_ATTESTED, bytes read back identical"
+
+if [ "$AUTO_INGEST" = "1" ]; then
+  step "automatic Zabbix trigger -> Event -> Incident -> Evidence (Kernel poller)"
+  AUTO_RESULT="$(python3 tests/ci/task83/fire_event.py \
+    --base-url "http://127.0.0.1:${ZABBIX_API_PORT}/api_jsonrpc.php" \
+    --token "$ZABBIX_TOKEN" --item-id "$ZABBIX_ITEM_ID" --trigger-id "$ZABBIX_TRIGGER_ID")"
+  AUTO_NATIVE="$(printf '%s' "$AUTO_RESULT" | json "d['eventId']")"
+  [ -n "$AUTO_NATIVE" ] || { echo "the real Zabbix trigger produced no fresh problem: $AUTO_RESULT"; exit 1; }
+  ok "real Zabbix produced fresh PROBLEM event ${AUTO_NATIVE}; no Incident was created by this script"
+  # The poller runs on its own interval. Poll the Kernel for an Incident whose
+  # nativeId is this real eventid; the test never calls the Event endpoint.
+  AUTO_INCIDENT=""
+  AUTO_EVENT=""
+  for _ in $(seq 1 120); do
+    api GET "/api/v1/incidents?limit=200" >/dev/null
+    read -r AUTO_INCIDENT AUTO_EVENT <<EOF2
+$(python3 - "$AUTO_NATIVE" <<'PY2'
+import json, sys
+d = json.load(open('/tmp/g13a1-body.json'))
+items = d.get('items', d) if isinstance(d, dict) else d
+hit = next((i for i in items if i.get('nativeId') == sys.argv[1] and i.get('sourceId')), None)
+print((hit or {}).get('id',''), (hit or {}).get('nativeId',''))
+PY2
+)
+EOF2
+    [ -n "$AUTO_INCIDENT" ] && break
+    sleep 1
+  done
+  [ -n "$AUTO_INCIDENT" ] || { echo "the Kernel poller did not ingest real event ${AUTO_NATIVE}"; exit 1; }
+  ok "Kernel poller created incident ${AUTO_INCIDENT} for real event ${AUTO_NATIVE}"
+  AUTO_EVIDENCE=""
+  for _ in $(seq 1 90); do
+    api GET "/api/v1/incidents/${AUTO_INCIDENT}/evidence" >/dev/null
+    AUTO_EVIDENCE="$(python3 -c "import json;d=json.load(open('/tmp/g13a1-body.json'));print(next((e['id'] for e in d.get('items', d) if e.get('verifiedTrust')=='SOURCE_ATTESTED'),''))")"
+    [ -n "$AUTO_EVIDENCE" ] && break
+    sleep 1
+  done
+  [ -n "$AUTO_EVIDENCE" ] || { echo "automatic ingestion produced no attested initial Evidence"; exit 1; }
+  ok "automatic chain produced attested Evidence ${AUTO_EVIDENCE}"
+  capture /tmp/g13a1-body.json task83-auto-evidence-list.json
+  # A duplicate poll must not create a second Incident or a second Evidence row.
+  BEFORE_EVENTS="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT count(*) FROM kernel.telemetry_events WHERE source_id='${SOURCE_ID}' AND native_id='${AUTO_NATIVE}'" | tr -d '[:space:]')"
+  BEFORE_INCIDENTS="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT count(*) FROM kernel.incidents WHERE source_id='${SOURCE_ID}' AND native_id='${AUTO_NATIVE}'" | tr -d '[:space:]')"
+  sleep 7
+  AFTER_EVENTS="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT count(*) FROM kernel.telemetry_events WHERE source_id='${SOURCE_ID}' AND native_id='${AUTO_NATIVE}'" | tr -d '[:space:]')"
+  AFTER_INCIDENTS="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT count(*) FROM kernel.incidents WHERE source_id='${SOURCE_ID}' AND native_id='${AUTO_NATIVE}'" | tr -d '[:space:]')"
+  [ "$BEFORE_EVENTS" = "$AFTER_EVENTS" ] && [ "$BEFORE_INCIDENTS" = "$AFTER_INCIDENTS" ] \
+    || { echo "a repeated poll duplicated an Event or Incident: ${BEFORE_EVENTS}/${BEFORE_INCIDENTS} -> ${AFTER_EVENTS}/${AFTER_INCIDENTS}"; exit 1; }
+  ok "a repeated poll is deduplicated: events=${AFTER_EVENTS}, incidents=${AFTER_INCIDENTS}"
+  python3 - "$ARTIFACT_DIR" "$AUTO_NATIVE" "$AUTO_INCIDENT" "$AUTO_EVIDENCE" <<'PY2'
+import json, os, sys
+out, native, incident, evidence = sys.argv[1:5]
+if out:
+    path = os.path.join(out, 'task83-auto-ingest-summary.json')
+    json.dump({
+        'verdict': 'AUTOMATIC_INGEST_VERIFIED',
+        'nativeEventId': native,
+        'incidentId': incident,
+        'initialEvidenceId': evidence,
+        'eventWriter': 'kernel-event-poller',
+        'manualEventCall': False,
+    }, open(path, 'w'), indent=2, sort_keys=True)
+PY2
+fi
 
 step "automation: Event -> collect -> attestation -> Evidence"
 INSTANCE_ID="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
@@ -686,18 +761,20 @@ PY
     "$URL/api/v1/incidents/${AUTO_INCIDENT}/evidence/${QUERY_EVIDENCE_ID}/content"
   python3 - /tmp/g13a1-query-content "$ZABBIX_ITEM_ID" <<'PY'
 import json, sys
-path, _ = sys.argv[1:3]
+path, item = sys.argv[1:3]
 d = json.load(open(path))
+# The stored QUERY_RESULT body is the connector's canonical
+# telemetry-source-query/v1 envelope: metricRef/points, not the older
+# /collect itemId/samples shape.
 assert d.get('schemaVersion') == 'telemetry-source-query/v1', d.get('schemaVersion')
 assert d.get('queryFingerprint', '').startswith('sha256:'), 'query evidence must retain its fingerprint'
 assert d.get('outcome') == 'OK', f"query evidence outcome is {d.get('outcome')!r}, not OK"
-series = [s for s in d.get('series') or [] if s.get('points')]
-assert series, 'query evidence has no canonical series with points'
+series = [s for s in d.get('series') or [] if s.get('metricRef') == item]
+assert series, f'query evidence has no series for metric {item}'
 samples = [p for s in series for p in s.get('points') or [] if p.get('value') is not None]
 assert samples, 'query evidence has no real samples'
 values = [s['value'] for s in samples]
 assert max(values) >= 90, f'query evidence does not contain the controlled saturation: {values}'
-assert all(s.get('metricRef') for s in series), 'canonical evidence must carry metricRef'
 assert all(s.get('entityRef', {}).get('entityType') == 'HOST' for s in series), 'canonical evidence must carry a HOST entityRef'
 PY
   capture /tmp/g13a1-query-content task70-query-evidence-content
@@ -940,9 +1017,9 @@ rm -f "$INSPECT_FILE"
 
 step "result"
 if [ -n "$ARTIFACT_DIR" ]; then
-  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" <<'PY'
+  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" <<'PY'
 import json, os, sys
-out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence = sys.argv[1:12]
+out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest = sys.argv[1:13]
 os.makedirs(out, exist_ok=True)
 query_content = os.path.join(out, 'task70-query-evidence-content')
 query_samples = None
@@ -951,7 +1028,7 @@ if query_run and query_evidence and os.path.exists(query_content):
     query_samples = [
         sample
         for series in body.get('series') or []
-        for sample in series.get('samples') or []
+        for sample in series.get('points') or []
         if sample.get('value') is not None
     ]
 doc = {
@@ -971,6 +1048,7 @@ doc = {
   "queryEvidenceId": query_evidence or None,
   "querySamples": query_samples,
   "dynamicQuery": "VERIFIED" if query_run and query_evidence and query_samples else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
+  "automaticIngestion": "VERIFIED" if auto_ingest == "1" else "NOT_ENABLED",
 }
 json.dump(doc, open(os.path.join(out, "task70-run-summary.json"), "w"), indent=2, sort_keys=True)
 PY

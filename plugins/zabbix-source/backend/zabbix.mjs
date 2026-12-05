@@ -794,6 +794,122 @@ export function listItems(source, hostId, { budget, transport } = {}) {
   });
 }
 
+/**
+ * Poll the source's problem events after a durable checkpoint.
+ *
+ * This is a bounded read, not a notification receiver: the caller supplies the
+ * last event id it committed, and the plugin returns at most `maxEvents` newer
+ * events in ascending eventid order. A caller that stores the returned
+ * `nextCheckpoint` only after it has committed every event can restart without
+ * losing one; an at-least-once retry is deduplicated by the Event writer's
+ * idempotency key.
+ *
+ * `sourceEventId` is Zabbix's eventid; PROBLEM and RESOLVED events have
+ * different eventids and share `correlationKey` (the trigger/problem id), so
+ * the Kernel's incident dedup and recovery semantics apply unchanged.
+ */
+export async function pollEvents(
+  source,
+  { afterEventId = '0', maxEvents = 100, budget, transport } = {},
+) {
+  const effectiveBudget = budget || source.budget || BUDGET_DEFAULT;
+  const limit = Math.min(Math.max(Number(maxEvents) || 100, 1), 200);
+  if (!/^[0-9]{1,32}$/.test(String(afterEventId))) {
+    throw badRequest('ZBX_EVENT_CURSOR_INVALID', 'afterEventId must be a decimal event id');
+  }
+  const observedAt = new Date().toISOString();
+  let rows;
+  try {
+    rows = await rpc({
+      endpoint: source.endpoint,
+      method: 'event.get',
+      params: {
+        // 1 is a PROBLEM event; 0 is its RECOVERY event. Both are needed:
+        // polling only problems would make the automatic path blind to the
+        // recovery half of the lifecycle.
+        source: 0,
+        object: 0,
+        value: [1, 0],
+        eventid_from: String(afterEventId),
+        sortfield: ['eventid'],
+        sortorder: 'ASC',
+        limit: limit + 1,
+        selectRelatedObject: ['triggerid', 'description', 'priority'],
+        selectHosts: ['hostid', 'name'],
+        output: 'extend',
+      },
+      secret: source.secret,
+      credentialKind: source.credentialKind || 'api-token',
+      timeoutMs: effectiveBudget.requestTimeoutMs,
+      verifyTls: source.verifyTls !== false,
+      transport,
+    });
+  } catch (error) {
+    return {
+      schemaVersion: 'zabbix-events/v1',
+      outcome: itemOutcome(error.code),
+      errorCode: error.code || 'ZABBIX_UNKNOWN',
+      events: [],
+      nextCheckpoint: String(afterEventId),
+      clamped: false,
+      observedAt,
+    };
+  }
+  if (!Array.isArray(rows)) {
+    return {
+      schemaVersion: 'zabbix-events/v1',
+      outcome: 'NO_DATA',
+      events: [],
+      nextCheckpoint: String(afterEventId),
+      clamped: false,
+      observedAt,
+    };
+  }
+  // eventid_from is inclusive, so drop the checkpoint row itself. Zabbix ids
+  // are decimal strings; compare numerically because lengths differ.
+  const after = BigInt(String(afterEventId));
+  const newer = rows
+    .filter((row) => /^[0-9]{1,32}$/.test(String(row.eventid ?? '')))
+    .filter((row) => BigInt(String(row.eventid)) > after)
+    .slice(0, limit);
+  const clamped = rows.filter((row) => BigInt(String(row.eventid ?? '0')) > after).length > limit;
+  const priority = (value) => {
+    const n = Number(value);
+    if (n >= 5) return 'CRITICAL';
+    if (n === 4) return 'MAJOR';
+    if (n === 3) return 'MINOR';
+    if (n === 2) return 'WARNING';
+    return 'INFO';
+  };
+  const events = newer.map((row) => {
+    const problem = String(row.value) === '1';
+    const related = row.relatedObject || {};
+    const host = Array.isArray(row.hosts) && row.hosts.length > 0 ? row.hosts[0] : null;
+    const clock = Number(row.clock);
+    return {
+      sourceEventId: String(row.eventid),
+      triggerId: related.triggerid ? String(related.triggerid) : String(row.objectid || ''),
+      correlationKey: String(related.triggerid || row.objectid || row.eventid),
+      triggerState: problem ? 'PROBLEM' : 'RESOLVED',
+      severity: priority(row.severity ?? related.priority),
+      occurredAt: Number.isFinite(clock)
+        ? new Date(clock * 1000).toISOString()
+        : new Date(observedAt).toISOString(),
+      observedAt,
+      host: host ? { hostId: String(host.hostid), name: String(host.name || '') } : null,
+      description: String(row.name || related.description || '').slice(0, 512),
+    };
+  });
+  return {
+    schemaVersion: 'zabbix-events/v1',
+    outcome: events.length === 0 ? 'EMPTY' : clamped ? 'PARTIAL' : 'OK',
+    events,
+    nextCheckpoint: events.length > 0 ? events[events.length - 1].sourceEventId : String(afterEventId),
+    clamped,
+    observedAt,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Content reference and attestation
 // ---------------------------------------------------------------------------

@@ -292,6 +292,30 @@ def get_or_create_trigger(
     return first_id(result, "triggerids")
 
 
+def create_problem_event(
+    client: Client, token: str, host: str, key: str, description: str, trigger_id: str
+) -> None:
+    """Create a fresh problem Event for an already-provisioned trigger.
+
+    This is the automatic-ingestion path's data source: no Incident is created
+    here. The Kernel poller must observe this Event through event.get.
+    """
+    client.call(
+        "trigger.update",
+        {"triggerid": trigger_id, "status": 0},
+        token,
+    )
+    # A Zabbix trigger only fires on a value change, so the same saturation
+    # value that already produced an event does not fire again. Push a
+    # non-saturating value, wait for the trigger to settle, then push the
+    # saturation value that crosses the threshold.
+    now = int(datetime.now(timezone.utc).timestamp())
+    push_history(client, token, key, 10, now - 20)
+    push_history(client, token, key, 97, now)
+    problem = wait_for_problem(client, token, trigger_id)
+    print(json.dumps({"eventId": str(problem["eventid"]), "triggerId": trigger_id}))
+
+
 def push_history(
     client: Client, token: str, item_id: str, value: int, clock: int, deadline_seconds: int = 180
 ) -> None:

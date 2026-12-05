@@ -128,7 +128,9 @@ ZABBIX_TOKEN="$(read_field apiToken)"
 ZABBIX_HOST_ID="$(read_field hostId)"
 ZABBIX_ITEM_ID="$(read_field itemId)"
 ZABBIX_EVENT_ID="$(read_field eventId)"
+ZABBIX_TRIGGER_ID="$(read_field triggerId)"
 [ -n "$ZABBIX_TOKEN" ] && [ -n "$ZABBIX_HOST_ID" ] && [ -n "$ZABBIX_ITEM_ID" ] && [ -n "$ZABBIX_EVENT_ID" ] \
+  && [ -n "$ZABBIX_TRIGGER_ID" ] \
   || die "Zabbix provisioning produced an incomplete identity"
 ok "real Zabbix event ${ZABBIX_EVENT_ID} on host ${ZABBIX_HOST_ID}, item ${ZABBIX_ITEM_ID}"
 
@@ -158,6 +160,8 @@ env \
   G13A1_ARTIFACT_DIR="$ARTIFACT_DIR" \
   G13A1_TASK70_SCREENSHOT_DIR="$ARTIFACT_DIR/screenshots" \
   G13A1_TASK70_QUERY_PROVIDER=1 \
+  G13A1_TASK70_AUTO_INGEST="${TASK70_AUTO_INGEST:-1}" \
+  G13A1_ZABBIX_TRIGGER_ID="$ZABBIX_TRIGGER_ID" \
   bash tests/ci/g13a1_gateway_e2e.sh
 RC=$?
 set -e

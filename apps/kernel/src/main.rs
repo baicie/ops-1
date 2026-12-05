@@ -38,6 +38,7 @@ mod automation;
 mod automation_flow;
 #[cfg(feature = "business-ops")]
 mod automation_worker;
+mod event_poller;
 #[cfg(feature = "business-ops")]
 mod entity_api;
 #[cfg(feature = "business-ops")]
@@ -102,6 +103,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("reconcile the telemetry source registry")?;
         automation_worker::spawn(state.clone());
+        event_poller::spawn(state.clone());
     }
     // Platform concerns, present in both builds: node/deployment reconciliation
     // and node resource retention are about the platform's own substrate.

@@ -144,7 +144,7 @@ fn correlation_key(req: &EventRequest) -> &str {
         .unwrap_or(req.native_id.trim())
 }
 
-fn idempotency_key(req: &EventRequest) -> String {
+pub(crate) fn idempotency_key_for(req: &EventRequest) -> String {
     let mut hasher = Sha256::new();
     hasher.update(req.workspace_id.to_string().as_bytes());
     hasher.update(b"|");
@@ -160,6 +160,10 @@ fn idempotency_key(req: &EventRequest) -> String {
             .as_bytes(),
     );
     format!("sha256:{}", hex::encode(hasher.finalize()))
+}
+
+fn idempotency_key(req: &EventRequest) -> String {
+    idempotency_key_for(req)
 }
 
 fn header_key(headers: &HeaderMap) -> AppResult<String> {
@@ -247,6 +251,18 @@ async fn find_event(
     source_id: Uuid,
     key: &str,
 ) -> AppResult<Option<EventRow>> {
+    find_event_on(db, workspace_id, source_id, key).await
+}
+
+async fn find_event_on<'e, E>(
+    executor: E,
+    workspace_id: Uuid,
+    source_id: Uuid,
+    key: &str,
+) -> AppResult<Option<EventRow>>
+where
+    E: sqlx::PgExecutor<'e>,
+{
     Ok(sqlx::query_as::<_, EventRow>(
         "SELECT event_id, incident_id FROM kernel.telemetry_events
           WHERE workspace_id=$1 AND source_id=$2 AND idempotency_key=$3",
@@ -254,7 +270,7 @@ async fn find_event(
     .bind(workspace_id)
     .bind(source_id)
     .bind(key)
-    .fetch_optional(db)
+    .fetch_optional(executor)
     .await?)
 }
 
@@ -263,6 +279,34 @@ async fn store_event(
     principal: &automation::AutomationPrincipal,
     req: &EventRequest,
     key: &str,
+) -> AppResult<(StatusCode, EventResponse)> {
+    let (status, response) = store_event_inner(db, principal, req, key, None).await?;
+    Ok((status, response))
+}
+
+/// The poller's entry point: same writer, caller-owned transaction.
+pub(crate) async fn write_event_in_transaction(
+    db: &PgPool,
+    principal: &automation::AutomationPrincipal,
+    req: &EventRequest,
+    key: &str,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> AppResult<(StatusCode, EventResponse)> {
+    store_event_inner(db, principal, req, key, Some(tx)).await
+}
+
+/// The one Event writer, callable with an outer transaction.
+///
+/// The HTTP handler has no outer transaction; the automatic poller passes one so
+/// that a batch's Events, Incidents, jobs and the upstream checkpoint commit
+/// together. A crash before that commit therefore re-reads the same page rather
+/// than moving past an Event it never stored.
+async fn store_event_inner(
+    db: &PgPool,
+    principal: &automation::AutomationPrincipal,
+    req: &EventRequest,
+    key: &str,
+    outer: Option<&mut sqlx::Transaction<'_, sqlx::Postgres>>,
 ) -> AppResult<(StatusCode, EventResponse)> {
     let correlation = correlation_key(req);
     let late: bool = sqlx::query_scalar(
@@ -278,7 +322,12 @@ async fn store_event(
     .fetch_one(db)
     .await?;
 
-    let mut tx = db.begin().await?;
+    let caller_tx = outer.is_some();
+    let mut owned = if caller_tx { None } else { Some(db.begin().await?) };
+    let tx: &mut sqlx::Transaction<'_, sqlx::Postgres> = match owned.as_mut() {
+        Some(tx) => tx,
+        None => outer.expect("outer transaction was checked above"),
+    };
     let active: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT incident_id, status FROM kernel.incidents
           WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3
@@ -288,7 +337,7 @@ async fn store_event(
     .bind(req.workspace_id)
     .bind(req.source_id)
     .bind(correlation)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
 
     let mut incident_id = active.as_ref().map(|(id, _)| *id);
@@ -301,7 +350,7 @@ async fn store_event(
         .bind(req.workspace_id)
         .bind(req.source_id)
         .bind(correlation)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await?;
         let id = Uuid::new_v4();
         let title = incident_title(req);
@@ -332,7 +381,7 @@ async fn store_event(
         .bind(req.workspace_id)
         .bind(req.source_id)
         .bind(recurrence)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await?;
         incident_id = match inserted {
             Some(id) => Some(id),
@@ -351,10 +400,12 @@ async fn store_event(
                 .bind(req.workspace_id)
                 .bind(req.source_id)
                 .bind(correlation)
-                .fetch_optional(&mut *tx)
+                .fetch_optional(&mut **tx)
                 .await?;
                 let Some(winner) = winner else {
-                    tx.rollback().await?;
+                    // The caller owns the transaction; returning the error
+                    // lets its transaction drop (rollback) instead of moving
+                    // the borrow out of this function.
                     return Err(AppError::conflict(
                         "EVENT_INCIDENT_CONFLICT",
                         "a concurrent Event changed this incident set; retry the same Idempotency-Key",
@@ -388,12 +439,18 @@ async fn store_event(
     .bind(late)
     .bind(incident_id)
     .bind(correlation)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
 
     if inserted.is_none() {
         // Lost the idempotency race: return the winner's identifiers.
-        tx.rollback().await?;
+        // The read below must see the winner's committed row, so this
+        // transaction has to release its snapshot and locks first. Dropping the
+        // owned transaction is an explicit rollback; a caller-owned one is left
+        // for that caller to roll back when it receives the result.
+        if let Some(owned) = owned.take() {
+            owned.rollback().await?;
+        }
         let existing = find_event(db, req.workspace_id, req.source_id, key)
             .await?
             .ok_or_else(|| {
@@ -427,14 +484,14 @@ async fn store_event(
         .bind(principal.principal_id())
         .bind(req.source_id)
         .bind(crate::automation_worker::default_max_attempts())
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
         job_id = Some(id);
     }
 
     if let Some(incident_id) = incident_id {
         crate::incidents::audit_automation_event(
-            &mut tx,
+            tx,
             principal.principal_id(),
             incident_id,
             json!({
@@ -450,7 +507,7 @@ async fn store_event(
     }
 
     crate::audit::record_in_tx(
-        &mut tx,
+        tx,
         "telemetry.event.ingested",
         "AUTOMATION",
         &principal.principal_id().to_string(),
@@ -471,7 +528,9 @@ async fn store_event(
     )
     .await?;
 
-    tx.commit().await?;
+    if let Some(owned) = owned.take() {
+        owned.commit().await?;
+    }
     Ok((
         StatusCode::ACCEPTED,
         EventResponse {
