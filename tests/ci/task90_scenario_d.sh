@@ -300,8 +300,6 @@ start_kernel "$SECRETS_JSON" "$BINDINGS_JSON" "$AUTOMATION_JSON"
 ok "Kernel registry has both sources READY with trusted metric bindings"
 
 step "incident, operator session, and the dual-source provider"
-api POST /api/v1/incidents "{\"title\":\"Scenario D dual-source incident\",\"severity\":\"MAJOR\",\"source\":\"API\",\"startedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"workspaceId\":\"${WORKSPACE_ID}\"}" >/dev/null
-INCIDENT_ID="$(json "d['id']" < /tmp/task90d-body.json)"
 OP_EMAIL="task90d-op-$(date +%s)-$$@example.invalid"
 code="$(api POST /api/v1/users "{\"email\":\"${OP_EMAIL}\",\"displayName\":\"Scenario D operator\",\"password\":\"g13b18-operator-password-1\",\"role\":\"operator\"}")"
 [ "$code" = "200" ] || { echo "operator account failed: $code $(cat /tmp/task90d-body.json)" >&2; exit 1; }
@@ -313,6 +311,11 @@ OP_LOGIN="$(curl -sS -c "$OP_JAR" -H 'content-type: application/json' \
   -d "{\"email\":\"${OP_EMAIL}\",\"password\":\"g13b18-operator-password-1\"}" "$URL/api/v1/auth/login")"
 OP_CSRF="$(printf '%s' "$OP_LOGIN" | json "d['csrfToken']")"
 [ -n "$OP_CSRF" ] || { echo "operator login failed" >&2; exit 1; }
+# The operator creates the incident: the default operator row rule is
+# owner=caller, so an admin-created incident would be invisible to this session.
+code="$(op_api POST /api/v1/incidents "{\"title\":\"Scenario D dual-source incident\",\"severity\":\"MAJOR\",\"source\":\"API\",\"startedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"workspaceId\":\"${WORKSPACE_ID}\"}")"
+[ "$code" = "200" ] || { echo "operator incident creation failed: $code $(cat /tmp/task90d-body.json)" >&2; exit 1; }
+INCIDENT_ID="$(json "d['id']" < /tmp/task90d-body.json)"
 env SCENARIO_D_PROVIDER_PORT=18197 SCENARIO_D_DB_URL="$DB_URL" \
   SCENARIO_D_ZABBIX_SOURCE_ID="$ZBX_SOURCE_ID" SCENARIO_D_ZABBIX_HOST_ID="$ZABBIX_HOST_ID" \
   SCENARIO_D_ZABBIX_ITEM_ID="$ZABBIX_ITEM_ID" SCENARIO_D_PROM_SOURCE_ID="$PROM_SOURCE_ID" \
@@ -324,6 +327,7 @@ curl -fsS http://127.0.0.1:18197/livez >/dev/null
 code="$(op_api POST "/api/v1/incidents/${INCIDENT_ID}/investigations" "{\"idempotencyKey\":\"scenario-d-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":10,\"maxToolCalls\":10,\"deadlineSeconds\":120}")"
 case "$code" in 200|201|202) ;; *) echo "Scenario D run did not start: $code $(cat /tmp/task90d-body.json)" >&2; exit 1;; esac
 RUN_ID="$(json "d['runId']" < /tmp/task90d-body.json)"
+[ -n "$RUN_ID" ] || { echo "Scenario D run returned no runId: $(cat /tmp/task90d-body.json)" >&2; exit 1; }
 for _ in $(seq 1 240); do
   [ "$(json "d['status']" < /tmp/task90d-body.json)" != "RUNNING" ] && break
   sleep 0.5
