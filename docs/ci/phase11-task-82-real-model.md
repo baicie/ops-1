@@ -1,7 +1,7 @@
 # TASK-82: real model provider compatibility and acceptance
 
-Status: **local real-model run accepted on 2026-12-06 at exact commit
-`2e82f6ab`; GitHub Actions model run pending.** The
+Status: **real-model run accepted locally on 2026-12-07 at exact commit
+`504cdf2d`; GitHub Actions model run pending.** The
 provider was Magpie `new-api` (`deepseek-v4.1-flash`) over HTTPS. It is a real
 model, not a deterministic HTTP stub; the evidence and limits below say exactly
 what was and was not established.
@@ -48,15 +48,15 @@ or this document.
 | provider | `http-openai-compatible-v1` |
 | requested alias | `deepseek-v4.1-flash` |
 | reported model | `deepseek/deepseek-v4.1-flash` |
-| run | `38bb95cd-dabf-4f4a-aed4-0132a91a7ff4` |
-| incident | `5abbf2c6-b351-48b8-b985-aafa9ae4d559` |
+| run | `c4b31aad-f740-4b29-9228-10bb6142d5e6` |
+| incident | `01704f58-84a8-4f1d-a93d-fd14fa851838` |
 | status | `PARTIAL` (the model stated an unresolved gap after four attested queries) |
-| prompt tokens | `77733` |
-| completion tokens | `10897` |
+| prompt tokens | `74398` |
+| completion tokens | `9862` |
 | usage accounting | `REPORTED` |
 | successful query invocations | `4` |
 | query Evidence cited by the final answer | `4` / `4` |
-| final hypothesis | `64e86fb1-2c44-4309-832d-bb20cff8d7e8` |
+| final hypothesis | `405d4a59-7a92-4538-a6ba-c72055a67400` |
 
 Independent assertion:
 `tests/ci/task82/assert_real_model_run.mjs` refused the run unless it saw:
@@ -65,10 +65,15 @@ Independent assertion:
 - a non-empty `actualModelId` from the provider response;
 - non-zero prompt/completion usage marked `REPORTED`;
 - at least one successful `query_metrics` with a query fingerprint;
+- the Kernel-stored bytes of every query Evidence row: at least one carries a
+  numeric observation under the connector's `OK` or the Kernel projection's
+  `VERIFIED` outcome;
 - `usage.queries <= budget.maxQueries`;
 - query Evidence that is `SOURCE_ATTESTED`, `STORED`, and owned by the same
   successful query invocation;
-- a final hypothesis that cites that query Evidence;
+- a final hypothesis that cites a numeric query Evidence row as support; initial
+  collection Evidence may be cited alongside it and is never required to have a
+  query invocation of its own;
 - a report snapshot;
 - no hypothesis claiming to be a human verdict.
 
