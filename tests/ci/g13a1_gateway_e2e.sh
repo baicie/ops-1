@@ -919,13 +919,14 @@ PY
         || { echo "cannot read query Evidence content $qid"; exit 1; }
     done
   fi
-  cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
-  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json "$TASK82_PROVIDER_BASE_URL" "$REAL_MODEL_QUERY_CONTENT_DIR" \
+  TASK82_QUERY_EVIDENCE_CONTENT_DIR="$REAL_MODEL_QUERY_CONTENT_DIR" \
+    node tests/ci/task82/assert_real_model_run.mjs /tmp/g13a1-body.json "$TASK82_PROVIDER_BASE_URL" "$REAL_MODEL_QUERY_CONTENT_DIR" \
     > /tmp/task82-real-model-verdict.json || {
       echo "TASK-82 accepted-model assertion failed:"
       cat /tmp/task82-real-model-verdict.json
       exit 1
     }
+  cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
   rm -f /tmp/task82-real-model-run.json
   REAL_MODEL_EVIDENCE_ID="$(python3 -c 'import json;d=json.load(open("/tmp/task82-real-model-verdict.json"));print(next((e for e in d["queryEvidenceIds"]),""))')"
   capture /tmp/task82-real-model-verdict.json task82-real-model-verdict.json
