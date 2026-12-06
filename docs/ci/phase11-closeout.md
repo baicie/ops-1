@@ -61,9 +61,10 @@ on run `47570352140` at `716b0b2c`; see
 `docs/ci/phase11-task-90-golden-path.md`. It does not cover a real-model
 investigation or a reviewed RCA baseline. TASK-83 adds automatic Zabbix trigger
 ingestion, a separate telemetry-to-Evidence chain. The second telemetry source is a connector
-and query acceptance (TASK-85), not a two-source product scenario. Scenarios B/C
-remain blocked by missing model authorization; Scenario D has not been built as a
-two-source product scenario.
+and query acceptance (TASK-85). Scenario D is now **PASS** on a real Zabbix + real
+Prometheus dual-source bounded investigation (run `47589569184`); see
+`docs/ci/phase11-task-90-scenario-d.md`. Scenarios B/C remain blocked by missing
+model authorization.
 
 ### RELEASE_STATUS — **NO_GO**
 
@@ -186,7 +187,7 @@ test-only physical-contention observation.
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented; Scenario A proves the real-Zabbix loop with a deterministic provider; no real-model run. |
 | `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); B/C are `BLOCKED_AUTH`, D is not executed; UX matrix is implemented; the second source is connector-level only. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario D PASS (`47589569184`); B/C are `BLOCKED_AUTH`; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
@@ -203,8 +204,8 @@ the final run's `spec-coverage`, `ci-governance`, `acceptance`, `golden-path`,
 `legacy-regression`, `linux-runtime` and `ci-gate` all pass.
 
 Green CI does not change the remaining verdicts: there is no real model run, no
-real-model quality baseline, no reviewed (non-DRAFT) corpus and no two-source
-Scenario D. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
+real-model quality baseline and no reviewed (non-DRAFT) corpus. Scenario D is
+verified separately on a real dual-source CI run. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
 
 **Phase 11 is not release-ready.** The branch now has a real Zabbix telemetry
 Golden Path, a live bounded query transport with non-empty samples, typed verified
@@ -215,6 +216,7 @@ semantics. It now also has a real-Prometheus connector/query/Evidence proof
 through the shipped OCI plugin and Gateway. It still lacks a real model result, a
 production Prometheus deployment, a reviewed golden corpus and a real-model RCA
 benchmark. Automatic Zabbix trigger ingestion and real RECOVERY are verified
-(`47576698663`), and Scenario A verifies the real-Zabbix Gap loop with a
-deterministic provider (`47570352140`). The Roadmap Scope Gate is unchanged, and
-this branch does not enter the 0.1.0 release line.
+(`47576698663`), Scenario A verifies the real-Zabbix Gap loop with a
+deterministic provider (`47570352140`), and Scenario D verifies a real Zabbix +
+real Prometheus dual-source investigation (`47589569184`). The Roadmap Scope Gate
+is unchanged, and this branch does not enter the 0.1.0 release line.
