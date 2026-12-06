@@ -90,6 +90,70 @@ def main() -> int:
         if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(uuid_only_inventory):
             FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
 
+    # TASK-88: the benchmark manifest is the only place that binds a score to a
+    # reviewed dataset, one model, fixed parameters and every repetition. A
+    # manifest without those bindings must be invalid on its own.
+    benchmark_schema = schemas.get("golden-benchmark.v1.schema.json")
+    if benchmark_schema is not None:
+        no_reviewed_dataset = {
+            "schemaVersion": "1",
+            "benchmarkId": "task88-contract",
+            "createdAt": "2026-12-06T00:00:00Z",
+            "dataset": {
+                "datasetId": "phase11-task88",
+                "datasetVersion": "v1",
+                "corpusPath": "corpus/cases.json",
+                "corpusDigest": "sha256:" + "a" * 64,
+                "caseIds": ["gc2:cpu"],
+                "reviewerStatus": "REVIEWED",
+            },
+            "evaluator": {
+                "method": "STRUCTURED_V2",
+                "version": "2",
+                "scorerVersion": "2",
+                "scorerCommit": "b" * 40,
+            },
+            "investigator": {
+                "providerId": "http-openai-compatible-v1",
+                "configuredModelId": "deepseek-v4.1-flash",
+                "adapter": "HTTP_OPENAI_COMPATIBLE",
+                "promptVersion": "task82-p1",
+                "queryPolicyVersion": "task76-q1",
+                "harnessCommit": "c" * 40,
+                "parameters": {"temperature": 0, "maxOutputTokens": 2048, "seed": None},
+                "budget": {
+                    "maxSteps": 8,
+                    "maxToolCalls": 20,
+                    "maxQueries": 2,
+                    "tokenBudget": 20000,
+                    "deadlineSeconds": 30,
+                },
+            },
+            "repetitions": {"perCase": 1, "totalRuns": 1},
+            "runs": [
+                {
+                    "caseId": "gc2:cpu",
+                    "repetition": 1,
+                    "replayPath": "replays/1.json",
+                    "replayDigest": "sha256:" + "d" * 64,
+                }
+            ],
+        }
+        if not jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_reviewed_dataset):
+            FAILURES.append("golden-benchmark.v1 rejected a complete reviewed manifest binding")
+        no_model = json.loads(json.dumps(no_reviewed_dataset))
+        del no_model["investigator"]["configuredModelId"]
+        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_model):
+            FAILURES.append("golden-benchmark.v1 accepted a benchmark with no model identity")
+        no_repetitions = json.loads(json.dumps(no_reviewed_dataset))
+        del no_repetitions["repetitions"]
+        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_repetitions):
+            FAILURES.append("golden-benchmark.v1 accepted a benchmark with no repetition contract")
+        draft = json.loads(json.dumps(no_reviewed_dataset))
+        draft["dataset"]["reviewerStatus"] = "DRAFT"
+        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(draft):
+            FAILURES.append("golden-benchmark.v1 accepted a DRAFT dataset as a benchmark")
+
     # TASK-79: the temporal topology contract must require the instant it
     # evaluated. A subgraph with no asOf is not a valid incident-time answer.
     entity_schema = schemas.get("entity-identity.v1.schema.json")

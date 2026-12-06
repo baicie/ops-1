@@ -508,6 +508,11 @@ jobs:
         run: node --test scripts/ci/replay-golden.test.mjs
       - name: Structured RCA evaluation semantics and counterfactuals
         run: node --test scripts/ci/eval-golden-v2.test.mjs
+      # TASK-88: the benchmark runner must refuse a DRAFT corpus, a missing
+      # repetition, a tampered replay, a fixture run and a mixed-model set
+      # BEFORE a real benchmark is attempted. These are the refusal checks.
+      - name: Real-model benchmark binding refuses an incomplete measurement
+        run: node --test scripts/ci/benchmark-golden.test.mjs
       - name: Reviewed-corpus migration refuses fabricated review data
         run: node --test scripts/ci/migrate-golden-v2.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
