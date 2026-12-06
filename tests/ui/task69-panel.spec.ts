@@ -171,6 +171,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const viewport of [
   { name: 'desktop-1440', width: 1440, height: 1000 },
+  { name: 'tablet-1024', width: 1024, height: 900 },
   { name: 'mobile-390', width: 390, height: 844 },
 ]) {
   test(`TASK-69 ${viewport.name}: gaps and verifications are rendered distinctly`, async ({ page }) => {
@@ -312,7 +313,7 @@ test('TASK-69 long timeline: forty tool calls stay readable and in order', async
  */
 for (const theme of ['light', 'dark'] as const) {
   for (const locale of ['en', 'zh-CN'] as const) {
-    test(`TASK-69 ${theme} ${locale}: the main state keeps its distinct vocabulary at 1440/390`, async ({ page }) => {
+    test(`TASK-69 ${theme} ${locale}: the main state keeps its distinct vocabulary at 1440/1024/390`, async ({ page }) => {
       await page.addInitScript(({ theme, locale }) => {
         window.localStorage.setItem('opsweave-locale', locale);
         window.localStorage.setItem('opsweave-theme', theme);
@@ -331,6 +332,11 @@ for (const theme of ['light', 'dark'] as const) {
       expect(new Set(statuses).size).toBe(3);
       await page.screenshot({
         path: path.join(OUT, `matrix-${theme}-${locale}-1440.png`),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await page.screenshot({
+        path: path.join(OUT, `matrix-${theme}-${locale}-1024.png`),
         fullPage: true,
       });
       await page.setViewportSize({ width: 390, height: 844 });
