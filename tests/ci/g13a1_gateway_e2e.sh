@@ -152,7 +152,12 @@ capture() { # source [destination-name]
   [ -n "$ARTIFACT_DIR" ] || return 0
   [ -f "$1" ] || return 0
   mkdir -p "$ARTIFACT_DIR"
-  cp "$1" "$ARTIFACT_DIR/${2:-$(basename "$1")}"
+  local destination="$ARTIFACT_DIR/${2:-$(basename "$1")}"
+  # A verdict already written into the artifact directory must not be copied
+  # onto itself; `cp` treats that as an error and would fail an otherwise
+  # complete Scenario C chain.
+  [ "$1" -ef "$destination" ] && return 0
+  cp "$1" "$destination"
 }
 
 cleanup() {
@@ -1064,29 +1069,29 @@ code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/verdict" '{"verdict":"CO
 [ "$code" = "201" ] || { echo "operator verdict failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
 ok "operator wrote the human verdict on the automation incident"
 op_api GET "/api/v1/incidents/${AUTO_INCIDENT}" >/dev/null
-capture /tmp/g13a1-body.json task90-scenario-c-incident.json
 REV="$(json "d['revision']" < /tmp/g13a1-body.json)"
 code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/close" "{\"expectedRevision\":${REV},\"note\":\"the operator closed the automation incident after review\"}")"
 [ "$code" = "200" ] || { echo "operator close failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
 [ "$(json "d['status']" < /tmp/g13a1-body.json)" = "CLOSED" ] || { echo "operator close did not reach CLOSED"; exit 1; }
 ok "operator closed automation incident ${AUTO_INCIDENT}"
+capture /tmp/g13a1-body.json task90-scenario-c-incident.json
 rm -f "$OP_JAR"
 
 if [ "${G13A1_TASK90_SCENARIO_C:-0}" = "1" ]; then
   step "Scenario C independent assertion"
   [ -s /tmp/task82-real-model-run.json ] || { echo "Scenario C has no retained real-model run"; exit 1; }
   [ -n "${ARTIFACT_DIR:-}" ] || { echo "Scenario C needs G13A1_ARTIFACT_DIR for its ingest summary"; exit 1; }
+  SCENARIO_C_VERDICT="$ARTIFACT_DIR/task90-scenario-c-verdict.json"
   node tests/ci/task90/assert_scenario_c.mjs \
     --run /tmp/task82-real-model-run.json \
     --incident "$ARTIFACT_DIR/task90-scenario-c-incident.json" \
     --ingest "$ARTIFACT_DIR/task83-auto-ingest-summary.json" \
-    > "$ARTIFACT_DIR/task90-scenario-c-verdict.json" || {
+    > "$SCENARIO_C_VERDICT" || {
       echo "Scenario C assertion failed:"
-      cat "$ARTIFACT_DIR/task90-scenario-c-verdict.json"
+      cat "$SCENARIO_C_VERDICT"
       exit 1
     }
   capture /tmp/task82-real-model-run.json task90-scenario-c-run.json
-  capture "$ARTIFACT_DIR/task90-scenario-c-verdict.json" task90-scenario-c-verdict.json
   ok "Scenario C chain verified on the automatically ingested incident"
 fi
 
