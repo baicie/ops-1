@@ -206,9 +206,10 @@ test-only physical-contention observation.
 | `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario C chain PASS (`47695969759`, head `f53d70c6`); Scenario D PASS (`47589569184`); TASK-82 real-model runs `47682053774` and `47695969759` both end `PARTIAL`; reviewed corpus is still missing; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
-### Gate state at head `3c9e93d9`
+### Gate state: historical green at `69756c22`, latest `d2907838` pending
 
-On PR #309, every check passed at `69756c22` (`ci.yml` run `47581755895`;
+This is a historical snapshot, not the current gate state. On PR #309, every
+check passed at `69756c22` (`ci.yml` run `47581755895`;
 `plugin-lifecycle.yml` run `47581755780`; `phase11-real-zabbix.yml`, real-Prometheus,
 data-foundation, g12-acceptance, platform-linux-acceptance, reliability, contracts
 and the remaining workflows all completed **success**). The only non-success
@@ -219,9 +220,13 @@ and `task79-entity-screenshots` completed success on the earlier non-skipped run
 the final run's `spec-coverage`, `ci-governance`, `acceptance`, `golden-path`,
 `legacy-regression`, `linux-runtime` and `ci-gate` all pass.
 
-Green CI does not change the remaining verdicts: there is no real model run, no
-real-model quality baseline and no reviewed (non-DRAFT) corpus. Scenario D is
-verified separately on a real dual-source CI run. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
+At the latest head `d2907838` (TASK-88 benchmark harness, Scenario C fix and the
+real-model evidence), the PR workflow set was still in progress when this
+document was last edited. Do not cite the `69756c22` green set as the gate
+result for a later SHA. At the time of writing there is a real-model chain
+(`f53d70c6`) and a real dual-source run (`47589569184`), but no reviewed
+(non-DRAFT) corpus and no real-model quality baseline. `RCA_QUALITY` and
+`RELEASE_STATUS` are unchanged.
 
 **Phase 11 is not release-ready.** The branch now has a real Zabbix telemetry
 Golden Path, a live bounded query transport with non-empty samples, typed verified
