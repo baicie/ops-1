@@ -234,7 +234,9 @@ if (run.reportSnapshot == null) fail('the run has no report snapshot');
 console.log(
   JSON.stringify(
     {
-      verdict: 'TASK82_REAL_MODEL_VERIFIED',
+      verdict: run.status === 'SUCCEEDED'
+        ? 'TASK82_REAL_MODEL_VERIFIED'
+        : 'TASK82_REAL_MODEL_PARTIAL',
       runId: run.runId,
       incidentId: run.incidentId,
       providerId: run.adapterProviderId,

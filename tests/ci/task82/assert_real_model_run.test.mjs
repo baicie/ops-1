@@ -94,6 +94,9 @@ test('a complete real-model run is accepted', () => {
   assert.equal(result.status, 0, result.stderr);
   const verdict = JSON.parse(result.stdout);
   assert.equal(verdict.verdict, 'TASK82_REAL_MODEL_VERIFIED');
+  const partial = execute(run({ status: 'PARTIAL', detail: 'an unresolved gap remains' }));
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.equal(JSON.parse(partial.stdout).verdict, 'TASK82_REAL_MODEL_PARTIAL');
   assert.deepEqual(verdict.queryEvidenceIds, [evidenceId]);
   assert.equal(verdict.actualModelId, 'deepseek/deepseek-v4.1-flash');
 });
