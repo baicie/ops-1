@@ -101,7 +101,7 @@ export function validateScoringRun(run, where) {
 
 function validateReviewerState(state, where) {
   if (!isObject(state)) fail(`${where} is required`);
-  if (!['DRAFT', 'REVIEWED', 'REJECTED'].includes(state.status)) fail(`${where}.status is invalid`);
+  if (!['DRAFT', 'REVIEWED', 'APPROVED', 'RETIRED', 'REJECTED'].includes(state.status)) fail(`${where}.status is invalid`);
   if (!Array.isArray(state.reviewers) || state.reviewers.length === 0) fail(`${where}.reviewers must not be empty`);
   if (state.reviewedAt !== null && typeof state.reviewedAt !== 'string') fail(`${where}.reviewedAt must be a string or null`);
   if (state.note !== null && typeof state.note !== 'string') fail(`${where}.note must be a string or null`);
@@ -269,9 +269,8 @@ export function replayCorpus(corpus, replay) {
 function reviewerCompatible(corpus, replay) {
   const caseIds = corpus.cases.map((item) => item.caseId).sort();
   const reviewStates = corpus.cases.map((item) => item.reviewerState?.status ?? null);
-  const expectedStatus = corpus.cases.every((item) => item.reviewerState?.status === 'REVIEWED')
-    ? 'REVIEWED'
-    : 'DRAFT';
+  const statuses = new Set(corpus.cases.map((item) => item.reviewerState?.status ?? 'DRAFT'));
+  const expectedStatus = statuses.size === 1 ? [...statuses][0] : 'MIXED';
   return {
     caseIds,
     expectedStatus,
@@ -297,10 +296,16 @@ export function replayCorpusV2(corpus, replay) {
   }
   const digest = bindReplayToCorpus(corpus.cases, replay.dataset);
   const review = reviewerCompatible(corpus, replay);
-  if (review.providedStatus === 'REJECTED') fail('a REJECTED reviewer state cannot be replayed');
-  if (review.expectedStatus === 'REVIEWED' && review.providedStatus !== 'REVIEWED') {
-    fail('the corpus is REVIEWED but the replay reviewerState is not REVIEWED');
+  if (review.providedStatus === 'REJECTED' || review.providedStatus === 'RETIRED') {
+    fail(`a ${review.providedStatus} reviewer state cannot be replayed as a quality result`);
   }
+  if (review.expectedStatus === 'MIXED') {
+    fail('corpus cases disagree about reviewer status; a replay cannot bind to a mixed corpus');
+  }
+  if (review.providedStatus !== review.expectedStatus) {
+    fail(`the corpus is ${review.expectedStatus} but the replay reviewerState is ${review.providedStatus}`);
+  }
+  const reviewedClaim = review.providedStatus === 'REVIEWED' || review.providedStatus === 'APPROVED';
 
   // Inventory binding: every row must belong to a bound case and the expected key
   // set must be complete. A partial inventory cannot prove a citation real.
@@ -387,7 +392,7 @@ export function replayCorpusV2(corpus, replay) {
       complete: true,
     },
     qualityClaim: 'NONE',
-    qualityClaimReason: review.providedStatus === 'REVIEWED'
+    qualityClaimReason: reviewedClaim
       ? 'This is a structured v2 replay with reviewed ground truth. It measures this recorded output against that corpus; it is not a production RCA assurance claim.'
       : 'This is a structured v2 replay, but the corpus/replay is DRAFT. It measures contract and scoring behaviour, not model or RCA quality.',
     coverage: {

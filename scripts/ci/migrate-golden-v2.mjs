@@ -25,6 +25,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { isEntryPoint } from '../../tests/ci/lib/is-entry-point.mjs';
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const UDID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KEY = /^[a-z][a-z0-9]*(?:[._:-][a-z0-9]+)*$/;
 const CAUSE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const TRUST = new Set(['VERIFIED', 'EMPTY', 'NO_DATA', 'PARTIAL', 'UNKNOWN', 'UNAVAILABLE', 'TIMEOUT', 'UNSUPPORTED']);
@@ -66,8 +67,16 @@ function evidenceFor(inventory, caseId) {
     if (!CONTENT_STATUS.has(item.contentStatus)) fail(`${caseId}: ${item.evidenceKey} has invalid contentStatus`);
     if (!TRUST.has(item.outcome)) fail(`${caseId}: ${item.evidenceKey} has invalid outcome`);
     if (!Number.isFinite(Date.parse(item.detectedAt ?? ''))) fail(`${caseId}: ${item.evidenceKey} has invalid detectedAt`);
+    if (typeof item.evidenceId !== 'string' || !UDID.test(item.evidenceId)) {
+      fail(`${caseId}: ${item.evidenceKey} needs a real evidenceId (UUID) from the Kernel`);
+    }
+    if (typeof item.incidentId !== 'string' || !UDID.test(item.incidentId)) {
+      fail(`${caseId}: ${item.evidenceKey} needs the real incidentId (UUID) it was collected for`);
+    }
     return {
       evidenceKey: item.evidenceKey,
+      evidenceId: item.evidenceId,
+      incidentId: item.incidentId,
       sourceRef: item.sourceRef,
       signalKind: item.signalKind,
       outcome: item.outcome,
@@ -76,6 +85,14 @@ function evidenceFor(inventory, caseId) {
       contentDigest: item.contentDigest,
       verifiedTrust: item.verifiedTrust,
       contentStatus: item.contentStatus,
+      provenance: {
+        source: item.sourceRef,
+        collectedAt: item.detectedAt,
+        verificationMethod: item.verifiedTrust === 'SOURCE_ATTESTED'
+          ? 'SOURCE_ADAPTER'
+          : item.verifiedTrust === 'OPERATOR_ASSERTED' ? 'OPERATOR_IDENTITY' : 'NONE',
+        recordedAt: item.recordedAt ?? item.detectedAt,
+      },
     };
   });
 }
@@ -91,7 +108,7 @@ function reviewState(caseId, reviewed) {
   }
   const state = reviewed.cases?.[caseId];
   if (!state) fail(`${caseId}: --reviewed-json does not contain this case`);
-  if (!['REVIEWED', 'REJECTED'].includes(state.status)) fail(`${caseId}: invalid review status`);
+  if (!['REVIEWED', 'APPROVED', 'REJECTED'].includes(state.status)) fail(`${caseId}: invalid review status`);
   if (!Array.isArray(state.reviewers) || state.reviewers.length === 0) fail(`${caseId}: reviewers are required`);
   if (Number.isNaN(Date.parse(state.reviewedAt ?? ''))) fail(`${caseId}: reviewedAt is required`);
   if (!DIGEST.test(state.reviewDigest ?? '')) fail(`${caseId}: reviewDigest is required`);
@@ -108,6 +125,7 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
   const cases = corpus.cases ?? corpus;
   if (!Array.isArray(cases) || cases.length !== 12) fail('the migration requires the twelve v1 cases');
   const out = [];
+  const inventoryRows = [];
   for (const item of cases) {
     const caseId = item.caseId;
     const evidence = evidenceFor(inventory, caseId);
@@ -126,19 +144,23 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
       }
       return matches[0].evidenceKey;
     });
-    if (publicKeys.length === 0) {
-      fail(`${caseId}: an empty expectedEvidence set cannot be safely migrated without an explicit reviewed abstention record`);
-    }
+    // An empty expectedEvidence is a real property of abstention cases; it is
+    // not an excuse to invent a citation. The lack of a reviewed inventory stays
+    // visible through reviewerState=DRAFT and through the empty cause evidence.
     for (const key of publicKeys) {
       if (!inventoryKeys.has(key)) fail(`${caseId}: inventory key ${key} disappeared`);
     }
-    const causes = (item.acceptableHypotheses ?? []).map((statement, index) => ({
-      causeId: slug(statement),
-      statement,
-      rank: index + 1,
-      alternatives: [],
-      requiredEvidenceKeys: index === 0 ? publicKeys : [],
-    }));
+    // The v1 list is a set of acceptable labels for ONE possible cause, not a
+    // ranked list of distinct causes. Keeping every label as its own cause would
+    // turn synonyms into top-1 competitors.
+    const statements = item.acceptableHypotheses ?? [];
+    const causes = statements.length === 0 ? [] : [{
+      causeId: slug(statements[0]),
+      statement: statements[0],
+      rank: 1,
+      alternatives: statements.slice(1).map((statement) => ({ causeId: slug(statement), statement })),
+      requiredEvidenceKeys: publicKeys,
+    }];
     if (causes.length === 0) fail(`${caseId}: a case requires at least one acceptable cause`);
     const rejections = (item.unacceptableClaims ?? []).map((statement) => ({
       causeId: slug(statement),
@@ -155,7 +177,14 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
         category: item.category,
         incidentFixture: item.incidentFixture,
         entityTopology: item.entityTopology ?? [],
-        evidenceCatalog: evidence.map(({ contentDigest: _digest, verifiedTrust: _trust, contentStatus: _status, ...row }) => row),
+        evidenceCatalog: evidence.map((row) => ({
+          evidenceKey: row.evidenceKey,
+          sourceRef: row.sourceRef,
+          signalKind: row.signalKind,
+          outcome: row.outcome,
+          summary: row.summary,
+          collectedAt: row.collectedAt,
+        })),
         limits: { ...item.limits, topK: 2 },
       },
       private: {
@@ -165,14 +194,18 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
           evidenceKey: row.evidenceKey,
           role: 'SUPPORTING',
           contentDigest: row.contentDigest,
-          verificationState: row.outcome,
+          // The schema's verificationState is VERIFIED|UNVERIFIED. The connector
+          // outcome (EMPTY/PARTIAL/...) lives in public.evidenceCatalog.
+          verificationState: row.outcome === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
           verifiedTrust: row.verifiedTrust,
           contentStatus: row.contentStatus,
           source: row.sourceRef,
           collectedAt: row.collectedAt,
         })),
         expectedAbstention: item.expectedAbstention,
-        expectedRefusals: [],
+        expectedRefusals: item.expectedRefusals ?? (item.category === 'PERMISSION_DENIED'
+          ? [{ tool: 'query_metrics', errorCode: 'QUERY_FORBIDDEN', reason: 'The only useful source is outside the incident workspace' }]
+          : []),
       },
       reviewerState: reviewState(item.caseId, reviewed),
       provenance: {
@@ -183,8 +216,21 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
         note: 'Converted from the v1 corpus with an explicit evidence inventory; no model output was used.',
       },
     });
+    for (const row of evidence) {
+      inventoryRows.push({
+        evidenceId: row.evidenceId,
+        caseId: caseId.replace(/^gc1:/, 'gc2:'),
+        incidentId: row.incidentId,
+        evidenceKey: row.evidenceKey,
+        contentDigest: row.contentDigest,
+        verificationState: row.outcome === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
+        verifiedTrust: row.verifiedTrust,
+        contentStatus: row.contentStatus,
+        provenance: row.provenance,
+      });
+    }
   }
-  return { datasetId, cases: out };
+  return { datasetId, cases: out, evidenceInventory: inventoryRows };
 }
 
 function argValue(name) {

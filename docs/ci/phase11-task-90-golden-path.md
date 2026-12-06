@@ -1,9 +1,11 @@
 # TASK-90 — complete golden path
 
-Status: **Scenario A PASS on a real isolated Zabbix 7.0 stack.** Scenarios B, C
-and D are not executed; B and C require a real model credential
-(`REAL_MODEL_READINESS = BLOCKED_AUTH`), and D requires a two-source product
-scenario that has not been built. This record does not promote any of them.
+Status: **Scenario A PASS on a real isolated Zabbix 7.0 stack. Scenario D PASS
+on two real telemetry sources.** Scenario B (real model + real telemetry) and
+Scenario C (real automatic alert + real model) are now partly reachable: the
+local TASK-82 harness exercises a real model and real Zabbix, but it does not
+yet have a committed CI artifact or a reviewed golden dataset; `RCA_QUALITY`
+remains `NOT ESTABLISHED`.
 
 ## Scenario A — real telemetry + deterministic provider
 
@@ -52,10 +54,12 @@ the run the Kernel recorded.
 
 ## What is still missing
 
-- **Scenario B/C:** real model + real / automatic telemetry. `REAL_MODEL_READINESS`
-  stays `BLOCKED_AUTH`; no real credential or call exists.
-- **Scenario D:** two sources in one bounded investigation. TASK-85 proves a
-  second connector and query path; it does not prove a two-source product run.
+- **Scenario B/C:** the local TASK-82 harness has a real model, real Zabbix and a
+  real `query_metrics` path, but a CI artifact at an exact SHA is still pending.
+  Do not claim the formal B/C product scenario until that artifact exists.
+- **Scenario D:** PASS in the separate dual-source run
+  (`docs/ci/phase11-task-90-scenario-d.md`; latest CI run `47597865500` at
+  `8ecc8702`). It is deterministic-provider evidence, not a model run.
 - Automatic ingestion (TASK-83) is verified separately; the Acceptance run also
   proves a fresh Zabbix PROBLEM event becomes an Incident and initial Evidence
   through the Kernel poller, and a real RECOVERY event attaches to the same

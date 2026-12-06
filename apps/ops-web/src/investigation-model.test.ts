@@ -50,6 +50,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     adapterLabel: 'TEST_FIXTURE - deterministic test adapter output',
     adapterProviderId: 'test-fixture-v1',
     adapterModelId: null,
+      actualModelId: null,
     synthetic: true,
     hypothesisKind: 'AI_HYPOTHESIS',
     isHumanVerdict: false,
@@ -60,6 +61,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     budget: {
       maxSteps: 8,
       maxToolCalls: 12,
+      maxQueries: 4,
       toolTimeoutMs: 2000,
       maxRetries: 1,
       tokenBudget: 20000,
@@ -68,6 +70,8 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     usage: {
       steps: 3,
       toolCalls: 2,
+      queries: 1,
+      transcriptEvidenceOmitted: 0,
       retries: 0,
       hypotheses: 1,
       promptTokens: 120,

@@ -32,6 +32,8 @@ function inventory() {
       signalKind: 'METRIC',
       outcome: 'VERIFIED',
       summary: 'cpu high',
+      evidenceId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      incidentId: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
       contentDigest: `sha256:${String(index).padStart(64, '0')}`,
       verifiedTrust: 'SOURCE_ATTESTED',
       contentStatus: 'STORED',
@@ -71,4 +73,44 @@ test('a reviewer record cannot mark a case reviewed without a digest', () => {
     },
   };
   assert.throws(() => migrate(corpus(), inventory(), reviewed), /reviewDigest/);
+});
+
+test('an abstention case may have no expected evidence and still stays DRAFT', () => {
+  const input = corpus();
+  input.cases[0].expectedEvidence = [];
+  input.cases[0].expectedAbstention = true;
+  const inv = inventory();
+  const output = migrate(input, inv);
+  assert.deepEqual(output.cases[0].private.causes[0].requiredEvidenceKeys, []);
+  assert.equal(output.cases[0].reviewerState.status, 'DRAFT');
+});
+
+test('the public catalog keeps only its contracted fields', () => {
+  const output = migrate(corpus(), inventory());
+  assert.deepEqual(
+    Object.keys(output.cases[0].public.evidenceCatalog[0]).sort(),
+    ['collectedAt', 'evidenceKey', 'outcome', 'signalKind', 'sourceRef', 'summary'],
+  );
+});
+
+test('v1 acceptable labels become alternatives of one cause, not competitors', () => {
+  const input = corpus();
+  input.cases[0].acceptableHypotheses = ['CPU saturation on host a', 'cpu exhaustion'];
+  const output = migrate(input, inventory());
+  assert.equal(output.cases[0].private.causes.length, 1);
+  assert.deepEqual(
+    output.cases[0].private.causes[0].alternatives.map((row) => row.statement),
+    ['cpu exhaustion'],
+  );
+});
+
+test('an empty evidence inventory is not turned into an invented row', () => {
+  const input = corpus();
+  input.cases[0].expectedEvidence = [];
+  const inv = inventory();
+  inv.items = inv.items.filter((item) => item.caseId !== 'gc1:case-1');
+  // A case with no evidence needs an explicit case-id alias map rather than a
+  // made-up digest; the migrator currently requires at least one real inventory
+  // row per case, so it must refuse instead of silently creating one.
+  assert.throws(() => migrate(input, inv), /no evidence inventory rows/);
 });
