@@ -7,10 +7,16 @@ name: phase11-real-zabbix
 # harness, the Zabbix plugin or the investigation path runs it.
 on:
   workflow_dispatch:
+    inputs:
+      real_model:
+        description: 'Use the real model provider secrets (paid call; not run on pull requests)'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/phase11-real-zabbix.yml'
       - 'tests/ci/task70_real_zabbix.sh'
+      - 'tests/ci/task82/**'
       - 'tests/ci/task70/**'
       - 'tests/ci/g13a1_gateway_e2e.sh'
       - 'tests/ui/task70-real-zabbix.spec.ts'
@@ -95,7 +101,10 @@ jobs:
           TASK82_PROVIDER_NAME: ${{ secrets.OPSWEAVE_REAL_MODEL_NAME }}
           TASK82_PROVIDER_CREDENTIAL_ENV: OPSWEAVE_REAL_MODEL_KEY
           OPSWEAVE_REAL_MODEL_KEY: ${{ secrets.OPSWEAVE_REAL_MODEL_KEY }}
-          TASK82_REAL_MODEL: ${{ secrets.OPSWEAVE_REAL_MODEL_BASE_URL && '1' || '0' }}
+          # Paid model calls are an explicit dispatch decision, never a pull-request
+          # default. A PR run exercises the deterministic provider; a dispatched
+          # run with `real_model: true` exercises the encrypted repository secrets.
+          TASK82_REAL_MODEL: ${{ github.event_name == 'workflow_dispatch' && inputs.real_model && secrets.OPSWEAVE_REAL_MODEL_BASE_URL != '' && '1' || '0' }}
         run: |
           set -euo pipefail
           bash tests/ci/task70_real_zabbix.sh
