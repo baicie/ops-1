@@ -1266,7 +1266,11 @@ doc = {
   "queryInvestigationRunId": query_run or None,
   "queryEvidenceId": query_evidence or None,
   "querySamples": query_samples,
-  "dynamicQuery": "VERIFIED" if query_run and query_evidence and query_samples else "NOT_EXERCISED_BY_DETERMINISTIC_FIXTURE",
+  "dynamicQuery": (
+      "VERIFIED_BY_REAL_MODEL" if real_model_flag == "1" and real_model_evidence
+      else "VERIFIED_BY_DETERMINISTIC_PROVIDER" if query_run and query_evidence and query_samples
+      else "NOT_EXERCISED"
+  ),
   "automaticIngestion": "VERIFIED" if auto_ingest == "1" else "NOT_ENABLED",
   "scenarioA": "VERIFIED" if scenario_a == "1" and os.path.exists(os.path.join(out, "task90-scenario-a-verdict.json")) else "NOT_EXECUTED",
   "scenarioARunId": scenario_a_run or None,

@@ -180,7 +180,7 @@ d["browserScreenshots"] = sorted(
 ) if os.path.isdir(os.path.join(out, "screenshots")) else []
 d["realTelemetry"] = (
     "REAL_TELEMETRY_VERIFIED"
-    if d.get("dynamicQuery") == "VERIFIED"
+    if d.get("dynamicQuery") in ("VERIFIED_BY_REAL_MODEL", "VERIFIED_BY_DETERMINISTIC_PROVIDER")
     else "REAL_ZABBIX_COLLECTION_VERIFIED"
 )
 d["realModel"] = str(d.get("realModel") or "BLOCKED_AUTH")
