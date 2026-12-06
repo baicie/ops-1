@@ -57,7 +57,8 @@ entity context and recorded execution trace are implemented.
 
 Scenario A (real telemetry + deterministic provider through the full
 hypothesis → gap → query → resolution → revision → report lifecycle) is **PASS**
-on run `47570352140` at `716b0b2c`; see
+on run `47570352140` at `716b0b2c`, and the same real run was rendered in
+Chromium at 1440/390 in run `47595157578`; see
 `docs/ci/phase11-task-90-golden-path.md`. It does not cover a real-model
 investigation or a reviewed RCA baseline. TASK-83 adds automatic Zabbix trigger
 ingestion, a separate telemetry-to-Evidence chain. The second telemetry source is a connector
