@@ -191,29 +191,20 @@ test-only physical-contention observation.
 
 ### Gate state at head `3c9e93d9`
 
-On PR #309, the following workflows completed **success** on that exact head:
+On PR #309, every check passed at `69756c22` (`ci.yml` run `47581755895`;
+`plugin-lifecycle.yml` run `47581755780`; `phase11-real-zabbix.yml`, real-Prometheus,
+data-foundation, g12-acceptance, platform-linux-acceptance, reliability, contracts
+and the remaining workflows all completed **success**). The only non-success
+statuses were the two optional screenshot jobs, which the gate contract marks
+fixed and skipped. `conformance` attempt 1 hit the known Maven `dependency:list`
+600 s timeout; attempt 2 passed. Inside `ci.yml`, `task69-panel-screenshots`
+and `task79-entity-screenshots` completed success on the earlier non-skipped run;
+the final run's `spec-coverage`, `ci-governance`, `acceptance`, `golden-path`,
+`legacy-regression`, `linux-runtime` and `ci-gate` all pass.
 
-```
-ci.yml                    47436573589  attempt 1
-runtime-conformance.yml   47436573491  attempt 2
-data-foundation.yml       47436573556  attempt 1
-g12-acceptance.yml        47436573670  attempt 1
-platform-linux-acceptance 47436573487  attempt 1
-plugin-lifecycle.yml      47436573598  attempt 1
-phase11-real-zabbix.yml   47436573490  attempt 1
-reliability.yml           47436573679  attempt 1
-typed-pipeline-contracts  47436573488  attempt 1
-typed-pipeline push       47436566648  attempt 1
-```
-
-`runtime-conformance` attempt 1 hit the known Maven `dependency:list` 600 s
-timeout before product code ran; attempt 2 passed. Inside `ci.yml`,
-`task69-panel-screenshots`, `spec-coverage`, `ci-governance`, `acceptance`,
-`golden-path`, `legacy-regression` and `ci-gate` all pass. The real-Zabbix job
-uploaded artifact `15894993586` and again proved the seven strict query samples.
-
-Green CI does not change the remaining verdicts: the real model run is still absent,
-and the automatic Event path and real RCA quality baseline are still incomplete.
+Green CI does not change the remaining verdicts: there is no real model run, no
+real-model quality baseline, no reviewed (non-DRAFT) corpus and no two-source
+Scenario D. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
 
 **Phase 11 is not release-ready.** The branch now has a real Zabbix telemetry
 Golden Path, a live bounded query transport with non-empty samples, typed verified
