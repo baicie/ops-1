@@ -229,5 +229,5 @@ test('a query with no numeric observation cannot support a factual conclusion', 
   assert.equal(result.status, 0, result.stderr);
   const empty = execute(run(), { outcome: 'NO_DATA', collected: true });
   assert.notEqual(empty.status, 0);
-  assert.match(empty.stderr, /VERIFIED numeric observation/);
+  assert.match(empty.stderr, /VERIFIED\/OK numeric observation/);
 });

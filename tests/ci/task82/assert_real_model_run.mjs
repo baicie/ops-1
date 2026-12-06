@@ -166,14 +166,19 @@ for (const id of queryEvidenceIds) {
   const points = (collection.series || []).flatMap((series) => series.points || []);
   const numeric = points.filter((point) => Number.isFinite(point.value));
   observations.push({ id, outcome, numericPoints: numeric.length });
-  if (outcome === 'VERIFIED' && numeric.length === 0) {
-    fail(`query Evidence ${id} claims VERIFIED but has no numeric observation`);
+  if ((outcome === 'VERIFIED' || outcome === 'OK') && numeric.length === 0) {
+    fail(`query Evidence ${id} claims ${outcome} but has no numeric observation`);
   }
 }
-const verifiedObservations = observations.filter((row) => row.outcome === 'VERIFIED' && row.numericPoints > 0);
+// The stored connector envelope uses OK for a successful, attested collection;
+// the Kernel's model projection renames that to VERIFIED. Both are the same
+// verified observation, provided the row has real numeric points.
+const verifiedObservations = observations.filter(
+  (row) => (row.outcome === 'VERIFIED' || row.outcome === 'OK') && row.numericPoints > 0,
+);
 if (verifiedObservations.length === 0) {
   fail(
-    `no query Evidence carries a VERIFIED numeric observation; saw ${JSON.stringify(observations)}`,
+    `no query Evidence carries a VERIFIED/OK numeric observation; saw ${JSON.stringify(observations)}`,
   );
 }
 
