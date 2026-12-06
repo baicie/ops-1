@@ -20,6 +20,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47561077668` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
 | Real Model Evidence | `docs/ci/phase11-task-82-real-model.md`; `tests/ci/task82/assert_real_model_run.mjs`; `.github/workflows/phase11-real-zabbix.yml` | **REAL_MODEL_PARTIAL in CI**: dispatch run `47682053774` at `b89369dd`; artifact `task70-real-zabbix-b89369dd095901d800fcc1d638c346ce0d50599d`; real Magpie `new-api` `deepseek-v4.1-flash`, reported `deepseek/deepseek-v4.1-flash`; investigation `7d340581-f611-44cc-8b82-ca04e2dc761d`; 4 successful queries, 4/4 query Evidence rows cited; status `PARTIAL` with an unresolved gap; no reviewed corpus or quality benchmark yet |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
+| Golden Dataset Review | `tests/acceptance/golden-corpus/cases.json`; `scripts/ci/migrate-golden-v2.mjs` | **TASK-87 PARTIAL / HUMAN_REVIEW_BLOCKED**: all 12 v1 cases remain `DRAFT`; the v2 migrator now preserves abstention cases, public/private fields, alternatives and review provenance, but no independent human reviewer has supplied a review record or review digest |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
 
@@ -45,6 +46,12 @@ offline replay boundary and live Kernel replay are wired into CI. The live
 `qualityClaim: NONE`. The structural no-answer control scores abstention
 `0.4167`. Neither is a model-quality baseline, and the ground truth remains
 `DRAFT` with no second human review.
+
+The v2 migrator and replay loader now refuse a claimed `REVIEWED`/`APPROVED`
+case without a `reviewDigest`; DRAFT cases may omit it. This keeps a future
+dataset from asserting human review it cannot prove, but it does not supply the
+reviewer. `TASK-87` remains `PARTIAL / HUMAN_REVIEW_BLOCKED`, and `TASK-88`
+remains `NOT_EXECUTED / BLOCKED_AUTH`.
 
 ### PRODUCT_ACCEPTANCE — **PARTIAL**
 

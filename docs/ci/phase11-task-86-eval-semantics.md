@@ -4,6 +4,12 @@ Status: **structured v2 evaluator and replay contract implemented; counterfactua
 tests pass. No live v2 corpus or model-quality baseline exists, and the twelve-case
 corpus is unchanged.**
 
+The review-state contract now requires `reviewDigest` on every case:
+`DRAFT` uses `null`, while `REVIEWED`/`APPROVED` must carry the digest of the
+actual review record. The replay loader refuses a claimed reviewed corpus
+without it. This makes the human-review requirement enforceable; the reviewer
+and digest are still missing.
+
 ADR: `docs/adr/ADR-037-rca-evaluation-semantics.md`
 
 ## Scope and contract

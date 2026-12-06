@@ -305,6 +305,13 @@ export function replayCorpusV2(corpus, replay) {
   if (review.providedStatus !== review.expectedStatus) {
     fail(`the corpus is ${review.expectedStatus} but the replay reviewerState is ${review.providedStatus}`);
   }
+  if (review.providedStatus === 'REVIEWED' || review.providedStatus === 'APPROVED') {
+    for (const golden of corpus.cases) {
+      if (!/^sha256:[0-9a-f]{64}$/.test(String(golden.reviewerState?.reviewDigest ?? ''))) {
+        fail(`${golden.caseId}: a reviewed corpus case requires a sha256 reviewDigest`);
+      }
+    }
+  }
   const reviewedClaim = review.providedStatus === 'REVIEWED' || review.providedStatus === 'APPROVED';
 
   // Inventory binding: every row must belong to a bound case and the expected key

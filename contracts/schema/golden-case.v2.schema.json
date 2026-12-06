@@ -219,7 +219,7 @@
     "reviewerState": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "reviewers", "reviewedAt", "note"],
+      "required": ["status", "reviewers", "reviewedAt", "note", "reviewDigest"],
       "properties": {
         "status": { "enum": ["DRAFT", "REVIEWED", "APPROVED", "RETIRED", "REJECTED"] },
         "reviewers": {

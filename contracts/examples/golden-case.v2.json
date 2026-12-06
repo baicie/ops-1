@@ -103,7 +103,8 @@
     "status": "DRAFT",
     "reviewers": ["phase11-corpus"],
     "reviewedAt": null,
-    "note": "Example only; no second human has reviewed this case."
+    "note": "Example only; no second human has reviewed this case.",
+    "reviewDigest": null
   },
   "provenance": {
     "author": "phase11-corpus",
