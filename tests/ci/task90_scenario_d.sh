@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-URL="http://127.0.0.1:18197"
+URL="http://127.0.0.1:18198"
 DB_PORT="${TASK90D_DB_PORT:-55437}"
 DB_NAME=opsweave_task90d
 DB_URL="postgres://postgres:postgres@127.0.0.1:${DB_PORT}/${DB_NAME}"
@@ -71,7 +71,7 @@ op_api() {
 start_kernel() { # $1 secrets, $2 bindings, $3 automation sources
   local secrets="$1" bindings="$2" automation="${3:-}"
   env \
-    DATABASE_URL="$DB_URL" OPSWEAVE_BIND=0.0.0.0:18197 OPSWEAVE_PUBLIC_URL="$URL" \
+    DATABASE_URL="$DB_URL" OPSWEAVE_BIND=0.0.0.0:18198 OPSWEAVE_PUBLIC_URL="$URL" \
     OPSWEAVE_WEB_DIST=/tmp/task90d-ui-dist OPSWEAVE_DATA_DIR=/tmp/task90d-data \
     OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL=admin@opsweave.local \
     OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD='{{SECRET_k3m8v2xq}}' \
@@ -82,10 +82,10 @@ start_kernel() { # $1 secrets, $2 bindings, $3 automation sources
     OPSWEAVE_EVIDENCE_ADAPTER_PLUGINS="zbx-main:opsweave.zabbix-source,prom-main:opsweave.prometheus-source" \
     OPSWEAVE_PLUGIN_SECRETS="$secrets" OPSWEAVE_PLUGIN_CREDENTIAL_BINDINGS="$bindings" \
     OPSWEAVE_AUTOMATION_SOURCES="$automation" OPSWEAVE_ALLOW_INSECURE_SOURCE_ENDPOINTS=1 \
-    OPSWEAVE_PLUGIN_DB_HOST="$PLUGIN_HOST" OPSWEAVE_PLUGIN_KERNEL_URL="http://${PLUGIN_HOST}:18197" \
+    OPSWEAVE_PLUGIN_DB_HOST="$PLUGIN_HOST" OPSWEAVE_PLUGIN_KERNEL_URL="http://${PLUGIN_HOST}:18198" \
     OPSWEAVE_PLUGIN_SOURCE_ALLOWED_HOSTS="$PLUGIN_HOST" \
     OPSWEAVE_INVESTIGATION_TELEMETRY_QUERIES=1 \
-    OPSWEAVE_INVESTIGATION_PROVIDER_BASE_URL="http://127.0.0.1:18197/v1" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_BASE_URL="http://127.0.0.1:18199/v1" \
     OPSWEAVE_INVESTIGATION_PROVIDER_MODEL="scenario-d-deterministic" \
     OPSWEAVE_INVESTIGATION_PROVIDER_NAME="Scenario D deterministic provider" \
     OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV="TASK90D_PROVIDER_CREDENTIAL" \
@@ -316,14 +316,14 @@ OP_CSRF="$(printf '%s' "$OP_LOGIN" | json "d['csrfToken']")"
 code="$(op_api POST /api/v1/incidents "{\"title\":\"Scenario D dual-source incident\",\"severity\":\"MAJOR\",\"source\":\"API\",\"startedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"workspaceId\":\"${WORKSPACE_ID}\"}")"
 case "$code" in 200|201) ;; *) echo "operator incident creation failed: $code $(cat /tmp/task90d-body.json)" >&2; exit 1;; esac
 INCIDENT_ID="$(json "d['id']" < /tmp/task90d-body.json)"
-env SCENARIO_D_PROVIDER_PORT=18197 SCENARIO_D_DB_URL="$DB_URL" \
+env SCENARIO_D_PROVIDER_PORT=18199 SCENARIO_D_DB_URL="$DB_URL" \
   SCENARIO_D_ZABBIX_SOURCE_ID="$ZBX_SOURCE_ID" SCENARIO_D_ZABBIX_HOST_ID="$ZABBIX_HOST_ID" \
   SCENARIO_D_ZABBIX_ITEM_ID="$ZABBIX_ITEM_ID" SCENARIO_D_PROM_SOURCE_ID="$PROM_SOURCE_ID" \
   SCENARIO_D_PROM_HOST_ID="$PROM_ENTITY" \
   node tests/ci/task90/scenario_d_provider.mjs >"$ARTIFACT_DIR/provider.log" 2>&1 &
 PIDS+=($!)
-for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:18197/livez >/dev/null 2>&1 && break; sleep 1; done
-curl -fsS http://127.0.0.1:18197/livez >/dev/null
+for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:18199/livez >/dev/null 2>&1 && break; sleep 1; done
+curl -fsS http://127.0.0.1:18199/livez >/dev/null
 code="$(op_api POST "/api/v1/incidents/${INCIDENT_ID}/investigations" "{\"idempotencyKey\":\"scenario-d-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":10,\"maxToolCalls\":10,\"deadlineSeconds\":120}")"
 case "$code" in 200|201|202) ;; *) echo "Scenario D run did not start: $code $(cat /tmp/task90d-body.json)" >&2; exit 1;; esac
 RUN_ID="$(json "d['runId']" < /tmp/task90d-body.json)"

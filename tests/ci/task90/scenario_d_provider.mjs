@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 
-const PORT = Number(process.env.SCENARIO_D_PROVIDER_PORT || 18197);
+const PORT = Number(process.env.SCENARIO_D_PROVIDER_PORT || 18199);
 const DB_URL = process.env.SCENARIO_D_DB_URL;
 const ZABBIX_SOURCE = process.env.SCENARIO_D_ZABBIX_SOURCE_ID;
 const ZABBIX_HOST = process.env.SCENARIO_D_ZABBIX_HOST_ID;
