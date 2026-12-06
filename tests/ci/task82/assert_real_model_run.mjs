@@ -17,6 +17,18 @@ function fail(message) {
   process.exit(1);
 }
 
+function isPrivateHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!match) return false;
+  const [a, b] = match.slice(1, 3).map(Number);
+  return a === 127 || a === 10 || (a === 192 && b === 168)
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 169 && b === 254)
+    || (a === 0);
+}
+
 const path = process.argv[2];
 if (!path) fail('usage: assert_real_model_run.mjs <run.json>');
 
@@ -46,6 +58,19 @@ if (run.actualModelId === null || run.actualModelId === undefined) {
 }
 if (typeof run.actualModelId !== 'string' || !run.actualModelId.trim()) {
   fail(`actualModelId is ${JSON.stringify(run.actualModelId)}, not a non-empty string`);
+}
+const endpoint = process.argv[3] || process.env.TASK82_PROVIDER_BASE_URL || '';
+let endpointUrl;
+try {
+  endpointUrl = new URL(endpoint);
+} catch {
+  fail('an explicit provider endpoint is required: pass --endpoint or set TASK82_PROVIDER_BASE_URL');
+}
+if (endpointUrl.protocol !== 'https:') {
+  fail(`provider endpoint must use https, got ${endpointUrl.protocol}`);
+}
+if (isPrivateHost(endpointUrl.hostname)) {
+  fail('provider endpoint points at loopback/private space; a local stub cannot prove a real model');
 }
 
 const usage = run.usage || {};

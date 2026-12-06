@@ -894,7 +894,7 @@ if [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ]; then
     exit 1
   }
   cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
-  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json \
+  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json "$TASK82_PROVIDER_BASE_URL" \
     > /tmp/task82-real-model-verdict.json || {
       echo "TASK-82 accepted-model assertion failed:"
       cat /tmp/task82-real-model-verdict.json

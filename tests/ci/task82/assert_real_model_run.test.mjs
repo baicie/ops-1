@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const script = 'tests/ci/task82/assert_real_model_run.mjs';
+const endpoint = 'https://gw.example-provider.test/v1';
 const evidenceId = '11111111-1111-4111-8111-111111111111';
 const hypothesisId = '22222222-2222-4222-8222-222222222222';
 const invocationId = '33333333-3333-4333-8333-333333333333';
@@ -66,7 +67,7 @@ function execute(payload) {
   const dir = mkdtempSync(join(tmpdir(), 'task82-'));
   const path = join(dir, 'run.json');
   writeFileSync(path, JSON.stringify(payload));
-  return spawnSync(process.execPath, [script, path], { encoding: 'utf8' });
+  return spawnSync(process.execPath, [script, path, endpoint], { encoding: 'utf8' });
 }
 
 test('a complete real-model run is accepted', () => {
@@ -188,4 +189,15 @@ test('a citation must name the successful query invocation that wrote it', () =>
   );
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /no successful query invocation owns it/);
+});
+
+test('a loopback provider endpoint cannot be called a real model', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'task82-'));
+  const path = join(dir, 'run.json');
+  writeFileSync(path, JSON.stringify(run()));
+  const result = spawnSync(process.execPath, [script, path, 'http://127.0.0.1:18191/v1'], {
+    encoding: 'utf8',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /loopback\/private|https/);
 });

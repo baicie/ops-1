@@ -5,6 +5,11 @@ provider was Magpie `new-api` (`deepseek-v4.1-flash`) over HTTPS. It is a real
 model, not a deterministic HTTP stub; the evidence and limits below say exactly
 what was and was not established.
 
+CI `phase11-real-zabbix` run `47665136157` at `9bcd81ff` passed, but its
+artifact is the deterministic-provider path with `realModel=BLOCKED_AUTH`
+because the runner has no model credential. It is **not** the TASK-82 CI
+acceptance artifact.
+
 ## What changed
 
 - The Investigator no longer sends OpenAI `tools`. It sends its own JSON
