@@ -1,12 +1,12 @@
 # TASK-90 — complete golden path
 
-Status: **Scenario A PASS on a real isolated Zabbix 7.0 stack. Scenario D PASS
-on two real telemetry sources.** Scenario B (real model + real telemetry) has a
-committed exact-SHA CI artifact at `b89369dd`, but its verdict is
-`TASK82_REAL_MODEL_PARTIAL`: the model answered, ran four attested queries and
-cited all four query Evidence rows, then left an unresolved gap. Scenario C
-(real automatic alert + real model) is not separately asserted as PASS. No
-reviewed golden dataset exists, so `RCA_QUALITY` remains `NOT ESTABLISHED`.
+Status: **Scenario A PASS on a real isolated Zabbix 7.0 stack. Scenario C PASS
+as a chain, Scenario D PASS on two real telemetry sources.** Scenario B (real
+model + real telemetry) has committed exact-SHA CI artifacts at `b89369dd` and
+`f53d70c6`; both are `TASK82_REAL_MODEL_PARTIAL`, because the model answered,
+queried attested telemetry and cited it, then left an unresolved gap. That is a
+working chain, not a complete diagnosis. No reviewed golden dataset exists, so
+`RCA_QUALITY` remains `NOT ESTABLISHED`.
 
 ## Scenario A — real telemetry + deterministic provider
 
@@ -62,10 +62,20 @@ the run the Kernel recorded.
   cited 4/4 query Evidence rows, and then reported an unresolved gap. That is a
   legitimate real-model result, not a complete diagnosis, so Scenario B is not
   a full PASS.
-- **Scenario C:** automatic Zabbix trigger ingestion, RECOVERY and the real-model
-  path are each verified, but no committed artifact asserts the combined
-  automatic-trigger-to-real-model-RCA chain as one Scenario C run. Do not claim
-  Scenario C until that artifact exists.
+- **Scenario C:** the automatic-trigger-to-real-model chain is now verified on
+  one Incident. `phase11-real-zabbix` dispatch run `47695969759`, attempt 1,
+  exact head `f53d70c6`, artifact
+  `task70-real-zabbix-f53d70c6fb01bf1eb80501088b4bcb7e73700542`:
+  - real Zabbix PROBLEM event `16`, written by `kernel-event-poller`
+    (`manualEventCall=false`) into Incident `ea1130b1-b305-4c85-a0d8-2135c44fce08`;
+  - initial attested Evidence `212915d3-cb7a-4564-b1d9-90b9cef871e8`;
+  - a real model (`deepseek/deepseek-v4.1-flash`) investigation
+    `a8e7872f-fa43-4fcd-952a-bf271b4d25a3` on that same Incident, with two
+    successful attested queries;
+  - a human verdict `CONFIRMED` by `440caaa7-fdfd-457e-a4fe-5b4ff6c8f7e8`;
+  - `task90-scenario-c-verdict.json` = `SCENARIO_C_GOLDEN_PATH_VERIFIED`.
+  The model ended `PARTIAL` with two `OPEN` gaps, so this proves the chain and
+  the human review, not a complete RCA.
 - **Scenario D:** PASS in the separate dual-source run
   (`docs/ci/phase11-task-90-scenario-d.md`; latest CI run `47597865500` at
   `8ecc8702`). It is deterministic-provider evidence, not a model run.
