@@ -92,6 +92,7 @@ const REVIEW_NOTE_MAX = 2000;
 const START_LIMITS = {
   maxSteps: 8,
   maxToolCalls: 12,
+  maxQueries: 4,
   tokenBudget: 20_000,
   deadlineSeconds: 30,
 } as const;
@@ -115,6 +116,7 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const [providerState, setProviderState] = React.useState<'loading' | 'ready' | 'failed'>('loading');
   const [maxSteps, setMaxSteps] = React.useState(String(START_LIMITS.maxSteps));
   const [maxToolCalls, setMaxToolCalls] = React.useState(String(START_LIMITS.maxToolCalls));
+  const [maxQueries, setMaxQueries] = React.useState(String(START_LIMITS.maxQueries));
   const [tokenBudget, setTokenBudget] = React.useState(String(START_LIMITS.tokenBudget));
   const [deadlineSeconds, setDeadlineSeconds] = React.useState(String(START_LIMITS.deadlineSeconds));
 
@@ -235,11 +237,13 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const limits = {
     maxSteps: Number(maxSteps),
     maxToolCalls: Number(maxToolCalls),
+    maxQueries: Number(maxQueries),
     tokenBudget: Number(tokenBudget),
     deadlineSeconds: Number(deadlineSeconds),
   };
   const limitsValid = Number.isInteger(limits.maxSteps) && limits.maxSteps >= 1 && limits.maxSteps <= 200
     && Number.isInteger(limits.maxToolCalls) && limits.maxToolCalls >= 1 && limits.maxToolCalls <= 500
+    && Number.isInteger(limits.maxQueries) && limits.maxQueries >= 1 && limits.maxQueries <= 50
     && Number.isInteger(limits.tokenBudget) && limits.tokenBudget >= 1 && limits.tokenBudget <= 4_000_000
     && Number.isInteger(limits.deadlineSeconds) && limits.deadlineSeconds >= 1 && limits.deadlineSeconds <= 300;
   const providerReady = !canOperate || providerState === 'ready';
@@ -416,6 +420,9 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
               <Field label={t('investigations.options.maxToolCalls')} htmlFor="investigation-max-tool-calls">
                 <Input id="investigation-max-tool-calls" data-testid="investigation-max-tool-calls" type="number" min={1} max={500} value={maxToolCalls} onChange={(event) => setMaxToolCalls(event.target.value)} />
               </Field>
+              <Field label={t('investigations.options.maxQueries')} htmlFor="investigation-max-queries">
+                <Input id="investigation-max-queries" data-testid="investigation-max-queries" type="number" min={1} max={50} value={maxQueries} onChange={(event) => setMaxQueries(event.target.value)} />
+              </Field>
               <Field label={t('investigations.options.tokenBudget')} htmlFor="investigation-token-budget">
                 <Input id="investigation-token-budget" data-testid="investigation-token-budget" type="number" min={1} max={4_000_000} value={tokenBudget} onChange={(event) => setTokenBudget(event.target.value)} />
               </Field>
@@ -522,6 +529,7 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
           <dl className="investigation-meta" data-testid="investigation-meta">
             <div><dt>{t('investigations.metric.steps')}</dt><dd className="mono">{current.usage.steps} / {current.budget.maxSteps}</dd></div>
             <div><dt>{t('investigations.metric.calls')}</dt><dd className="mono">{current.usage.toolCalls} / {current.budget.maxToolCalls}</dd></div>
+            <div><dt>{t('investigations.metric.queries')}</dt><dd className="mono">{current.usage.queries} / {current.budget.maxQueries}</dd></div>
             <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.tokenAccounting === 'UNKNOWN'
               ? t('investigations.metric.tokensUnknown', { budget: current.budget.tokenBudget })
               : `${current.usage.totalTokens} / ${current.budget.tokenBudget}`}</dd></div>
@@ -531,6 +539,8 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
             <div><dt>{t('investigations.field.retries')}</dt><dd className="mono">{current.usage.retries} / {current.budget.maxRetries}</dd></div>
             <div><dt>{t('investigations.field.toolTimeout')}</dt><dd className="mono">{current.budget.toolTimeoutMs}</dd></div>
             <div><dt>{t('investigations.field.provider')}</dt><dd className="mono">{current.adapterProviderId}</dd></div>
+            <div><dt>{t('investigations.field.modelAlias')}</dt><dd className="mono" data-testid="investigation-model-alias">{current.adapterModelId ?? t('investigations.value.notRecorded')}</dd></div>
+            <div><dt>{t('investigations.field.actualModel')}</dt><dd className="mono" data-testid="investigation-actual-model">{current.actualModelId ?? t('investigations.value.notReported')}</dd></div>
           </dl>
 
           <h3>{t('investigations.trace.title')}</h3>

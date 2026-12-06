@@ -110,6 +110,21 @@ if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ]; then
   export TASK70_MODEL_CREDENTIAL
   G13A1_TELEMETRY_QUERIES=1
 fi
+if [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ]; then
+  : "${TASK82_PROVIDER_BASE_URL:?TASK82_PROVIDER_BASE_URL is required for the real-model path}"
+  : "${TASK82_PROVIDER_MODEL:?TASK82_PROVIDER_MODEL is required for the real-model path}"
+  : "${TASK82_PROVIDER_CREDENTIAL_ENV:?TASK82_PROVIDER_CREDENTIAL_ENV is required for the real-model path}"
+  task82_credential_var="$TASK82_PROVIDER_CREDENTIAL_ENV"
+  [ -n "${!task82_credential_var:-}" ] || {
+    echo "TASK-82 names credential variable ${task82_credential_var}, but it is empty; refusing to fabricate a credential" >&2
+    exit 2
+  }
+  TASK70_PROVIDER_BASE_URL="$TASK82_PROVIDER_BASE_URL"
+  TASK70_PROVIDER_MODEL="$TASK82_PROVIDER_MODEL"
+  TASK70_PROVIDER_NAME="${TASK82_PROVIDER_NAME:-Real model provider}"
+  TASK70_PROVIDER_CREDENTIAL_ENV="$TASK82_PROVIDER_CREDENTIAL_ENV"
+  G13A1_TELEMETRY_QUERIES=1
+fi
 ATTACKER_PORT=18091
 ATTACKER_LOG=/tmp/g13a1-attacker-auth.log
 # The developer shell may export an HTTP proxy; every call here is loopback or
@@ -201,6 +216,7 @@ start_kernel() { # $1 = plugin secrets JSON, $2 = credential bindings JSON, $3 =
     OPSWEAVE_INVESTIGATION_PROVIDER_MODEL="${TASK70_PROVIDER_MODEL:-}" \
     OPSWEAVE_INVESTIGATION_PROVIDER_NAME="${TASK70_PROVIDER_NAME:-}" \
     OPSWEAVE_INVESTIGATION_PROVIDER_CREDENTIAL_ENV="${TASK70_PROVIDER_CREDENTIAL_ENV:-}" \
+    OPSWEAVE_INVESTIGATION_PROVIDER_MAX_OUTPUT_TOKENS="${OPSWEAVE_INVESTIGATION_PROVIDER_MAX_OUTPUT_TOKENS:-2048}" \
     OPSWEAVE_SCENARIO_A_PROVIDER_BASE_URL="${SCENARIO_A_PROVIDER_BASE_URL:-}" \
     OPSWEAVE_SCENARIO_A_PROVIDER_MODEL="${SCENARIO_A_PROVIDER_MODEL:-}" \
     OPSWEAVE_SCENARIO_A_PROVIDER_NAME="${SCENARIO_A_PROVIDER_NAME:-}" \
@@ -279,7 +295,8 @@ if [ "$READY" != "1" ]; then
 fi
 ok "PostgreSQL on ${DB_PORT}"
 
-if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ] || [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
+if { [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ] || [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; } \
+  && [ "${G13A1_TASK82_REAL_MODEL:-0}" != "1" ]; then
   step "deterministic HTTP provider for the live query transport"
   TASK70_PROVIDER_PORT=18191 TASK70_DB_URL="$DB_URL" TASK70_ITEM_ID="$ZABBIX_ITEM_ID" \
     TASK70_HOST_ID="$ZABBIX_HOST_ID" \
@@ -756,7 +773,8 @@ OP_CSRF="$(printf '%s' "$OP_LOGIN" | json "d['csrfToken']")"
 [ -n "$OP_CSRF" ] || { echo "operator login failed"; exit 1; }
 op_api() {
   local method="$1" path="$2" body="${3:-}"
-  local args=(-sS -m 30 -o /tmp/g13a1-body.json -w '%{http_code}' -X "$method" \
+  local timeout="${G13A1_API_TIMEOUT_SECONDS:-30}"
+  local args=(-sS -m "$timeout" -o /tmp/g13a1-body.json -w '%{http_code}' -X "$method" \
     -b "$OP_JAR" -H "x-csrf-token: $OP_CSRF")
   [ -n "$body" ] && args+=(-H 'content-type: application/json' --data-binary "$body")
   curl "${args[@]}" "$URL$path"
@@ -772,6 +790,8 @@ ok "operator ${OP_ID} claimed automation incident ${AUTO_INCIDENT}"
 
 QUERY_RUN_ID=""
 QUERY_EVIDENCE_ID=""
+REAL_MODEL_RUN_ID=""
+REAL_MODEL_EVIDENCE_ID=""
 if [ "${G13A1_TASK70_QUERY_PROVIDER:-0}" = "1" ] || [ "${G13A1_TASK90_SCENARIO_A:-0}" = "1" ]; then
   step "real query_metrics through the deterministic HTTP provider"
   QSTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"task70-query-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":8,\"maxToolCalls\":8,\"deadlineSeconds\":60}")"
@@ -839,6 +859,51 @@ assert all(s.get('entityRef', {}).get('entityType') == 'HOST' for s in series), 
 PY
   capture /tmp/g13a1-query-content task70-query-evidence-content
   ok "query_metrics run ${QUERY_RUN_ID} wrote evidence ${QUERY_EVIDENCE_ID}"
+fi
+
+if [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ]; then
+  step "TASK-82: one real-model investigation over the real Zabbix record"
+  # A stale verdict from an earlier run must never satisfy this run.
+  rm -f /tmp/task82-real-model-run.json /tmp/task82-real-model-verdict.json
+  # The provider is the deployment's configured HTTP model. There is no
+  # deterministic fixture on this path and no scenario script: the model sees
+  # the Kernel-fed transcript and chooses its own reads/decisions.
+  RM_START="$(G13A1_API_TIMEOUT_SECONDS=310 op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"task82-real-model-$(date +%s)-$$\",\"providerId\":\"http-openai-compatible-v1\",\"maxSteps\":20,\"maxToolCalls\":20,\"maxQueries\":10,\"maxRetries\":0,\"toolTimeoutMs\":45000,\"tokenBudget\":300000,\"deadlineSeconds\":300}")"
+  case "$RM_START" in
+    200|201|202) ;;
+    *)
+      echo "TASK-82 real-model investigation did not start: ${RM_START} $(cat /tmp/g13a1-body.json)"
+      exit 1
+      ;;
+  esac
+  REAL_MODEL_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
+  for _ in $(seq 1 600); do
+    RM_STATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
+    [ "$RM_STATUS" != "RUNNING" ] && break
+    sleep 0.5
+    G13A1_API_TIMEOUT_SECONDS=60 op_api GET "/api/v1/incidents/${AUTO_INCIDENT}/investigations/${REAL_MODEL_RUN_ID}" >/dev/null
+  done
+  [ "${RM_STATUS:-RUNNING}" != "RUNNING" ] || {
+    echo "TASK-82 real-model investigation ${REAL_MODEL_RUN_ID} was still RUNNING after the polling window"
+    exit 1
+  }
+  USE_MAX_QUERY="$(json "d['usage']['queries']" < /tmp/g13a1-body.json)"
+  BUDGET_MAX_QUERY="$(json "d['budget']['maxQueries']" < /tmp/g13a1-body.json)"
+  [ -n "$USE_MAX_QUERY" ] && [ "$USE_MAX_QUERY" -le "$BUDGET_MAX_QUERY" ] || {
+    echo "TASK-82 query usage=${USE_MAX_QUERY:-missing} exceeds maxQueries=${BUDGET_MAX_QUERY:-missing}"
+    exit 1
+  }
+  cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
+  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json \
+    > /tmp/task82-real-model-verdict.json || {
+      echo "TASK-82 accepted-model assertion failed:"
+      cat /tmp/task82-real-model-verdict.json
+      exit 1
+    }
+  rm -f /tmp/task82-real-model-run.json
+  REAL_MODEL_EVIDENCE_ID="$(python3 -c 'import json;d=json.load(open("/tmp/task82-real-model-verdict.json"));print(next((e for e in d["queryEvidenceIds"]),""))')"
+  capture /tmp/task82-real-model-verdict.json task82-real-model-verdict.json
+  ok "real-model investigation ${REAL_MODEL_RUN_ID} was accepted by the independent assertion"
 fi
 
 SCENARIO_A_RUN_ID=""
@@ -1168,10 +1233,10 @@ rm -f "$INSPECT_FILE"
 
 step "result"
 if [ -n "$ARTIFACT_DIR" ]; then
-  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" "${SCENARIO_A:-0}" "${SCENARIO_A_RUN_ID:-}" <<'PY'
+  python3 - "$ARTIFACT_DIR" "$UPSTREAM" "$REAL_ZABBIX" "$AUTO_INCIDENT" "$AUTO_JOB" "$AUTO_EVIDENCE" "$AUTO_REF" "$AUTO_RUN_ID" "$UI_RESULT" "$QUERY_RUN_ID" "$QUERY_EVIDENCE_ID" "${AUTO_INGEST:-0}" "${SCENARIO_A:-0}" "${SCENARIO_A_RUN_ID:-}" "${G13A1_TASK82_REAL_MODEL:-0}" "$REAL_MODEL_RUN_ID" "$REAL_MODEL_EVIDENCE_ID" <<'PY'
 import json, os, sys
-values = (sys.argv[1:] + [''] * 14)[:14]
-out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest, scenario_a, scenario_a_run = values
+values = (sys.argv[1:] + [''] * 17)[:17]
+out, upstream, real_zabbix, incident, job, evidence, ref, run, ui, query_run, query_evidence, auto_ingest, scenario_a, scenario_a_run, real_model_flag, real_model_run, real_model_evidence = values
 os.makedirs(out, exist_ok=True)
 query_content = os.path.join(out, 'task70-query-evidence-content')
 query_samples = None
@@ -1188,8 +1253,10 @@ doc = {
   "generatedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
   "upstream": upstream,
   "zabbix": real_zabbix,
-  "adapter": "TEST_FIXTURE",
-  "realModel": "BLOCKED_AUTH",
+  "adapter": "HTTP_OPENAI_COMPATIBLE" if real_model_flag == "1" else "TEST_FIXTURE",
+  "realModel": "VERIFIED" if real_model_flag == "1" and os.path.exists(os.path.join(out, "task82-real-model-verdict.json")) else "BLOCKED_AUTH",
+  "realModelInvestigationRunId": real_model_run or None,
+  "realModelQueryEvidenceId": real_model_evidence or None,
   "incidentId": incident,
   "automationJobId": job,
   "evidenceId": evidence,

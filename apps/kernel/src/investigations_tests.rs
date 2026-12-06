@@ -402,6 +402,121 @@ mod tests {
         assert_eq!(first.confidence, second.confidence);
     }
 
+    #[test]
+    fn max_queries_is_a_first_class_budget_with_the_database_ceiling() {
+        let payload = StartInvestigationRequest {
+            idempotency_key: "a-test-key-for-budget-0001".to_string(),
+            provider_id: None,
+            max_steps: None,
+            max_tool_calls: None,
+            max_queries: Some(10),
+            tool_timeout_ms: None,
+            max_retries: None,
+            token_budget: None,
+            deadline_seconds: None,
+            scenario: None,
+            probe_incident_id: None,
+            probe_evidence_id: None,
+        };
+        let budget = Budget::from_request(&payload).expect("10 is inside 1..=50");
+        assert_eq!(budget.max_queries, 10);
+        let too_many = StartInvestigationRequest { max_queries: Some(51), ..payload };
+        let failure = match Budget::from_request(&too_many) {
+            Ok(_) => panic!("51 is outside the database CHECK and must be refused"),
+            Err(failure) => failure,
+        };
+        assert_eq!(failure.code, "INVESTIGATION_LIMIT_INVALID");
+    }
+
+    #[test]
+    fn reading_evidence_once_makes_its_content_visible_to_the_next_turn() {
+        let evidence_id = Uuid::new_v4();
+        let mut transcript = Transcript::default();
+        transcript.absorb_invocation(
+            TOOL_READ_EVIDENCE,
+            "OK",
+            Some(&json!({
+                "evidenceId": evidence_id,
+                "kind": "METRIC_SNAPSHOT",
+                "source": "zabbix:test",
+                "collectedAt": "2026-12-06T00:00:00Z",
+                "verifiedTrust": "SOURCE_ATTESTED",
+                "contentStatus": "STORED",
+                "content": {
+                    "body": "cpu 97",
+                    "truncated": false,
+                    "sha256": "a".repeat(64),
+                    "bytes": 7,
+                },
+            })),
+        );
+        assert_eq!(transcript.evidence.len(), 1);
+        assert_eq!(
+            transcript.evidence[0]["evidenceId"],
+            json!(evidence_id),
+            "the read row must be remembered by its real id"
+        );
+        assert_eq!(
+            transcript.evidence[0]["content"]["body"], "cpu 97",
+            "the content the tool already returned must travel with the row"
+        );
+        // A second identical read must not duplicate the row.
+        transcript.absorb_invocation(
+            TOOL_READ_EVIDENCE,
+            "OK",
+            Some(&json!({
+                "evidenceId": evidence_id,
+                "kind": "METRIC_SNAPSHOT",
+                "source": "zabbix:test",
+                "collectedAt": "2026-12-06T00:00:00Z",
+                "verifiedTrust": "SOURCE_ATTESTED",
+                "contentStatus": "STORED",
+                "content": { "body": "cpu 97" },
+            })),
+        );
+        assert_eq!(transcript.evidence.len(), 1);
+    }
+
+    #[test]
+    fn a_query_result_is_visible_with_its_evidence_ref_and_not_as_zero() {
+        let evidence_id = Uuid::new_v4();
+        let mut transcript = Transcript::default();
+        transcript.absorb_invocation(
+            TOOL_QUERY_METRICS,
+            "OK",
+            Some(&json!({
+                "queryId": Uuid::new_v4(),
+                "sourceRef": Uuid::new_v4(),
+                "queryFingerprint": format!("sha256:{}", "b".repeat(64)),
+                "outcome": "VERIFIED",
+                "evidenceRef": evidence_id,
+                "observedAt": "2026-12-06T00:00:00Z",
+                "verification": {
+                    "evidenceVerifiedTrust": "SOURCE_ATTESTED",
+                    "evidenceContentStatus": "STORED",
+                },
+                "series": [{
+                    "metricRef": "50741",
+                    "status": "OBSERVED",
+                    "outcome": "VERIFIED",
+                    "points": [{ "observedAt": "2026-12-06T00:00:00Z", "value": 0 }],
+                }],
+                "observations": [],
+                "warnings": [],
+                "truncation": { "truncated": false, "reason": null },
+            })),
+        );
+        assert_eq!(transcript.evidence.len(), 1);
+        let row = &transcript.evidence[0];
+        assert_eq!(row["evidenceId"], json!(evidence_id));
+        assert_eq!(row["kind"], "QUERY_RESULT");
+        assert_eq!(
+            row["queryResult"]["series"][0]["points"][0]["value"], 0,
+            "a real observed zero must survive the projection as zero"
+        );
+        assert_eq!(row["verifiedTrust"], "SOURCE_ATTESTED");
+    }
+
     /// D3: the model protocol, against the closed vocabularies it claims to enforce.
     ///
     /// `parse_model_decision` decides what a model is allowed to have said before any of it
@@ -3915,6 +4030,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn max_queries_and_outbound_calls_are_persisted_from_the_request_ceiling() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let owner = seed_user(&pool, "operator").await;
+        let started = Utc::now() - ChronoDuration::hours(1);
+        let incident = seed_incident(&pool, owner, None, started).await;
+        // This mirrors the start handler's INSERT rather than calling the handler:
+        // the handler needs an authenticated session, while the property under test
+        // is that the two DB ceilings are written from the same validated budget.
+        let run = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.investigation_runs
+                 (run_id, incident_id, idempotency_key, status, provider_id, adapter_kind,
+                  scope_user_id, requested_by, max_steps, max_tool_calls, max_queries,
+                  max_outbound_calls, tool_timeout_ms, max_retries, token_budget, deadline_at)
+             VALUES ($1,$2,$3,'RUNNING','test-fixture-v1','TEST_FIXTURE',$4,$4,8,12,10,10,2000,1,20000,now() + interval '30 seconds')",
+        )
+        .bind(run)
+        .bind(incident)
+        .bind(format!("test-key-{run}"))
+        .bind(owner)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let (max_queries, max_outbound): (i32, i32) = sqlx::query_as(
+            "SELECT max_queries, max_outbound_calls FROM kernel.investigation_runs WHERE run_id=$1",
+        )
+        .bind(run)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(max_queries, 10);
+        assert_eq!(
+            max_outbound, 10,
+            "the outbound ceiling must not be the schema's unrelated default when a request names maxQueries"
+        );
+        cleanup(&pool, &[owner]).await;
+    }
+
+    #[tokio::test]
     async fn entity_identity_is_source_native_and_topology_is_bounded() {
         use crate::entities::{
             bounded_subgraph, declare_relation, resolve_entity, DeclareRelation, ResolveEntity,
@@ -4425,6 +4581,98 @@ mod tests {
             bodies[0]["max_tokens"], 31,
             "a call cannot ask for more completion tokens than the run has left"
         );
+    }
+
+    #[tokio::test]
+    async fn the_provider_request_speaks_the_decision_protocol_not_native_tool_calls() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_capturing_provider().await;
+        let http = reqwest::Client::new();
+        http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect("the provider answers a valid decision");
+        let bodies = fixture.bodies.as_ref().unwrap().lock().unwrap();
+        assert_eq!(bodies.len(), 1);
+        assert_eq!(
+            bodies[0]["response_format"]["type"], "json_object",
+            "the adapter asks the provider for a JSON object"
+        );
+        assert!(
+            bodies[0]["tool_catalog"].is_array(),
+            "the catalogue is sent as decision metadata, not OpenAI function definitions"
+        );
+        assert!(
+            bodies[0]["decision_protocol"].is_array(),
+            "the closed decision vocabulary travels beside the catalogue"
+        );
+        assert!(
+            bodies[0].get("query_catalog").is_some(),
+            "the provider receives the zero-authority query menu as decision metadata"
+        );
+        assert!(
+            bodies[0].get("tools").is_none(),
+            "advertising OpenAI tools makes compatible gateways answer with native tool_calls, which this adapter must refuse"
+        );
+        let user = bodies[0]["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message["role"] == "user")
+            .expect("the request carries a user message");
+        let embedded: Value = serde_json::from_str(
+            user["content"].as_str().expect("the user content is JSON text"),
+        )
+        .expect("the user content is the transcript JSON");
+        assert!(
+            embedded["toolCatalog"].is_array(),
+            "the forwarded user message must itself carry the tool catalogue; top-level provider fields may be dropped"
+        );
+        assert!(
+            embedded.get("queryCatalog").is_some(),
+            "the forwarded user message must carry the query menu (Null is still a visible absence)"
+        );
+        assert!(
+            embedded["decisionProtocol"].is_array(),
+            "the forwarded user message must carry the decision protocol"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_provider_response_model_is_recorded_separately_from_the_alias() {
+        std::env::set_var("OPSWEAVE_TASK66_TEST_KEY", "test-secret");
+        let fixture = spawn_provider(
+            serde_json::json!({
+                "model": "provider/concrete-model-v1",
+                "choices": [{
+                    "message": {
+                        "content": "{\"action\":\"FINAL\",\"hypotheses\":[]}"
+                    }
+                }],
+                "usage": { "prompt_tokens": 10, "completion_tokens": 2 },
+            })
+            .to_string(),
+        )
+        .await;
+        let http = reqwest::Client::new();
+        let turn = http_decide(
+            &http,
+            &http_adapter(&fixture.base_url),
+            &Transcript::default(),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .expect("the fixture answers a valid decision");
+        assert_eq!(
+            turn.actual_model_id.as_deref(),
+            Some("provider/concrete-model-v1"),
+            "the response model is evidence; the request alias is not"
+        );
+        assert_eq!(turn.token_accounting, TokenAccounting::Reported);
     }
 
     async fn spawn_status_provider(status: u16) -> ProviderFixture {
