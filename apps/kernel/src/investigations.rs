@@ -332,6 +332,9 @@ pub struct UsageView {
     /// share the row-level max_queries ceiling, so a model can see which bound
     /// actually stopped it.
     pub queries: i32,
+    /// Evidence rows the bounded model transcript had to omit. This is a prompt
+    /// limitation, not a model conclusion.
+    pub transcript_evidence_omitted: i32,
     pub retries: i64,
     pub hypotheses: i64,
     pub prompt_tokens: i64,
@@ -1892,6 +1895,9 @@ struct Transcript {
     queries_remaining: i64,
     incident: Option<Value>,
     evidence: Vec<Value>,
+    /// Evidence rows the bounded transcript had to drop. A model that is not told
+    /// this looks at an apparently complete list and can conclude over a subset.
+    evidence_omitted: i64,
     /// What this run may query: identities already authorised by deployment
     /// bindings. It is a menu of labels, never an authority.
     query_catalog: Value,
@@ -1921,6 +1927,7 @@ impl Transcript {
         if let Some(items) = payload.get("items").and_then(Value::as_array) {
             for item in items {
                 if self.evidence.len() >= TRANSCRIPT_EVIDENCE_MAX_ROWS {
+                    self.evidence_omitted += 1;
                     break;
                 }
                 if item.get("evidenceId").is_some() && item.get("verifiedTrust").is_some() {
@@ -1954,6 +1961,8 @@ impl Transcript {
                             "truncation": payload.get("truncation"),
                         },
                     }));
+                } else if !already_known {
+                    self.evidence_omitted += 1;
                 }
             }
         }
@@ -1979,6 +1988,8 @@ impl Transcript {
                     row["content"] = content.clone();
                 }
                 self.evidence.push(row);
+            } else if !already_known {
+                self.evidence_omitted += 1;
             }
         }
     }
@@ -2655,6 +2666,7 @@ async fn http_decide_with(
         "incidentId": transcript.incident_id,
         "incident": transcript.incident,
         "evidence": transcript.evidence,
+        "evidenceOmitted": transcript.evidence_omitted,
         "hypotheses": transcript.hypotheses,
         "evidenceGaps": transcript.gaps,
         "invocations": transcript.invoked,
@@ -2780,6 +2792,21 @@ async fn http_decide_with(
         code: "MODEL_RESPONSE_INVALID",
         message: format!("the provider did not answer JSON: {error}"),
     })?;
+    // A provider can stop a completion at max_tokens and return a content string
+    // that ends mid-JSON. That is a truncation, not a malformed decision; report
+    // it as its own stable code so the budget/reason is visible in the run detail.
+    if parsed
+        .pointer("/choices/0/finish_reason")
+        .and_then(Value::as_str)
+        == Some("length")
+    {
+        return Err(ModelFailure {
+            code: "MODEL_RESPONSE_TRUNCATED",
+            message:
+                "the provider stopped at max_tokens before completing the JSON decision; raise the per-call output cap or reduce the transcript"
+                    .to_string(),
+        });
+    }
     let content = parsed
         .pointer("/choices/0/message/content")
         .and_then(Value::as_str)
@@ -3383,6 +3410,7 @@ struct Spent {
     completion_tokens: i64,
     hypotheses: i64,
     cost_micros: i64,
+    transcript_evidence_omitted: i32,
     /// How the cost was derived. Decided once, by the adapter that answered, so a
     /// fixture cannot claim a price and a model cannot pretend it answered for free.
     cost_basis: &'static str,
@@ -3525,6 +3553,7 @@ async fn persist_progress(db: &PgPool, run_id: Uuid, spent: &Spent) -> AppResult
                 hypotheses_used=$8, cost_micros=$9,
                 token_accounting=CASE WHEN $10 THEN 'UNKNOWN' ELSE token_accounting END
                 , actual_model_id=COALESCE($11, actual_model_id)
+                , transcript_evidence_omitted=$12
           WHERE run_id=$1",
     )
     .bind(run_id)
@@ -3538,6 +3567,7 @@ async fn persist_progress(db: &PgPool, run_id: Uuid, spent: &Spent) -> AppResult
     .bind(spent.cost_micros)
     .bind(spent.usage_unknown)
     .bind(spent.actual_model_id.as_deref())
+    .bind(spent.transcript_evidence_omitted)
     .execute(db)
     .await?;
     Ok(())
@@ -4179,6 +4209,7 @@ struct RunRow {
     steps_used: i64,
     tool_calls_used: i64,
     queries_used: i32,
+    transcript_evidence_omitted: i32,
     retries_used: i64,
     prompt_tokens: i64,
     completion_tokens: i64,
@@ -4202,7 +4233,7 @@ const RUN_SELECT: &str = "SELECT r.run_id, r.incident_id, r.idempotency_key, r.s
        r.provider_id, r.adapter_kind, r.scope_user_id, r.requested_by,
        r.max_steps, r.max_tool_calls, r.max_queries, r.tool_timeout_ms, r.max_retries,
        r.token_budget, r.deadline_at, r.steps_used, r.tool_calls_used, r.queries_used,
-       r.retries_used, r.prompt_tokens, r.completion_tokens, r.tokens_used,
+       r.transcript_evidence_omitted, r.retries_used, r.prompt_tokens, r.completion_tokens, r.tokens_used,
        r.cost_micros, r.cost_basis, r.token_accounting, r.hypotheses_used, r.stop_reason, r.detail,
        r.cancel_requested_at, r.cancel_requested_by, r.started_at, r.finished_at,
        (r.status = 'RUNNING' AND r.deadline_at < clock_timestamp()) AS stale,
@@ -4280,6 +4311,7 @@ async fn load_run(
             steps: row.steps_used,
             tool_calls: row.tool_calls_used,
             queries: row.queries_used,
+            transcript_evidence_omitted: row.transcript_evidence_omitted,
             retries: row.retries_used,
             hypotheses: row.hypotheses_used,
             prompt_tokens: row.prompt_tokens,
@@ -5760,6 +5792,7 @@ async fn run_loop(context: RunContext<'_>) -> AppResult<()> {
         transcript.tool_calls_remaining = (budget.max_tool_calls - spent.tool_calls).max(0);
         transcript.queries_remaining =
             (budget.max_queries as i64 - query_count(db, run_id).await?).max(0);
+        spent.transcript_evidence_omitted = transcript.evidence_omitted.min(i32::MAX as i64) as i32;
         persist_progress(db, run_id, &spent).await?;
         if scenario == "PACED_TOOL_LOOP" {
             tokio::time::sleep(FIXTURE_PACING).await;

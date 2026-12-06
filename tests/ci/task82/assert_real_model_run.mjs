@@ -104,6 +104,9 @@ if (!Number.isInteger(usage.queries) || usage.queries < 0 || usage.queries > bud
     `usage.queries=${JSON.stringify(usage.queries)} exceeds budget.maxQueries=${JSON.stringify(budget.maxQueries)}`,
   );
 }
+if (run.status === 'PARTIAL' && !String(run.detail || '').trim()) {
+  fail('a PARTIAL real-model run must state why it is partial');
+}
 
 const hypotheses = [...(run.hypotheses || [])].sort((a, b) => a.ordinal - b.ordinal);
 if (hypotheses.length === 0) fail('the run recorded no hypothesis');

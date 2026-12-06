@@ -517,6 +517,41 @@ mod tests {
         assert_eq!(row["verifiedTrust"], "SOURCE_ATTESTED");
     }
 
+    #[test]
+    fn a_full_transcript_reports_how_many_evidence_rows_it_omitted() {
+        let mut transcript = Transcript::default();
+        for _ in 0..TRANSCRIPT_EVIDENCE_MAX_ROWS {
+            let evidence_id = Uuid::new_v4();
+            transcript.absorb_invocation(
+                TOOL_READ_EVIDENCE,
+                "OK",
+                Some(&json!({
+                    "evidenceId": evidence_id,
+                    "kind": "METRIC_SNAPSHOT",
+                    "source": "zabbix:test",
+                    "collectedAt": "2026-12-06T00:00:00Z",
+                    "verifiedTrust": "SOURCE_ATTESTED",
+                    "contentStatus": "STORED",
+                })),
+            );
+        }
+        let extra = Uuid::new_v4();
+        transcript.absorb_invocation(
+            TOOL_READ_EVIDENCE,
+            "OK",
+            Some(&json!({
+                "evidenceId": extra,
+                "kind": "METRIC_SNAPSHOT",
+                "source": "zabbix:test",
+                "collectedAt": "2026-12-06T00:00:00Z",
+                "verifiedTrust": "SOURCE_ATTESTED",
+                "contentStatus": "STORED",
+            })),
+        );
+        assert_eq!(transcript.evidence.len(), TRANSCRIPT_EVIDENCE_MAX_ROWS);
+        assert_eq!(transcript.evidence_omitted, 1);
+    }
+
     /// D3: the model protocol, against the closed vocabularies it claims to enforce.
     ///
     /// `parse_model_decision` decides what a model is allowed to have said before any of it

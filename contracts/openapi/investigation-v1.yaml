@@ -536,11 +536,12 @@ components:
         deadlineSeconds: { type: integer }
     Usage:
       type: object
-      required: [steps, toolCalls, queries, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis, tokenAccounting]
+      required: [steps, toolCalls, queries, transcriptEvidenceOmitted, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis, tokenAccounting]
       properties:
         steps: { type: integer }
         toolCalls: { type: integer }
         queries: { type: integer }
+        transcriptEvidenceOmitted: { type: integer, minimum: 0 }
         retries: { type: integer }
         hypotheses: { type: integer }
         promptTokens: { type: integer }

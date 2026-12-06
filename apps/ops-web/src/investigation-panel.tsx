@@ -530,6 +530,9 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
             <div><dt>{t('investigations.metric.steps')}</dt><dd className="mono">{current.usage.steps} / {current.budget.maxSteps}</dd></div>
             <div><dt>{t('investigations.metric.calls')}</dt><dd className="mono">{current.usage.toolCalls} / {current.budget.maxToolCalls}</dd></div>
             <div><dt>{t('investigations.metric.queries')}</dt><dd className="mono">{current.usage.queries} / {current.budget.maxQueries}</dd></div>
+            {current.usage.transcriptEvidenceOmitted > 0 ? (
+              <div><dt>{t('investigations.metric.omittedEvidence')}</dt><dd className="mono" data-testid="investigation-omitted-evidence">{current.usage.transcriptEvidenceOmitted}</dd></div>
+            ) : null}
             <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.tokenAccounting === 'UNKNOWN'
               ? t('investigations.metric.tokensUnknown', { budget: current.budget.tokenBudget })
               : `${current.usage.totalTokens} / ${current.budget.tokenBudget}`}</dd></div>

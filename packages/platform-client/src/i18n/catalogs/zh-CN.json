@@ -885,6 +885,7 @@
   "investigations.hypotheses.title": "假设",
   "investigations.metric.calls": "工具调用",
   "investigations.metric.queries": "遥测查询",
+  "investigations.metric.omittedEvidence": "提示中省略的证据",
   "investigations.metric.cost": "费用",
   "investigations.metric.steps": "步骤",
   "investigations.metric.tokens": "Token",

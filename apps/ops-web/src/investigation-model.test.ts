@@ -71,6 +71,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
       steps: 3,
       toolCalls: 2,
       queries: 1,
+      transcriptEvidenceOmitted: 0,
       retries: 0,
       hypotheses: 1,
       promptTokens: 120,

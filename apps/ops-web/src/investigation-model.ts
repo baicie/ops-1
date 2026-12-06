@@ -104,6 +104,7 @@ export interface InvestigationUsage {
   steps: number;
   toolCalls: number;
   queries: number;
+  transcriptEvidenceOmitted: number;
   retries: number;
   hypotheses: number;
   promptTokens: number;

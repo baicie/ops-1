@@ -39,7 +39,7 @@ function run() {
       tokenBudget: 20000, deadlineSeconds: 30,
     },
     usage: {
-      steps: 3, toolCalls: 4, queries: 1, retries: 0, hypotheses: 1, promptTokens: 120,
+      steps: 3, toolCalls: 4, queries: 1, transcriptEvidenceOmitted: 0, retries: 0, hypotheses: 1, promptTokens: 120,
       completionTokens: 60, totalTokens: 180, costMicros: 0,
       costBasis: 'TEST_FIXTURE_NO_COST', tokenAccounting: 'REPORTED',
     },

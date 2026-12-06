@@ -97,6 +97,9 @@ test('a complete real-model run is accepted', () => {
   const partial = execute(run({ status: 'PARTIAL', detail: 'an unresolved gap remains' }));
   assert.equal(partial.status, 0, partial.stderr);
   assert.equal(JSON.parse(partial.stdout).verdict, 'TASK82_REAL_MODEL_PARTIAL');
+  const unexplained = execute(run({ status: 'PARTIAL', detail: null }));
+  assert.notEqual(unexplained.status, 0);
+  assert.match(unexplained.stderr, /must state why it is partial/);
   assert.deepEqual(verdict.queryEvidenceIds, [evidenceId]);
   assert.equal(verdict.actualModelId, 'deepseek/deepseek-v4.1-flash');
 });
