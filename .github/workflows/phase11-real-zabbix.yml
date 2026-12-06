@@ -71,6 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/ci/task90/assert_scenario_a.test.mjs
+          node --test tests/ci/task90/assert_scenario_c.test.mjs
           node --test tests/ci/task82/assert_real_model_run.test.mjs
       - name: sign the test publisher
         run: ./target/debug/opsctl keygen --out-dir keys
@@ -105,6 +106,11 @@ jobs:
           # default. A PR run exercises the deterministic provider; a dispatched
           # run with `real_model: true` exercises the encrypted repository secrets.
           TASK82_REAL_MODEL: ${{ github.event_name == 'workflow_dispatch' && inputs.real_model && secrets.OPSWEAVE_REAL_MODEL_BASE_URL != '' && '1' || '0' }}
+          # Scenario C is the same paid real-model run, but only when automatic
+          # trigger ingestion is enabled. It adds an independent assertion that
+          # the model, the human verdict and the closure are all on the Incident
+          # the Kernel poller created, not on a harness-created duplicate.
+          TASK90_SCENARIO_C: ${{ github.event_name == 'workflow_dispatch' && inputs.real_model && secrets.OPSWEAVE_REAL_MODEL_BASE_URL != '' && '1' || '0' }}
         run: |
           set -euo pipefail
           bash tests/ci/task70_real_zabbix.sh
