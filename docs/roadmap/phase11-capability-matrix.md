@@ -20,6 +20,7 @@ test result, not a rerun by this audit. No code, contract, or migration was chan
 | `IMPLEMENTED` | The capability exists in production code and has meaningful automated coverage, but the accepted evidence is not a real external end-to-end verification. |
 | `PARTIAL` | The core path exists, but a contract, required behavior, or acceptance dimension is incomplete. |
 | `FIXTURE_ONLY` | The behavior was exercised only with a deterministic test adapter, local protocol fixture, or test-injected input. This is not real-source verification. |
+| `REAL_MODEL_PARTIAL` | A real model answered through the configured provider and passed the protocol/evidence checks, but its own result was not a complete diagnosis (for example an unresolved gap). |
 | `BLOCKED` | The code path exists but cannot be exercised without missing credentials or deployment configuration. |
 | `NOT_IMPLEMENTED` | No product implementation or acceptance artifact exists. |
 
