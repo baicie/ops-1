@@ -206,10 +206,24 @@ test-only physical-contention observation.
 | `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario C chain PASS (`47695969759`, head `f53d70c6`); Scenario D PASS (`47589569184`); TASK-82 real-model runs `47682053774` and `47695969759` both end `PARTIAL`; reviewed corpus is still missing; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
-### Gate state: historical green at `69756c22`, latest `d2907838` pending
+### Gate state at `1205d2da` (all workflows green)
 
-This is a historical snapshot, not the current gate state. On PR #309, every
-check passed at `69756c22` (`ci.yml` run `47581755895`;
+On PR #309 at exact head `1205d2da84ad858d23e03155ffe5ff158779e8a8`, all
+twelve workflow runs completed **success**: `ci` `47698317577`,
+`plugin-lifecycle` `47698317562`, `g12-acceptance` `47698317523`,
+`phase11-real-zabbix` `47698317661`, `phase11-physical-fault` `47698317545`,
+`task85-real-prometheus` `47698317672`, `task90-scenario-d` `47698317595`,
+`data-foundation` `47698317630`, `platform-linux-acceptance` `47698317517`,
+`runtime-conformance` `47698317541`, `reliability` `47698317527` and
+`typed-pipeline-contracts` `47698317560`. Inside `ci` `47698317577`, all jobs
+including `ci-gate` passed.
+
+That green set is a build/test gate, not a release verdict. It does not create a
+reviewed corpus, a benchmark number, Phase 10 credentials or a release approval.
+
+### Earlier green snapshot at `69756c22` (historical)
+
+On PR #309 at `69756c22`, every check also passed (`ci.yml` run `47581755895`;
 `plugin-lifecycle.yml` run `47581755780`; `phase11-real-zabbix.yml`, real-Prometheus,
 data-foundation, g12-acceptance, platform-linux-acceptance, reliability, contracts
 and the remaining workflows all completed **success**). The only non-success
@@ -220,13 +234,9 @@ and `task79-entity-screenshots` completed success on the earlier non-skipped run
 the final run's `spec-coverage`, `ci-governance`, `acceptance`, `golden-path`,
 `legacy-regression`, `linux-runtime` and `ci-gate` all pass.
 
-At the latest head `d2907838` (TASK-88 benchmark harness, Scenario C fix and the
-real-model evidence), the PR workflow set was still in progress when this
-document was last edited. Do not cite the `69756c22` green set as the gate
-result for a later SHA. At the time of writing there is a real-model chain
-(`f53d70c6`) and a real dual-source run (`47589569184`), but no reviewed
-(non-DRAFT) corpus and no real-model quality baseline. `RCA_QUALITY` and
-`RELEASE_STATUS` are unchanged.
+There is now a real-model chain (`f53d70c6`) and a real dual-source run
+(`47589569184`), but still no reviewed (non-DRAFT) corpus and no real-model
+quality baseline. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
 
 **Phase 11 is not release-ready.** The branch now has a real Zabbix telemetry
 Golden Path, a live bounded query transport with non-empty samples, typed verified
