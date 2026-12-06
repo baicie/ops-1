@@ -43,9 +43,9 @@ the provider.
 
 The same real stack is rendered by Chromium before teardown. Run
 [`47595157578`](https://github.com/baicie/ops-1/actions/runs/47595157578),
-attempt 1, head `7522fc75…`, captured `task90-scenario-a-1440.png` and
-`task90-scenario-a-390.png` from the Scenario A run
-`561be31f-3d12-4080-88fd-faa70587d7ee`. The spec selects that run explicitly,
+attempt 1, head `7522fc75…`, captured the 1440 and 390 browser screenshots (in
+the run artifact `task70-real-zabbix-…`, not tracked in git) from the Scenario A
+run `561be31f-3d12-4080-88fd-faa70587d7ee`. The spec selects that run explicitly,
 requires a `RESOLVED` gap with resolved-evidence text, a gap/query/revision trace
 row, and no horizontal overflow. It is not a hand-seeded fixture: the page reads
 the run the Kernel recorded.
