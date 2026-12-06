@@ -94,6 +94,20 @@ produced a banner saying "showing the last successful read" when no such read
 existed, and it made the proper unavailable panel unreachable. The panel now marks
 a stale view only when there is one; the 240 web unit tests stay green.
 
+## Real dynamic lifecycle and refusal (TASK-89 closure)
+
+The component matrix above is not the whole closure. Two real-Kernel browser
+specs now run inside `phase11-real-zabbix.yml` before teardown:
+
+- `task90-scenario-a.spec.ts` (run `47595157578`) selects the actual Scenario A
+  run, requires a `RESOLVED` gap with resolved-evidence text and a
+  gap/query/revision trace row, and captures 1440/390 from the real page.
+- `task90-cross-scope.spec.ts` (run `47596590213`) runs a real
+  `CROSS_SCOPE_PROBE` from the claimed automation incident against a different
+  workspace's incident. All five reads were `REFUSED`, the run ended `PARTIAL`,
+  and the browser spec requires a `REFUSED` tool-invocation trace row at
+  1440/390. No out-of-scope Evidence was written.
+
 ## Not claimed
 
 - The screenshots are of an API fixture, not of a Kernel-run investigation. This is
