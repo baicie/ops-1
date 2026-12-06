@@ -9,7 +9,7 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
-      - "19090:9090"
+      - "${TASK85_PROMETHEUS_PORT:-19090}:9090"
     depends_on:
       - task85-exporter
     healthcheck:
@@ -26,7 +26,7 @@ services:
       - .:/task85:ro
     command: ["node", "/task85/exporter.mjs"]
     ports:
-      - "127.0.0.1:19091:19091"
+      - "127.0.0.1:${TASK85_EXPORTER_PORT:-19091}:19091"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:19091/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 2s
