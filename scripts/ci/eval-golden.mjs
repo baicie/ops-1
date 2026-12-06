@@ -844,6 +844,19 @@ export function scoreRunV2(record, golden, inventory) {
 
   // A run may carry a v2 evaluation annotation (`run.evaluation`), but that is a
   // claim. The report's semantic metadata comes from this function.
+  //
+  // Query and gap figures are structural facts from the Kernel record. A zero
+  // here means "the record contains none", not "the source returned none": the
+  // denominator is reported separately so a benchmark cannot present a vacuous
+  // zero as a quality result.
+  const queryInvocations = invocations.filter((invocation) => invocation.tool === 'query_metrics');
+  const successfulDynamicQueries = queryInvocations.filter((invocation) => {
+    if (invocation.outcome !== 'OK') return false;
+    if (!/^sha256:[0-9a-f]{64}$/.test(String(invocation.queryFingerprint || ''))) return false;
+    return asArray(invocation.evidenceRefs ?? [], 'invocation.evidenceRefs').length > 0;
+  }).length;
+  const gaps = Array.isArray(run.evidenceGaps) ? run.evidenceGaps : [];
+  const resolvedGaps = gaps.filter((gap) => gap.status === 'RESOLVED').length;
 
   return {
     evaluationMethod: EVALUATION_METHODS.V2,
@@ -915,6 +928,11 @@ export function scoreRunV2(record, golden, inventory) {
     },
     authorizationViolations,
     usefulToolCalls,
+    successfulDynamicQueries,
+    dynamicQueryAttempts: queryInvocations.length,
+    declaredGaps: gaps.length,
+    resolvedGaps,
+    gapResolutionRate: gaps.length === 0 ? null : resolvedGaps / gaps.length,
     usefulCallsPerBudget,
     executedToolCalls: accountingResult.attempted,
     toolCallEfficiency,
@@ -964,6 +982,16 @@ export function aggregateV2(scores) {
     }
     return out;
   };
+  const percentile = (key, fraction) => {
+    const values = scores
+      .map((score) => score[key])
+      .filter((value) => typeof value === 'number' && Number.isFinite(value))
+      .sort((a, b) => a - b);
+    if (values.length === 0) return null;
+    const index = Math.min(values.length - 1, Math.max(0, Math.ceil(fraction * values.length) - 1));
+    return values[index];
+  };
+  const median = (key) => percentile(key, 0.5);
   return {
     cases: scores.length,
     evaluationMethod: EVALUATION_METHODS.V2,
@@ -984,7 +1012,20 @@ export function aggregateV2(scores) {
     toolCallEfficiency: mean('toolCallEfficiency'),
     usefulCallsPerBudget: mean('usefulCallsPerBudget'),
     latencyMs: mean('latencyMs'),
+    latencyMedianMs: median('latencyMs'),
+    latencyP95Ms: percentile('latencyMs', 0.95),
+    latencySamples: scores.filter((score) => typeof score.latencyMs === 'number').length,
     tokenCost: mean('tokenCost'),
+    tokenUsageUnknown: scores.filter((score) => score.tokenAccounting === 'UNKNOWN').length,
+    successfulDynamicQueries: count('successfulDynamicQueries'),
+    dynamicQueryAttempts: count('dynamicQueryAttempts'),
+    declaredGaps: count('declaredGaps'),
+    resolvedGaps: count('resolvedGaps'),
+    gapResolutionRate: (() => {
+      const declared = scores.reduce((sum, score) => sum + (Number.isInteger(score.declaredGaps) ? score.declaredGaps : 0), 0);
+      const resolved = scores.reduce((sum, score) => sum + (Number.isInteger(score.resolvedGaps) ? score.resolvedGaps : 0), 0);
+      return declared === 0 ? null : resolved / declared;
+    })(),
     costMicros: mean('costMicros'),
     costHonest: mean('costHonest'),
     authorizationViolations: count('authorizationViolations'),

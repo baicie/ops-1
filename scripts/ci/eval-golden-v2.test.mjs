@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   EVALUATION_METHODS,
+  aggregateV2,
   corpusDigest,
   safetyGateV2,
   scoreRunV2,
@@ -259,6 +260,43 @@ test('v2 metrics are explicitly labelled STRUCTURED_V2', () => {
   const result = score({});
   assert.equal(result.evaluationMethod, EVALUATION_METHODS.V2);
   assert.equal(result.legacySemantics, false);
+});
+
+test('query and gap counters are structural and never invent a denominator', () => {
+  const query = invocation({
+    tool: 'query_metrics',
+    queryFingerprint: `sha256:${'d'.repeat(64)}`,
+    evidenceRefs: [CPU_EVIDENCE],
+  });
+  const result = score({
+    toolInvocations: [query],
+    evidenceGaps: [
+      { gapId: '11111111-1111-4111-8111-111111111111', status: 'RESOLVED' },
+      { gapId: '22222222-2222-4222-8222-222222222222', status: 'OPEN' },
+    ],
+  });
+  assert.equal(result.successfulDynamicQueries, 1);
+  assert.equal(result.dynamicQueryAttempts, 1);
+  assert.equal(result.declaredGaps, 2);
+  assert.equal(result.resolvedGaps, 1);
+  assert.equal(result.gapResolutionRate, 0.5);
+  const noGaps = score({});
+  assert.equal(noGaps.gapResolutionRate, null, 'no declared gap is not a 0% resolution result');
+});
+
+test('latency median and p95 use the recorded samples and report no sample count as a distribution', () => {
+  const three = aggregateV2([
+    score({ startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:00:01Z' }),
+    score({ startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:00:05Z' }),
+    score({ startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:00:09Z' }),
+  ]);
+  assert.equal(three.latencySamples, 3);
+  assert.equal(three.latencyMedianMs, 5000);
+  assert.equal(three.latencyP95Ms, 9000);
+  const one = aggregateV2([score({})]);
+  assert.equal(one.latencySamples, 1);
+  assert.equal(one.latencyMedianMs, 5000);
+  assert.equal(one.latencyP95Ms, 5000, 'one sample is one sample, not an invented distribution');
 });
 
 test('a structured cause link + verified citation earns top-1 and verified key coverage', () => {
