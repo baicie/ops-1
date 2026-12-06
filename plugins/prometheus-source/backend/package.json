@@ -1,0 +1,12 @@
+{
+  "name": "@opsweave/prometheus-source-backend",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "test": "node --test prometheus.test.mjs server.test.mjs storage.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

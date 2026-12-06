@@ -77,6 +77,10 @@ export const DOMAINS = Object.freeze({
   'g12-acceptance.yml': { domain: DOMAIN.CODE, why: 'G11/G12 product acceptance against an isolated kernel' },
   'reliability.yml': { domain: DOMAIN.CODE, why: 'fault injection against an isolated stack' },
   'typed-pipeline-contracts.yml': { domain: DOMAIN.CODE, why: 'contract tests for the typed pipeline surface' },
+  'phase11-real-zabbix.yml': { domain: DOMAIN.CODE, why: 'real Zabbix telemetry, plugin transport and browser acceptance in an isolated environment; it is evidence about the code and does not deploy to a shared host' },
+  'phase11-physical-fault.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'isolated physical CPU-contention evidence; its measurements are not a merge or release criterion' },
+  'task85-real-prometheus.yml': { domain: DOMAIN.CODE, why: 'real Prometheus telemetry, connector transport and attested evidence in an isolated environment; it is code evidence and does not deploy to a shared host' },
+  'task90-scenario-d.yml': { domain: DOMAIN.DIAGNOSTIC, why: 'dual-source product evidence over isolated Zabbix and Prometheus stacks; it is a diagnostic acceptance record, not a merge or release gate' },
 
   'staging-preview.yml': { domain: DOMAIN.STAGING, why: 'deploys the built image to the staging host; its failure is about that host, not about the commit' },
 

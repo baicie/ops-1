@@ -20,6 +20,8 @@ paths:
         Requires an Automation Principal (`owa1`) with EVENT_INGEST in
         allowedOps. The Idempotency-Key header must equal the recomputed
         hash(workspaceId | sourceId | nativeId | triggerState | occurredAt).
+        Idempotency identifies the Event; incident correlation uses
+        correlationKey (falling back to nativeId for legacy producers).
       parameters:
         - name: Idempotency-Key
           in: header

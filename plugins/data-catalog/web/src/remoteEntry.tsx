@@ -54,6 +54,7 @@ function CatalogPage({ host }: { host: DataHost }) {
   const [lineageDetail, setLineageDetail] = useState<any>(null);
   const [lineageCursor, setLineageCursor] = useState<string | null>(null);
   const [draftFields, setDraftFields] = useState('');
+  const [draftState, setDraftState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [draftBase, setDraftBase] = useState(1);
   const [draftRevision, setDraftRevision] = useState<number | null>(null);
   const [diff, setDiff] = useState<any>(null);
@@ -84,9 +85,18 @@ function CatalogPage({ host }: { host: DataHost }) {
       setSchemas(s || []); setLineage(l?.items || []); setLineageCursor(l?.nextCursor || null);
       setQualityRules(rules?.items || []); setQualityRuns(runs?.items || []); setQualityDetail(null); setQualityError(null);
       const latest = (s || [])[0];
-      if (latest) { setDraftBase(latest.schemaRevision); setDraftFields(JSON.stringify(latest.fields, null, 2)); }
+      if (latest) {
+        setDraftBase(latest.schemaRevision);
+        setDraftFields(JSON.stringify(latest.fields, null, 2));
+        setDraftState('ready');
+      } else {
+        setDraftState('unavailable');
+      }
     } catch (cause: any) {
-      if (seq === requestSeq.current) setError(cause?.message || 'Could not load schema');
+      if (seq === requestSeq.current) {
+        setDraftState('unavailable');
+        setError(cause?.message || 'Could not load schema');
+      }
     }
   }
   async function loadRecords() { if (!selected) return; setBusy(true); try { const result = await host.api.get(`/api/data-catalog/datasets/${selected.datasetId}/records?limit=100`); setRecords(result.items || []); } catch (cause: any) { setError(cause?.message || 'Could not load records'); } finally { setBusy(false); } }
@@ -148,7 +158,7 @@ function CatalogPage({ host }: { host: DataHost }) {
     <div className="dc-grid"><div className="dc-card"><h2>{datasets.length}</h2><span className="dc-muted">Datasets</span></div><div className="dc-card"><h2>{schemas.length}</h2><span className="dc-muted">Schema revisions {selected ? `· ${selected.name}` : ''}</span></div><div className="dc-card"><h2>{lineage.length}</h2><span className="dc-muted">Lineage batches {selected ? '' : '· select a dataset'}</span></div></div>
     <section className="dc-card"><div className="dc-head"><h2>Datasets</h2><button className="dc-btn" onClick={() => void load()} disabled={loading}>Refresh</button></div>{loading ? <p className="dc-muted">Loading…</p> : datasets.length === 0 ? <div className="dc-empty">No datasets yet. Create one below.</div> : <table className="dc-table"><thead><tr><th>Name</th><th>Schema</th><th>Owner</th><th>Updated</th></tr></thead><tbody>{datasets.map((dataset) => <tr className="dc-row" key={dataset.datasetId} onClick={() => void open(dataset)}><td data-label="Name">{dataset.name}</td><td data-label="Schema">r{dataset.schemaRevision}</td><td data-label="Owner">{dataset.ownerPluginId}</td><td data-label="Updated">{new Date(dataset.updatedAt).toLocaleString()}</td></tr>)}</tbody></table>}</section>
     <section className="dc-card"><h2>Create dataset</h2><p className="dc-muted">The first schema revision is published immediately. Create later revisions as drafts and publish compatible changes.</p><div className="dc-form"><label>Name<input data-testid="catalog-dataset-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="host-metrics" /></label><label>Fields JSON<textarea data-testid="catalog-dataset-fields" value={fields} onChange={(event) => setFields(event.target.value)} spellCheck={false} /></label><button data-testid="catalog-create-dataset" className="dc-btn primary" onClick={() => void create()} disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create dataset'}</button></div></section>
-    {selected && <section className="dc-card" data-testid="catalog-dataset-detail"><div className="dc-head"><h2>{selected.name}</h2><span className="dc-muted" data-testid="catalog-dataset-id">datasetId {selected.datasetId}</span></div><h3>Schema revisions</h3><pre data-testid="catalog-schema-revisions" className="dc-pre">{JSON.stringify(schemas, null, 2)}</pre><div className="dc-form"><label>Draft fields JSON (base r{draftBase})<textarea data-testid="catalog-draft-fields" value={draftFields} onChange={(event) => setDraftFields(event.target.value)} spellCheck={false} /></label><div className="dc-actions"><button data-testid="catalog-create-draft" className="dc-btn" onClick={() => void createDraft()} disabled={busy}>Create compatible draft</button>{draftRevision && <button data-testid="catalog-publish-draft" className="dc-btn primary" onClick={() => void publishDraft()} disabled={busy}>Publish r{draftRevision}</button>}</div></div>{diff && <pre data-testid="catalog-schema-diff" className="dc-pre">{JSON.stringify(diff, null, 2)}</pre>}<div className="dc-actions"><button data-testid="catalog-load-records" className="dc-btn" onClick={() => void loadRecords()} disabled={busy}>Load records</button></div>{records.length > 0 && <pre data-testid="catalog-records" className="dc-pre">{JSON.stringify(records, null, 2)}</pre>}<h3>Quality</h3>
+    {selected && <section className="dc-card" data-testid="catalog-dataset-detail"><div className="dc-head"><h2>{selected.name}</h2><span className="dc-muted" data-testid="catalog-dataset-id">datasetId {selected.datasetId}</span></div><h3>Schema revisions</h3><pre data-testid="catalog-schema-revisions" className="dc-pre">{JSON.stringify(schemas, null, 2)}</pre><div className="dc-form"><label>Draft fields JSON (base r{draftBase})<textarea data-testid="catalog-draft-fields" data-draft-state={draftState} value={draftFields} onChange={(event) => setDraftFields(event.target.value)} spellCheck={false} /></label><div className="dc-actions"><button data-testid="catalog-create-draft" className="dc-btn" onClick={() => void createDraft()} disabled={busy}>Create compatible draft</button>{draftRevision && <button data-testid="catalog-publish-draft" className="dc-btn primary" onClick={() => void publishDraft()} disabled={busy}>Publish r{draftRevision}</button>}</div></div>{diff && <pre data-testid="catalog-schema-diff" className="dc-pre">{JSON.stringify(diff, null, 2)}</pre>}<div className="dc-actions"><button data-testid="catalog-load-records" className="dc-btn" onClick={() => void loadRecords()} disabled={busy}>Load records</button></div>{records.length > 0 && <pre data-testid="catalog-records" className="dc-pre">{JSON.stringify(records, null, 2)}</pre>}<h3>Quality</h3>
       {qualityError && <div className="dc-error" role="alert">{qualityError}</div>}
       <div className="dc-grid">
         <div className="dc-card"><h4>Create quality rule</h4><div className="dc-form">

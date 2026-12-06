@@ -7,8 +7,10 @@
 //!
 //! Idempotency has two layers: the Event table key
 //! `(workspace, source, idempotency_key)` and the incident key
-//! `(workspace, source, native_id)` for active states. A retry returns the
-//! original identifiers; a duplicate Event never creates a second Incident.
+//! `(workspace, source, correlation_key)` for active states. A retry returns
+//! the original identifiers; a duplicate Event never creates a second Incident.
+//! `correlationKey` is the alert-instance identity. Legacy producers may omit it;
+//! in that case `nativeId` is the correlation key, exactly as before 0046.
 
 use crate::automation;
 use crate::error::{AppError, AppResult};
@@ -31,6 +33,8 @@ const MAX_AGE_DAYS: i64 = 90;
 #[serde(rename_all = "camelCase")]
 pub struct EventRequest {
     pub native_id: String,
+    #[serde(default)]
+    pub correlation_key: Option<String>,
     pub source_id: Uuid,
     pub workspace_id: Uuid,
     pub occurred_at: DateTime<Utc>,
@@ -73,6 +77,16 @@ fn validate(req: &EventRequest) -> AppResult<()> {
             "EVENT_PAYLOAD_INVALID",
             "triggerState must be PROBLEM or RESOLVED",
         ));
+    }
+    if let Some(correlation) = req.correlation_key.as_deref() {
+        let correlation = correlation.trim();
+        if correlation.is_empty() || correlation.len() > 200 {
+            return Err(AppError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "EVENT_PAYLOAD_INVALID",
+                "correlationKey must be 1-200 bytes when provided",
+            ));
+        }
     }
     if !matches!(
         req.severity.as_str(),
@@ -123,7 +137,14 @@ fn validate(req: &EventRequest) -> AppResult<()> {
     Ok(())
 }
 
-fn idempotency_key(req: &EventRequest) -> String {
+fn correlation_key(req: &EventRequest) -> &str {
+    req.correlation_key
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or(req.native_id.trim())
+}
+
+pub(crate) fn idempotency_key_for(req: &EventRequest) -> String {
     let mut hasher = Sha256::new();
     hasher.update(req.workspace_id.to_string().as_bytes());
     hasher.update(b"|");
@@ -139,6 +160,10 @@ fn idempotency_key(req: &EventRequest) -> String {
             .as_bytes(),
     );
     format!("sha256:{}", hex::encode(hasher.finalize()))
+}
+
+fn idempotency_key(req: &EventRequest) -> String {
+    idempotency_key_for(req)
 }
 
 fn header_key(headers: &HeaderMap) -> AppResult<String> {
@@ -226,6 +251,18 @@ async fn find_event(
     source_id: Uuid,
     key: &str,
 ) -> AppResult<Option<EventRow>> {
+    find_event_on(db, workspace_id, source_id, key).await
+}
+
+async fn find_event_on<'e, E>(
+    executor: E,
+    workspace_id: Uuid,
+    source_id: Uuid,
+    key: &str,
+) -> AppResult<Option<EventRow>>
+where
+    E: sqlx::PgExecutor<'e>,
+{
     Ok(sqlx::query_as::<_, EventRow>(
         "SELECT event_id, incident_id FROM kernel.telemetry_events
           WHERE workspace_id=$1 AND source_id=$2 AND idempotency_key=$3",
@@ -233,7 +270,7 @@ async fn find_event(
     .bind(workspace_id)
     .bind(source_id)
     .bind(key)
-    .fetch_optional(db)
+    .fetch_optional(executor)
     .await?)
 }
 
@@ -243,43 +280,81 @@ async fn store_event(
     req: &EventRequest,
     key: &str,
 ) -> AppResult<(StatusCode, EventResponse)> {
+    let (status, response) = store_event_inner(db, principal, req, key, None).await?;
+    Ok((status, response))
+}
+
+/// The poller's entry point: same writer, caller-owned transaction.
+pub(crate) async fn write_event_in_transaction(
+    db: &PgPool,
+    principal: &automation::AutomationPrincipal,
+    req: &EventRequest,
+    key: &str,
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> AppResult<(StatusCode, EventResponse)> {
+    store_event_inner(db, principal, req, key, Some(tx)).await
+}
+
+/// The one Event writer, callable with an outer transaction.
+///
+/// The HTTP handler has no outer transaction; the automatic poller passes one so
+/// that a batch's Events, Incidents, jobs and the upstream checkpoint commit
+/// together. A crash before that commit therefore re-reads the same page rather
+/// than moving past an Event it never stored.
+async fn store_event_inner(
+    db: &PgPool,
+    principal: &automation::AutomationPrincipal,
+    req: &EventRequest,
+    key: &str,
+    outer: Option<&mut sqlx::Transaction<'_, sqlx::Postgres>>,
+) -> AppResult<(StatusCode, EventResponse)> {
+    let correlation = correlation_key(req);
     let late: bool = sqlx::query_scalar(
         "SELECT EXISTS(
              SELECT 1 FROM kernel.telemetry_events
-              WHERE workspace_id=$1 AND source_id=$2 AND native_id=$3
+              WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3
                 AND occurred_at > $4)",
     )
     .bind(req.workspace_id)
     .bind(req.source_id)
-    .bind(req.native_id.trim())
+    .bind(correlation)
     .bind(req.occurred_at)
     .fetch_one(db)
     .await?;
 
-    let mut tx = db.begin().await?;
+    let caller_tx = outer.is_some();
+    let mut owned = if caller_tx {
+        None
+    } else {
+        Some(db.begin().await?)
+    };
+    let tx: &mut sqlx::Transaction<'_, sqlx::Postgres> = match owned.as_mut() {
+        Some(tx) => tx,
+        None => outer.expect("outer transaction was checked above"),
+    };
     let active: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT incident_id, status FROM kernel.incidents
-          WHERE workspace_id=$1 AND source_id=$2 AND native_id=$3
+          WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3
             AND status IN ('OPEN','INVESTIGATING','CONCLUDED')
           ORDER BY created_at DESC LIMIT 1",
     )
     .bind(req.workspace_id)
     .bind(req.source_id)
-    .bind(req.native_id.trim())
-    .fetch_optional(&mut *tx)
+    .bind(correlation)
+    .fetch_optional(&mut **tx)
     .await?;
 
     let mut incident_id = active.as_ref().map(|(id, _)| *id);
     if incident_id.is_none() && req.trigger_state == "PROBLEM" {
         let recurrence: Option<Uuid> = sqlx::query_scalar(
             "SELECT incident_id FROM kernel.incidents
-              WHERE workspace_id=$1 AND source_id=$2 AND native_id=$3 AND status='CLOSED'
+              WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3 AND status='CLOSED'
               ORDER BY created_at DESC LIMIT 1",
         )
         .bind(req.workspace_id)
         .bind(req.source_id)
-        .bind(req.native_id.trim())
-        .fetch_optional(&mut *tx)
+        .bind(correlation)
+        .fetch_optional(&mut **tx)
         .await?;
         let id = Uuid::new_v4();
         let title = incident_title(req);
@@ -295,8 +370,8 @@ async fn store_event(
         // Event to it - the Event is legitimate and must not be dropped.
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO kernel.incidents
-                 (incident_id,title,severity,status,source,native_id,started_at,owner,workspace_id,source_id,origin,recurrence_of)
-             VALUES ($1,$2,$3,'OPEN','ZABBIX',$4,$5,$6,$7,$8,'AUTOMATION',$9)
+                 (incident_id,title,severity,status,source,native_id,correlation_key,started_at,owner,workspace_id,source_id,origin,recurrence_of)
+             VALUES ($1,$2,$3,'OPEN','ZABBIX',$4,$5,$6,$7,$8,$9,'AUTOMATION',$10)
              ON CONFLICT DO NOTHING
              RETURNING incident_id",
         )
@@ -304,12 +379,13 @@ async fn store_event(
         .bind(title)
         .bind(severity)
         .bind(req.native_id.trim())
+        .bind(correlation)
         .bind(req.occurred_at)
         .bind(Uuid::parse_str(crate::automation::AUTOMATION_USER_ID).expect("owner is a literal uuid"))
         .bind(req.workspace_id)
         .bind(req.source_id)
         .bind(recurrence)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await?;
         incident_id = match inserted {
             Some(id) => Some(id),
@@ -321,17 +397,19 @@ async fn store_event(
                 // never a raw database error.
                 let winner: Option<Uuid> = sqlx::query_scalar(
                     "SELECT incident_id FROM kernel.incidents
-                      WHERE workspace_id=$1 AND source_id=$2 AND native_id=$3
+                      WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3
                         AND status IN ('OPEN','INVESTIGATING','CONCLUDED')
                       ORDER BY created_at DESC LIMIT 1",
                 )
                 .bind(req.workspace_id)
                 .bind(req.source_id)
-                .bind(req.native_id.trim())
-                .fetch_optional(&mut *tx)
+                .bind(correlation)
+                .fetch_optional(&mut **tx)
                 .await?;
                 let Some(winner) = winner else {
-                    tx.rollback().await?;
+                    // The caller owns the transaction; returning the error
+                    // lets its transaction drop (rollback) instead of moving
+                    // the borrow out of this function.
                     return Err(AppError::conflict(
                         "EVENT_INCIDENT_CONFLICT",
                         "a concurrent Event changed this incident set; retry the same Idempotency-Key",
@@ -346,8 +424,8 @@ async fn store_event(
     let inserted: Option<Uuid> = sqlx::query_scalar(
         "INSERT INTO kernel.telemetry_events
              (event_id,workspace_id,source_id,native_id,idempotency_key,trigger_state,severity,
-              occurred_at,observed_at,payload_digest,payload,late,incident_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+              occurred_at,observed_at,payload_digest,payload,late,incident_id,correlation_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT (workspace_id,source_id,idempotency_key) DO NOTHING
          RETURNING event_id",
     )
@@ -364,12 +442,19 @@ async fn store_event(
     .bind(&req.payload)
     .bind(late)
     .bind(incident_id)
-    .fetch_optional(&mut *tx)
+    .bind(correlation)
+    .fetch_optional(&mut **tx)
     .await?;
 
     if inserted.is_none() {
         // Lost the idempotency race: return the winner's identifiers.
-        tx.rollback().await?;
+        // The read below must see the winner's committed row, so this
+        // transaction has to release its snapshot and locks first. Dropping the
+        // owned transaction is an explicit rollback; a caller-owned one is left
+        // for that caller to roll back when it receives the result.
+        if let Some(owned) = owned.take() {
+            owned.rollback().await?;
+        }
         let existing = find_event(db, req.workspace_id, req.source_id, key)
             .await?
             .ok_or_else(|| {
@@ -403,19 +488,20 @@ async fn store_event(
         .bind(principal.principal_id())
         .bind(req.source_id)
         .bind(crate::automation_worker::default_max_attempts())
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
         job_id = Some(id);
     }
 
     if let Some(incident_id) = incident_id {
         crate::incidents::audit_automation_event(
-            &mut tx,
+            tx,
             principal.principal_id(),
             incident_id,
             json!({
                 "eventId": event_id,
                 "nativeId": req.native_id.trim(),
+                "correlationKey": correlation,
                 "triggerState": req.trigger_state,
                 "severity": req.severity,
                 "late": late,
@@ -425,7 +511,7 @@ async fn store_event(
     }
 
     crate::audit::record_in_tx(
-        &mut tx,
+        tx,
         "telemetry.event.ingested",
         "AUTOMATION",
         &principal.principal_id().to_string(),
@@ -436,6 +522,7 @@ async fn store_event(
         json!({
             "sourceId": req.source_id,
             "nativeId": req.native_id.trim(),
+            "correlationKey": correlation,
             "triggerState": req.trigger_state,
             "deduplicated": false,
             "late": late,
@@ -445,7 +532,9 @@ async fn store_event(
     )
     .await?;
 
-    tx.commit().await?;
+    if let Some(owned) = owned.take() {
+        owned.commit().await?;
+    }
     Ok((
         StatusCode::ACCEPTED,
         EventResponse {
@@ -648,6 +737,120 @@ mod tests {
             .await;
     }
 
+    /// Zabbix gives PROBLEM and RECOVERY distinct eventids. They share one
+    /// alert instance through correlationKey, so the RECOVERY must name the
+    /// Incident the PROBLEM created without closing it or overwriting a verdict.
+    #[tokio::test]
+    async fn problem_and_recovery_with_distinct_event_ids_share_one_incident() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let correlation = format!("trigger-{}", Uuid::new_v4());
+
+        let mut problem = event_request(workspace, source, "problem-event-1", Utc::now());
+        problem.correlation_key = Some(correlation.clone());
+        let (_, problem_view) = store_event(&pool, &actor, &problem, &idempotency_key(&problem))
+            .await
+            .unwrap();
+        let incident = problem_view
+            .incident_id
+            .expect("PROBLEM creates the incident");
+
+        let mut resolved = event_request(
+            workspace,
+            source,
+            "recovery-event-2",
+            Utc::now() + chrono::Duration::seconds(1),
+        );
+        resolved.correlation_key = Some(correlation);
+        resolved.trigger_state = "RESOLVED".into();
+        let (_, resolved_view) = store_event(&pool, &actor, &resolved, &idempotency_key(&resolved))
+            .await
+            .unwrap();
+        assert_eq!(resolved_view.incident_id, Some(incident));
+
+        let (status, event_ids): (String, Vec<Uuid>) = sqlx::query_as(
+            "SELECT i.status, array_agg(e.event_id ORDER BY e.occurred_at)
+               FROM kernel.incidents i
+               JOIN kernel.telemetry_events e ON e.incident_id=i.incident_id
+              WHERE i.incident_id=$1
+              GROUP BY i.status",
+        )
+        .bind(incident)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(status, "OPEN", "RECOVERY must not close the Incident");
+        assert_eq!(event_ids.len(), 2, "both Event identities stay recorded");
+
+        cleanup_event_fixture(&pool, source, &[incident]).await;
+    }
+
+    /// A producer that predates correlationKey keeps the old meaning: nativeId
+    /// is the alert-instance key.
+    #[tokio::test]
+    async fn a_legacy_event_without_correlation_key_falls_back_to_native_id() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let native = format!("legacy-{}", Uuid::new_v4());
+        let problem = event_request(workspace, source, &native, Utc::now());
+        let (_, problem_view) = store_event(&pool, &actor, &problem, &idempotency_key(&problem))
+            .await
+            .unwrap();
+        let incident = problem_view.incident_id.unwrap();
+
+        let mut resolved = event_request(
+            workspace,
+            source,
+            &native,
+            Utc::now() + chrono::Duration::seconds(1),
+        );
+        resolved.trigger_state = "RESOLVED".into();
+        let (_, resolved_view) = store_event(&pool, &actor, &resolved, &idempotency_key(&resolved))
+            .await
+            .unwrap();
+        assert_eq!(resolved_view.incident_id, Some(incident));
+
+        cleanup_event_fixture(&pool, source, &[incident]).await;
+    }
+
+    /// The same correlationKey in two sources is two alert instances, not one.
+    #[tokio::test]
+    async fn correlation_key_is_scoped_by_source() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, first_source, actor) = seed_event_fixture(&pool).await;
+        let second_source = create_extra_source(&pool, workspace).await;
+        let correlation = format!("shared-trigger-{}", Uuid::new_v4());
+
+        let mut first = event_request(workspace, first_source, "first-event", Utc::now());
+        first.correlation_key = Some(correlation.clone());
+        let (_, first_view) = store_event(&pool, &actor, &first, &idempotency_key(&first))
+            .await
+            .unwrap();
+        let first_incident = first_view.incident_id.unwrap();
+
+        let mut second = event_request(
+            workspace,
+            second_source,
+            "second-event",
+            Utc::now() + chrono::Duration::seconds(1),
+        );
+        second.correlation_key = Some(correlation);
+        let (_, second_view) = store_event(&pool, &actor, &second, &idempotency_key(&second))
+            .await
+            .unwrap();
+        let second_incident = second_view.incident_id.unwrap();
+        assert_ne!(first_incident, second_incident);
+
+        cleanup_event_fixture(&pool, first_source, &[first_incident]).await;
+        cleanup_event_fixture(&pool, second_source, &[second_incident]).await;
+    }
+
     /// B1.4 invariant: the Event handler owns the incident as the non-login
     /// automation service user, and the operator row rule is `owner = caller`.
     /// An UNCLAIMED automation incident is therefore invisible to the operator's
@@ -848,6 +1051,21 @@ mod tests {
         seed_event_fixture_in(pool, crate::scope::legacy_workspace()).await
     }
 
+    async fn create_extra_source(pool: &PgPool, workspace: Uuid) -> Uuid {
+        let source_id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state)
+             VALUES ($1,$2,'zabbix-source','secretref:zabbix/second','https://zabbix.example/api_jsonrpc.php','VERIFY','READY')",
+        )
+        .bind(source_id)
+        .bind(workspace)
+        .execute(pool)
+        .await
+        .unwrap();
+        source_id
+    }
+
     async fn seed_event_fixture_in(
         pool: &PgPool,
         workspace: Uuid,
@@ -991,10 +1209,11 @@ mod tests {
         }
         sqlx::query(
             "INSERT INTO kernel.incidents
-               (incident_id,title,severity,status,source,native_id,started_at,owner,workspace_id,source_id,origin)
-             VALUES ($1,'pre-fix first','MAJOR','OPEN','ZABBIX',$2,now(),$3,$4,$5,'AUTOMATION')",
+               (incident_id,title,severity,status,source,native_id,correlation_key,started_at,owner,workspace_id,source_id,origin)
+             VALUES ($1,'pre-fix first','MAJOR','OPEN','ZABBIX',$2,$3,now(),$4,$5,$6,'AUTOMATION')",
         )
         .bind(Uuid::new_v4())
+        .bind(&native)
         .bind(&native)
         .bind(service)
         .bind(workspace)
@@ -1007,10 +1226,11 @@ mod tests {
         first.commit().await.unwrap();
         let error = sqlx::query(
             "INSERT INTO kernel.incidents
-               (incident_id,title,severity,status,source,native_id,started_at,owner,workspace_id,source_id,origin)
-             VALUES ($1,'pre-fix second','MAJOR','OPEN','ZABBIX',$2,now(),$3,$4,$5,'AUTOMATION')",
+               (incident_id,title,severity,status,source,native_id,correlation_key,started_at,owner,workspace_id,source_id,origin)
+             VALUES ($1,'pre-fix second','MAJOR','OPEN','ZABBIX',$2,$3,now(),$4,$5,$6,'AUTOMATION')",
         )
         .bind(Uuid::new_v4())
+        .bind(&native)
         .bind(&native)
         .bind(service)
         .bind(workspace)
@@ -1126,6 +1346,7 @@ mod tests {
             let actor = actor.clone();
             let req = EventRequest {
                 native_id: req.native_id.clone(),
+                correlation_key: req.correlation_key.clone(),
                 source_id: req.source_id,
                 workspace_id: req.workspace_id,
                 occurred_at: req.occurred_at,
@@ -1368,6 +1589,7 @@ mod tests {
     fn request() -> EventRequest {
         EventRequest {
             native_id: "evt-1".into(),
+            correlation_key: None,
             source_id: Uuid::new_v4(),
             workspace_id: Uuid::new_v4(),
             occurred_at: Utc::now(),

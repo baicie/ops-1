@@ -23,7 +23,9 @@ import {
   contentRef,
   listHosts,
   listItems,
+  pollEvents,
   probe,
+  queryMetrics,
   redact,
   resolveBudget,
   resolveWindow,
@@ -141,6 +143,71 @@ test('an unconfigured adapter cannot sign at all', () => {
     () => signAttestation({ adapterId: '', workspaceId: '00000000-0000-4000-8000-000000000001', secret: '', incidentId: 'x', kind: 'METRIC_SNAPSHOT', source: 's', collectedAt: WINDOW.to, contentRef: 'sha256:x', issuedAt: WINDOW.to }),
     (error) => error.code === 'ZABBIX_ADAPTER_UNCONFIGURED',
   );
+});
+
+test('the canonical query adapter keeps OK/EMPTY/zero and refuses non-RAW with UNSUPPORTED', async () => {
+  const raw = await queryMetrics({
+    source: SOURCE,
+    request: {
+      schemaVersion: 'telemetry-source-query/v1',
+      queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+      queryFingerprint: 'sha256:' + 'b'.repeat(64),
+      metricRefs: ['10003'],
+      entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+      window: WINDOW,
+      aggregation: 'RAW',
+      resolutionSeconds: 60,
+      limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+      deadlineMs: 5000,
+    },
+    budget: {
+      maxWindowSeconds: 3600,
+      maxItems: 4,
+      maxSamplesPerItem: 100,
+      requestTimeoutMs: 5000,
+      maxConcurrency: 2,
+    },
+    transport: answerWith({
+      10003: [row(1762041600, '0'), row(1762041660, '')],
+    }),
+  });
+  assert.equal(raw.outcome, 'OK');
+  assert.equal(raw.queryId, '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11');
+  assert.equal(raw.queryFingerprint, 'sha256:' + 'b'.repeat(64));
+  assert.equal(raw.series[0].points[0].value, 0);
+  assert.equal(raw.series[0].points[1].value, null);
+  assert.equal(raw.series[0].points[1].absenceReason, 'NOT_RECORDED');
+  assert.match(raw.contentRef, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(raw).includes('itemId'), false);
+
+  const unsupported = await queryMetrics({
+    source: SOURCE,
+    request: {
+      schemaVersion: 'telemetry-source-query/v1',
+      queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+      queryFingerprint: 'sha256:' + 'b'.repeat(64),
+      metricRefs: ['10003'],
+      entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+      window: WINDOW,
+      aggregation: 'AVG',
+      resolutionSeconds: 60,
+      limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+      deadlineMs: 5000,
+    },
+    budget: {
+      maxWindowSeconds: 3600,
+      maxItems: 4,
+      maxSamplesPerItem: 100,
+      requestTimeoutMs: 5000,
+      maxConcurrency: 2,
+    },
+    transport: async () => {
+      throw new Error('non-RAW must not reach the source');
+    },
+  });
+  assert.equal(unsupported.outcome, 'UNSUPPORTED');
+  assert.equal(unsupported.series[0].outcome, 'UNSUPPORTED');
+  assert.equal(unsupported.series[0].detail, 'ZBX_AGGREGATION_UNSUPPORTED');
 });
 
 // ---------------------------------------------------------------------------
@@ -664,4 +731,101 @@ test('a 500-series collection is bounded to 64 KiB, not by an iteration budget',
   // no samples at all. Metadata alone must still fit.
   const empty = buildEvidence({ ...result, series: series.map((entry) => ({ ...entry, samples: [] })) });
   assert.ok(Buffer.byteLength(empty.body, 'utf8') <= EVIDENCE_CONTENT_MAX_BYTES);
+});
+
+// ---------------------------------------------------------------------------
+// Event polling: automatic Trigger -> Event ingestion
+// ---------------------------------------------------------------------------
+
+test('event poll asks for the checkpoint inclusively and returns only newer events', async () => {
+  let seen;
+  const transport = async ({ method, params }) => {
+    seen = { method, params };
+    return [
+      { eventid: '100', objectid: '55', value: '1', clock: '1765000000', severity: '4', name: 'CPU high',
+        relatedObject: { triggerid: '55', description: 'CPU high' }, hosts: [{ hostid: '42', name: 'web' }] },
+      { eventid: '101', objectid: '55', value: '0', clock: '1765000060', severity: '4', name: 'CPU high',
+        relatedObject: { triggerid: '55', description: 'CPU high' }, hosts: [{ hostid: '42', name: 'web' }] },
+    ];
+  };
+  const result = await pollEvents(SOURCE, { afterEventId: '100', transport });
+  assert.equal(seen.method, 'event.get');
+  assert.equal(seen.params.eventid_from, '100');
+  assert.equal(seen.params.value, undefined, 'value is a single integer in Zabbix; omitting it returns both states');
+  assert.equal(result.outcome, 'OK');
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].sourceEventId, '101');
+  assert.equal(result.events[0].triggerState, 'RESOLVED', 'a value of 0 is RECOVERY');
+  assert.equal(result.events[0].correlationKey, '55', 'PROBLEM and RESOLVED share the trigger identity');
+  assert.equal(result.nextCheckpoint, '101');
+});
+
+test('a poll returns both PROBLEM and RECOVERY events', async () => {
+  const rows = [
+    { eventid: '400', objectid: '55', value: '1', clock: '1765000000', severity: '4',
+      relatedObject: { triggerid: '55' }, hosts: [{ hostid: '42', name: 'web' }] },
+    { eventid: '401', objectid: '55', value: '0', clock: '1765000060', severity: '4',
+      relatedObject: { triggerid: '55' }, hosts: [{ hostid: '42', name: 'web' }] },
+  ];
+  let params;
+  const result = await pollEvents(SOURCE, {
+    afterEventId: '399',
+    transport: async ({ params: seen }) => { params = seen; return rows; },
+  });
+  assert.equal(params.value, undefined, 'both problem and recovery must be requested');
+  assert.deepEqual(result.events.map((event) => event.triggerState), ['PROBLEM', 'RESOLVED']);
+});
+
+test('event poll maps Zabbix priorities into the closed severity set', async () => {
+  const row = (eventid, severity) => ({
+    eventid, objectid: '55', value: '1', clock: '1765000000', severity,
+    relatedObject: { triggerid: '55' }, hosts: [{ hostid: '42', name: 'web' }],
+  });
+  const result = await pollEvents(SOURCE, {
+    transport: async () => [row('200', '0'), row('201', '2'), row('202', '4'), row('203', '5')],
+  });
+  assert.deepEqual(
+    result.events.map((event) => event.severity),
+    ['INFO', 'WARNING', 'MAJOR', 'CRITICAL'],
+  );
+});
+
+test('a current checkpoint is EMPTY, not a failure', async () => {
+  const result = await pollEvents(SOURCE, { afterEventId: '100', transport: async () => [] });
+  assert.equal(result.outcome, 'EMPTY');
+  assert.deepEqual(result.events, []);
+  assert.equal(result.nextCheckpoint, '100', 'an empty poll must not move the checkpoint');
+});
+
+test('an event poll failure never advances the checkpoint', async () => {
+  for (const [code, outcome] of [
+    ['ZABBIX_UNREACHABLE', 'UNAVAILABLE'],
+    ['ZABBIX_TIMEOUT', 'TIMEOUT'],
+  ]) {
+    const result = await pollEvents(SOURCE, { afterEventId: '100', transport: failWith(code) });
+    assert.equal(result.outcome, outcome);
+    assert.equal(result.nextCheckpoint, '100');
+    assert.deepEqual(result.events, []);
+  }
+});
+
+test('a poll above the bound is PARTIAL and returns a checkpoint that resumes the rest', async () => {
+  const rows = Array.from({ length: 4 }, (_, index) => ({
+    eventid: String(300 + index), objectid: '55', value: '1', clock: '1765000000', severity: '2',
+    relatedObject: { triggerid: '55' }, hosts: [{ hostid: '42', name: 'web' }],
+  }));
+  const result = await pollEvents(SOURCE, { afterEventId: '299', maxEvents: 3, transport: async () => rows });
+  assert.equal(result.outcome, 'PARTIAL');
+  assert.equal(result.clamped, true);
+  assert.equal(result.events.length, 3);
+  assert.equal(result.nextCheckpoint, '302', 'the next poll starts after the last returned event');
+});
+
+test('an invalid checkpoint is refused before any outbound call', async () => {
+  let called = false;
+  await assert.rejects(
+    pollEvents(SOURCE, { afterEventId: 'not-a-number', transport: async () => { called = true; return []; } }),
+    /afterEventId/,
+  );
+  assert.equal(called, false);
 });

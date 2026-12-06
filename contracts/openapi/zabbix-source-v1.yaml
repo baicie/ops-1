@@ -364,6 +364,119 @@ paths:
         '504': { $ref: '#/components/responses/SourceTimeout' }
     parameters:
       - $ref: '#/components/parameters/SourceId'
+  /sources/{sourceId}/query:
+    post:
+      operationId: queryZabbixMetrics
+      summary: Canonical telemetry-source-query/v1 adapter over bounded history
+      description: |
+        This is the provider-neutral path used by the Kernel investigation
+        gateway. The request carries metricRefs that Zabbix treats as item ids,
+        one trusted HOST entity, a bounded window/resolution/limit set and no
+        provider query language. The response is the canonical
+        `telemetry-source-query/v1` collection consumed by the Kernel normalizer.
+
+        The legacy `/collect` endpoint remains for the existing UI and automation
+        path. It is not a second Kernel authority.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/QueryRequest'
+      responses:
+        '200':
+          description: Canonical collection observation
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/telemetry-source-query.v1.schema.json#/$defs/CollectionResult'
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
+  /sources/{sourceId}/events/poll:
+    post:
+      operationId: pollZabbixEvents
+      summary: Poll normalized Trigger/Event records after a durable checkpoint
+      description: |
+        Reads `event.get` for PROBLEM and RESOLVED events newer than
+        `afterEventId`, in ascending eventid order. This is the automatic
+        ingestion read: the caller commits the returned Events to the Kernel
+        first and stores `nextCheckpoint` only after that commit, so a restart
+        neither loses nor silently skips an event. A retry can return the same
+        Event; the Kernel's Event writer deduplicates it by its recomputed
+        idempotency key.
+
+        The response is a bounded observation, not an evidence row: it is
+        `EMPTY` when the checkpoint is current, `PARTIAL` when more events
+        remain beyond the bound, and `UNAVAILABLE`/`TIMEOUT`/`UNKNOWN` when the
+        source could not be read. A problem Event does not create an Incident
+        here; the Kernel's trusted Event ingest does.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                afterEventId:
+                  type: string
+                  pattern: '^[0-9]{1,32}$'
+                  description: Last committed Zabbix eventid; defaults to 0.
+                maxEvents:
+                  type: integer
+                  minimum: 1
+                  maximum: 200
+                  default: 100
+      responses:
+        '200':
+          description: A bounded poll result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schemaVersion, outcome, events, nextCheckpoint, clamped, observedAt]
+                properties:
+                  schemaVersion: { const: zabbix-events/v1 }
+                  outcome:
+                    type: string
+                    enum: [OK, EMPTY, PARTIAL, NO_DATA, UNKNOWN, UNAVAILABLE, TIMEOUT]
+                  errorCode: { type: ['string', 'null'] }
+                  events:
+                    type: array
+                    maxItems: 200
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [sourceEventId, triggerId, correlationKey, triggerState, severity, occurredAt, observedAt]
+                      properties:
+                        sourceEventId: { type: string, pattern: '^[0-9]{1,32}$' }
+                        triggerId: { type: string, maxLength: 64 }
+                        correlationKey: { type: string, maxLength: 64 }
+                        triggerState: { type: string, enum: [PROBLEM, RESOLVED] }
+                        severity: { type: string, enum: [CRITICAL, MAJOR, MINOR, WARNING, INFO] }
+                        occurredAt: { type: string, format: date-time }
+                        observedAt: { type: string, format: date-time }
+                        host:
+                          type: ['object', 'null']
+                          additionalProperties: false
+                          required: [hostId, name]
+                          properties:
+                            hostId: { type: string, maxLength: 64 }
+                            name: { type: string, maxLength: 200 }
+                        description: { type: string, maxLength: 512 }
+                  nextCheckpoint: { type: string, pattern: '^[0-9]{1,32}$' }
+                  clamped: { type: boolean }
+                  observedAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/SourceFailure' }
+        '504': { $ref: '#/components/responses/SourceTimeout' }
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
   /collections/{collectionId}/attestation:
     post:
       operationId: attestCollection

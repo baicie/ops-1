@@ -72,7 +72,7 @@ interface CapabilityCopy {
 export const SURFACE_CAPABILITIES: Record<SurfaceCapability, CapabilityCopy> = {
   // G11 D3: the incident slice is served by the kernel, so the workspace stops calling it missing.
   incidents: { to: '/app/incidents', labelKey: 'workspace.nav.incidents', detailKey: 'workspace.capabilities.incidents.shipped', shipped: true, icon: 'alert', navGroup: 'work', inNavigation: true },
-  investigations: { to: '/app/investigations', labelKey: 'workspace.nav.investigations', detailKey: 'workspace.notYet.investigations.missing', shipped: false, icon: 'search', navGroup: 'work', inNavigation: true },
+  investigations: { to: '/app/investigations', labelKey: 'workspace.nav.investigations', detailKey: 'workspace.capabilities.investigations.shipped', shipped: true, icon: 'search', navGroup: 'work', inNavigation: true },
   // G14.4: shipped, and the reason it may say so is the authorization, not the
   // page. The page used to read the platform console's /api/v1/nodes, which
   // carries every node's endpoint and inventory and is gated on platform access;

@@ -46,6 +46,7 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   await page.getByTestId('catalog-dataset-detail').screenshot({ path: path.join(OUT, 'catalog-detail-flow.png') });
 
   const draft = page.getByTestId('catalog-draft-fields');
+  await expect(draft).toHaveAttribute('data-draft-state', 'ready');
   const fields = JSON.parse(await draft.inputValue());
   fields.push({ name: 'region', type: 'string', nullable: true, ordinal: fields.length });
   await draft.fill(JSON.stringify(fields, null, 2));

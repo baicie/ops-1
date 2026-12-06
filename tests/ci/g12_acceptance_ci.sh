@@ -200,6 +200,17 @@ else
 fi
 
 echo
+echo "######## acceptance: golden-corpus-live (after the browser fixtures)"
+# The 12 corpus incidents are disposable but real. Running this BEFORE the G11
+# filter spec added rows the spec did not create, so a "MINOR + INVESTIGATING"
+# filter that was meant to be empty found a corpus incident and the browser spec
+# failed on a test-isolation assumption, not on a product defect. The replay does
+# not depend on browser state, so it runs after the browser suite.
+export OPSWEAVE_GOLDEN_OUT="$LOG_DIR/golden-corpus-live"
+mkdir -p "$OPSWEAVE_GOLDEN_OUT"
+run_acceptance golden-corpus-live tests/acceptance/golden_corpus_live.sh
+
+echo
 echo "######## skipped steps, stated rather than hidden"
 skipped=$(grep -c '^SKIP ' "$LOG_DIR"/acceptance-*.log 2>/dev/null | awk -F: '{s+=$2} END {print s+0}')
 echo "acceptance steps skipped by their own configuration: $skipped"

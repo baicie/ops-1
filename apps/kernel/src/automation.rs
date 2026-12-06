@@ -46,7 +46,13 @@ const CLOCK_SKEW_SECONDS: i64 = 60;
 
 pub(crate) const AUTOMATION_USER_ID: &str = "00000000-0000-4000-8000-0000000000a1";
 
-const ALLOWED_OPS: &[&str] = &["EVENT_INGEST", "SOURCE_COLLECT", "EVIDENCE_APPEND"];
+pub(crate) const SOURCE_EVENT_OP: &str = "SOURCE_EVENT";
+const ALLOWED_OPS: &[&str] = &[
+    "EVENT_INGEST",
+    "SOURCE_EVENT",
+    "SOURCE_COLLECT",
+    "EVIDENCE_APPEND",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -311,7 +317,7 @@ pub async fn issue(
     if ops.iter().any(|op| {
         !matches!(
             op.as_str(),
-            "EVENT_INGEST" | "SOURCE_COLLECT" | "EVIDENCE_APPEND"
+            "EVENT_INGEST" | "SOURCE_EVENT" | "SOURCE_COLLECT" | "EVIDENCE_APPEND"
         )
     }) {
         return Err(AppError::new(

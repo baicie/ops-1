@@ -794,6 +794,123 @@ export function listItems(source, hostId, { budget, transport } = {}) {
   });
 }
 
+/**
+ * Poll the source's problem events after a durable checkpoint.
+ *
+ * This is a bounded read, not a notification receiver: the caller supplies the
+ * last event id it committed, and the plugin returns at most `maxEvents` newer
+ * events in ascending eventid order. A caller that stores the returned
+ * `nextCheckpoint` only after it has committed every event can restart without
+ * losing one; an at-least-once retry is deduplicated by the Event writer's
+ * idempotency key.
+ *
+ * `sourceEventId` is Zabbix's eventid; PROBLEM and RESOLVED events have
+ * different eventids and share `correlationKey` (the trigger/problem id), so
+ * the Kernel's incident dedup and recovery semantics apply unchanged.
+ */
+export async function pollEvents(
+  source,
+  { afterEventId = '0', maxEvents = 100, budget, transport } = {},
+) {
+  const effectiveBudget = budget || source.budget || BUDGET_DEFAULT;
+  const limit = Math.min(Math.max(Number(maxEvents) || 100, 1), 200);
+  if (!/^[0-9]{1,32}$/.test(String(afterEventId))) {
+    throw badRequest('ZBX_EVENT_CURSOR_INVALID', 'afterEventId must be a decimal event id');
+  }
+  const observedAt = new Date().toISOString();
+  let rows;
+  try {
+    rows = await rpc({
+      endpoint: source.endpoint,
+      method: 'event.get',
+      params: {
+        // 1 is a PROBLEM event; 0 is its RECOVERY event. `value` accepts one
+        // integer, not an array, so it is omitted to return both states; the
+        // plugin classifies each row from its own `value`.
+        source: 0,
+        object: 0,
+        eventid_from: String(afterEventId),
+        sortfield: ['eventid'],
+        sortorder: 'ASC',
+        limit: limit + 1,
+        selectRelatedObject: ['triggerid', 'description', 'priority'],
+        selectHosts: ['hostid', 'name'],
+        output: 'extend',
+      },
+      secret: source.secret,
+      credentialKind: source.credentialKind || 'api-token',
+      timeoutMs: effectiveBudget.requestTimeoutMs,
+      verifyTls: source.verifyTls !== false,
+      transport,
+    });
+  } catch (error) {
+    return {
+      schemaVersion: 'zabbix-events/v1',
+      outcome: itemOutcome(error.code),
+      errorCode: error.code || 'ZABBIX_UNKNOWN',
+      events: [],
+      nextCheckpoint: String(afterEventId),
+      clamped: false,
+      observedAt,
+    };
+  }
+  if (!Array.isArray(rows)) {
+    return {
+      schemaVersion: 'zabbix-events/v1',
+      outcome: 'NO_DATA',
+      events: [],
+      nextCheckpoint: String(afterEventId),
+      clamped: false,
+      observedAt,
+    };
+  }
+  // eventid_from is inclusive, so drop the checkpoint row itself. Zabbix ids
+  // are decimal strings; compare numerically because lengths differ.
+  const after = BigInt(String(afterEventId));
+  const newer = rows
+    .filter((row) => /^[0-9]{1,32}$/.test(String(row.eventid ?? '')))
+    .filter((row) => BigInt(String(row.eventid)) > after)
+    .slice(0, limit);
+  const clamped = rows.filter((row) => BigInt(String(row.eventid ?? '0')) > after).length > limit;
+  const priority = (value) => {
+    const n = Number(value);
+    if (n >= 5) return 'CRITICAL';
+    if (n === 4) return 'MAJOR';
+    if (n === 3) return 'MINOR';
+    if (n === 2) return 'WARNING';
+    return 'INFO';
+  };
+  const events = newer.map((row) => {
+    const problem = String(row.value) === '1';
+    const related = row.relatedObject || {};
+    const host = Array.isArray(row.hosts) && row.hosts.length > 0 ? row.hosts[0] : null;
+    const clock = Number(row.clock);
+    return {
+      sourceEventId: String(row.eventid),
+      triggerId: related.triggerid ? String(related.triggerid) : String(row.objectid || ''),
+      correlationKey: String(related.triggerid || row.objectid || row.eventid),
+      triggerState: problem ? 'PROBLEM' : 'RESOLVED',
+      severity: priority(row.severity ?? related.priority),
+      occurredAt: Number.isFinite(clock)
+        ? new Date(clock * 1000).toISOString()
+        : new Date(observedAt).toISOString(),
+      observedAt,
+      host: host ? { hostId: String(host.hostid), name: String(host.name || '') } : null,
+      description: String(row.name || related.description || '').slice(0, 512),
+    };
+  });
+  return {
+    schemaVersion: 'zabbix-events/v1',
+    outcome: events.length === 0 ? 'EMPTY' : clamped ? 'PARTIAL' : 'OK',
+    events,
+    nextCheckpoint: events.length > 0 ? events[events.length - 1].sourceEventId : String(afterEventId),
+    clamped,
+    observedAt,
+    upstreamRows: rows.length,
+    newestEventId: rows.length > 0 ? String(rows[rows.length - 1].eventid ?? '') : null,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Content reference and attestation
 // ---------------------------------------------------------------------------
@@ -935,6 +1052,255 @@ export function buildEvidence(result, maxBytes = EVIDENCE_CONTENT_MAX_BYTES) {
     snapshot: chosen.snapshot,
     outcome: 'PARTIAL',
   };
+}
+
+function genericTruncation(result) {
+  const reasons = [];
+  if (Array.isArray(result.clamped) && result.clamped.length > 0) {
+    reasons.push(...result.clamped.map((item) => `clamped:${item}`));
+  }
+  if (result.snapshot?.truncated) reasons.push('CONTENT_LIMIT');
+  return {
+    truncated: reasons.length > 0,
+    reason: reasons.length > 0 ? reasons.join('; ') : null,
+  };
+}
+
+function genericOutcome(outcome) {
+  return outcome === 'OK' ? 'OK' : outcome;
+}
+
+function genericSeries(series, requestedEntity) {
+  const hostId = series.hostId || requestedEntity?.nativeId || null;
+  const entityMatches =
+    !series.hostId ||
+    !requestedEntity ||
+    (requestedEntity.entityType === 'HOST' && series.hostId === requestedEntity.nativeId);
+  return {
+    metricRef: series.itemId,
+    entityRef: hostId ? { entityType: 'HOST', nativeId: hostId } : null,
+    displayName: series.name || null,
+    unit: series.unit || null,
+    labels: {},
+    outcome: entityMatches ? genericOutcome(series.outcome) : 'UNKNOWN',
+    points: entityMatches
+      ? (series.samples || []).map((sample) => ({
+          observedAt: sample.occurredAt,
+          value: sample.value,
+          absenceReason: sample.absenceReason ?? null,
+        }))
+      : [],
+    detail: entityMatches ? (series.errorCode || null) : 'ZBX_ENTITY_MISMATCH',
+  };
+}
+
+function buildGenericEvidence(result, maxBytes) {
+  const base = {
+    schemaVersion: 'telemetry-source-query/v1',
+    sourceId: result.sourceId,
+    queryId: result.queryId,
+    queryFingerprint: result.queryFingerprint,
+    outcome: result.outcome,
+    series: result.series,
+    requestedMetricRefs: result.requestedMetricRefs,
+    answeredMetricRefs: result.answeredMetricRefs,
+    effectiveTimeRange: result.effectiveTimeRange,
+    limits: result.limits,
+    effectiveResolutionSeconds: result.effectiveResolutionSeconds,
+    effectiveAggregation: result.effectiveAggregation,
+    truncation: result.truncation,
+    warnings: result.warnings,
+    observedAt: result.observedAt,
+    provenance: {
+      connectorId: result.provenance.connectorId,
+      queryTemplateVersion: result.provenance.queryTemplateVersion,
+      sourceQueryDigest: result.provenance.sourceQueryDigest,
+    },
+  };
+  const body = canonical(base);
+  if (Buffer.byteLength(body, 'utf8') <= maxBytes) {
+    return {
+      body,
+      contentRef: digestOf(body),
+      truncation: result.truncation,
+      outcome: result.outcome,
+    };
+  }
+  // Keep the evidence bound without turning omitted data into a complete
+  // answer. One explained sample per series is the last-resort representation;
+  // if even that exceeds the byte bound, the series list itself is shortened.
+  let chosen = null;
+  for (let keep = result.series.length; keep >= 0; keep -= 1) {
+    const reduced = {
+      ...base,
+      outcome: 'PARTIAL',
+      series: result.series.slice(0, keep).map((series) => ({
+        ...series,
+        points: (series.points || []).slice(0, 1),
+      })),
+      truncation: { truncated: true, reason: 'CONTENT_LIMIT' },
+      snapshot: {
+        maxBytes,
+        originalBytes: Buffer.byteLength(body, 'utf8'),
+        requestedSeries: result.series.length,
+        returnedSeries: keep,
+      },
+    };
+    const candidate = canonical(reduced);
+    if (Buffer.byteLength(candidate, 'utf8') <= maxBytes) {
+      chosen = candidate;
+      break;
+    }
+  }
+  const bounded = chosen || canonical({
+    ...base,
+    outcome: 'PARTIAL',
+    series: [],
+    truncation: { truncated: true, reason: 'CONTENT_LIMIT' },
+    snapshot: {
+      maxBytes,
+      originalBytes: Buffer.byteLength(body, 'utf8'),
+      requestedSeries: result.series.length,
+      returnedSeries: 0,
+    },
+  });
+  return {
+    body: bounded,
+    contentRef: digestOf(bounded),
+    truncation: { truncated: true, reason: 'CONTENT_LIMIT' },
+    outcome: 'PARTIAL',
+  };
+}
+
+/**
+ * Adapter from the provider-neutral query request to the existing Zabbix
+ * collection. This is the only place that knows an itemId; the Kernel sends
+ * metricRefs and receives the canonical envelope.
+ */
+export async function queryMetrics({
+  source,
+  request,
+  budget,
+  transport,
+  now = () => new Date(),
+}) {
+  const requestedEntity = request.entityRefs?.[0];
+  const requestedMetricRefs = [...new Set(request.metricRefs || [])];
+  const limits = request.limits || {};
+  const observedAt = now().toISOString();
+
+  if (request.schemaVersion !== 'telemetry-source-query/v1') {
+    throw badRequest('ZBX_QUERY_SCHEMA_UNSUPPORTED', 'unsupported telemetry-source-query schema');
+  }
+  if (typeof request.queryId !== 'string' || !request.queryId) {
+    throw badRequest('ZBX_QUERY_IDENTITY_REQUIRED', 'queryId is required');
+  }
+  if (typeof request.queryFingerprint !== 'string' || !request.queryFingerprint) {
+    throw badRequest('ZBX_QUERY_IDENTITY_REQUIRED', 'queryFingerprint is required');
+  }
+  if (!requestedEntity || requestedEntity.entityType !== 'HOST') {
+    throw badRequest('ZBX_ENTITY_REQUIRED', 'exactly one HOST entityRef is required');
+  }
+  if (!['RAW', 'AVG', 'MIN', 'MAX'].includes(request.aggregation)) {
+    throw badRequest('ZBX_AGGREGATION_INVALID', 'aggregation is not recognised');
+  }
+
+  let collected;
+  if (request.aggregation !== 'RAW') {
+    collected = {
+      collectionId: crypto.randomUUID(),
+      sourceId: source.sourceId,
+      outcome: 'UNSUPPORTED',
+      requestedItems: requestedMetricRefs.length,
+      answeredItems: 0,
+      clamped: [],
+      series: requestedMetricRefs.map((itemId) => ({
+        itemId,
+        hostId: null,
+        name: null,
+        unit: null,
+        outcome: 'UNSUPPORTED',
+        errorCode: 'ZBX_AGGREGATION_UNSUPPORTED',
+        samples: [],
+      })),
+      observedAt,
+    };
+  } else {
+    collected = await collect({
+      source,
+      itemIds: requestedMetricRefs,
+      window: request.window,
+      budget,
+      transport,
+      now: () => new Date(observedAt),
+    });
+  }
+
+  const series = collected.series.map((row) => genericSeries(row, requestedEntity));
+  const answeredMetricRefs = [
+    ...new Set(
+      series
+        .filter((row) => !['UNAVAILABLE', 'TIMEOUT', 'UNKNOWN', 'UNSUPPORTED'].includes(row.outcome))
+        .map((row) => row.metricRef),
+    ),
+  ];
+  const result = {
+    schemaVersion: 'telemetry-source-query/v1',
+    collectionId: collected.collectionId,
+    sourceId: source.sourceId,
+    queryId: request.queryId,
+    queryFingerprint: request.queryFingerprint,
+    outcome: genericOutcome(collected.outcome),
+    series,
+    requestedMetricRefs,
+    answeredMetricRefs,
+    effectiveTimeRange:
+      collected.series.find((row) => row.requestedWindow)?.requestedWindow ||
+      request.window,
+    limits: {
+      maxSeries: limits.maxSeries,
+      maxPoints: limits.maxPoints,
+      maxBytes: limits.maxBytes,
+    },
+    effectiveResolutionSeconds: request.resolutionSeconds,
+    truncation: genericTruncation(collected),
+    warnings: Array.isArray(collected.clamped)
+      ? collected.clamped.map((item) => `source budget clamped ${item}`)
+      : [],
+    observedAt,
+    effectiveAggregation:
+      collected.outcome === 'UNSUPPORTED' ? 'UNSUPPORTED' : request.aggregation,
+    provenance: {
+      connectorId: 'opsweave.zabbix-source',
+      queryTemplateVersion: 'zabbix-history/v1',
+      sourceQueryDigest:
+        'sha256:' +
+        crypto
+          .createHash('sha256')
+          .update(
+            canonical({
+              itemIds: requestedMetricRefs,
+              window: request.window,
+              aggregation: request.aggregation,
+            }),
+          )
+          .digest('hex'),
+    },
+  };
+  const evidence = buildGenericEvidence(
+    result,
+    Math.min(limits.maxBytes || EVIDENCE_CONTENT_MAX_BYTES, EVIDENCE_CONTENT_MAX_BYTES),
+  );
+  result.outcome = evidence.outcome;
+  result.truncation = evidence.truncation;
+  result.contentRef = evidence.contentRef;
+  Object.defineProperty(result, 'evidenceBody', {
+    value: evidence.body,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
+  return result;
 }
 
 /**

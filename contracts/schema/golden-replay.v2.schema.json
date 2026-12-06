@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/golden-replay.v2.schema.json",
+  "title": "Golden Investigation Replay v2",
+  "description": "A replay bundle for structured v2 RCA evaluation. Dataset identity, evidence inventory and evaluator semantics are required so a report cannot be silently replayed against another corpus or interpreted with v1 heuristic semantics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "replayId",
+    "evidenceClass",
+    "dataset",
+    "evaluation",
+    "provenance",
+    "reviewerState",
+    "evidenceInventory",
+    "runs"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "2" },
+    "replayId": { "type": "string", "minLength": 3, "maxLength": 200 },
+    "evidenceClass": { "enum": ["STRUCTURED_REPORT_FIXTURE", "RECORDED_INVESTIGATION_RUN"] },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["datasetId", "digest", "caseIds"],
+      "properties": {
+        "datasetId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{3,128}$"
+        },
+        "digest": { "$ref": "#/$defs/digest" },
+        "caseIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^gc2:[a-z0-9-]{3,64}$" }
+        }
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "version"],
+      "properties": {
+        "method": { "const": "STRUCTURED_V2" },
+        "version": { "const": "2" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["producedBy", "producedAt", "description"],
+      "properties": {
+        "producedBy": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "producedAt": { "type": "string", "format": "date-time" },
+        "description": { "type": "string", "minLength": 8, "maxLength": 2000 },
+        "sourceCommit": { "type": ["string", "null"], "maxLength": 64 }
+      }
+    },
+    "reviewerState": { "$ref": "#/$defs/reviewerState" },
+    "evidenceInventory": {
+      "type": "array",
+      "description": "Kernel-observed evidence rows and the stable key/digest used to score citations. A UUID alone is never evidence.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidenceId",
+          "caseId",
+          "incidentId",
+          "evidenceKey",
+          "contentDigest",
+          "verificationState",
+          "verifiedTrust",
+          "contentStatus",
+          "provenance"
+        ],
+        "properties": {
+          "evidenceId": { "type": "string", "format": "uuid" },
+          "caseId": { "type": "string", "pattern": "^gc2:[a-z0-9-]{3,64}$" },
+          "incidentId": { "type": "string", "format": "uuid" },
+          "evidenceKey": { "$ref": "#/$defs/evidenceKey" },
+          "contentDigest": { "$ref": "#/$defs/digest" },
+          "verificationState": { "enum": ["VERIFIED", "UNVERIFIED"] },
+          "verifiedTrust": { "enum": ["SOURCE_ATTESTED", "OPERATOR_ASSERTED", "UNVERIFIED"] },
+          "contentStatus": { "enum": ["STORED", "LEGACY_REFERENCE"] },
+          "provenance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "collectedAt", "verificationMethod", "recordedAt"],
+            "properties": {
+              "source": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "collectedAt": { "type": "string", "format": "date-time" },
+              "verificationMethod": { "enum": ["SOURCE_ADAPTER", "OPERATOR_IDENTITY", "NONE"] },
+              "recordedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "run", "causeLinks"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^gc2:[a-z0-9-]{3,64}$" },
+          "run": { "$ref": "#/$defs/run" },
+          "causeLinks": {
+            "type": "array",
+            "description": "The structured link from a Kernel hypothesis to a corpus cause id. Disposition and rank are derived from stance and ordinal; prose is not parsed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["causeId", "hypothesisId"],
+              "properties": {
+                "causeId": { "$ref": "#/$defs/causeId" },
+                "hypothesisId": { "type": "string", "format": "uuid" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "evidenceKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._:-][a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "causeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "reviewerState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reviewers", "reviewedAt", "note"],
+      "properties": {
+        "status": { "enum": ["DRAFT", "REVIEWED", "REJECTED"] },
+        "reviewers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 3, "maxLength": 200 }
+        },
+        "reviewedAt": { "type": ["string", "null"], "format": "date-time" },
+        "note": { "type": ["string", "null"], "maxLength": 2000 },
+        "reviewDigest": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["evidenceId", "role"],
+      "properties": {
+        "evidenceId": { "type": "string" },
+        "role": { "enum": ["SUPPORTING", "CONTRADICTING"] },
+        "contentDigest": { "$ref": "#/$defs/digest" },
+        "verifiedTrust": { "type": "string" },
+        "contentStatus": { "type": "string" },
+        "invocationId": { "type": ["string", "null"] }
+      }
+    },
+    "hypothesis": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "hypothesisId",
+        "ordinal",
+        "statement",
+        "stance",
+        "reasoning",
+        "supportingEvidence",
+        "contradictingEvidence"
+      ],
+      "properties": {
+        "hypothesisId": { "type": "string", "format": "uuid" },
+        "ordinal": { "type": "integer", "minimum": 1 },
+        "statement": { "type": "string" },
+        "stance": { "enum": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"] },
+        "reasoning": { "type": "string" },
+        "supportingEvidence": { "type": "array", "items": { "$ref": "#/$defs/citation" } },
+        "contradictingEvidence": { "type": "array", "items": { "$ref": "#/$defs/citation" } }
+      }
+    },
+    "invocation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["tool", "outcome"],
+      "properties": {
+        "invocationId": { "type": "string", "format": "uuid" },
+        "tool": { "type": "string", "minLength": 1 },
+        "outcome": { "enum": ["OK", "REFUSED", "ERROR", "TIMEOUT", "BUDGET_EXHAUSTED"] },
+        "errorCode": { "type": ["string", "null"] },
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "resultBytes": { "type": ["integer", "null"], "minimum": 0 },
+        "evidenceRefs": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["tokenAccounting"],
+      "properties": {
+        "tokenAccounting": { "enum": ["REPORTED", "UNKNOWN"] },
+        "totalTokens": { "type": "integer", "minimum": 0 },
+        "costMicros": { "type": "integer", "minimum": 0 },
+        "costBasis": { "type": "string" },
+        "toolCalls": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["maxToolCalls", "tokenBudget", "deadlineSeconds"],
+      "properties": {
+        "maxToolCalls": { "type": "integer", "minimum": 1 },
+        "tokenBudget": { "type": "integer", "minimum": 1 },
+        "deadlineSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "runId",
+        "incidentId",
+        "status",
+        "startedAt",
+        "finishedAt",
+        "budget",
+        "usage",
+        "hypotheses",
+        "toolInvocations"
+      ],
+      "properties": {
+        "runId": { "type": "string", "format": "uuid" },
+        "incidentId": { "type": "string", "format": "uuid" },
+        "status": {
+          "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED", "STOPPED"]
+        },
+        "stopReason": { "type": ["string", "null"] },
+        "adapter": { "type": ["string", "null"] },
+        "synthetic": { "type": ["boolean", "null"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+        "budget": { "$ref": "#/$defs/budget" },
+        "usage": { "$ref": "#/$defs/usage" },
+        "hypotheses": { "type": "array", "items": { "$ref": "#/$defs/hypothesis" } },
+        "toolInvocations": { "type": "array", "items": { "$ref": "#/$defs/invocation" } },
+        "verifications": { "type": "array", "items": { "type": "object" } },
+        "assessments": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}
