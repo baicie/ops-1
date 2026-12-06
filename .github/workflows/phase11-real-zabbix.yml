@@ -15,6 +15,7 @@ on:
       - 'tests/ci/g13a1_gateway_e2e.sh'
       - 'tests/ui/task70-real-zabbix.spec.ts'
       - 'tests/ui/g13a1-real-collect.spec.ts'
+      - 'tests/ui/task90-scenario-a.spec.ts'
       - 'tests/ui/support/workbench-fixtures.ts'
       - 'plugins/zabbix-source/**'
       - 'apps/kernel/src/investigations.rs'
@@ -97,6 +98,7 @@ jobs:
           echo "specs executed by task70_real_zabbix.sh:"
           echo "  tests/ui/task70-real-zabbix.spec.ts"
           echo "  tests/ui/g13a1-real-collect.spec.ts"
+          echo "  tests/ui/task90-scenario-a.spec.ts"
       - name: upload the TASK-70 evidence even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
