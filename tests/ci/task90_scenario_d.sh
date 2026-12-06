@@ -124,7 +124,7 @@ psql_db 'SELECT 1' >/dev/null
 # service DNS name (distinct container name) rather than editing the shared,
 # already-accepted TASK-85 fixture. Two `docker compose -p` projects can use the
 # same service name without collision, but the container_name below is explicit.
-TASK90D_PROMETHEUS_PORT="$PROM_PORT" TASK90D_EXPORTER_PORT="$PROM_EXPORTER_PORT" \
+TASK85_PROMETHEUS_PORT="$PROM_PORT" TASK85_EXPORTER_PORT="$PROM_EXPORTER_PORT" \
   docker compose -p "$PROJECT" -f tests/ci/task85/docker-compose.prometheus.yml up -d
 for _ in $(seq 1 90); do curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS "http://127.0.0.1:${PROM_PORT}/-/ready" >/dev/null
