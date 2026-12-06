@@ -1,15 +1,18 @@
 # TASK-82: real model provider compatibility and acceptance
 
-Status: **real-model run accepted locally on 2026-12-07 at exact commit
-`504cdf2d`; GitHub Actions model run pending.** The
+Status: **real-model run accepted locally at `504cdf2d` and in GitHub Actions
+at exact commit `b89369dd`.** The
 provider was Magpie `new-api` (`deepseek-v4.1-flash`) over HTTPS. It is a real
 model, not a deterministic HTTP stub; the evidence and limits below say exactly
 what was and was not established.
 
-CI `phase11-real-zabbix` run `47665136157` at `9bcd81ff` passed, but its
-artifact is the deterministic-provider path with `realModel=BLOCKED_AUTH`
-because the runner has no model credential. It is **not** the TASK-82 CI
-acceptance artifact.
+The paid model path is an explicit `workflow_dispatch` input. Pull requests
+keep the deterministic provider; a dispatched run with `real_model: true`
+reads endpoint, model alias, display name and credential from encrypted
+repository secrets. CI `phase11-real-zabbix` run `47682053774` at `b89369dd`
+used that path and passed. Its artifact
+`task70-real-zabbix-b89369dd095901d800fcc1d638c346ce0d50599d` is the TASK-82
+CI acceptance artifact.
 
 ## What changed
 
@@ -58,6 +61,22 @@ or this document.
 | query Evidence cited by the final answer | `4` / `4` |
 | final hypothesis | `405d4a59-7a92-4538-a6ba-c72055a67400` |
 
+The exact-SHA CI artifact records:
+
+| field | value |
+|---|---|
+| workflow run | `47682053774` (dispatch, `real_model=true`) |
+| exact head | `b89369dd095901d800fcc1d638c346ce0d50599d` |
+| artifact | `task70-real-zabbix-b89369dd095901d800fcc1d638c346ce0d50599d` |
+| real model | `deepseek/deepseek-v4.1-flash` |
+| investigation run | `7d340581-f611-44cc-8b82-ca04e2dc761d` |
+| status | `PARTIAL` (three hypotheses; the final answer leaves an unresolved gap) |
+| successful query invocations | `4` |
+| query Evidence cited by the final answer | `4` / `4` |
+| prompt / completion tokens | `59414` / `12424` |
+| automatic Zabbix ingestion / recovery | `VERIFIED` / `VERIFIED` |
+| browser review | PASS (1440/390 captures are in the artifact) |
+
 Independent assertion:
 `tests/ci/task82/assert_real_model_run.mjs` refused the run unless it saw:
 
@@ -77,6 +96,11 @@ Independent assertion:
 - a report snapshot;
 - no hypothesis claiming to be a human verdict.
 
+The CI artifact's verdict is `TASK82_REAL_MODEL_PARTIAL`, not
+`TASK82_REAL_MODEL_VERIFIED`: the real model answered, used four attested
+queries and cited all four query Evidence rows, but it left an unresolved gap.
+That is a legitimate real-model result, not a complete diagnosis.
+
 The same local harness run also executed the real Zabbix path end to end:
 automatic trigger ingestion, a fresh PROBLEM Event, an Incident and attested
 Evidence, the real model investigation, a human verdict, closure, 1440/390
@@ -87,8 +111,8 @@ not yet a GitHub Actions artifact.
 
 ## Honest limits
 
-- This was a local run. A GitHub Actions run at an exact commit SHA and artifact
-  must still be recorded before CI acceptance is claimed.
+- The CI artifact proves one real model, one provider and one controlled Zabbix
+  drill. It does not prove multi-provider compatibility or production RCA.
 - The fault is `CONTROLLED_TRAPPER_TELEMETRY`, not a physical CPU measurement.
 - One model (`deepseek-v4.1-flash`) was exercised. That is not a multi-provider
   compatibility or production-quality claim.
