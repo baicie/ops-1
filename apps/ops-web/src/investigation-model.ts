@@ -93,6 +93,7 @@ export interface InvestigationInvocation {
 export interface InvestigationBudget {
   maxSteps: number;
   maxToolCalls: number;
+  maxQueries: number;
   toolTimeoutMs: number;
   maxRetries: number;
   tokenBudget: number;
@@ -102,6 +103,8 @@ export interface InvestigationBudget {
 export interface InvestigationUsage {
   steps: number;
   toolCalls: number;
+  queries: number;
+  transcriptEvidenceOmitted: number;
   retries: number;
   hypotheses: number;
   promptTokens: number;
@@ -192,6 +195,7 @@ export interface InvestigationRun {
   adapterLabel: string;
   adapterProviderId: string;
   adapterModelId: string | null;
+  actualModelId: string | null;
   synthetic: boolean;
   hypothesisKind: 'AI_HYPOTHESIS';
   isHumanVerdict: false;
@@ -349,6 +353,7 @@ export interface StartInvestigationInput {
   scenario?: string;
   maxSteps?: number;
   maxToolCalls?: number;
+  maxQueries?: number;
   toolTimeoutMs?: number;
   maxRetries?: number;
   tokenBudget?: number;
@@ -699,6 +704,7 @@ export function startInvestigation(
     'scenario',
     'maxSteps',
     'maxToolCalls',
+    'maxQueries',
     'toolTimeoutMs',
     'maxRetries',
     'tokenBudget',

@@ -159,9 +159,10 @@ env \
   G13A1_ZABBIX_EVENT_ID="$ZABBIX_EVENT_ID" \
   G13A1_ARTIFACT_DIR="$ARTIFACT_DIR" \
   G13A1_TASK70_SCREENSHOT_DIR="$ARTIFACT_DIR/screenshots" \
-  G13A1_TASK70_QUERY_PROVIDER=1 \
+  G13A1_TASK70_QUERY_PROVIDER="${TASK70_QUERY_PROVIDER:-0}" \
+  G13A1_TASK82_REAL_MODEL="${TASK82_REAL_MODEL:-0}" \
   G13A1_TASK70_AUTO_INGEST="${TASK70_AUTO_INGEST:-1}" \
-  G13A1_TASK90_SCENARIO_A="${TASK90_SCENARIO_A:-1}" \
+  G13A1_TASK90_SCENARIO_A="${TASK90_SCENARIO_A:-0}" \
   G13A1_TASK90_CROSS_SCOPE="${TASK90_CROSS_SCOPE:-1}" \
   G13A1_ZABBIX_TRIGGER_ID="$ZABBIX_TRIGGER_ID" \
   bash tests/ci/g13a1_gateway_e2e.sh
@@ -179,11 +180,11 @@ d["browserScreenshots"] = sorted(
 ) if os.path.isdir(os.path.join(out, "screenshots")) else []
 d["realTelemetry"] = (
     "REAL_TELEMETRY_VERIFIED"
-    if d.get("dynamicQuery") == "VERIFIED"
+    if d.get("dynamicQuery") in ("VERIFIED_BY_REAL_MODEL", "VERIFIED_BY_DETERMINISTIC_PROVIDER")
     else "REAL_ZABBIX_COLLECTION_VERIFIED"
 )
-d["realModel"] = "BLOCKED_AUTH"
-d["modelAdapter"] = "HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER"
+d["realModel"] = str(d.get("realModel") or "BLOCKED_AUTH")
+d["modelAdapter"] = "HTTP_OPENAI_COMPATIBLE_REAL_MODEL" if d.get("realModel") == "VERIFIED" else "HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER"
 d["faultMode"] = "CONTROLLED_TRAPPER_TELEMETRY"
 json.dump(d, open(summary, "w"), indent=2, sort_keys=True)
 PY

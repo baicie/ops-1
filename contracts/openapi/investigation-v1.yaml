@@ -484,6 +484,16 @@ components:
           description: Defaults to the deployment's configured provider, or the test fixture.
         maxSteps: { type: integer, minimum: 1, maximum: 200, default: 8 }
         maxToolCalls: { type: integer, minimum: 1, maximum: 500, default: 12 }
+        maxQueries:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 4
+          description: |
+            The per-run telemetry-query ceiling, separate from maxToolCalls: a
+            read tool costs no outbound query, and a query has its own bounded
+            budget. The Kernel reserves this budget atomically before an
+            outbound call and never lets a retry reset it.
         toolTimeoutMs: { type: integer, minimum: 100, maximum: 60000, default: 2000 }
         maxRetries: { type: integer, minimum: 0, maximum: 5, default: 1 }
         tokenBudget: { type: integer, minimum: 1, maximum: 4000000, default: 20000 }
@@ -515,20 +525,23 @@ components:
         note: { type: string, minLength: 10, maxLength: 2000 }
     Budget:
       type: object
-      required: [maxSteps, maxToolCalls, toolTimeoutMs, maxRetries, tokenBudget, deadlineSeconds]
+      required: [maxSteps, maxToolCalls, maxQueries, toolTimeoutMs, maxRetries, tokenBudget, deadlineSeconds]
       properties:
         maxSteps: { type: integer }
         maxToolCalls: { type: integer }
+        maxQueries: { type: integer }
         toolTimeoutMs: { type: integer }
         maxRetries: { type: integer }
         tokenBudget: { type: integer }
         deadlineSeconds: { type: integer }
     Usage:
       type: object
-      required: [steps, toolCalls, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis, tokenAccounting]
+      required: [steps, toolCalls, queries, transcriptEvidenceOmitted, retries, hypotheses, promptTokens, completionTokens, totalTokens, costMicros, costBasis, tokenAccounting]
       properties:
         steps: { type: integer }
         toolCalls: { type: integer }
+        queries: { type: integer }
+        transcriptEvidenceOmitted: { type: integer, minimum: 0 }
         retries: { type: integer }
         hypotheses: { type: integer }
         promptTokens: { type: integer }
@@ -917,6 +930,13 @@ components:
         adapterLabel: { type: string }
         adapterProviderId: { type: string }
         adapterModelId: { type: [string, 'null'] }
+        actualModelId:
+          type: [string, 'null']
+          description: |
+            The model id the provider reported in `response.model`, when it reported
+            one. It is distinct from `adapterModelId`, which is the configured alias
+            the request named. Null means the provider did not say; it does not mean
+            the alias ran.
         synthetic:
           type: boolean
           description: True exactly when the test adapter answered.

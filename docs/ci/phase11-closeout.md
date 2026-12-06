@@ -18,7 +18,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` and `task79-entity-screenshots` CI jobs; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, recorded fact-only execution trace, hypothesis revision history, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states; entity context with host/source/metric/relation/asOf states; 1440/1024/390 x light/dark x en/zh-CN for the relevant matrices |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47561080060` (SHA `3558cbf5`, attempt 1); artifact `task70-real-zabbix-3558cbf5459a806ec7ff86f5ed361a631fb806d6`; historical run `47434249249` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
 | Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47561077668` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
-| Real Model Evidence | — | **NONE**; no real credential or call (`REAL_MODEL_READINESS = BLOCKED_AUTH`) |
+| Real Model Evidence | `docs/ci/phase11-task-82-real-model.md`; `tests/ci/task82/assert_real_model_run.mjs`; `.github/workflows/phase11-real-zabbix.yml` | **REAL_MODEL_PARTIAL in CI**: dispatch run `47682053774` at `b89369dd`; artifact `task70-real-zabbix-b89369dd095901d800fcc1d638c346ce0d50599d`; real Magpie `new-api` `deepseek-v4.1-flash`, reported `deepseek/deepseek-v4.1-flash`; investigation `7d340581-f611-44cc-8b82-ca04e2dc761d`; 4 successful queries, 4/4 query Evidence rows cited; status `PARTIAL` with an unresolved gap; no reviewed corpus or quality benchmark yet |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
@@ -127,15 +127,16 @@ physical-contention telemetry; TASK-85 adds a second connector. The standalone
 `/app/investigations` workspace, entity context and execution trace exist and
 reuse the shipped panel.
 
-### REAL_MODEL_READINESS — **BLOCKED_AUTH**
+### REAL_MODEL_READINESS — **REAL_MODEL_PARTIAL**
 
-The OpenAI-compatible adapter exists, but no real model was called
-(`REAL_MODEL_VERIFIED` is not claimed). TASK-66 now addresses all eight provider
-risks with counterfactuals: body bound, unknown usage, per-call output cap,
-run-remaining token cap, explicit `tool_calls` rejection, deadline-bounded 429
-recovery, late-answer-after-cancellation refusal, and transport-error redaction.
-The real-model gate is still `BLOCKED_AUTH`: code hardening is not a real model
-result.
+The TASK-82 CI run (`47682053774`, exact head `b89369dd`) called a real model
+through the OpenAI-compatible adapter and the real Zabbix path. The provider
+reported `deepseek/deepseek-v4.1-flash`; the run made four successful
+`query_metrics` calls, wrote four attested Evidence rows and cited all four in
+the final answer. The independent assertion checks reported usage, model
+identity, query budget and citation ownership. The model left an unresolved
+gap and the investigation ended `PARTIAL`; that is why this is not a complete
+RCA or a quality claim. No reviewed corpus or real-model benchmark exists yet.
 
 ## Known limitations
 
@@ -185,10 +186,10 @@ test-only physical-contention observation.
 | `PLATFORM_READINESS` | **NOT READY** | TASK-56/57 remain `BLOCKED_AUTH`; no staging acceptance. |
 | `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, automatic trigger-to-Event ingestion and real RECOVERY (`47576698663`), TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. No production Prometheus deployment, so a higher verdict is not justified. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
-| `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented; Scenario A proves the real-Zabbix loop with a deterministic provider; no real-model run. |
-| `REAL_MODEL_READINESS` | **BLOCKED_AUTH** | No credential and no real model call; code hardening is not a model result. |
+| `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented; Scenario A proves the real-Zabbix loop with a deterministic provider; TASK-82 proves a real-model query path and ends `PARTIAL` with an unresolved gap. |
+| `REAL_MODEL_READINESS` | **REAL_MODEL_PARTIAL** | Real Magpie `new-api` + real Zabbix CI run passed the independent assertion at `b89369dd`; the model itself left an unresolved gap, and reviewed RCA quality remains absent. |
 | `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario D PASS (`47589569184`); B/C are `BLOCKED_AUTH`; UX matrix is implemented. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario D PASS (`47589569184`); TASK-82 real-model CI run `47682053774` is `PARTIAL`; reviewed corpus is still missing; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at head `3c9e93d9`
