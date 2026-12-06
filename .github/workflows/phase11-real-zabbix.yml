@@ -90,6 +90,12 @@ jobs:
       - name: real Zabbix -> Event -> Evidence -> Investigation -> Verdict
         env:
           TASK70_ARTIFACT_DIR: ${{ runner.temp }}/task70-evidence
+          TASK82_PROVIDER_BASE_URL: ${{ secrets.OPSWEAVE_REAL_MODEL_BASE_URL }}
+          TASK82_PROVIDER_MODEL: ${{ secrets.OPSWEAVE_REAL_MODEL_ID }}
+          TASK82_PROVIDER_NAME: ${{ secrets.OPSWEAVE_REAL_MODEL_NAME }}
+          TASK82_PROVIDER_CREDENTIAL_ENV: OPSWEAVE_REAL_MODEL_KEY
+          OPSWEAVE_REAL_MODEL_KEY: ${{ secrets.OPSWEAVE_REAL_MODEL_KEY }}
+          TASK82_REAL_MODEL: ${{ secrets.OPSWEAVE_REAL_MODEL_BASE_URL && '1' || '0' }}
         run: |
           set -euo pipefail
           bash tests/ci/task70_real_zabbix.sh

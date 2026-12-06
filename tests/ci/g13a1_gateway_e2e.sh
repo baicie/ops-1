@@ -877,6 +877,7 @@ if [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ]; then
       ;;
   esac
   REAL_MODEL_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
+  REAL_MODEL_QUERY_EVIDENCE_IDS="()"
   for _ in $(seq 1 600); do
     RM_STATUS="$(json "d['status']" < /tmp/g13a1-body.json)"
     [ "$RM_STATUS" != "RUNNING" ] && break
@@ -893,8 +894,33 @@ if [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ]; then
     echo "TASK-82 query usage=${USE_MAX_QUERY:-missing} exceeds maxQueries=${BUDGET_MAX_QUERY:-missing}"
     exit 1
   }
+  # Read the exact bytes the Kernel holds for every query Evidence row this run
+  # produced. The assertion must see a real, verified observation set, not just
+  # an invocation that returned OK.
+  QIDS="$(python3 - /tmp/g13a1-body.json <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+ids=[]
+for i in d.get('toolInvocations') or []:
+    if i.get('tool') == 'query_metrics' and i.get('outcome') == 'OK':
+        ids.extend(str(x) for x in (i.get('evidenceRefs') or []))
+seen=[]
+for x in ids:
+    if x not in seen: seen.append(x)
+print(' '.join(seen))
+PY
+)"
+  REAL_MODEL_QUERY_CONTENT_DIR="$(mktemp -d /tmp/task82-query-content.XXXXXX)"
+  if [ -n "$QIDS" ]; then
+    for qid in $QIDS; do
+      curl -fsS -H "Authorization: Bearer ${TOKEN}" \
+        -o "$REAL_MODEL_QUERY_CONTENT_DIR/$qid.json" \
+        "$URL/api/v1/incidents/${AUTO_INCIDENT}/evidence/${qid}/content" \
+        || { echo "cannot read query Evidence content $qid"; exit 1; }
+    done
+  fi
   cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
-  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json "$TASK82_PROVIDER_BASE_URL" \
+  node tests/ci/task82/assert_real_model_run.mjs /tmp/task82-real-model-run.json "$TASK82_PROVIDER_BASE_URL" "$REAL_MODEL_QUERY_CONTENT_DIR" \
     > /tmp/task82-real-model-verdict.json || {
       echo "TASK-82 accepted-model assertion failed:"
       cat /tmp/task82-real-model-verdict.json

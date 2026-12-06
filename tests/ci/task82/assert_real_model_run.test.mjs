@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -63,11 +63,30 @@ function run(overrides = {}) {
   };
 }
 
-function execute(payload) {
+function execute(payload, evidence = { outcome: 'VERIFIED', collected: true }) {
   const dir = mkdtempSync(join(tmpdir(), 'task82-'));
   const path = join(dir, 'run.json');
   writeFileSync(path, JSON.stringify(payload));
-  return spawnSync(process.execPath, [script, path, endpoint], { encoding: 'utf8' });
+  const contentDir = join(dir, 'query-content');
+  mkdirSync(contentDir);
+  if (evidence.collected) {
+    writeFileSync(
+      join(contentDir, `${evidenceId}.json`),
+      JSON.stringify({
+        outcome: evidence.outcome,
+        series: [
+          {
+            metricRef: '50741',
+            entityRef: { entityType: 'HOST', nativeId: '10684' },
+            points: evidence.outcome === 'VERIFIED'
+              ? [{ observedAt: '2026-12-06T00:00:00Z', value: 97 }]
+              : [],
+          },
+        ],
+      }),
+    );
+  }
+  return spawnSync(process.execPath, [script, path, endpoint, contentDir], { encoding: 'utf8' });
 }
 
 test('a complete real-model run is accepted', () => {
@@ -195,9 +214,20 @@ test('a loopback provider endpoint cannot be called a real model', () => {
   const dir = mkdtempSync(join(tmpdir(), 'task82-'));
   const path = join(dir, 'run.json');
   writeFileSync(path, JSON.stringify(run()));
-  const result = spawnSync(process.execPath, [script, path, 'http://127.0.0.1:18191/v1'], {
+  const contentDir = join(dir, 'query-content');
+  mkdirSync(contentDir);
+  writeFileSync(join(contentDir, `${evidenceId}.json`), JSON.stringify({ outcome: 'VERIFIED', series: [{ points: [{ value: 1 }] }] }));
+  const result = spawnSync(process.execPath, [script, path, 'http://127.0.0.1:18191/v1', contentDir], {
     encoding: 'utf8',
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /loopback\/private|https/);
+});
+
+test('a query with no numeric observation cannot support a factual conclusion', () => {
+  const result = execute(run(), { outcome: 'VERIFIED', collected: true });
+  assert.equal(result.status, 0, result.stderr);
+  const empty = execute(run(), { outcome: 'NO_DATA', collected: true });
+  assert.notEqual(empty.status, 0);
+  assert.match(empty.stderr, /VERIFIED numeric observation/);
 });

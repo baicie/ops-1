@@ -10,7 +10,8 @@
 // It also refuses a deterministic/fixture adapter and a run that only claims a
 // query in prose. Every id it prints came from the response it checked.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 function fail(message) {
   console.error(`TASK82_REAL_MODEL_REJECTED: ${message}`);
@@ -60,6 +61,7 @@ if (typeof run.actualModelId !== 'string' || !run.actualModelId.trim()) {
   fail(`actualModelId is ${JSON.stringify(run.actualModelId)}, not a non-empty string`);
 }
 const endpoint = process.argv[3] || process.env.TASK82_PROVIDER_BASE_URL || '';
+const contentDir = process.argv[4] || process.env.TASK82_QUERY_EVIDENCE_CONTENT_DIR || '';
 let endpointUrl;
 try {
   endpointUrl = new URL(endpoint);
@@ -143,6 +145,38 @@ const queryEvidenceIds = [
 ];
 if (queryEvidenceIds.length === 0) fail('no query Evidence id is recorded');
 
+// "OK" means the Kernel accepted the invocation. It does not prove the source
+// returned the observation the model is about to cite. Read the exact bytes the
+// Kernel stored for every query Evidence row and require at least one VERIFIED
+// observation set with a numeric point. An EMPTY/NO_DATA/UNKNOWN collection may
+// still be honestly cited as missing data, but it cannot support a FACTUAL
+// conclusion.
+if (!contentDir) fail('a query Evidence content directory is required to prove the observation');
+const observations = [];
+for (const id of queryEvidenceIds) {
+  const path = join(contentDir, `${id}.json`);
+  if (!existsSync(path)) fail(`query Evidence ${id} has no stored content at ${path}`);
+  let collection;
+  try {
+    collection = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    fail(`query Evidence ${id} is not JSON: ${error.message}`);
+  }
+  const outcome = String(collection.outcome || '').toUpperCase();
+  const points = (collection.series || []).flatMap((series) => series.points || []);
+  const numeric = points.filter((point) => Number.isFinite(point.value));
+  observations.push({ id, outcome, numericPoints: numeric.length });
+  if (outcome === 'VERIFIED' && numeric.length === 0) {
+    fail(`query Evidence ${id} claims VERIFIED but has no numeric observation`);
+  }
+}
+const verifiedObservations = observations.filter((row) => row.outcome === 'VERIFIED' && row.numericPoints > 0);
+if (verifiedObservations.length === 0) {
+  fail(
+    `no query Evidence carries a VERIFIED numeric observation; saw ${JSON.stringify(observations)}`,
+  );
+}
+
 const final = hypotheses[hypotheses.length - 1];
 const citations = [...(final.supportingEvidence || []), ...(final.contradictingEvidence || [])];
 const cited = new Set(citations.map((row) => String(row.evidenceId)));
@@ -152,6 +186,14 @@ if (citedQueryEvidence.length === 0) {
     `the final hypothesis does not cite any query Evidence; cited=${JSON.stringify(
       [...cited],
     )} queryEvidence=${JSON.stringify(queryEvidenceIds)}`,
+  );
+}
+const supportingQueryEvidence = new Set(
+  (final.supportingEvidence || []).map((row) => String(row.evidenceId)),
+);
+if (!verifiedObservations.some((row) => supportingQueryEvidence.has(row.id))) {
+  fail(
+    'the final hypothesis cites no VERIFIED numeric query Evidence as support; an unresolved or missing observation cannot be a supported conclusion',
   );
 }
 for (const row of citations) {
