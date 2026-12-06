@@ -931,6 +931,22 @@ if [ -n "$SCREENSHOT_DIR" ]; then
   fi
 fi
 
+if [ "$SCENARIO_A" = "1" ] && [ -n "$SCREENSHOT_DIR" ] && [ -n "$SCENARIO_A_RUN_ID" ]; then
+  step "TASK-90 Scenario A browser review of the real dynamic lifecycle"
+  if (
+    cd tests/ui
+    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      TASK90_INCIDENT_ID="$AUTO_INCIDENT" TASK90_RUN_ID="$SCENARIO_A_RUN_ID" \
+      TASK90_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+      pnpm exec playwright test task90-scenario-a.spec.ts --workers=1 --reporter=line
+  ); then
+    ok "Scenario A lifecycle is readable at 1440 and 390"
+  else
+    bad "Scenario A browser review failed"
+    exit 1
+  fi
+fi
+
 step "A/B workspace boundary through the Gateway"
 GW_SOURCE_B="$(python3 - "$WORKSPACE_B" "$PLUGIN_HOST" "$ZABBIX_API_PORT" <<'PY'
 import json, sys
