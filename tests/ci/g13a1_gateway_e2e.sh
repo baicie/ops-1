@@ -904,33 +904,6 @@ ok "operator investigation ${RUN_ID} cited automation evidence ${AUTO_EVIDENCE}"
 AUTO_RUN_ID="$RUN_ID"
 capture /tmp/g13a1-body.json task70-investigation-run.json
 
-code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/verdict" '{"verdict":"CONFIRMED","rationale":"the operator reviewed the attested automation snapshot and confirms the saturation"}')"
-[ "$code" = "201" ] || { echo "operator verdict failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
-ok "operator wrote the human verdict on the automation incident"
-op_api GET "/api/v1/incidents/${AUTO_INCIDENT}" >/dev/null
-REV="$(json "d['revision']" < /tmp/g13a1-body.json)"
-code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/close" "{\"expectedRevision\":${REV},\"note\":\"the operator closed the automation incident after review\"}")"
-[ "$code" = "200" ] || { echo "operator close failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
-[ "$(json "d['status']" < /tmp/g13a1-body.json)" = "CLOSED" ] || { echo "operator close did not reach CLOSED"; exit 1; }
-ok "operator closed automation incident ${AUTO_INCIDENT}"
-rm -f "$OP_JAR"
-
-if [ -n "$SCREENSHOT_DIR" ]; then
-  step "TASK-70 browser screenshots of the real investigation"
-  mkdir -p "$SCREENSHOT_DIR"
-  if (
-    cd tests/ui
-    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
-      TASK70_INCIDENT_ID="$AUTO_INCIDENT" TASK70_RUN_ID="$RUN_ID" TASK70_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
-      pnpm exec playwright test task70-real-zabbix.spec.ts --workers=1 --reporter=line
-  ); then
-    ok "TASK-70 screenshots captured at 1440 and 390"
-  else
-    bad "TASK-70 browser screenshot run failed"
-    exit 1
-  fi
-fi
-
 if [ "${G13A1_TASK90_CROSS_SCOPE:-0}" = "1" ] && [ -n "$SCREENSHOT_DIR" ]; then
   step "TASK-89 cross-workspace refusal through the real stack"
   # The operator probes the INCIDENT_ID in workspace A from a run started on the
@@ -969,6 +942,34 @@ PY2
     exit 1
   fi
 fi
+
+code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/verdict" '{"verdict":"CONFIRMED","rationale":"the operator reviewed the attested automation snapshot and confirms the saturation"}')"
+[ "$code" = "201" ] || { echo "operator verdict failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
+ok "operator wrote the human verdict on the automation incident"
+op_api GET "/api/v1/incidents/${AUTO_INCIDENT}" >/dev/null
+REV="$(json "d['revision']" < /tmp/g13a1-body.json)"
+code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/close" "{\"expectedRevision\":${REV},\"note\":\"the operator closed the automation incident after review\"}")"
+[ "$code" = "200" ] || { echo "operator close failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
+[ "$(json "d['status']" < /tmp/g13a1-body.json)" = "CLOSED" ] || { echo "operator close did not reach CLOSED"; exit 1; }
+ok "operator closed automation incident ${AUTO_INCIDENT}"
+rm -f "$OP_JAR"
+
+if [ -n "$SCREENSHOT_DIR" ]; then
+  step "TASK-70 browser screenshots of the real investigation"
+  mkdir -p "$SCREENSHOT_DIR"
+  if (
+    cd tests/ui
+    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      TASK70_INCIDENT_ID="$AUTO_INCIDENT" TASK70_RUN_ID="$RUN_ID" TASK70_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+      pnpm exec playwright test task70-real-zabbix.spec.ts --workers=1 --reporter=line
+  ); then
+    ok "TASK-70 screenshots captured at 1440 and 390"
+  else
+    bad "TASK-70 browser screenshot run failed"
+    exit 1
+  fi
+fi
+
 
 if [ "$SCENARIO_A" = "1" ] && [ -n "$SCREENSHOT_DIR" ] && [ -n "$SCENARIO_A_RUN_ID" ]; then
   step "TASK-90 Scenario A browser review of the real dynamic lifecycle"
