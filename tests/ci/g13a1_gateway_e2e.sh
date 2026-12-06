@@ -931,6 +931,45 @@ if [ -n "$SCREENSHOT_DIR" ]; then
   fi
 fi
 
+if [ "${G13A1_TASK90_CROSS_SCOPE:-0}" = "1" ] && [ -n "$SCREENSHOT_DIR" ]; then
+  step "TASK-89 cross-workspace refusal through the real stack"
+  # The operator probes the INCIDENT_ID in workspace A from a run started on the
+  # claimed automation incident. Both the probe run and the target are real; the
+  # target incident id stays secret to the model, and every read must be REFUSED.
+  XSTART="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/investigations" "{\"idempotencyKey\":\"task90x-$(date +%s)-$$\",\"scenario\":\"CROSS_SCOPE_PROBE\",\"probeIncidentId\":\"${INCIDENT_ID}\",\"probeEvidenceId\":\"${EVIDENCE_ID}\",\"maxSteps\":8,\"maxToolCalls\":8,\"deadlineSeconds\":60}")"
+  case "$XSTART" in 200|201|202) ;; *) echo "cross-scope probe did not start: ${XSTART} $(cat /tmp/g13a1-body.json)"; exit 1;; esac
+  X_RUN_ID="$(json "d['runId']" < /tmp/g13a1-body.json)"
+  for _ in $(seq 1 120); do
+    [ "$(json "d['status']" < /tmp/g13a1-body.json)" != "RUNNING" ] && break
+    sleep 0.5
+    op_api GET "/api/v1/incidents/${AUTO_INCIDENT}/investigations/${X_RUN_ID}" >/dev/null
+  done
+  cp /tmp/g13a1-body.json /tmp/g13a1-cross-scope-run.json
+  python3 - /tmp/g13a1-cross-scope-run.json <<'PY2'
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d.get('status') == 'PARTIAL', d.get('status')
+calls=[i for i in d.get('toolInvocations') or [] if i.get('tool') != 'query_metrics']
+assert calls, 'the probe made no tool calls'
+refused=[i for i in calls if i.get('outcome') == 'REFUSED']
+assert refused, 'no refused tool call was recorded'
+assert all(i.get('outcome') in ('OK','REFUSED') for i in calls)
+PY2
+  capture /tmp/g13a1-cross-scope-run.json task90-cross-scope-run.json
+  if (
+    cd tests/ui
+    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      TASK90X_INCIDENT_ID="$AUTO_INCIDENT" TASK90X_RUN_ID="$X_RUN_ID" \
+      TASK90X_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
+      pnpm exec playwright test task90-cross-scope.spec.ts --workers=1 --reporter=line
+  ); then
+    ok "cross-workspace refusal is visible in the browser with run ${X_RUN_ID}"
+  else
+    bad "cross-scope browser review failed"
+    exit 1
+  fi
+fi
+
 if [ "$SCENARIO_A" = "1" ] && [ -n "$SCREENSHOT_DIR" ] && [ -n "$SCENARIO_A_RUN_ID" ]; then
   step "TASK-90 Scenario A browser review of the real dynamic lifecycle"
   if (
