@@ -210,15 +210,21 @@ for (const row of citations) {
       `final hypothesis cites ${row.evidenceId} with trust=${JSON.stringify(row.verifiedTrust)} status=${JSON.stringify(row.contentStatus)}; only STORED SOURCE_ATTESTED evidence proves a query`,
     );
   }
-  const linked = okQueries.some(
-    (query) =>
-      (query.evidenceRefs || []).map(String).includes(String(row.evidenceId)) &&
-      query.invocationId === row.invocationId,
-  );
-  if (!linked) {
-    fail(
-      `final hypothesis cites ${row.evidenceId} but no successful query invocation owns it with the citation's invocationId`,
+  // Initial collection Evidence is not produced by query_metrics, so it has
+  // no query invocation of its own. It is still a valid support citation when
+  // it is SOURCE_ATTESTED/STORED. The requirement is that at least one cited
+  // row is owned by a successful query, which was checked above.
+  if (queryEvidenceIds.includes(String(row.evidenceId))) {
+    const linked = okQueries.some(
+      (query) =>
+        (query.evidenceRefs || []).map(String).includes(String(row.evidenceId)) &&
+        query.invocationId === row.invocationId,
     );
+    if (!linked) {
+      fail(
+        `final hypothesis cites query Evidence ${row.evidenceId} but no successful query invocation owns it with the citation's invocationId`,
+      );
+    }
   }
 }
 if (final.supportingEvidence.length === 0) fail('the final answer cites nothing as support');
