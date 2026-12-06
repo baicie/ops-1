@@ -13,11 +13,10 @@ import { login } from './support/workbench-fixtures';
 const INCIDENT_ID = process.env.TASK90_INCIDENT_ID || '';
 const RUN_ID = process.env.TASK90_RUN_ID || '';
 const OUT = process.env.TASK90_SCREENSHOT_DIR || '';
-const SKIP = !INCIDENT_ID || !RUN_ID || !OUT
-  ? 'TASK90_INCIDENT_ID, TASK90_RUN_ID and TASK90_SCREENSHOT_DIR are set by the real harness'
-  : false;
+const SKIP_REASON = 'TASK90_INCIDENT_ID, TASK90_RUN_ID and TASK90_SCREENSHOT_DIR are set by the real harness';
+const SKIP = !INCIDENT_ID || !RUN_ID || !OUT;
 
-test.skip(SKIP, SKIP as string);
+test.skip(SKIP, SKIP_REASON);
 
 async function capture(page: import('@playwright/test').Page, width: number, height: number, name: string) {
   await page.setViewportSize({ width, height });
@@ -27,6 +26,11 @@ async function capture(page: import('@playwright/test').Page, width: number, hei
   await expect(panel).not.toHaveAttribute('data-state', 'loading');
   const run = page.locator(`[data-run-id="${RUN_ID}"]`).first();
   await expect(run).toBeVisible();
+  // The incident also holds the earlier TASK-70 query run. Choose the Scenario A
+  // run explicitly; the panel defaults to the newest run and must not be
+  // credited with a lifecycle it is not showing.
+  await run.getByTestId('investigation-select').click();
+  await expect(run.getByTestId('investigation-select')).toHaveAttribute('data-selected', 'true');
   await expect(page.getByTestId('investigation-gap-status').first()).toHaveText(/resolved/i);
   await expect(page.getByTestId('investigation-gap-resolved').first()).toBeVisible();
   await expect(page.getByTestId('investigation-trace-row').filter({ hasText: /gap|query|revision/i }).first()).toBeVisible();
