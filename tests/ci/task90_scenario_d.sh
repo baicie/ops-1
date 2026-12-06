@@ -314,7 +314,7 @@ OP_CSRF="$(printf '%s' "$OP_LOGIN" | json "d['csrfToken']")"
 # The operator creates the incident: the default operator row rule is
 # owner=caller, so an admin-created incident would be invisible to this session.
 code="$(op_api POST /api/v1/incidents "{\"title\":\"Scenario D dual-source incident\",\"severity\":\"MAJOR\",\"source\":\"API\",\"startedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"workspaceId\":\"${WORKSPACE_ID}\"}")"
-[ "$code" = "200" ] || { echo "operator incident creation failed: $code $(cat /tmp/task90d-body.json)" >&2; exit 1; }
+case "$code" in 200|201) ;; *) echo "operator incident creation failed: $code $(cat /tmp/task90d-body.json)" >&2; exit 1;; esac
 INCIDENT_ID="$(json "d['id']" < /tmp/task90d-body.json)"
 env SCENARIO_D_PROVIDER_PORT=18197 SCENARIO_D_DB_URL="$DB_URL" \
   SCENARIO_D_ZABBIX_SOURCE_ID="$ZBX_SOURCE_ID" SCENARIO_D_ZABBIX_HOST_ID="$ZABBIX_HOST_ID" \
