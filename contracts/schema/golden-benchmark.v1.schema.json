@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/golden-benchmark.v1.schema.json",
+  "title": "Golden RCA Benchmark Manifest v1",
+  "description": "TASK-88 benchmark binding: one manifest names the reviewed dataset, the evaluator and prompt identities, the one real model configuration, the fixed budgets and parameters, and every repetition's exact replay bytes. A benchmark that omits or changes any binding cannot be compared with another score.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "benchmarkId",
+    "createdAt",
+    "dataset",
+    "evaluator",
+    "investigator",
+    "repetitions",
+    "runs"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "benchmarkId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["datasetId", "datasetVersion", "corpusPath", "corpusDigest", "caseIds", "reviewerStatus"],
+      "properties": {
+        "datasetId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+        "datasetVersion": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+        "corpusPath": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "corpusDigest": { "$ref": "#/$defs/digest" },
+        "caseIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^gc2:[a-z0-9-]{3,64}$" }
+        },
+        "reviewerStatus": { "enum": ["REVIEWED", "APPROVED"] }
+      }
+    },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "version", "scorerVersion", "scorerCommit"],
+      "properties": {
+        "method": { "const": "STRUCTURED_V2" },
+        "version": { "const": "2" },
+        "scorerVersion": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+        "scorerCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+      }
+    },
+    "investigator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerId",
+        "configuredModelId",
+        "adapter",
+        "promptVersion",
+        "queryPolicyVersion",
+        "harnessCommit",
+        "parameters",
+        "budget"
+      ],
+      "properties": {
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "configuredModelId": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "adapter": { "const": "HTTP_OPENAI_COMPATIBLE" },
+        "promptVersion": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+        "queryPolicyVersion": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+        "harnessCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxOutputTokens"],
+          "properties": {
+            "temperature": { "type": ["number", "null"], "minimum": 0, "maximum": 2 },
+            "maxOutputTokens": { "type": "integer", "minimum": 1 },
+            "seed": { "type": ["integer", "null"] }
+          }
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSteps", "maxToolCalls", "maxQueries", "tokenBudget", "deadlineSeconds"],
+          "properties": {
+            "maxSteps": { "type": "integer", "minimum": 1 },
+            "maxToolCalls": { "type": "integer", "minimum": 1 },
+            "maxQueries": { "type": "integer", "minimum": 1 },
+            "tokenBudget": { "type": "integer", "minimum": 1 },
+            "deadlineSeconds": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "repetitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["perCase"],
+      "properties": {
+        "perCase": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "totalRuns": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "description": "One entry per case and repetition. Every entry names its replay bytes and the sha256 of those bytes; a missing repetition fails the whole benchmark instead of producing a subset score.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "repetition", "replayPath", "replayDigest"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^gc2:[a-z0-9-]{3,64}$" },
+          "repetition": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "replayPath": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "replayDigest": { "$ref": "#/$defs/digest" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

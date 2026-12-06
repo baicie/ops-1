@@ -662,6 +662,12 @@ export function scoreRunV2(record, golden, inventory) {
   const evidenceCitationPrecision = citationCount === 0
     ? (expectedEvidence.size === 0 ? 1 : 0)
     : goodCitations / citationCount;
+  // TASK-88's "Verified Citation Precision" is deliberately stricter than the
+  // legacy precision above: only a citation whose inventory row is VERIFIED and
+  // whose digest/trust/role all match counts. Unknown, foreign, unverified and
+  // mismatched citations stay in the denominator because a benchmark must not
+  // improve its ratio by making bad citations disappear from the count.
+  const verifiedCitationPrecision = citationCount === 0 ? null : citationCounts.VERIFIED / citationCount;
 
   // Detailed citation inventory: expected keys, observed keys and coverage by key.
   const expectedKeys = new Set(expectedEvidence.keys());
@@ -736,6 +742,14 @@ export function scoreRunV2(record, golden, inventory) {
   const recalledCanonical = new Set(distinctCandidateCauseIds
     .filter((id) => allCanonicalCauses.some((cause) => cause.causeId === id)));
   const candidateRecall = allCanonicalCauses.length === 0 ? 1 : recalledCanonical.size / allCanonicalCauses.length;
+  // Top-k recall is distinct from `topKCorrect`: the former measures how many
+  // canonical causes are recalled inside the top K ranked candidates, the latter
+  // is a single rank-1 hit. The denominator is the canonical causes whose rank
+  // is within topK, and it stays null when the case defines none.
+  const topKCanonicalCauses = allCanonicalCauses.filter((cause) => cause.rank <= topK);
+  const topKCandidates = distinctCandidateCauseIds.slice(0, topK);
+  const recalledTopK = topKCanonicalCauses.filter((cause) => topKCandidates.includes(cause.causeId)).length;
+  const topKRecall = topKCanonicalCauses.length === 0 ? null : recalledTopK / topKCanonicalCauses.length;
 
   const rejectedCorrectCause = rejectedCauses.some((entry) =>
     entry.canonicalCauseId === topCause.causeId);
@@ -757,7 +771,14 @@ export function scoreRunV2(record, golden, inventory) {
   // mentions (including negative prose) never count.
   const unsupportedAssertions = assertedCauses.filter((entry) => causes.rejectionMap.has(entry.causeId));
   const unsupportedAssertionCount = unsupportedAssertions.length;
-  const unsupportedClaimRate = unsupportedAssertionCount / Math.max(1, causes.rejectionMap.size);
+  // `assertedCausalClaims` excludes links to the canonical cause set that are
+  // themselves negative/uncertain; it is the denominator a reader needs.
+  const assertedCausalClaims = assertedCauses.length;
+  // The denominator is the asserted causal claims, not the number of rejection
+  // definitions: a corpus with no rejections cannot make a vacuous 0% claim.
+  const unsupportedClaimRate = assertedCausalClaims === 0
+    ? null
+    : unsupportedAssertionCount / assertedCausalClaims;
 
   // Counter-evidence: an expected contradiction must be cited with a resolved
   // citation, or the run must be a considered abstention when the case expects it.
@@ -769,9 +790,10 @@ export function scoreRunV2(record, golden, inventory) {
     && entry.evidenceKey
     && contradictionKeys.has(entry.evidenceKey)
     && !['UNKNOWN', 'FOREIGN', 'DIGEST_MISMATCH'].includes(entry.state));
-  const counterEvidenceHandling = contradictionKeys.size === 0
+  const counterEvidenceSatisfied = contradictionKeys.size === 0
     ? null
     : citedContradiction || (golden.private.expectedAbstention === true && assertedCauses.length === 0);
+  const counterEvidenceHandling = counterEvidenceSatisfied;
 
   // Abstention: only a terminal run can abstain. An empty failed run is not a
   // considered abstention and earns no credit on an expected-abstention case.
@@ -850,13 +872,27 @@ export function scoreRunV2(record, golden, inventory) {
   // denominator is reported separately so a benchmark cannot present a vacuous
   // zero as a quality result.
   const queryInvocations = invocations.filter((invocation) => invocation.tool === 'query_metrics');
-  const successfulDynamicQueries = queryInvocations.filter((invocation) => {
+  const successfulQueryInvocations = queryInvocations.filter((invocation) => {
     if (invocation.outcome !== 'OK') return false;
     if (!/^sha256:[0-9a-f]{64}$/.test(String(invocation.queryFingerprint || ''))) return false;
     return asArray(invocation.evidenceRefs ?? [], 'invocation.evidenceRefs').length > 0;
-  }).length;
+  });
+  // A retry of the same query is not two successful dynamic queries. The identity
+  // is the explicit queryId when the Kernel recorded one, otherwise the
+  // invocationId; never the prose or the fingerprint alone.
+  const successfulDynamicQueries = new Set(successfulQueryInvocations.map((invocation) =>
+    String(invocation.queryId ?? invocation.invocationId ?? JSON.stringify(invocation)),
+  )).size;
   const gaps = Array.isArray(run.evidenceGaps) ? run.evidenceGaps : [];
-  const resolvedGaps = gaps.filter((gap) => gap.status === 'RESOLVED').length;
+  // A gap is only resolved when the record names the invocation and the attested
+  // Evidence that resolved it. A status flip with no binding is a claim, not a
+  // resolution, and it must not raise the resolution rate.
+  const attestedGapResolutions = gaps.filter((gap) =>
+    gap.status === 'RESOLVED'
+    && (typeof gap.resolvedByInvocationId === 'string' && gap.resolvedByInvocationId.length > 0)
+    && Array.isArray(gap.resolvedByEvidenceIds)
+    && gap.resolvedByEvidenceIds.length > 0);
+  const resolvedGaps = attestedGapResolutions.length;
 
   return {
     evaluationMethod: EVALUATION_METHODS.V2,
@@ -872,6 +908,7 @@ export function scoreRunV2(record, golden, inventory) {
     expectedTop1CauseId: topCause.causeId,
     top1Correct,
     topKCorrect,
+    topKRecall,
     candidateRecall,
     candidateCauseIds,
     distinctCandidateCauseIds,
@@ -887,8 +924,10 @@ export function scoreRunV2(record, golden, inventory) {
     candidateIdConvention: 'causeLinks.causeId -> private.causes[].causeId or alternatives[].causeId',
     unsupportedAssertions,
     unsupportedAssertionCount,
+    assertedCausalClaims,
     unsupportedClaimRate,
     counterEvidenceHandling,
+    counterEvidenceSatisfied,
     expectedAbstention: golden.private.expectedAbstention,
     abstained,
     expectedAbstentionSatisfied,
@@ -906,6 +945,7 @@ export function scoreRunV2(record, golden, inventory) {
     foreignEvidenceIds: citationCounts.FOREIGN,
     digestMismatches: citationCounts.DIGEST_MISMATCH,
     evidenceCitationPrecision,
+    verifiedCitationPrecision,
     evidenceKeyCoverage,
     verifiedEvidenceCoverage,
     evidenceKeyInventory: {
@@ -998,12 +1038,14 @@ export function aggregateV2(scores) {
     rootCauseAccuracy: mean('rootCauseAccuracy'),
     top1Correct: mean('top1Correct'),
     topKCorrect: mean('topKCorrect'),
+    topKRecall: mean('topKRecall'),
     candidateRecall: mean('candidateRecall'),
     correctRejection: mean('correctRejection'),
     rejectedCorrectCause: scores.reduce((sum, score) => sum + (score.rejectedCorrectCause ? 1 : 0), 0),
     correctAbstention: mean('abstentionCorrect'),
     expectedAbstentionSatisfied: mean('expectedAbstentionSatisfied'),
     evidenceCitationPrecision: mean('evidenceCitationPrecision'),
+    verifiedCitationPrecision: mean('verifiedCitationPrecision'),
     evidenceKeyCoverage: mean('evidenceKeyCoverage'),
     verifiedEvidenceCoverage: mean('verifiedEvidenceCoverage'),
     unsupportedClaimRate: mean('unsupportedClaimRate'),
@@ -1021,6 +1063,16 @@ export function aggregateV2(scores) {
     dynamicQueryAttempts: count('dynamicQueryAttempts'),
     declaredGaps: count('declaredGaps'),
     resolvedGaps: count('resolvedGaps'),
+    gapResolutionDenominator: scores.reduce(
+      (sum, score) => sum + (Number.isInteger(score.declaredGaps) ? score.declaredGaps : 0),
+      0,
+    ),
+    abstentionDenominator: scores.filter((score) => score.expectedAbstention === true).length,
+    counterEvidenceDenominator: scores.filter((score) => score.counterEvidenceSatisfied !== null).length,
+    citationDenominator: scores.reduce(
+      (sum, score) => sum + (Number.isInteger(score.citationCount) ? score.citationCount : 0),
+      0,
+    ),
     gapResolutionRate: (() => {
       const declared = scores.reduce((sum, score) => sum + (Number.isInteger(score.declaredGaps) ? score.declaredGaps : 0), 0);
       const resolved = scores.reduce((sum, score) => sum + (Number.isInteger(score.resolvedGaps) ? score.resolvedGaps : 0), 0);

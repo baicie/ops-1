@@ -51,7 +51,14 @@ The v2 migrator and replay loader now refuse a claimed `REVIEWED`/`APPROVED`
 case without a `reviewDigest`; DRAFT cases may omit it. This keeps a future
 dataset from asserting human review it cannot prove, but it does not supply the
 reviewer. `TASK-87` remains `PARTIAL / HUMAN_REVIEW_BLOCKED`, and `TASK-88`
-remains `NOT_EXECUTED / BLOCKED_AUTH`.
+now has a fail-closed benchmark harness
+(`scripts/ci/benchmark-golden.mjs`,
+`contracts/schema/golden-benchmark.v1.schema.json`) but remains
+`NOT_EXECUTED / BLOCKED_ON_REVIEWED_CORPUS`. The harness binds dataset
+version/digest, scorer commit, prompt and query-policy versions, harness commit,
+one model, fixed parameters and every repetition's replay digest, and refuses a
+DRAFT corpus, a missing repetition, a tampered replay, a fixture adapter or a
+mixed-model run. That is a contract and refusal proof, not a quality result.
 
 ### PRODUCT_ACCEPTANCE — **PARTIAL**
 

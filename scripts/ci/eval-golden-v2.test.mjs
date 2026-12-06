@@ -271,7 +271,12 @@ test('query and gap counters are structural and never invent a denominator', () 
   const result = score({
     toolInvocations: [query],
     evidenceGaps: [
-      { gapId: '11111111-1111-4111-8111-111111111111', status: 'RESOLVED' },
+      {
+        gapId: '11111111-1111-4111-8111-111111111111',
+        status: 'RESOLVED',
+        resolvedByInvocationId: query.invocationId,
+        resolvedByEvidenceIds: [CPU_EVIDENCE],
+      },
       { gapId: '22222222-2222-4222-8222-222222222222', status: 'OPEN' },
     ],
   });
@@ -280,6 +285,13 @@ test('query and gap counters are structural and never invent a denominator', () 
   assert.equal(result.declaredGaps, 2);
   assert.equal(result.resolvedGaps, 1);
   assert.equal(result.gapResolutionRate, 0.5);
+  const unbound = score({
+    evidenceGaps: [
+      { gapId: '11111111-1111-4111-8111-111111111111', status: 'RESOLVED' },
+    ],
+  });
+  assert.equal(unbound.resolvedGaps, 0, 'a status flip without invocation and evidence is not a resolution');
+  assert.equal(unbound.gapResolutionRate, 0);
   const noGaps = score({});
   assert.equal(noGaps.gapResolutionRate, null, 'no declared gap is not a 0% resolution result');
 });
@@ -297,6 +309,39 @@ test('latency median and p95 use the recorded samples and report no sample count
   assert.equal(one.latencySamples, 1);
   assert.equal(one.latencyMedianMs, 5000);
   assert.equal(one.latencyP95Ms, 5000, 'one sample is one sample, not an invented distribution');
+});
+
+test('verified citation precision is stricter than the legacy precision', () => {
+  const result = score({
+    hypotheses: [
+      hypothesis(HYP_CPU, 'SUPPORTED', {
+        supportingEvidence: [
+          citation(CPU_EVIDENCE, 'SUPPORTING'),
+          citation(LOG_EVIDENCE, 'CONTRADICTING'),
+        ],
+      }),
+    ],
+    causeLinks: [{ hypothesisId: HYP_CPU, causeId: 'cpu-saturation' }],
+    toolInvocations: [invocation()],
+  });
+  assert.equal(result.citationCount, 2);
+  assert.equal(result.verifiedCitationPrecision, 0.5, 'only the VERIFIED row counts in the strict numerator');
+  assert.equal(result.evidenceCitationPrecision, 1, 'the legacy ratio still accepts UNVERIFIED rows');
+});
+
+test('top-k recall and unsupported rate use explicit denominators', () => {
+  const twoCauses = score({
+    hypotheses: [
+      hypothesis(HYP_LOG, 'SUPPORTED', { supportingEvidence: [citation(CPU_EVIDENCE, 'SUPPORTING')] }),
+    ],
+    causeLinks: [{ hypothesisId: HYP_LOG, causeId: 'database-deadlock' }],
+    toolInvocations: [invocation()],
+  });
+  assert.equal(twoCauses.topKRecall, 0.5, 'one of the two top-k canonical causes was recalled');
+  assert.equal(twoCauses.assertedCausalClaims, 1);
+  assert.equal(twoCauses.unsupportedClaimRate, 0);
+  const noClaims = score({});
+  assert.equal(noClaims.unsupportedClaimRate, null, 'no asserted claim is not a vacuous 0% unsupported rate');
 });
 
 test('a structured cause link + verified citation earns top-1 and verified key coverage', () => {
