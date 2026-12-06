@@ -26,6 +26,7 @@ function run() {
     adapterLabel: 'TEST_FIXTURE',
     adapterProviderId: 'test-fixture-v1',
     adapterModelId: null,
+    actualModelId: null,
     synthetic: true,
     hypothesisKind: 'AI_HYPOTHESIS',
     isHumanVerdict: false,
@@ -34,11 +35,11 @@ function run() {
     requestedBy: '00000000-0000-4000-8000-000000000003',
     scopeUserId: '00000000-0000-4000-8000-000000000003',
     budget: {
-      maxSteps: 8, maxToolCalls: 12, toolTimeoutMs: 2000, maxRetries: 1,
+      maxSteps: 8, maxToolCalls: 12, maxQueries: 4, toolTimeoutMs: 2000, maxRetries: 1,
       tokenBudget: 20000, deadlineSeconds: 30,
     },
     usage: {
-      steps: 3, toolCalls: 4, retries: 0, hypotheses: 1, promptTokens: 120,
+      steps: 3, toolCalls: 4, queries: 1, retries: 0, hypotheses: 1, promptTokens: 120,
       completionTokens: 60, totalTokens: 180, costMicros: 0,
       costBasis: 'TEST_FIXTURE_NO_COST', tokenAccounting: 'REPORTED',
     },
@@ -208,7 +209,10 @@ for (const viewport of [
     await expect(page.getByTestId('investigation-start-options')).toBeVisible();
     await page.getByTestId('investigation-start-options').locator('summary').click();
     await expect(page.getByTestId('investigation-provider')).toContainText('Deterministic test fixture');
+    await expect(page.getByTestId('investigation-model-alias')).toContainText('not recorded');
+    await expect(page.getByTestId('investigation-actual-model')).toContainText('provider did not report one');
     await expect(page.getByTestId('investigation-max-steps')).toHaveValue('8');
+    await expect(page.getByTestId('investigation-max-queries')).toHaveValue('4');
     await expect(page.getByTestId('investigation-token-budget')).toHaveValue('20000');
 
     fs.mkdirSync(OUT, { recursive: true });
