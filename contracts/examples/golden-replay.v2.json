@@ -20,7 +20,8 @@
     "status": "DRAFT",
     "reviewers": ["phase11-corpus"],
     "reviewedAt": null,
-    "note": "Example only."
+    "note": "Example only.",
+    "reviewDigest": null
   },
   "evidenceInventory": [
     {
