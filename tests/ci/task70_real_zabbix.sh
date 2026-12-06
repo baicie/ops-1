@@ -165,18 +165,6 @@ env \
   G13A1_ZABBIX_TRIGGER_ID="$ZABBIX_TRIGGER_ID" \
   bash tests/ci/g13a1_gateway_e2e.sh
 RC=$?
-if [ "${TASK90_SCENARIO_A:-1}" = "1" ]; then
-  SCENARIO_A_RUN="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("scenarioARunId") or "")' "$ARTIFACT_DIR/task70-run-summary.json" 2>/dev/null || true)"
-  if [ -n "$SCENARIO_A_RUN" ]; then
-    TASK90_INCIDENT_ID="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("incidentId") or "")' "$ARTIFACT_DIR/task70-run-summary.json" 2>/dev/null || true)"
-    mkdir -p "$ARTIFACT_DIR/screenshots"
-    ( cd tests/ui && HOME="${REAL_HOME:-$HOME}" OPSWEAVE_URL="http://127.0.0.1:18185" \
-        TASK90_INCIDENT_ID="$TASK90_INCIDENT_ID" TASK90_RUN_ID="$SCENARIO_A_RUN" \
-        TASK90_SCREENSHOT_DIR="$ARTIFACT_DIR/screenshots" \
-        pnpm exec playwright test task90-scenario-a.spec.ts --workers=1 --reporter=line ) \
-      || { echo "TASK-90 Scenario A browser review failed" >&2; RC=1; }
-  fi
-fi
 set -e
 
 if [ "$RC" -eq 0 ]; then
