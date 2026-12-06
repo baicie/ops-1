@@ -1,6 +1,7 @@
 # TASK-82: real model provider compatibility and acceptance
 
-Status: **local real-model run accepted on 2026-12-06; CI run pending.** The
+Status: **local real-model run accepted on 2026-12-06 at exact commit
+`2e82f6ab`; GitHub Actions model run pending.** The
 provider was Magpie `new-api` (`deepseek-v4.1-flash`) over HTTPS. It is a real
 model, not a deterministic HTTP stub; the evidence and limits below say exactly
 what was and was not established.
@@ -47,15 +48,15 @@ or this document.
 | provider | `http-openai-compatible-v1` |
 | requested alias | `deepseek-v4.1-flash` |
 | reported model | `deepseek/deepseek-v4.1-flash` |
-| run | `12150eb5-f735-41bb-8a44-a9660c5df981` |
-| incident | `ee221524-8df2-4f0d-846a-a8b1cf206b65` |
-| status | `SUCCEEDED` |
-| prompt tokens | `37933` |
-| completion tokens | `7335` |
+| run | `38bb95cd-dabf-4f4a-aed4-0132a91a7ff4` |
+| incident | `5abbf2c6-b351-48b8-b985-aafa9ae4d559` |
+| status | `PARTIAL` (the model stated an unresolved gap after four attested queries) |
+| prompt tokens | `77733` |
+| completion tokens | `10897` |
 | usage accounting | `REPORTED` |
 | successful query invocations | `4` |
 | query Evidence cited by the final answer | `4` / `4` |
-| final hypothesis | `2569b8a9-d81f-4a6a-b10a-c8cdc67f35f6` |
+| final hypothesis | `64e86fb1-2c44-4309-832d-bb20cff8d7e8` |
 
 Independent assertion:
 `tests/ci/task82/assert_real_model_run.mjs` refused the run unless it saw:
