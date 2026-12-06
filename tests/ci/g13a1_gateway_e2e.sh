@@ -613,6 +613,16 @@ EOF2
   [ -n "$AUTO_EVIDENCE" ] || { echo "automatic ingestion produced no attested initial Evidence"; exit 1; }
   ok "automatic chain produced attested Evidence ${AUTO_EVIDENCE}"
   capture /tmp/g13a1-body.json task83-auto-evidence-list.json
+  # Keep the poller's own ids. The later Event-API block also has an incident
+  # and Evidence row; Scenario C must not silently investigate that one and
+  # call it automatic ingestion.
+  POLLER_NATIVE="$AUTO_NATIVE"
+  POLLER_INCIDENT="$AUTO_INCIDENT"
+  POLLER_EVIDENCE="$AUTO_EVIDENCE"
+  POLLER_REF="$(python3 -c "import json;d=json.load(open('/tmp/g13a1-body.json'));print(next(e['contentRef'] for e in d.get('items', d) if e['id']=='${AUTO_EVIDENCE}'))")"
+  POLLER_JOB="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
+    "SELECT job_id FROM kernel.automation_jobs WHERE incident_id='${POLLER_INCIDENT}' ORDER BY created_at LIMIT 1" | tr -d '[:space:]')"
+  [ -n "$POLLER_JOB" ] || { echo "the poller incident has no automation job"; exit 1; }
   # A duplicate poll must not create a second Incident or a second Evidence row.
   BEFORE_EVENTS="$(docker exec "$PG_CONTAINER" psql -U postgres -d "$DB_NAME" -tAc \
     "SELECT count(*) FROM kernel.telemetry_events WHERE source_id='${SOURCE_ID}' AND native_id='${AUTO_NATIVE}'" | tr -d '[:space:]')"
@@ -752,6 +762,22 @@ code="$(curl -sS -o /tmp/g13a1-body.json -w '%{http_code}' -X POST "$URL/api/v1/
 AFTER_COUNT="$(api GET "/api/v1/incidents/${AUTO_INCIDENT}/evidence" >/dev/null; python3 -c "import json;d=json.load(open('/tmp/g13a1-body.json'));print(len(d.get('items', d)))")"
 [ "$BEFORE_COUNT" = "$AFTER_COUNT" ] || { echo "duplicate event added evidence: ${BEFORE_COUNT} -> ${AFTER_COUNT}"; exit 1; }
 ok "duplicate event is idempotent and adds no evidence"
+
+if [ "${G13A1_TASK90_SCENARIO_C:-0}" = "1" ]; then
+  # Scenario C: the human claim, the real-model investigation, the verdict and
+  # the closure must all run on the Incident the Kernel poller created from a
+  # real Zabbix trigger. The block above used the Event API with an automation
+  # principal; that path has its own incident and must not stand in for
+  # automatic ingestion.
+  [ "$AUTO_INGEST" = "1" ] || { echo "Scenario C needs automatic Zabbix ingestion (G13A1_TASK70_AUTO_INGEST=1)"; exit 1; }
+  [ "${G13A1_TASK82_REAL_MODEL:-0}" = "1" ] || { echo "Scenario C needs a real model (G13A1_TASK82_REAL_MODEL=1)"; exit 1; }
+  [ -n "${POLLER_INCIDENT:-}" ] && [ -n "${POLLER_EVIDENCE:-}" ] || { echo "Scenario C has no automatically ingested incident"; exit 1; }
+  AUTO_INCIDENT="$POLLER_INCIDENT"
+  AUTO_EVIDENCE="$POLLER_EVIDENCE"
+  AUTO_REF="$POLLER_REF"
+  AUTO_JOB="$POLLER_JOB"
+  ok "Scenario C binds the downstream chain to the poller incident ${AUTO_INCIDENT} (event ${POLLER_NATIVE})"
+fi
 
 step "operator claim -> investigation -> human verdict on the automation incident"
 # G13-B1.8: the automation incident is owned by the non-login service user until
@@ -927,7 +953,6 @@ PY
       exit 1
     }
   cp /tmp/g13a1-body.json /tmp/task82-real-model-run.json
-  rm -f /tmp/task82-real-model-run.json
   REAL_MODEL_EVIDENCE_ID="$(python3 -c 'import json;d=json.load(open("/tmp/task82-real-model-verdict.json"));print(next((e for e in d["queryEvidenceIds"]),""))')"
   capture /tmp/task82-real-model-verdict.json task82-real-model-verdict.json
   ok "real-model investigation ${REAL_MODEL_RUN_ID} was accepted by the independent assertion"
@@ -1039,12 +1064,31 @@ code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/verdict" '{"verdict":"CO
 [ "$code" = "201" ] || { echo "operator verdict failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
 ok "operator wrote the human verdict on the automation incident"
 op_api GET "/api/v1/incidents/${AUTO_INCIDENT}" >/dev/null
+capture /tmp/g13a1-body.json task90-scenario-c-incident.json
 REV="$(json "d['revision']" < /tmp/g13a1-body.json)"
 code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/close" "{\"expectedRevision\":${REV},\"note\":\"the operator closed the automation incident after review\"}")"
 [ "$code" = "200" ] || { echo "operator close failed: ${code} $(cat /tmp/g13a1-body.json)"; exit 1; }
 [ "$(json "d['status']" < /tmp/g13a1-body.json)" = "CLOSED" ] || { echo "operator close did not reach CLOSED"; exit 1; }
 ok "operator closed automation incident ${AUTO_INCIDENT}"
 rm -f "$OP_JAR"
+
+if [ "${G13A1_TASK90_SCENARIO_C:-0}" = "1" ]; then
+  step "Scenario C independent assertion"
+  [ -s /tmp/task82-real-model-run.json ] || { echo "Scenario C has no retained real-model run"; exit 1; }
+  [ -n "${ARTIFACT_DIR:-}" ] || { echo "Scenario C needs G13A1_ARTIFACT_DIR for its ingest summary"; exit 1; }
+  node tests/ci/task90/assert_scenario_c.mjs \
+    --run /tmp/task82-real-model-run.json \
+    --incident "$ARTIFACT_DIR/task90-scenario-c-incident.json" \
+    --ingest "$ARTIFACT_DIR/task83-auto-ingest-summary.json" \
+    > "$ARTIFACT_DIR/task90-scenario-c-verdict.json" || {
+      echo "Scenario C assertion failed:"
+      cat "$ARTIFACT_DIR/task90-scenario-c-verdict.json"
+      exit 1
+    }
+  capture /tmp/task82-real-model-run.json task90-scenario-c-run.json
+  capture "$ARTIFACT_DIR/task90-scenario-c-verdict.json" task90-scenario-c-verdict.json
+  ok "Scenario C chain verified on the automatically ingested incident"
+fi
 
 if [ -n "$SCREENSHOT_DIR" ]; then
   step "TASK-70 browser screenshots of the real investigation"
@@ -1301,6 +1345,11 @@ doc = {
   "automaticIngestion": "VERIFIED" if auto_ingest == "1" else "NOT_ENABLED",
   "scenarioA": "VERIFIED" if scenario_a == "1" and os.path.exists(os.path.join(out, "task90-scenario-a-verdict.json")) else "NOT_EXECUTED",
   "scenarioARunId": scenario_a_run or None,
+  "scenarioC": "VERIFIED" if os.path.exists(os.path.join(out, "task90-scenario-c-verdict.json")) else "NOT_EXECUTED",
+  "scenarioCIncidentId": (
+      json.load(open(os.path.join(out, "task90-scenario-c-verdict.json")))["incidentId"]
+      if os.path.exists(os.path.join(out, "task90-scenario-c-verdict.json")) else None
+  ),
 }
 json.dump(doc, open(os.path.join(out, "task70-run-summary.json"), "w"), indent=2, sort_keys=True)
 PY
