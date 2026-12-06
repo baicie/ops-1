@@ -593,6 +593,7 @@ const WORKFLOW_EXECUTED_SPECS = {
     { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/task70-real-zabbix.spec.ts' },
     { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/g13a1-real-collect.spec.ts' },
     { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/task90-scenario-a.spec.ts' },
+    { invoked: 'tests/ci/task70_real_zabbix.sh', spec: 'tests/ui/task90-cross-scope.spec.ts' },
   ],
 };
 
