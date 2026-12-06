@@ -10,6 +10,13 @@ actual review record. The replay loader refuses a claimed reviewed corpus
 without it. This makes the human-review requirement enforceable; the reviewer
 and digest are still missing.
 
+The aggregate now carries `latencyMedianMs`, `latencyP95Ms` and
+`latencySamples`; a one-sample result reports one sample rather than implying a
+distribution. It also reports successful dynamic queries, declared/resolved
+gaps and a `gapResolutionRate` whose denominator is explicit and `null` when no
+gap was declared. `tokenUsageUnknown` counts runs whose provider omitted usage.
+These are metric definitions and plumbing, not a real-model benchmark.
+
 ADR: `docs/adr/ADR-037-rca-evaluation-semantics.md`
 
 ## Scope and contract
