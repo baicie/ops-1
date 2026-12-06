@@ -864,6 +864,8 @@ components:
         - adapter
         - adapterLabel
         - adapterProviderId
+        - adapterModelId
+        - actualModelId
         - synthetic
         - hypothesisKind
         - isHumanVerdict
