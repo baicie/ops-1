@@ -18,9 +18,9 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | UI Acceptance Evidence | `docs/ci/phase11-task-69-investigation-ux.md`; `task69-panel-screenshots` and `task79-entity-screenshots` CI jobs; `apps/ops-web/src/Investigations.tsx` | **implemented, matrix partial**: standalone `/app/investigations` list/detail, provider and budget controls, recorded fact-only execution trace, hypothesis revision history, required loading/empty/partial/failed/cancelled/unavailable-provider/missing-evidence/permission-refused/long-timeline states; entity context with host/source/metric/relation/asOf states; 1440/1024/390 x light/dark x en/zh-CN for the relevant matrices |
 | Real Telemetry Evidence | `docs/ci/phase11-task-70-real-zabbix-runner.md`; `tests/ci/task70_real_zabbix.sh`; Linux run `47561080060` (SHA `3558cbf5`, attempt 1); artifact `task70-real-zabbix-3558cbf5459a806ec7ff86f5ed361a631fb806d6`; historical run `47434249249` | **REAL_TELEMETRY_VERIFIED on Linux**: real Zabbix 7.0.32 Event/history, attested Evidence, live `query_metrics` with seven non-empty samples, deterministic investigation, human verdict, 1440/390 captures; no explicit `EvidenceGap` row |
 | Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47561077668` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
-| Real Model Evidence | `docs/ci/phase11-task-82-real-model.md`; `tests/ci/task82/assert_real_model_run.mjs`; `tests/ci/task90/assert_scenario_c.mjs`; `.github/workflows/phase11-real-zabbix.yml` | **REAL_MODEL_PARTIAL in CI**: dispatch run `47682053774` at `b89369dd` (investigation `7d340581`, 4/4 query Evidence cited) and run `47695969759` at `f53d70c6` (Scenario C: poller Incident `ea1130b1`, real-model investigation `a8e7872f`, 2 successful queries, human verdict `CONFIRMED`). Both runs used Magpie `new-api` `deepseek-v4.1-flash` (reported `deepseek/deepseek-v4.1-flash`), both ended `PARTIAL` with unresolved gaps. No reviewed corpus or quality benchmark yet. |
+| Real Model Evidence | `docs/ci/phase11-task-82-real-model.md`; `tests/ci/task82/assert_real_model_run.mjs`; `tests/ci/task90/assert_scenario_c.mjs`; `.github/workflows/phase11-real-zabbix.yml` | **REAL_MODEL_PARTIAL in CI**: dispatch run `47682053774` at `b89369dd` (investigation `7d340581`, 4/4 query Evidence cited) and run `47695969759` at `f53d70c6` (Scenario C: poller Incident `ea1130b1`, real-model investigation `a8e7872f`, 2 successful queries, human verdict `CONFIRMED`). Both runs used Magpie `new-api` `deepseek-v4.1-flash` (reported `deepseek/deepseek-v4.1-flash`), both ended `PARTIAL` with unresolved gaps. No v2 corpus or quality benchmark yet. |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
-| Golden Dataset Review | `tests/acceptance/golden-corpus/cases.json`; `scripts/ci/migrate-golden-v2.mjs` | **TASK-87 EXCLUDED BY OWNER (2026-12-07)** from this round's completion condition. All 12 v1 cases remain `DRAFT`; no independent human reviewer has supplied a review record or review digest. No automation is substituted. |
+| Golden Dataset (TASK-87 removed) | `tests/acceptance/golden-corpus/cases.json`; `scripts/ci/migrate-golden-v2.mjs` | **REVIEWER DESIGN REMOVED (2026-12-07)**. The 12 cases remain v1; the v2 migrator writes public/private cases and provenance, with no reviewer state, review digest or approval gate. A v2 corpus still needs real evidence inventory rows and cause mappings before a benchmark can run. |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
 
@@ -44,21 +44,19 @@ offline replay boundary and live Kernel replay are wired into CI. The live
 12-case `TEST_FIXTURE` baseline scores root accuracy `0`, correct abstention
 `0.5833`, citation coverage `0.3333`, authorization violations `0`, and
 `qualityClaim: NONE`. The structural no-answer control scores abstention
-`0.4167`. Neither is a model-quality baseline, and the ground truth remains
-`DRAFT` with no second human review.
+`0.4167`. Neither is a model-quality baseline; the corpus is still v1.
 
-The v2 migrator and replay loader now refuse a claimed `REVIEWED`/`APPROVED`
-case without a `reviewDigest`; DRAFT cases may omit it. This keeps a future
-dataset from asserting human review it cannot prove, but it does not supply the
-reviewer. `TASK-87` is excluded by the owner from this round (2026-12-07) and
-remains `DRAFT / HUMAN_REVIEW_BLOCKED` technically. `TASK-88` now has a fail-closed benchmark harness
+The human-reviewer design was removed from the dataset contract on 2026-12-07:
+no `reviewerState`, `reviewers`, `reviewedAt`, `reviewDigest` or reviewer gate
+remains. A case is bound by dataset id/version, its public/private content and
+the corpus digest. `TASK-88` now has a fail-closed benchmark harness
 (`scripts/ci/benchmark-golden.mjs`,
-`contracts/schema/golden-benchmark.v1.schema.json`) but remains
-`HARNESS_COMPLETE / NOT_EXECUTED (TASK-87 excluded)`. The harness binds dataset
+`contracts/schema/golden-benchmark.v1.schema.json`) that binds dataset
 version/digest, scorer commit, prompt and query-policy versions, harness commit,
 one model, fixed parameters and every repetition's replay digest, and refuses a
-DRAFT corpus, a missing repetition, a tampered replay, a fixture adapter or a
-mixed-model run. That is a contract and refusal proof, not a quality result.
+missing repetition, a tampered replay, a fixture adapter or a mixed-model run.
+It remains `HARNESS_COMPLETE / NOT_EXECUTED`: the twelve cases are v1, and no
+live v2 evidence inventory or retained per-case real-model runs exist yet.
 
 ### PRODUCT_ACCEPTANCE — **PARTIAL**
 
@@ -74,7 +72,7 @@ hypothesis → gap → query → resolution → revision → report lifecycle) i
 on run `47570352140` at `716b0b2c`, and the same real run was rendered in
 Chromium at 1440/390 in run `47595157578`; see
 `docs/ci/phase11-task-90-golden-path.md`. It does not cover a real-model
-investigation or a reviewed RCA baseline. TASK-83 adds automatic Zabbix trigger
+investigation or a v2 RCA baseline. TASK-83 adds automatic Zabbix trigger
 ingestion, a separate telemetry-to-Evidence chain. The second telemetry source is a connector
 and query acceptance (TASK-85). Scenario D is now **PASS** on a real Zabbix + real
 Prometheus dual-source bounded investigation (run `47589569184`); see
@@ -134,7 +132,7 @@ proof; TASK-85 adds a second-connector query/Evidence proof against real
 Prometheus.
 
 Still missing: a production Prometheus deployment, a real-model RCA run, and an
-evaluation baseline with reviewed ground truth. Scenario A closes the recorded
+evaluation baseline with a v2 ground-truth corpus. Scenario A closes the recorded
 real-Zabbix Gap/query/resolution/revision loop through a deterministic provider;
 TASK-83 adds automatic trigger-to-Event ingestion and real RECOVERY; TASK-84 adds
 physical-contention telemetry; TASK-85 adds a second connector. The standalone
@@ -150,7 +148,7 @@ reported `deepseek/deepseek-v4.1-flash`; the run made four successful
 the final answer. The independent assertion checks reported usage, model
 identity, query budget and citation ownership. The model left an unresolved
 gap and the investigation ended `PARTIAL`; that is why this is not a complete
-RCA or a quality claim. No reviewed corpus or real-model benchmark exists yet.
+RCA or a quality claim. No v2 corpus or real-model benchmark exists yet.
 
 ## Known limitations
 
@@ -173,11 +171,11 @@ RCA or a quality claim. No reviewed corpus or real-model benchmark exists yet.
   `task84-physical-fault-95fc9bbfb4aec6bce05e5b8cd7fd7dcde2072f57`); it is a
   test-only physical-contention observation, not a production or hardware-failure
   drill. TASK-85's Prometheus connector passed its real-container CI acceptance;
-  local Docker execution is still unavailable. TASK-87's reviewed non-DRAFT
-  corpus and TASK-88's real-model benchmark are not complete.
+  local Docker execution is still unavailable. A v2 corpus and TASK-88's
+  real-model benchmark are not complete.
 - The live replay runner exercises the real Kernel and deterministic
   `TEST_FIXTURE` provider. It does not call a real model, and its baseline is
-  not a golden quality result; ground truth is `DRAFT`.
+  not a golden quality result; the corpus is v1.
 - The Prometheus second connector is implemented with a provider-neutral source
   query envelope and registered metric templates. Its real-container CI
   acceptance passed on `3558cbf5`; the connector does not yet run against a
@@ -192,7 +190,7 @@ This table is the TASK-91 snapshot after TASK-84 (`fd631329`), TASK-85
 (`678557dd`) and TASK-83/TASK-90 Scenario A (`57d6da14`) merged into
 `phase11/ai-investigation`. It keeps the pre-merge snapshot at `9d519f16` in
 history; the reason cells below are updated. The verdicts do not rise: a
-real-model run and a reviewed RCA corpus are still missing, and TASK-84 is a
+real-model run and a v2 RCA corpus are still missing, and TASK-84 is a
 test-only physical-contention observation.
 
 | Layer | Verdict | Reason |
@@ -201,9 +199,9 @@ test-only physical-contention observation.
 | `OBSERVABILITY_READINESS` | **PARTIAL** | Real Zabbix collection/query, automatic trigger-to-Event ingestion and real RECOVERY (`47576698663`), TASK-84 physical-contention run (`47556708973`) and TASK-85 real-Prometheus connector (`47561697545`) verified. No production Prometheus deployment, so a higher verdict is not justified. |
 | `QUERY_SECURITY` | **IMPLEMENTED, PARTIAL ACCEPTANCE** | Trusted execution context, entity scope, budget/cancellation fence and typed verified result; live entity/binding breadth remains deployment-bound. |
 | `INVESTIGATION_READINESS` | **PARTIAL, NOT READY** | Gap/Revision/execution trace implemented; Scenario A proves the real-Zabbix loop with a deterministic provider; TASK-82 proves a real-model query path and ends `PARTIAL` with an unresolved gap. |
-| `REAL_MODEL_READINESS` | **REAL_MODEL_PARTIAL** | Real Magpie `new-api` + real Zabbix CI run passed the independent assertion at `b89369dd`; the model itself left an unresolved gap, and reviewed RCA quality remains absent. |
-| `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; ground truth is DRAFT and no reviewed corpus or real-model benchmark exists. |
-| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario C chain PASS (`47695969759`, head `f53d70c6`); Scenario D PASS (`47589569184`); TASK-82 real-model runs `47682053774` and `47695969759` both end `PARTIAL`; reviewed corpus is still missing; UX matrix is implemented. |
+| `REAL_MODEL_READINESS` | **REAL_MODEL_PARTIAL** | Real Magpie `new-api` + real Zabbix CI run passed the independent assertion at `b89369dd`; the model itself left an unresolved gap, and RCA quality remains absent. |
+| `RCA_QUALITY` | **NOT ESTABLISHED** | Only a TEST_FIXTURE baseline; the corpus is v1 and no v2 corpus or real-model benchmark exists. |
+| `PRODUCT_ACCEPTANCE` | **PARTIAL** | Scenario A PASS (`47570352140`); Scenario C chain PASS (`47695969759`, head `f53d70c6`); Scenario D PASS (`47589569184`); TASK-82 real-model runs `47682053774` and `47695969759` both end `PARTIAL`; a v2 corpus is still missing; UX matrix is implemented. |
 | `RELEASE_STATUS` | **NO_GO** | Phase 10 external authorization remains outstanding and Phase 11 has unmet product gates. |
 
 ### Gate state at `1205d2da` (all workflows green)
@@ -219,7 +217,7 @@ twelve workflow runs completed **success**: `ci` `47698317577`,
 including `ci-gate` passed.
 
 That green set is a build/test gate, not a release verdict. It does not create a
-reviewed corpus, a benchmark number, Phase 10 credentials or a release approval.
+v2 corpus, a benchmark number, Phase 10 credentials or a release approval.
 
 Later code added a Zabbix boundary fix (`6e78fcc2`: drop sub-second samples past
 the requested window instead of returning a sample the Kernel must reject) and
@@ -242,7 +240,7 @@ the final run's `spec-coverage`, `ci-governance`, `acceptance`, `golden-path`,
 `legacy-regression`, `linux-runtime` and `ci-gate` all pass.
 
 There is now a real-model chain (`f53d70c6`) and a real dual-source run
-(`47589569184`), but still no reviewed (non-DRAFT) corpus and no real-model
+(`47589569184`), but still no v2 corpus and no real-model
 quality baseline. `RCA_QUALITY` and `RELEASE_STATUS` are unchanged.
 
 **Phase 11 is not release-ready.** The branch now has a real Zabbix telemetry
@@ -252,7 +250,7 @@ lifecycle, an execution trace, a standalone `/app/investigations` workspace, a r
 Chromium entity matrix, deterministic RCA ranking and structured v2 evaluation
 semantics. It now also has a real-Prometheus connector/query/Evidence proof
 through the shipped OCI plugin and Gateway. It still lacks a real model result, a
-production Prometheus deployment, a reviewed golden corpus and a real-model RCA
+production Prometheus deployment, a v2 golden corpus and a real-model RCA
 benchmark. Automatic Zabbix trigger ingestion and real RECOVERY are verified
 (`47576698663`), Scenario A verifies the real-Zabbix Gap loop with a
 deterministic provider (`47570352140`), and Scenario D verifies a real Zabbix +

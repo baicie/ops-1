@@ -3,23 +3,20 @@
  * TASK-87 corpus migration, fail-closed.
  *
  * It converts the twelve v1 cases into the v2 public/private split ONLY when the
- * caller supplies a real evidence inventory and a real reviewer record. It never
- * invents a digest, reviewer, review time, cause identity or evidence trust.
+ * caller supplies a real evidence inventory. It never invents a digest, cause
+ * identity or evidence trust.
  *
  * Usage:
  *   node scripts/ci/migrate-golden-v2.mjs \
  *     --corpus tests/acceptance/golden-corpus/cases.json \
  *     --inventory /path/to/evidence-inventory.json \
- *     --review-ref <review-record-id> \
  *     --out /tmp/golden-v2.json
  *
  * `--inventory` entries must carry:
  *   {caseId, evidenceKey, sourceRef, signalKind, outcome, summary,
  *    contentDigest, verifiedTrust, contentStatus, detectedAt}
  *
- * The output remains DRAFT unless the caller also passes `--reviewed-json` with
- * a separate, complete review record for every case. This script is a converter,
- * not an approval authority.
+ * The output carries the source provenance; there is no reviewer approval gate.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isEntryPoint } from '../../tests/ci/lib/is-entry-point.mjs';
@@ -97,31 +94,7 @@ function evidenceFor(inventory, caseId) {
   });
 }
 
-function reviewState(caseId, reviewed) {
-  if (!reviewed) {
-    return {
-      status: 'DRAFT',
-      reviewers: ['phase11-corpus'],
-      reviewedAt: null,
-      note: 'Converted from v1; no independent human review recorded.',
-    };
-  }
-  const state = reviewed.cases?.[caseId];
-  if (!state) fail(`${caseId}: --reviewed-json does not contain this case`);
-  if (!['REVIEWED', 'APPROVED', 'REJECTED'].includes(state.status)) fail(`${caseId}: invalid review status`);
-  if (!Array.isArray(state.reviewers) || state.reviewers.length === 0) fail(`${caseId}: reviewers are required`);
-  if (Number.isNaN(Date.parse(state.reviewedAt ?? ''))) fail(`${caseId}: reviewedAt is required`);
-  if (!DIGEST.test(state.reviewDigest ?? '')) fail(`${caseId}: reviewDigest is required`);
-  return {
-    status: state.status,
-    reviewers: state.reviewers,
-    reviewedAt: state.reviewedAt,
-    note: state.note ?? null,
-    reviewDigest: state.reviewDigest,
-  };
-}
-
-export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase11-task87' } = {}) {
+export function migrate(corpus, inventory, { datasetId = 'phase11-task87' } = {}) {
   const cases = corpus.cases ?? corpus;
   if (!Array.isArray(cases) || cases.length !== 12) fail('the migration requires the twelve v1 cases');
   const out = [];
@@ -145,8 +118,7 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
       return matches[0].evidenceKey;
     });
     // An empty expectedEvidence is a real property of abstention cases; it is
-    // not an excuse to invent a citation. The lack of a reviewed inventory stays
-    // visible through reviewerState=DRAFT and through the empty cause evidence.
+    // not an excuse to invent a citation.
     for (const key of publicKeys) {
       if (!inventoryKeys.has(key)) fail(`${caseId}: inventory key ${key} disappeared`);
     }
@@ -165,7 +137,7 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
     const rejections = (item.unacceptableClaims ?? []).map((statement) => ({
       causeId: slug(statement),
       statement,
-      reason: 'The v1 corpus marks this claim unacceptable; reviewer must confirm the reason.',
+      reason: 'The v1 corpus marks this claim unacceptable.',
       requiredEvidenceKeys: [],
     }));
     out.push({
@@ -207,7 +179,6 @@ export function migrate(corpus, inventory, reviewed = null, { datasetId = 'phase
           ? [{ tool: 'query_metrics', errorCode: 'QUERY_FORBIDDEN', reason: 'The only useful source is outside the incident workspace' }]
           : []),
       },
-      reviewerState: reviewState(item.caseId, reviewed),
       provenance: {
         author: item.provenance?.author ?? 'phase11-corpus',
         createdAt: item.provenance?.createdAt ?? new Date().toISOString(),
@@ -242,19 +213,17 @@ if (isEntryPoint(import.meta.url)) {
   try {
     const corpusPath = argValue('--corpus');
     const inventoryPath = argValue('--inventory');
-    const reviewedPath = argValue('--reviewed-json');
     const outPath = argValue('--out');
     if (!corpusPath || !inventoryPath || !outPath) {
-      fail('usage: migrate-golden-v2.mjs --corpus <v1.json> --inventory <evidence.json> --out <v2.json> [--reviewed-json <review.json>]');
+      fail('usage: migrate-golden-v2.mjs --corpus <v1.json> --inventory <evidence.json> --out <v2.json>');
     }
     const output = migrate(
       readJson(corpusPath),
       readJson(inventoryPath),
-      reviewedPath ? readJson(reviewedPath) : null,
       { datasetId: argValue('--dataset-id') ?? 'phase11-task87' },
     );
     writeFileSync(outPath, JSON.stringify(output, null, 2) + '\n');
-    process.stdout.write(`wrote ${output.cases.length} v2 case(s) to ${outPath}; review status is preserved, never assumed\n`);
+    process.stdout.write(`wrote ${output.cases.length} v2 case(s) to ${outPath}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(2);

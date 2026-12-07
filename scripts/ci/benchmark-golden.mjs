@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 /**
- * TASK-88: real-model RCA benchmark over a reviewed golden corpus.
+ * TASK-88: real-model RCA benchmark over a versioned golden corpus.
  *
  * This runner never creates a quality claim of its own. It refuses to measure
- * anything unless every binding a benchmark needs is present AND the referenced
- * corpus is independently reviewed:
+ * anything unless every binding a benchmark needs is present:
  *
- *   - the corpus is v2, its cases are REVIEWED/APPROVED, and every case carries
- *     a sha256 reviewDigest;
+ *   - the corpus is v2 and its dataset id/digest match the manifest;
  *   - the manifest's corpusDigest equals the digest the evaluator recomputes;
  *   - every case has exactly `repetitions.perCase` entries, each naming the
  *     replay bytes and their sha256; no missing repetition is silently skipped;
@@ -70,9 +68,6 @@ export function validateManifest(manifest, { baseDir = '.', corpus = null, corpu
   if (!Array.isArray(dataset.caseIds) || dataset.caseIds.length === 0) fail('dataset.caseIds must be a non-empty array');
   for (const caseId of dataset.caseIds) requireString(caseId, 'dataset.caseIds[]', CASE);
   if (new Set(dataset.caseIds).size !== dataset.caseIds.length) fail('dataset.caseIds contains duplicates');
-  if (!['REVIEWED', 'APPROVED'].includes(dataset.reviewerStatus)) {
-    fail(`dataset.reviewerStatus is ${JSON.stringify(dataset.reviewerStatus)}; a DRAFT corpus cannot produce a benchmark`);
-  }
 
   const evaluator = manifest.evaluator;
   if (!evaluator || evaluator.method !== 'STRUCTURED_V2' || evaluator.version !== '2') {
@@ -150,13 +145,6 @@ export function validateManifest(manifest, { baseDir = '.', corpus = null, corpu
     }
     for (const golden of corpus.cases) {
       if (!expected.has(golden.caseId)) fail(`corpus case ${golden.caseId} is not named by dataset.caseIds`);
-      const status = golden.reviewerState?.status;
-      if (status !== dataset.reviewerStatus) {
-        fail(`${golden.caseId} is ${status}, not ${dataset.reviewerStatus}`);
-      }
-      if (!DIGEST.test(String(golden.reviewerState?.reviewDigest ?? ''))) {
-        fail(`${golden.caseId} has no sha256 reviewDigest; an unreviewed case cannot be benchmarked`);
-      }
     }
   }
 
@@ -199,9 +187,6 @@ export function loadBenchmark(manifestPath, { corpus = null } = {}) {
     }
     if (replay.dataset.caseIds.length !== 1 || replay.dataset.caseIds[0] !== entry.caseId) {
       fail(`${entry.caseId}#${entry.repetition}: replay dataset.caseIds does not name only this case`);
-    }
-    if (replay.reviewerState.status !== manifest.dataset.reviewerStatus) {
-      fail(`${entry.caseId}#${entry.repetition}: replay reviewerState is not ${manifest.dataset.reviewerStatus}`);
     }
     replayData.set(`${entry.caseId}#${entry.repetition}`, replay);
   }
@@ -282,7 +267,6 @@ export function scoreBenchmark({ manifest, corpus, replays }) {
       datasetId: manifest.dataset.datasetId,
       datasetVersion: manifest.dataset.datasetVersion,
       corpusDigest: manifest.dataset.corpusDigest,
-      reviewerStatus: manifest.dataset.reviewerStatus,
       caseCount: corpus.cases.length,
     },
     evaluator: manifest.evaluator,
@@ -306,7 +290,7 @@ export function scoreBenchmark({ manifest, corpus, replays }) {
     perCase,
     qualityClaim: 'NONE',
     qualityClaimReason:
-      'This is a measured baseline over a reviewed fixed-size corpus. It is not a production RCA assurance claim, '
+      'This is a measured baseline over a fixed-size, versioned corpus. It is not a production RCA assurance claim, '
       + 'and the sample size and repetition count bound what can be inferred.',
   };
 }

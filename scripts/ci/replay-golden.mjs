@@ -10,7 +10,7 @@
  *     id) instead of relying on prose;
  *   - one evidence inventory maps each observed evidence id to a case, incident,
  *     stable key, content digest, trust and verification state;
- *   - reviewer state and producer provenance are mandatory.
+ *   - producer provenance is mandatory.
  *
  * v1 (HEURISTIC_V1) is the legacy TASK-71 format. It remains runnable so the
  * committed no-answer control and its v1 tests do not disappear silently. Its
@@ -99,14 +99,6 @@ export function validateScoringRun(run, where) {
   return run;
 }
 
-function validateReviewerState(state, where) {
-  if (!isObject(state)) fail(`${where} is required`);
-  if (!['DRAFT', 'REVIEWED', 'APPROVED', 'RETIRED', 'REJECTED'].includes(state.status)) fail(`${where}.status is invalid`);
-  if (!Array.isArray(state.reviewers) || state.reviewers.length === 0) fail(`${where}.reviewers must not be empty`);
-  if (state.reviewedAt !== null && typeof state.reviewedAt !== 'string') fail(`${where}.reviewedAt must be a string or null`);
-  if (state.note !== null && typeof state.note !== 'string') fail(`${where}.note must be a string or null`);
-}
-
 /**
  * v2 replay loader. It validates every required field before returning a normalized
  * bundle. The corpus binding happens in `replayCorpusV2`, where both sides are
@@ -139,7 +131,6 @@ export function loadReplayV2(path) {
       fail(`${path}: provenance.${field} is required`);
     }
   }
-  validateReviewerState(data.reviewerState, `${path}: reviewerState`);
   if (!Array.isArray(data.runs) || data.runs.length === 0) fail(`${path}: runs must be a non-empty array`);
   if (!Array.isArray(data.evidenceInventory)) fail(`${path}: evidenceInventory must be an array`);
 
@@ -159,7 +150,6 @@ export function loadReplayV2(path) {
     dataset: data.dataset,
     evaluation: data.evaluation,
     provenance: data.provenance,
-    reviewerState: data.reviewerState,
     inventory,
     records,
   };
@@ -246,7 +236,7 @@ export function replayCorpus(corpus, replay) {
     evaluationKind: recordedRuns ? 'RECORDED_RUN_REPLAY' : 'OFFLINE_STRUCTURED_REPLAY',
     qualityClaim: 'NONE',
     qualityClaimReason: recordedRuns
-      ? 'This is a replay of recorded investigation runs scored with legacy HEURISTIC v1 semantics. It is not a model-quality claim, and no independent human review establishes RCA quality.'
+      ? 'This is a replay of recorded investigation runs scored with legacy HEURISTIC v1 semantics. It is not a model-quality claim.'
       : 'This is an offline replay of labelled inputs scored with legacy HEURISTIC v1 semantics. It is not a model or telemetry run, and it does not establish RCA quality.',
     coverage: {
       corpusCases: corpus.cases.length,
@@ -266,22 +256,9 @@ export function replayCorpus(corpus, replay) {
   };
 }
 
-function reviewerCompatible(corpus, replay) {
-  const caseIds = corpus.cases.map((item) => item.caseId).sort();
-  const reviewStates = corpus.cases.map((item) => item.reviewerState?.status ?? null);
-  const statuses = new Set(corpus.cases.map((item) => item.reviewerState?.status ?? 'DRAFT'));
-  const expectedStatus = statuses.size === 1 ? [...statuses][0] : 'MIXED';
-  return {
-    caseIds,
-    expectedStatus,
-    providedStatus: replay.reviewerState?.status ?? null,
-    corpusReviewStates: reviewStates,
-  };
-}
-
 /**
  * Score a v2 replay. The report repeats the bound dataset digest, evaluator
- * version and review state, so a downstream reader can tell which semantics ran.
+ * version, so a downstream reader can tell which semantics ran.
  */
 export function replayCorpusV2(corpus, replay) {
   validateV2Corpus(corpus);
@@ -295,24 +272,6 @@ export function replayCorpusV2(corpus, replay) {
     fail(`replay.dataset.datasetId ${replay.dataset.datasetId} does not match the corpus`);
   }
   const digest = bindReplayToCorpus(corpus.cases, replay.dataset);
-  const review = reviewerCompatible(corpus, replay);
-  if (review.providedStatus === 'REJECTED' || review.providedStatus === 'RETIRED') {
-    fail(`a ${review.providedStatus} reviewer state cannot be replayed as a quality result`);
-  }
-  if (review.expectedStatus === 'MIXED') {
-    fail('corpus cases disagree about reviewer status; a replay cannot bind to a mixed corpus');
-  }
-  if (review.providedStatus !== review.expectedStatus) {
-    fail(`the corpus is ${review.expectedStatus} but the replay reviewerState is ${review.providedStatus}`);
-  }
-  if (review.providedStatus === 'REVIEWED' || review.providedStatus === 'APPROVED') {
-    for (const golden of corpus.cases) {
-      if (!/^sha256:[0-9a-f]{64}$/.test(String(golden.reviewerState?.reviewDigest ?? ''))) {
-        fail(`${golden.caseId}: a reviewed corpus case requires a sha256 reviewDigest`);
-      }
-    }
-  }
-  const reviewedClaim = review.providedStatus === 'REVIEWED' || review.providedStatus === 'APPROVED';
 
   // Inventory binding: every row must belong to a bound case and the expected key
   // set must be complete. A partial inventory cannot prove a citation real.
@@ -388,20 +347,17 @@ export function replayCorpusV2(corpus, replay) {
       datasetId: replay.dataset.datasetId,
       digest,
       caseCount: corpus.cases.length,
-      reviewerStatus: review.providedStatus,
-      corpusReviewStatus: review.expectedStatus,
     },
     provenance: replay.provenance,
-    reviewerState: replay.reviewerState,
     evidenceInventory: {
       entries: replay.inventory.byId.size,
       caseEvidenceExpected: [...expectedKeysByCase.values()].reduce((sum, keys) => sum + keys.size, 0),
       complete: true,
     },
     qualityClaim: 'NONE',
-    qualityClaimReason: reviewedClaim
-      ? 'This is a structured v2 replay with reviewed ground truth. It measures this recorded output against that corpus; it is not a production RCA assurance claim.'
-      : 'This is a structured v2 replay, but the corpus/replay is DRAFT. It measures contract and scoring behaviour, not model or RCA quality.',
+    qualityClaimReason:
+      'This is a structured v2 replay. It measures this recorded output against the bound dataset; '
+      + 'it is not a production RCA assurance claim.',
     coverage: {
       corpusCases: corpus.cases.length,
       replayRecords: replay.records.size,

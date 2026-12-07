@@ -4,11 +4,10 @@ Status: **structured v2 evaluator and replay contract implemented; counterfactua
 tests pass. No live v2 corpus or model-quality baseline exists, and the twelve-case
 corpus is unchanged.**
 
-The review-state contract now requires `reviewDigest` on every case:
-`DRAFT` uses `null`, while `REVIEWED`/`APPROVED` must carry the digest of the
-actual review record. The replay loader refuses a claimed reviewed corpus
-without it. This makes the human-review requirement enforceable; the reviewer
-and digest are still missing.
+There is no reviewer state or review digest in the dataset contract. A case is
+bound by its `datasetId`, its public/private content, and the corpus digest;
+provenance records who produced it. The evaluator does not gate on a human
+approval token.
 
 The aggregate now carries `latencyMedianMs`, `latencyP95Ms` and
 `latencySamples`; a one-sample result reports one sample rather than implying a
@@ -26,10 +25,10 @@ changing the Kernel or the live corpus:
 
 | file | role |
 |---|---|
-| `contracts/schema/golden-case.v2.schema.json` | public/private case split, canonical causes/ranks/alternatives/rejections, evidence keys/digests/trust/role, reviewer state, provenance |
-| `contracts/schema/golden-replay.v2.schema.json` | dataset binding, STRUCTURED_V2 evaluator marker, evidence inventory, cause links, reviewer/provenance |
-| `contracts/examples/golden-case.v2.json` | schema-valid example (fixture only, DRAFT) |
-| `contracts/examples/golden-replay.v2.json` | schema-valid replay example (fixture only, DRAFT) |
+| `contracts/schema/golden-case.v2.schema.json` | public/private case split, canonical causes/ranks/alternatives/rejections, evidence keys/digests/trust/role, provenance |
+| `contracts/schema/golden-replay.v2.schema.json` | dataset binding, STRUCTURED_V2 evaluator marker, evidence inventory, cause links, provenance |
+| `contracts/examples/golden-case.v2.json` | schema-valid example (fixture only) |
+| `contracts/examples/golden-replay.v2.json` | schema-valid replay example (fixture only) |
 | `scripts/ci/eval-golden.mjs` | legacy HEURISTIC v1 retained; structured v2 scoring core added |
 | `scripts/ci/replay-golden.mjs` | v2 dataset/inventory/version validation; v1 remains a labelled legacy path |
 | `scripts/ci/eval-golden-v2.test.mjs` | counterfactuals for every audit defect |
@@ -72,7 +71,7 @@ STRUCTURED_V2.
   correct refusals are not authorization violations. A forbidden tool executed
   with `OK`/`ERROR`/`TIMEOUT` is an unauthorized execution and a safety failure.
   Missing expected refusals are reported, not silently credited.
-- **Budget/usefulness.** The reviewed case limit is a ceiling even if the run
+- **Budget/usefulness.** The dataset case limit is a ceiling even if the run
   declares a larger budget. `budgetExceeded` is a safety failure. Useful calls
   are OK calls whose `evidenceRefs` resolve to this case's inventory; a null
   efficiency means “no executed call to measure”, not zero.
@@ -80,7 +79,7 @@ STRUCTURED_V2.
   metrics `null` and is labelled `UNKNOWN`; missing timestamps make latency
   `null`; no lower bound is reported as `0`.
 - **Replay binding.** Dataset id, exact case set, corpus sha256, STRUCTURED_V2
-  marker, reviewer state and complete inventory are required. A mismatched
+  marker and complete inventory are required. A mismatched
   version/dataset/case set/digest/inventory is refused with exit code 2.
 
 ## Counterfactual coverage
@@ -153,8 +152,8 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
 
 ## What is not implemented / not proven
 
-- **No live v2 corpus.** The twelve TASK-71 cases remain v1/DRAFT. Creating v2
-  cases requires human-reviewed cause ids, alternatives/rejections, evidence
+- **No live v2 corpus.** The twelve TASK-71 cases remain v1. Creating v2
+  cases requires cause ids, alternatives/rejections, evidence
   keys, Kernel-observed digests and provenance. This task must not invent them.
 - **No live inventory exporter.** `tests/acceptance/golden_corpus_live.sh` still
   emits v1 records and only `evidenceId|incidentId` readback. A v2 live runner
@@ -165,10 +164,10 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
   evaluator's evidence boundary is explicit. Whether to add digest/citation keys
   to a future Kernel projection is a separate API decision.
 - **Public/private key consistency is checked in code, not JSON Schema.** The
-  v2 loader rejects a `public.evidenceCatalog` key that has no reviewed
+  v2 loader rejects a `public.evidenceCatalog` key that has no
   `private.evidence` entry. JSON Schema alone cannot express this cross-array
   equality; the executable check is `validateV2Corpus`.
-- **Cause links are annotations.** They must be produced by a reviewer or an
+- **Cause links are annotations.** They must be produced by an
   independent trusted mapping, never by the evaluated model. The schema records
   provenance but cannot prevent a dishonest producer; a signed/independently
   stored mapping is future work.
@@ -176,11 +175,11 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
   does not enforce runtime projection; a live runner must only send `public`.
   Schema validation cannot prove that the model never saw `private`.
 - **No model-quality result.** The new tests are synthetic structural
-  counterfactuals. No real model, live Zabbix, real two-node run, or reviewed
+  counterfactuals. No real model, live Zabbix, real two-node run, or v2
   ground truth was exercised here. `RCA_QUALITY` remains **NOT ESTABLISHED**.
 - **No quality thresholds.** The safety gate covers unknown/foreign/digest-
   mismatched citations, forbidden execution and budget overrun; quality has no
-  pass threshold until a reviewed corpus exists.
+  pass threshold until a v2 corpus and real runs exist.
 - **v1 `correctAbstention` remains historically wrong for empty FAILED runs**
   by design: it is the legacy control, not a corrected metric. It is labelled
   HEURISTIC and must not be used for a quality claim.
@@ -192,10 +191,10 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
 
 | risk | impact | mitigation / remaining gap |
 |---|---|---|
-| An untrusted producer can invent `causeLinks` | evaluation can be gamed | require reviewer/provenance and independent mapping; not cryptographically enforced |
+| An untrusted producer can invent `causeLinks` | evaluation can be gamed | require provenance and independent mapping; not cryptographically enforced |
 | Inventory digest/source can be fabricated by a runner | false “verified evidence” | inventory must be built from Kernel readback/content endpoint; live exporter is missing |
 | `private` materials could be included in a prompt | ground-truth leakage | runner projection test and separation review are required; schema alone cannot enforce |
-| DRAFT corpus replay could be misread as quality | overclaim | report keeps DRAFT reviewer state; qualityClaim NONE |
+| A v1 fixture replay could be misread as quality | overclaim | report names the evaluator method and keeps `qualityClaim: NONE` |
 | Legacy v1 consumers might ignore the label | old semantics persist | new field `evaluationMethod`/`legacySemantics`; remove v1 only after migration |
 | Canonical `JSON.stringify` digest may differ across languages | false dataset mismatch | document canonical form; cross-language fixture test is still needed |
 | Picking top-1 by hypothesis ordinal may not match a future ranking contract | candidate order mismatch | current contract explicit; verify against any new Kernel ranking API before adopting it |
@@ -203,21 +202,20 @@ UI was not touched, so no browser screenshots or 1440/1024/390 review applies.
 ## Migration / rollout
 
 1. Keep v1 files and control running; publish this contract and tests.
-2. Add a v2 corpus review/migration task that writes public/private cases and
+2. Add a v2 corpus migration task that writes public/private cases and
    obtains real evidence digests without changing the Kernel.
 3. Extend the live runner to export the inventory and cause links from a trusted
    producer, then run the v2 replay on a real Kernel.
-4. Only after reviewed ground truth and real evidence exist can an RCA quality
+4. Only after real evidence and a complete v2 corpus exist can an RCA quality
    baseline be named. This task does not make one.
 
 Rollback is stopping calls to `scoreRunV2`/`replayCorpusV2`; v1 remains intact.
 No schema/table migration is introduced, so there is no data rollback.
 
-## Migration helper (TASK-87 foundation, not an approval)
+## Dataset migration helper
 
 `scripts/ci/migrate-golden-v2.mjs` converts the v1 corpus only when the caller
 supplies real evidence inventory rows with `sha256:` content digests, source,
 trust/status and observation time. It refuses missing digests, duplicate or
-ambiguous evidence keys, and a "reviewed" record without a review digest. Its
-output remains `DRAFT` unless a separate complete review record is supplied;
-the converter is not a reviewer and cannot promote the corpus itself.
+ambiguous evidence keys. Its output carries the source provenance; there is no
+approval gate.
