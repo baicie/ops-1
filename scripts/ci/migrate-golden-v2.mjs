@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * TASK-87 corpus migration, fail-closed.
+ * Golden corpus v1-to-v2 migration, fail-closed.
  *
  * It converts the twelve v1 cases into the v2 public/private split ONLY when the
  * caller supplies a real evidence inventory. It never invents a digest, cause
