@@ -20,7 +20,7 @@ Every verdict below is tied to an artifact or a missing one; no number is invent
 | Second Telemetry Source | `docs/ci/phase11-task-85-prometheus.md`; `.github/workflows/task85-real-prometheus.yml`; `tests/ci/task85_real_prometheus.sh`; GitHub Actions run `47561077668` | **REAL_VERIFIED**: real Prometheus 2.55.1 plus controlled exporter, Kernel/Node/Gateway/OCI connector, actual zero, multi-series, budgets, failures and attested Evidence; deterministic provider, `realModel=NOT_RUN` |
 | Real Model Evidence | `docs/ci/phase11-task-82-real-model.md`; `tests/ci/task82/assert_real_model_run.mjs`; `tests/ci/task90/assert_scenario_c.mjs`; `.github/workflows/phase11-real-zabbix.yml` | **REAL_MODEL_PARTIAL in CI**: dispatch run `47682053774` at `b89369dd` (investigation `7d340581`, 4/4 query Evidence cited) and run `47695969759` at `f53d70c6` (Scenario C: poller Incident `ea1130b1`, real-model investigation `a8e7872f`, 2 successful queries, human verdict `CONFIRMED`). Both runs used Magpie `new-api` `deepseek-v4.1-flash` (reported `deepseek/deepseek-v4.1-flash`), both ended `PARTIAL` with unresolved gaps. No reviewed corpus or quality benchmark yet. |
 | Evaluation Baseline | `scripts/ci/eval-golden.mjs` + `scripts/ci/replay-golden.mjs` + `tests/acceptance/golden_corpus_live.sh`; `artifacts/phase11/golden-corpus-live-2881ade3/` | **live 12-case TEST_FIXTURE baseline**: 12 scored, root accuracy 0, citation coverage 0.3333, correct abstention 0.5833, authz 0, unknown ids 0, 14/14 citations read back; no model quality baseline |
-| Golden Dataset Review | `tests/acceptance/golden-corpus/cases.json`; `scripts/ci/migrate-golden-v2.mjs` | **TASK-87 PARTIAL / HUMAN_REVIEW_BLOCKED**: all 12 v1 cases remain `DRAFT`; the v2 migrator now preserves abstention cases, public/private fields, alternatives and review provenance, but no independent human reviewer has supplied a review record or review digest |
+| Golden Dataset Review | `tests/acceptance/golden-corpus/cases.json`; `scripts/ci/migrate-golden-v2.mjs` | **TASK-87 EXCLUDED BY OWNER (2026-12-07)** from this round's completion condition. All 12 v1 cases remain `DRAFT`; no independent human reviewer has supplied a review record or review digest. No automation is substituted. |
 | Security Report | matrix §Provider Risks, TASK-67/66 docs, TASK-70 run log | partial; live source/plugin boundary and secret checks passed, provider-boundary risks remain |
 | Known Limitations | this document, §Known limitations | present |
 
@@ -50,11 +50,11 @@ offline replay boundary and live Kernel replay are wired into CI. The live
 The v2 migrator and replay loader now refuse a claimed `REVIEWED`/`APPROVED`
 case without a `reviewDigest`; DRAFT cases may omit it. This keeps a future
 dataset from asserting human review it cannot prove, but it does not supply the
-reviewer. `TASK-87` remains `PARTIAL / HUMAN_REVIEW_BLOCKED`, and `TASK-88`
-now has a fail-closed benchmark harness
+reviewer. `TASK-87` is excluded by the owner from this round (2026-12-07) and
+remains `DRAFT / HUMAN_REVIEW_BLOCKED` technically. `TASK-88` now has a fail-closed benchmark harness
 (`scripts/ci/benchmark-golden.mjs`,
 `contracts/schema/golden-benchmark.v1.schema.json`) but remains
-`NOT_EXECUTED / BLOCKED_ON_REVIEWED_CORPUS`. The harness binds dataset
+`HARNESS_COMPLETE / NOT_EXECUTED (TASK-87 excluded)`. The harness binds dataset
 version/digest, scorer commit, prompt and query-policy versions, harness commit,
 one model, fixed parameters and every repetition's replay digest, and refuses a
 DRAFT corpus, a missing repetition, a tampered replay, a fixture adapter or a
@@ -220,6 +220,13 @@ including `ci-gate` passed.
 
 That green set is a build/test gate, not a release verdict. It does not create a
 reviewed corpus, a benchmark number, Phase 10 credentials or a release approval.
+
+Later code added a Zabbix boundary fix (`6e78fcc2`: drop sub-second samples past
+the requested window instead of returning a sample the Kernel must reject) and
+one more real-model dispatch (`47736120378`) failed on
+`MODEL_RESPONSE_INVALID` before querying. That is a model-output failure, not a
+plugin or Kernel regression; the deterministic `phase11-real-zabbix` PR run on
+the same SHA passed.
 
 ### Earlier green snapshot at `69756c22` (historical)
 
