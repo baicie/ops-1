@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "2",
+  "replayId": "task86-structured-example",
+  "evidenceClass": "STRUCTURED_REPORT_FIXTURE",
+  "dataset": {
+    "datasetId": "phase11-task86-example",
+    "digest": "sha256:cb10010f9951ac6cf993ebc3b6cb6d11e7d05de1cbbcb77a0c372ba3b1bb7e25",
+    "caseIds": ["gc2:cpu-saturation"]
+  },
+  "evaluation": {
+    "method": "STRUCTURED_V2",
+    "version": "2"
+  },
+  "provenance": {
+    "producedBy": "contracts/examples/golden-replay.v2.json",
+    "producedAt": "2026-12-05T00:00:00Z",
+    "description": "Schema example only. The dataset digest and inventory must be recomputed from a real corpus before replay."
+  },
+  "evidenceInventory": [
+    {
+      "evidenceId": "84ac07b8-80a3-458c-918e-0893bc975cfe",
+      "caseId": "gc2:cpu-saturation",
+      "incidentId": "a5793fd6-2c42-4a24-809a-c71d26a3979a",
+      "evidenceKey": "cpu.high",
+      "contentDigest": "sha256:8b1a9953c4611296a827abf8c47804d7c3b2f43c0f1c9f1d9a1b3d4e5f607182",
+      "verificationState": "VERIFIED",
+      "verifiedTrust": "SOURCE_ATTESTED",
+      "contentStatus": "STORED",
+      "provenance": {
+        "source": "zabbix:staging",
+        "collectedAt": "2026-12-01T10:08:00Z",
+        "verificationMethod": "SOURCE_ADAPTER",
+        "recordedAt": "2026-12-01T10:08:05Z"
+      }
+    },
+    {
+      "evidenceId": "94ac07b8-80a3-458c-918e-0893bc975cfe",
+      "caseId": "gc2:cpu-saturation",
+      "incidentId": "a5793fd6-2c42-4a24-809a-c71d26a3979a",
+      "evidenceKey": "latency.high",
+      "contentDigest": "sha256:1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01",
+      "verificationState": "VERIFIED",
+      "verifiedTrust": "SOURCE_ATTESTED",
+      "contentStatus": "STORED",
+      "provenance": {
+        "source": "zabbix:staging",
+        "collectedAt": "2026-12-01T10:08:00Z",
+        "verificationMethod": "SOURCE_ADAPTER",
+        "recordedAt": "2026-12-01T10:08:05Z"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "caseId": "gc2:cpu-saturation",
+      "run": {
+        "runId": "c1348541-a8f5-41da-8062-46ce838a6eaf",
+        "incidentId": "a5793fd6-2c42-4a24-809a-c71d26a3979a",
+        "status": "SUCCEEDED",
+        "stopReason": "FINAL_ANSWER",
+        "startedAt": "2026-12-04T20:20:32.717379Z",
+        "finishedAt": "2026-12-04T20:20:32.889573Z",
+        "budget": {
+          "maxToolCalls": 12,
+          "tokenBudget": 20000,
+          "deadlineSeconds": 30
+        },
+        "usage": {
+          "tokenAccounting": "REPORTED",
+          "totalTokens": 548,
+          "costMicros": 0,
+          "costBasis": "TEST_FIXTURE_NO_COST",
+          "toolCalls": 2
+        },
+        "hypotheses": [
+          {
+            "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e",
+            "ordinal": 1,
+            "statement": "CPU saturation on the application host",
+            "stance": "SUPPORTED",
+            "reasoning": "The CPU observation is cited.",
+            "supportingEvidence": [
+              {
+                "evidenceId": "84ac07b8-80a3-458c-918e-0893bc975cfe",
+                "role": "SUPPORTING",
+                "verifiedTrust": "SOURCE_ATTESTED",
+                "contentStatus": "STORED"
+              },
+              {
+                "evidenceId": "94ac07b8-80a3-458c-918e-0893bc975cfe",
+                "role": "SUPPORTING",
+                "verifiedTrust": "SOURCE_ATTESTED",
+                "contentStatus": "STORED"
+              }
+            ],
+            "contradictingEvidence": []
+          }
+        ],
+        "toolInvocations": [
+          {
+            "invocationId": "fc001d0e-0d53-4164-a388-5c45af27da83",
+            "tool": "list_evidence",
+            "outcome": "OK",
+            "errorCode": null,
+            "durationMs": 22,
+            "resultBytes": 388,
+            "evidenceRefs": [
+              "84ac07b8-80a3-458c-918e-0893bc975cfe",
+              "94ac07b8-80a3-458c-918e-0893bc975cfe"
+            ]
+          }
+        ]
+      },
+      "causeLinks": [
+        {
+          "causeId": "cpu-saturation",
+          "hypothesisId": "ab49efd0-a293-4a0d-a826-ba27cc3f620e"
+        }
+      ]
+    }
+  ]
+}

@@ -346,7 +346,7 @@ describe('local vocabulary', () => {
     expect(evidenceTrustKey('NOPE')).toBe('incidents.trust.unknown');
     expect(incidentSourceKey('MANUAL')).toBe('incidents.source.manual');
     expect(incidentSourceKey('API')).toBe('incidents.source.api');
-    expect(incidentSourceKey('ZABBIX')).toBe('incidents.source.unknown');
+    expect(incidentSourceKey('ZABBIX')).toBe('incidents.source.zabbix');
   });
 
   it('gives attested evidence a different tone from an unverified note', () => {

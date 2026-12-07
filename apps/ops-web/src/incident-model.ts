@@ -743,13 +743,14 @@ export function evidenceTrustTone(code?: string | null): StatusTone {
 }
 
 /**
- * Where the record came from. The slice's source set is exactly {MANUAL, API}; the page states
- * that Zabbix and Nebula are not connected, so this label is the whole provenance story.
+ * Where the record came from. The Kernel's closed set is {MANUAL, API, ZABBIX}
+ * (migration 0026); an unknown future source stays visibly unknown.
  */
 export function incidentSourceKey(code?: string | null): MessageKey {
   switch ((code ?? '').toUpperCase()) {
     case 'MANUAL': return 'incidents.source.manual';
     case 'API': return 'incidents.source.api';
+    case 'ZABBIX': return 'incidents.source.zabbix';
     default: return 'incidents.source.unknown';
   }
 }

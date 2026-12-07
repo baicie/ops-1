@@ -1,0 +1,54 @@
+import { defineConfig, devices } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..', '..');
+
+/** Use the already-installed Chromium when present; the host can be offline. */
+function installedChromium(): string | undefined {
+  const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
+  if (!fs.existsSync(cache)) return undefined;
+  for (const entry of fs.readdirSync(cache).sort().reverse()) {
+    if (!entry.startsWith('chromium_headless_shell-')) continue;
+    const candidate = path.join(
+      cache,
+      entry,
+      'chrome-headless-shell-mac-arm64',
+      'chrome-headless-shell',
+    );
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export default defineConfig({
+  testDir: HERE,
+  testMatch: 'task79-entity.spec.ts',
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: {
+    baseURL: 'http://127.0.0.1:5199',
+    headless: true,
+    trace: 'retain-on-failure',
+    storageState: { cookies: [], origins: [] },
+  },
+  webServer: {
+    command: `node ${ROOT}/node_modules/vite/bin/vite.js --config ${HERE}/task69-vite.config.mjs --host 127.0.0.1 --port 5199`,
+    url: 'http://127.0.0.1:5199/task79-entity.html',
+    reuseExistingServer: true,
+    timeout: 60_000,
+  },
+  projects: [{
+    name: 'chromium',
+    use: {
+      ...devices['Desktop Chrome'],
+      ...(installedChromium() ? { launchOptions: { executablePath: installedChromium() } } : {}),
+    },
+  }],
+});

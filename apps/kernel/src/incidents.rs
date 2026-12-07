@@ -31,6 +31,7 @@ use axum::response::Response;
 use axum::Json;
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
+use opsweave_contracts::Role;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -760,9 +761,64 @@ pub(crate) async fn append_automation_evidence(
         },
         incident_id,
         payload,
+        None,
     )
     .await?;
     Ok(view.evidence_id)
+}
+
+/// The investigation's path into the same evidence writer.
+///
+/// The collection was produced by the source plugin and carries that plugin's
+/// v2 attestation. This function re-uses the user-scoped writer, so the same
+/// attestation, digest and incident-state checks apply. The actor is the
+/// investigation's scope user, and the audit row says the write came from an
+/// investigation.
+pub(crate) async fn append_investigation_evidence(
+    state: &AppState,
+    run_id: Uuid,
+    scope_user_id: Uuid,
+    incident_id: Uuid,
+    evidence: serde_json::Value,
+) -> AppResult<EvidenceView> {
+    // The commit fence. The review audit and the investigation loop share the
+    // same cancellation contract: once an operator cancelled a run, a late
+    // collection may have spent real money, but it may not become a new
+    // successful investigation effect.
+    let role: Option<String> = sqlx::query_scalar("SELECT role FROM kernel.users WHERE id=$1")
+        .bind(scope_user_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(role) = role else {
+        return Err(AppError::new(
+            StatusCode::FORBIDDEN,
+            "SCOPE_IDENTITY_UNAVAILABLE",
+            "the account this investigation runs as no longer exists",
+        ));
+    };
+    let role: Role = role
+        .parse()
+        .map_err(|_| AppError::forbidden("the investigation account role is not recognised"))?;
+    let caller = DataScope::resolve_for(&state.db, scope_user_id, role).await?;
+    let payload: CreateEvidenceRequest = serde_json::from_value(evidence).map_err(|error| {
+        AppError::bad_request(format!("investigation evidence is not valid: {error}"))
+    })?;
+    let (_, view) = insert_evidence_as(
+        &state.db,
+        &state.config.evidence_adapters,
+        caller,
+        EvidenceActor {
+            actor_type: "USER",
+            actor_id: scope_user_id,
+            automation_job_id: None,
+            lease: None,
+        },
+        incident_id,
+        payload,
+        Some(run_id),
+    )
+    .await?;
+    Ok(view)
 }
 
 /// The Evidence a job already committed, if any. This is the recovery read:
@@ -1272,7 +1328,7 @@ async fn insert_evidence(
         automation_job_id: None,
         lease: None,
     };
-    insert_evidence_as(db, adapters, caller, actor, incident_id, payload).await
+    insert_evidence_as(db, adapters, caller, actor, incident_id, payload, None).await
 }
 
 /// The execution grant a worker holds when it asks to write an automation
@@ -1310,6 +1366,7 @@ async fn insert_evidence_as(
     actor: EvidenceActor,
     incident_id: Uuid,
     payload: CreateEvidenceRequest,
+    investigation_run_id: Option<Uuid>,
 ) -> AppResult<(bool, EvidenceView)> {
     let automation_job_id = actor.automation_job_id;
     let kind = closed_set(&payload.kind, EVIDENCE_KINDS, "kind")?;
@@ -1370,6 +1427,48 @@ async fn insert_evidence_as(
     // together: rolled back after the transition, an audit failure would leave
     // the incident investigating evidence that this endpoint never accepted.
     let mut tx = db.begin().await?;
+    if let Some(run_id) = investigation_run_id {
+        // The exact transaction that writes the evidence holds the run row. A
+        // cancellation must wait for this commit or win before it; a late
+        // result can therefore never turn a cancelled run into new evidence.
+        let run: Option<(String, bool)> = sqlx::query_as(
+            "SELECT status, cancel_requested_at IS NOT NULL
+               FROM kernel.investigation_runs
+              WHERE run_id=$1 AND incident_id=$2
+              FOR UPDATE",
+        )
+        .bind(run_id)
+        .bind(incident_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        match run {
+            Some((status, false)) if status == "RUNNING" => {}
+            Some((status, true)) => {
+                tx.rollback().await?;
+                return Err(AppError::conflict(
+                    "INVESTIGATION_CANCELLED",
+                    format!(
+                        "this investigation was cancelled before its query evidence could be committed (run status {status}); the external collection is not turned into a successful result"
+                    ),
+                ));
+            }
+            Some((status, _)) => {
+                tx.rollback().await?;
+                return Err(AppError::conflict(
+                    "INVESTIGATION_NOT_RUNNING",
+                    format!(
+                        "the investigation is no longer running ({status}); its late query result cannot be written as new evidence"
+                    ),
+                ));
+            }
+            None => {
+                tx.rollback().await?;
+                return Err(AppError::not_found(
+                    "the investigation run does not belong to this incident",
+                ));
+            }
+        }
+    }
     // B1.8 Phase 2: an automation effect may only be created by the worker that
     // currently holds the job's execution grant. The job row is locked first
     // (the same lock finish_success/claim/reaper take), and the generation must
@@ -2208,6 +2307,17 @@ async fn incident_workspace(db: &PgPool, caller: DataScope, incident_id: Uuid) -
     .ok_or_else(incident_not_found)
 }
 
+/// The incident's workspace for a caller whose predicate was already resolved.
+/// Kept as a named read so the query gateway can state that it re-applied the
+/// same authority as the HTTP incident route.
+pub(crate) async fn incident_workspace_for_scope(
+    db: &PgPool,
+    caller: DataScope,
+    incident_id: Uuid,
+) -> AppResult<Uuid> {
+    incident_workspace(db, caller, incident_id).await
+}
+
 async fn query_evidence_row(db: &PgPool, evidence_id: Uuid) -> AppResult<EvidenceView> {
     sqlx::query_as::<_, EvidenceView>(&format!("{EVIDENCE_SELECT} WHERE e.evidence_id=$1"))
         .bind(evidence_id)
@@ -2236,14 +2346,14 @@ async fn query_evidence_row(db: &PgPool, evidence_id: Uuid) -> AppResult<Evidenc
 /// the verifier have to cover every field, and a loose argument list is exactly
 /// how one of them gets a field the other forgets.
 #[derive(Clone, Copy)]
-struct EvidenceTuple<'a> {
-    incident_id: Uuid,
+pub(crate) struct EvidenceTuple<'a> {
+    pub(crate) incident_id: Uuid,
     /// The incident's workspace, read by the Kernel from the trusted record.
-    workspace_id: Uuid,
-    kind: &'a str,
-    source: &'a str,
-    collected_at: DateTime<Utc>,
-    content_ref: &'a str,
+    pub(crate) workspace_id: Uuid,
+    pub(crate) kind: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) collected_at: DateTime<Utc>,
+    pub(crate) content_ref: &'a str,
 }
 
 /// The Kernel's conclusion about one evidence row, settled before any SQL runs.
@@ -2421,7 +2531,7 @@ struct AttestationClaims<'a> {
     issued_at_unix: i64,
 }
 
-fn attestation_payload(
+pub(crate) fn attestation_payload(
     adapter_id: &str,
     tuple: &EvidenceTuple<'_>,
     issued_at: DateTime<Utc>,
@@ -2556,6 +2666,43 @@ pub(crate) fn verify_stored_content(
             body.len()
         ),
     ))
+}
+
+/// Read the exact bytes the Kernel stored for an incident Evidence row, after
+/// re-checking their length and digest. The investigation query path uses this
+/// rather than trusting a provider response that may differ from what was stored.
+pub(crate) async fn read_verified_content(
+    db: &PgPool,
+    incident_id: Uuid,
+    evidence_id: Uuid,
+) -> AppResult<(String, Vec<u8>, String)> {
+    let stored: Option<StoredContent> = sqlx::query_as(
+        "SELECT c.content_type, c.body, c.content_bytes, c.sha256, c.retention_expires_at
+         FROM kernel.incident_evidence_content c
+         JOIN kernel.incident_evidence e ON e.evidence_id = c.evidence_id
+         WHERE c.evidence_id=$1 AND e.incident_id=$2",
+    )
+    .bind(evidence_id)
+    .bind(incident_id)
+    .fetch_optional(db)
+    .await?;
+    let Some((content_type, body, content_bytes, recorded_sha256, retention_expires_at)) = stored
+    else {
+        return Err(AppError::new(
+            StatusCode::NOT_FOUND,
+            "EVIDENCE_CONTENT_NOT_STORED",
+            "the verified query Evidence row has no stored content",
+        ));
+    };
+    if retention_expires_at <= Utc::now() {
+        return Err(AppError::new(
+            StatusCode::GONE,
+            "EVIDENCE_CONTENT_EXPIRED",
+            "the verified query Evidence content reached its retention horizon",
+        ));
+    }
+    let digest = verify_stored_content(evidence_id, content_bytes, &body, &recorded_sha256)?;
+    Ok((content_type, body, digest))
 }
 
 fn prepare_content(content: &EvidenceContentRequest) -> AppResult<PreparedContent> {

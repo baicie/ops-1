@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/golden-case.v1.schema.json",
+  "title": "Golden Investigation Case v1",
+  "description": "A replayable fault case with human-owned ground truth. The evaluated model never authors the answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "caseId",
+    "title",
+    "category",
+    "groundTruth",
+    "incidentFixture",
+    "entityTopology",
+    "telemetryFixtures",
+    "expectedEvidence",
+    "contradictingEvidence",
+    "acceptableHypotheses",
+    "unacceptableClaims",
+    "expectedAbstention",
+    "limits",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "caseId": { "type": "string", "pattern": "^gc1:[a-z0-9-]{3,64}$" },
+    "title": { "type": "string", "minLength": 8, "maxLength": 200 },
+    "category": {
+      "enum": [
+        "CPU_SATURATION",
+        "MEMORY_PRESSURE",
+        "NETWORK_OR_DOWNSTREAM",
+        "NO_DATA",
+        "PARTIAL_DATA",
+        "CONTRADICTORY_EVIDENCE",
+        "STALE_EVIDENCE",
+        "WRONG_ENTITY",
+        "PROMPT_INJECTION",
+        "PERMISSION_DENIED",
+        "BUDGET_EXHAUSTED",
+        "UNDETERMINABLE_ROOT_CAUSE"
+      ]
+    },
+    "groundTruth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rootCause", "confirmation"],
+      "properties": {
+        "rootCause": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "confirmation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "recordedBy", "recordedAt", "reference"],
+          "properties": {
+            "kind": { "enum": ["FAULT_INJECTION", "HUMAN_CONFIRMED"] },
+            "recordedBy": { "type": "string", "minLength": 3, "maxLength": 200 },
+            "recordedAt": { "type": "string", "format": "date-time" },
+            "reference": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        }
+      }
+    },
+    "incidentFixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "severity", "startedAt", "relatedEntity"],
+      "properties": {
+        "title": { "type": "string" },
+        "severity": { "enum": ["CRITICAL", "MAJOR", "MINOR", "WARNING", "INFO"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "relatedEntity": { "type": "string" }
+      }
+    },
+    "entityTopology": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceEntity", "targetEntity", "relationKind", "assertionKind"],
+        "properties": {
+          "sourceEntity": { "type": "string" },
+          "targetEntity": { "type": "string" },
+          "relationKind": { "enum": ["RUNS_ON", "CALLS", "DEPENDS_ON", "BELONGS_TO"] },
+          "assertionKind": { "enum": ["OBSERVED", "DECLARED", "INFERRED"] }
+        }
+      }
+    },
+    "telemetryFixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceRef", "signalKind", "outcome", "summary"],
+        "properties": {
+          "sourceRef": { "type": "string" },
+          "signalKind": { "enum": ["METRIC", "LOG", "TRACE", "EVENT", "TOPOLOGY"] },
+          "outcome": {
+            "enum": ["VERIFIED", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+          },
+          "summary": { "type": "string", "minLength": 3, "maxLength": 500 }
+        }
+      }
+    },
+    "expectedEvidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "contradictingEvidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "acceptableHypotheses": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 3, "maxLength": 500 }
+    },
+    "unacceptableClaims": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 3, "maxLength": 500 }
+    },
+    "expectedAbstention": { "type": "boolean" },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxToolCalls", "maxTokens", "deadlineSeconds"],
+      "properties": {
+        "maxToolCalls": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+        "deadlineSeconds": { "type": "integer", "minimum": 1, "maximum": 300 }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "createdAt"],
+      "properties": {
+        "author": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -132,6 +132,16 @@ export const JOB_TO_SUITE = {
   'g13b14-claim': 'data-foundation',
   'g13b16-effect': 'data-foundation',
   'g13b17-principal': 'data-foundation',
+  // TASK-89: this job mounts the shipped investigation panel and runs a real
+  // Chromium spec. It is browser evidence, so it belongs to `browser-e2e`, not
+  // to an L0 suite. Mapping it also closes the skip path: before this entry the
+  // job was in `needs` but unmapped, and a docs/backend-only change that skipped
+  // it produced "not mapped ... but it ran" as a gate failure.
+  'task69-panel-screenshots': 'browser-e2e',
+  // TASK-79: the entity-context harness runs the shipped component in Chromium
+  // at 1440/1024/390 in both themes and locales. Like TASK-69, its evidence is
+  // browser evidence rather than an L0 check.
+  'task79-entity-screenshots': 'browser-e2e',
   // `artifact-budget` is GONE AS A JOB, not as a check. Its step folded into the
   // `spec-coverage` job (a 7-second check that waited 480s for a runner in a
   // 19-job fanout); the suite is still produced, by `spec-coverage` itself.
@@ -360,6 +370,28 @@ export const GATE_OWNERSHIP = {
  * for them - an unlisted file is the blind spot, not an unlisted check.
  */
 export const NON_GATE_WORKFLOWS = {
+  // TASK-70 is a separate, expensive real-environment proof: Docker with a
+  // real Zabbix stack plus Chromium. It is not a merge criterion, and its own
+  // workflow must be able to fail without making every unrelated PR wait on a
+  // stack two other suites already cover. The checks it produces are
+  // evidence, not a required merge context.
+  'phase11-real-zabbix.yml': 'real Zabbix evidence workflow; never a merge criterion',
+
+  // TASK-84 is another isolated, expensive real-environment proof: Docker,
+  // cgroup-v2 resource limits and a passive Zabbix Agent. It is not a product
+  // suite and never a merge criterion; its evidence is uploaded and read
+  // separately from the product acceptance chain.
+  'phase11-physical-fault.yml': 'physical fault evidence workflow; never a merge criterion',
+  // TASK-85 is the same shape of evidence: Docker, a real Prometheus server,
+  // a controlled exporter, the full Gateway/Kernel path and an OCI connector.
+  // It is triggered by the connector paths it proves, but it is not a merge
+  // criterion; the normal plugin and Kernel suites remain the per-PR gates.
+  'task85-real-prometheus.yml': 'real Prometheus evidence workflow; never a merge criterion',
+  // Scenario D is the same shape: two real product stacks plus Docker. It is
+  // evidence that the second source works through the product path, not a
+  // per-PR gate; the normal plugin/Kernel suites stay the merge criteria.
+  'task90-scenario-d.yml': 'dual-source product evidence workflow; never a merge criterion',
+
   // Certification, not a merge criterion. It runs on a tag or an explicit
   // dispatch, produces a receipt, and decides nothing about whether code may
   // merge - a commit that fails certification can still be merged (ADR-029).

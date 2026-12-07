@@ -38,6 +38,16 @@ test('BUT the gate still exists: a docs change is ignored, not unmapped', () => 
   assert.equal(d.unmatched.length, 0);
 });
 
+test('a committed TASK-70 evidence bundle is inert evidence, not a suite trigger', () => {
+  const d = analyse([
+    'artifacts/phase11/task70-real-zabbix-3b2f49b0/task70-run-summary.json',
+    'artifacts/phase11/task70-real-zabbix-3b2f49b0/screenshots/task70-real-zabbix-1440.png',
+  ]);
+  assert.deepEqual(d.unmatched, [], 'evidence must not fail closed as an unmapped path');
+  assert.equal(d.ignored.length, 2);
+  assert.ok(Object.values(d.suites).every((value) => value === false));
+});
+
 test('B a kernel gateway change reaches the gateway acceptance', () => {
   const suites = on(['apps/kernel/src/gateway.rs']);
   for (const required of ['rust', 'data-foundation', 'linux-runtime', 'g12-acceptance']) {

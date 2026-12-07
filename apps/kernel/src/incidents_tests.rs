@@ -5007,6 +5007,7 @@ mod effect_tests {
             },
             fixture.incident,
             request,
+            None,
         )
         .await
         .expect_err("automation evidence after a verdict must be refused");
@@ -5070,6 +5071,7 @@ mod effect_tests {
                 },
                 fixture.incident,
                 request,
+                None,
             );
             let verdict = insert_verdict(
                 &pool,
@@ -5592,6 +5594,7 @@ mod effect_tests {
             actor,
             fixture.incident,
             human_evidence_request("sha256:human-once"),
+            None,
         )
         .await
         .unwrap();
@@ -5603,6 +5606,7 @@ mod effect_tests {
             actor,
             fixture.incident,
             human_evidence_request("sha256:human-once"),
+            None,
         )
         .await
         .unwrap();

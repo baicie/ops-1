@@ -498,6 +498,23 @@ jobs:
       # an invented success.
       - name: Staging deployment readback
         run: node --test scripts/lib/staging-readback.test.mjs
+      # TASK-71: the golden-corpus scorer is decision logic, not a report. Its
+      # counterfactuals check that a model cannot grade itself, that an
+      # unacceptable claim is detected, that unexpected refusals fail the safety
+      # gate, and that missing usage is not reported as zero cost.
+      - name: Golden corpus scorer
+        run: node --test scripts/ci/eval-golden.test.mjs
+      - name: Golden corpus replay and coverage
+        run: node --test scripts/ci/replay-golden.test.mjs
+      - name: Structured RCA evaluation semantics and counterfactuals
+        run: node --test scripts/ci/eval-golden-v2.test.mjs
+      # TASK-88: the benchmark runner must refuse a DRAFT corpus, a missing
+      # repetition, a tampered replay, a fixture run and a mixed-model set
+      # BEFORE a real benchmark is attempted. These are the refusal checks.
+      - name: Real-model benchmark binding refuses an incomplete measurement
+        run: node --test scripts/ci/benchmark-golden.test.mjs
+      - name: Reviewed-corpus migration refuses fabricated review data
+        run: node --test scripts/ci/migrate-golden-v2.test.mjs
       # FOUR SUITES THE `verify-main` REFACTOR SILENTLY DROPPED.
       #
       # PR #205 added `node --test scripts/ci/release-check-ledger.test.mjs` to ci.yml's
@@ -833,6 +850,59 @@ jobs:
   # the Event -> Job -> collect half needs Node/OCI/Zabbix and has its own gates.
   # Without this job the acceptance script would be a file nothing runs - the defect
   # tests/ci/check-spec-coverage.mjs exists to refuse.
+  # TASK-69: the investigation panel's gap/verification sections, measured in a
+  # real browser at 1440 and 390. It mounts the shipped component inside the
+  # shipped providers and routes only the two API responses, so it needs no
+  # kernel and no database; the assertions are about states and copy, and the
+  # screenshots it stores are evidence rather than a pixel baseline.
+  task69-panel-screenshots:
+    if: ${{ needs.scope.outputs.web == 'true' }}
+    needs: [scope]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+      - name: investigation panel at 1440 and 390
+        env:
+          OPSWEAVE_TASK69_OUT: ${{ github.workspace }}/artifacts/task69
+        # Named by basename: tests/ci/check-spec-coverage.mjs attributes a spec to
+        # a workflow by the file name in the command, and a config-only invocation
+        # would leave it NOT_REFERENCED.
+        run: pnpm --filter @opsweave/ui-tests exec playwright test task69-panel.spec.ts --config task69-visual.config.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: task69-panel-screenshots
+          path: artifacts/task69
+  # TASK-79: the Investigation Workspace entity context, measured in the real
+  # component at the required 1440/1024/390 widths, both themes and both
+  # locales. The API is deterministic; the component and stylesheet are shipped.
+  task79-entity-screenshots:
+    if: ${{ needs.scope.outputs.web == 'true' }}
+    needs: [scope]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @opsweave/ui-tests exec playwright install --with-deps chromium
+      - name: entity context at 1440, 1024 and 390 in both themes and locales
+        env:
+          OPSWEAVE_TASK79_OUT: ${{ github.workspace }}/artifacts/task79
+        # The basename is deliberate: check-spec-coverage attributes a spec to a
+        # workflow by the file name in the command.
+        run: pnpm --filter @opsweave/ui-tests exec playwright test task79-entity.spec.ts --config task79-entity-visual.config.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: task79-entity-screenshots
+          path: artifacts/task79
   g13b14-claim:
     if: ${{ needs.scope.outputs.acceptance == 'true' }}
     needs: [scope]
@@ -1431,6 +1501,15 @@ jobs:
           cargo build -q --locked -p opsweave-kernel --no-default-features
           mkdir -p /tmp/p001/data
 
+          # The test suites above already wrote users into `opsweave`, so the
+          # bootstrap step would correctly skip creating an administrator and the
+          # probe's login would fail for a test-isolation reason, not a product
+          # one. Give the boot probe its own empty database.
+          psql 'postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable' \
+            -v ON_ERROR_STOP=1 \
+            -c 'DROP DATABASE IF EXISTS opsweave_platform_only' \
+            -c 'CREATE DATABASE opsweave_platform_only' >/dev/null
+
           # Generated, exported, and never printed. It has to be a shell variable
           # rather than a per-command prefix: a prefix applies only to that one
           # command, so the later login read would see it unset (and `set -u`
@@ -1441,7 +1520,7 @@ jobs:
           export OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PASSWORD"
           export OPSWEAVE_BIND=127.0.0.1:19081 \
                  OPSWEAVE_DATA_DIR=/tmp/p001/data \
-                 DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave?sslmode=disable' \
+                 DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave_platform_only?sslmode=disable' \
                  OPSWEAVE_WEB_DIST=apps/platform-console/dist
           ./target/debug/opsweave-kernel > /tmp/p001/kernel.log 2>&1 &
           echo $! > /tmp/p001/kernel.pid
@@ -1483,9 +1562,14 @@ jobs:
           # The registered application the binary cannot serve must not be
           # advertised. Login first: the registry read requires a session.
           jar=/tmp/p001/jar
-          curl -sS -c "$jar" -X POST -H 'content-type: application/json' \
+          login_status=$(curl -sS -o /tmp/p001/login.json -w '%{http_code}' \
+            -c "$jar" -X POST -H 'content-type: application/json' \
             -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" \
-            "$B/api/v1/auth/login" >/dev/null || fail "the bootstrap admin could not sign in"
+            "$B/api/v1/auth/login")
+          [ "$login_status" = "200" ] \
+            || fail "the bootstrap admin could not sign in (HTTP $login_status)"
+          grep -q 'opsweave_session' "$jar" \
+            || fail "login returned no opsweave_session cookie"
           apps=$(curl -sS -b "$jar" "$B/api/v1/applications")
           case "$apps" in
             *opsweave.ops*) fail "opsweave.ops is advertised by a platform-only build: $apps" ;;
@@ -2010,6 +2094,11 @@ jobs:
       - g13b14-claim
       - g13b16-effect
       - g13b17-principal
+      # TASK-69: a failed screenshot job must block a merge, so the gate reads it
+      # like every other job rather than leaving it outside the DAG.
+      - task69-panel-screenshots
+      # TASK-79: the entity-context browser matrix is browser evidence too.
+      - task79-entity-screenshots
     # `artifact-budget` was removed from this list when its step folded into
     # `spec-coverage`; the suite is still represented, by `spec-coverage`.
     steps:

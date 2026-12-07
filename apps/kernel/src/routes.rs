@@ -5,6 +5,9 @@ use crate::capabilities;
 use crate::deployments;
 use crate::diagnostics;
 use crate::error::AppError;
+#[cfg(feature = "business-ops")]
+#[cfg(feature = "business-ops")]
+use crate::event_poller;
 use crate::gateway;
 use crate::jobs;
 use crate::logs;
@@ -29,6 +32,8 @@ use crate::workspaces;
 // look the other way.
 #[cfg(feature = "business-ops")]
 use crate::automation;
+#[cfg(feature = "business-ops")]
+use crate::entity_api;
 #[cfg(feature = "business-ops")]
 use crate::incident_claims;
 #[cfg(feature = "business-ops")]
@@ -332,6 +337,27 @@ pub fn build(state: AppState) -> Router {
                 "/api/v1/automation-principals/{principal_id}/revoke",
                 post(automation::revoke_handler),
             )
+            .route(
+                "/api/v1/telemetry/event-polling",
+                get(event_poller::diagnostics),
+            )
+            .route("/api/v1/entities", get(entity_api::list_entities_handler))
+            .route(
+                "/api/v1/entities/{entity_id}",
+                get(entity_api::get_entity_handler),
+            )
+            .route(
+                "/api/v1/entities/{entity_id}/relations",
+                get(entity_api::list_relations_handler),
+            )
+            .route(
+                "/api/v1/entities/{entity_id}/subgraph",
+                get(entity_api::get_subgraph_handler),
+            )
+            .route(
+                "/api/v1/telemetry/sources/{source_id}/entities/sync",
+                post(entity_api::sync_source_entities),
+            )
             // G11 business slice. Authority and the permission matrix live in
             // docs/design/g11-incident/incident-adr.md; every write below is gated
             // by AuthUser::require_operator inside the handler, and reads are
@@ -402,6 +428,10 @@ pub fn build(state: AppState) -> Router {
             // writes to the incident, and the review route concludes nothing
             // about it (ADR-G12-004 section 2).
             .route(
+                "/api/v1/investigation-providers",
+                get(investigations::list_investigation_providers),
+            )
+            .route(
                 "/api/v1/incidents/{incident_id}/investigations",
                 get(investigations::list_investigations).post(investigations::start_investigation),
             )
@@ -444,11 +474,15 @@ pub fn build(state: AppState) -> Router {
                 "/api/v1/business-workspaces/{*rest}",
                 any(business_not_built),
             )
+            .route("/api/v1/entities", any(business_not_built))
+            .route("/api/v1/entities/{*rest}", any(business_not_built))
+            .route("/api/v1/telemetry/sources/{*rest}", any(business_not_built))
             .route("/api/v1/telemetry/sources", any(business_not_built))
             .route(
                 "/api/v1/automation-principals/{*rest}",
                 any(business_not_built),
-            ),
+            )
+            .route("/api/v1/telemetry/event-polling", any(business_not_built)),
     );
 
     let protected = protected
