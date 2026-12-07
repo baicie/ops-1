@@ -480,6 +480,40 @@ test('hitting the per-item sample ceiling marks the series PARTIAL with an expla
   assert.notEqual(series.coveredWindow.to, series.requestedWindow.to);
 });
 
+test('a sub-second sample after the requested window is dropped, not returned as complete data', async () => {
+  const raw = await queryMetrics({
+    source: SOURCE,
+    request: {
+      schemaVersion: 'telemetry-source-query/v1',
+      queryId: '4f2b8c3d-7f24-4a6b-8f1c-6b8e0b6f0a11',
+      queryFingerprint: 'sha256:' + 'b'.repeat(64),
+      metricRefs: ['10003'],
+      entityRefs: [{ entityType: 'HOST', nativeId: '10084' }],
+      window: WINDOW,
+      aggregation: 'RAW',
+      resolutionSeconds: 60,
+      limits: { maxSeries: 4, maxPoints: 100, maxBytes: 65536 },
+      deadlineMs: 5000,
+    },
+    budget: {
+      maxWindowSeconds: 3600,
+      maxItems: 4,
+      maxSamplesPerItem: 100,
+      requestTimeoutMs: 5000,
+      maxConcurrency: 2,
+    },
+    transport: answerWith({
+      10003: [
+        row(1793494740, '42'),
+        { clock: '1793494800', ns: '786000000', value: '99' },
+      ],
+    }),
+  });
+  assert.equal(raw.outcome, 'PARTIAL');
+  assert.deepEqual(raw.series[0].points.map((point) => point.value), [42]);
+  assert.match(raw.truncation.reason, /samples-after-window/);
+});
+
 // ---------------------------------------------------------------------------
 // Content digest
 // ---------------------------------------------------------------------------

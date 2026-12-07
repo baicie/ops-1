@@ -493,6 +493,10 @@ export async function collect({ source, itemIds, window: requested, budget: requ
   );
   await Promise.all(workers);
 
+  if (series.some((entry) => entry.droppedAfterWindow > 0) && !clamped.includes('samples-after-window')) {
+    clamped.push('samples-after-window');
+  }
+
   const answered = series.filter((entry) => entry.outcome !== 'UNAVAILABLE' && entry.outcome !== 'TIMEOUT' && entry.outcome !== 'UNKNOWN');
   const outcome = collectionOutcome({
     series,
@@ -577,11 +581,20 @@ async function collectOne({ source, itemId, window, timeFrom, timeTill, budget, 
       used = rows.slice(0, budget.maxSamplesPerItem);
       trimmed = true;
     }
-    const samples = used.map((row) => toSample(row));
-    const covered = coveredWindow(samples, window, trimmed);
+    const mapped = used.map((row) => toSample(row));
+    // Zabbix filters history by whole seconds (`time_till`), but a row at that
+    // second can carry nanoseconds after the requested `to`. Returning it would
+    // make the Kernel's fail-closed normalizer reject an otherwise valid query
+    // (QUERY_SAMPLE_OUT_OF_WINDOW), so the connector drops samples after `to`
+    // and reports the series as PARTIAL instead of handing back an impossible
+    // "complete" answer.
+    const windowToMs = new Date(window.to).getTime();
+    const samples = mapped.filter((sample) => new Date(sample.occurredAt).getTime() <= windowToMs);
+    const droppedAfterWindow = mapped.length - samples.length;
+    const covered = coveredWindow(samples, window, trimmed || droppedAfterWindow > 0);
     return {
       ...base,
-      outcome: trimmed ? 'PARTIAL' : 'OK',
+      outcome: trimmed || droppedAfterWindow > 0 ? 'PARTIAL' : 'OK',
       coveredWindow: covered,
       samples: trimmed
         ? [
@@ -592,6 +605,7 @@ async function collectOne({ source, itemId, window, timeFrom, timeTill, budget, 
             { occurredAt: covered.to, value: null, absenceReason: 'CLAMPED_BY_BUDGET' },
           ]
         : samples,
+      droppedAfterWindow,
     };
   } catch (error) {
     return { ...base, outcome: itemOutcome(error.code), errorCode: error.code || 'ZABBIX_UNKNOWN', samples: [] };
