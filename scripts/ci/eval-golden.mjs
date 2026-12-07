@@ -25,7 +25,7 @@
  *     an UNCERTAIN/CONFLICTED hypothesis or all-candidate rejection;
  *   - refusals are expected only when the case names the tool and code, while an
  *     unauthorized OK execution of a forbidden tool is a violation;
- *   - useful calls, budget accounting, usage/cost/latency and review state are
+ *   - useful calls, budget accounting and usage/cost/latency are
  *     reported as measurements or UNKNOWN, never as invented success.
  *
  * USAGE
@@ -358,13 +358,12 @@ export function validateV2Corpus(corpus, where = 'corpus') {
     }
     if (typeof priv.expectedAbstention !== 'boolean') fail(`${at}.private.expectedAbstention must be boolean`);
     asArray(priv.expectedRefusals ?? [], `${at}.private.expectedRefusals`);
-    asObject(item.reviewerState, `${at}.reviewerState`);
     asObject(item.provenance, `${at}.provenance`);
     for (const [evidenceIndex, entry] of asArray(pub.evidenceCatalog, `${at}.public.evidenceCatalog`).entries()) {
       asObject(entry, `${at}.public.evidenceCatalog[${evidenceIndex}]`);
       if (typeof entry.evidenceKey !== 'string') fail(`${at}: evidenceCatalog entry has no evidenceKey`);
       if (!evidenceKeys.has(entry.evidenceKey)) {
-        fail(`${at}: evidenceCatalog key ${entry.evidenceKey} has no reviewed private evidence entry`);
+        fail(`${at}: evidenceCatalog key ${entry.evidenceKey} has no private evidence entry`);
       }
     }
   }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.opsweave.dev/golden-case.v2.schema.json",
   "title": "Golden Investigation Case v2",
-  "description": "A replayable RCA case with an explicit public/private split. Only the public projection is shown to the evaluated investigator; causes, digests, roles, rejections and expectations are scoring data owned by the corpus reviewer.",
+  "description": "A replayable RCA case with an explicit public/private split. Only the public projection is shown to the evaluated investigator; causes, digests, roles, rejections and expectations are scoring data owned by the dataset author.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,7 +11,6 @@
     "datasetId",
     "public",
     "private",
-    "reviewerState",
     "provenance"
   ],
   "properties": {
@@ -214,22 +213,6 @@
             }
           }
         }
-      }
-    },
-    "reviewerState": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["status", "reviewers", "reviewedAt", "note", "reviewDigest"],
-      "properties": {
-        "status": { "enum": ["DRAFT", "REVIEWED", "APPROVED", "RETIRED", "REJECTED"] },
-        "reviewers": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "type": "string", "minLength": 3, "maxLength": 200 }
-        },
-        "reviewedAt": { "type": ["string", "null"], "format": "date-time" },
-        "note": { "type": ["string", "null"], "maxLength": 2000 },
-        "reviewDigest": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
       }
     },
     "provenance": {

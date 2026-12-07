@@ -17,7 +17,7 @@ function corpus() {
     unacceptableClaims: ['network partition'],
     expectedAbstention: false,
     limits: { maxToolCalls: 12, maxTokens: 20000, deadlineSeconds: 30 },
-    provenance: { author: 'phase11-corpus', createdAt: '2026-12-01T00:00:00Z', reviewStatus: 'DRAFT' },
+    provenance: { author: 'phase11-corpus', createdAt: '2026-12-01T00:00:00Z' },
   }));
   return { schemaVersion: '1', cases };
 }
@@ -43,11 +43,9 @@ function inventory() {
   return { items };
 }
 
-test('a migration without a reviewer remains DRAFT and never assumes approval', () => {
+test('a migration keeps the source provenance and real evidence digests', () => {
   const output = migrate(corpus(), inventory());
   assert.equal(output.cases.length, 12);
-  assert.equal(output.cases[0].reviewerState.status, 'DRAFT');
-  assert.equal(output.cases[0].reviewerState.reviewedAt, null);
   assert.match(output.cases[0].private.evidence[0].contentDigest, /^sha256:[0-9a-f]{64}$/);
 });
 
@@ -66,23 +64,13 @@ test('an ambiguous summary needs an explicit key mapping', () => {
   assert.equal(output.cases[0].private.causes[0].requiredEvidenceKeys[0], 'cpu.high');
 });
 
-test('a reviewer record cannot mark a case reviewed without a digest', () => {
-  const reviewed = {
-    cases: {
-      'gc1:case-1': { status: 'REVIEWED', reviewers: ['human'], reviewedAt: '2026-12-01T01:00:00Z' },
-    },
-  };
-  assert.throws(() => migrate(corpus(), inventory(), reviewed), /reviewDigest/);
-});
-
-test('an abstention case may have no expected evidence and still stays DRAFT', () => {
+test('an abstention case may have no expected evidence', () => {
   const input = corpus();
   input.cases[0].expectedEvidence = [];
   input.cases[0].expectedAbstention = true;
   const inv = inventory();
   const output = migrate(input, inv);
   assert.deepEqual(output.cases[0].private.causes[0].requiredEvidenceKeys, []);
-  assert.equal(output.cases[0].reviewerState.status, 'DRAFT');
 });
 
 test('the public catalog keeps only its contracted fields', () => {

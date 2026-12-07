@@ -99,13 +99,6 @@
     "expectedAbstention": false,
     "expectedRefusals": []
   },
-  "reviewerState": {
-    "status": "DRAFT",
-    "reviewers": ["phase11-corpus"],
-    "reviewedAt": null,
-    "note": "Example only; no second human has reviewed this case.",
-    "reviewDigest": null
-  },
   "provenance": {
     "author": "phase11-corpus",
     "createdAt": "2026-12-05T00:00:00Z",

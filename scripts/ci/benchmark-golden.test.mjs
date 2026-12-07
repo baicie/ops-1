@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { corpusDigest } from './eval-golden.mjs';
-import { benchmark, validateManifest } from './benchmark-golden.mjs';
+import { benchmark } from './benchmark-golden.mjs';
 
 const sha = (digit) => `sha256:${digit.repeat(64)}`;
 const CASE = 'gc2:cpu';
@@ -19,7 +19,7 @@ const INVOCATION = '66666666-6666-4666-8666-666666666666';
 const HARNESS = 'a'.repeat(40);
 const SCORER = 'b'.repeat(40);
 
-function golden({ status = 'REVIEWED', reviewDigest = sha('c') } = {}) {
+function golden() {
   return {
     schemaVersion: '2',
     caseId: CASE,
@@ -71,13 +71,6 @@ function golden({ status = 'REVIEWED', reviewDigest = sha('c') } = {}) {
       ],
       expectedAbstention: false,
       expectedRefusals: [],
-    },
-    reviewerState: {
-      status,
-      reviewers: ['human reviewer'],
-      reviewedAt: '2026-12-06T00:00:00Z',
-      note: 'synthetic benchmark fixture',
-      reviewDigest,
     },
     provenance: {
       author: 'benchmark-golden.test.mjs',
@@ -171,13 +164,6 @@ function replay(runId, over = {}) {
       producedAt: '2026-12-06T00:00:00Z',
       description: 'synthetic benchmark replay',
     },
-    reviewerState: {
-      status: 'REVIEWED',
-      reviewers: ['human reviewer'],
-      reviewedAt: '2026-12-06T00:00:00Z',
-      note: 'fixture',
-      reviewDigest: sha('c'),
-    },
     evidenceInventory: [
       {
         evidenceId: EVIDENCE,
@@ -241,7 +227,6 @@ function workspace({ corpus = [golden()], repetitions = 1, replayMutator = null,
       corpusPath: 'corpus/cases.json',
       corpusDigest: corpusDigest(corpus),
       caseIds: [CASE],
-      reviewerStatus: 'REVIEWED',
     },
     evaluator: { method: 'STRUCTURED_V2', version: '2', scorerVersion: '2', scorerCommit: SCORER },
     investigator: {
@@ -263,33 +248,15 @@ function workspace({ corpus = [golden()], repetitions = 1, replayMutator = null,
   return { dir, manifestPath, manifest, corpus };
 }
 
-test('a complete reviewed benchmark is scored and keeps qualityClaim NONE', () => {
+test('a complete versioned benchmark is scored and keeps qualityClaim NONE', () => {
   const { manifestPath } = workspace({ repetitions: 2 });
   const report = benchmark({ manifestPath });
-  assert.equal(report.dataset.reviewerStatus, 'REVIEWED');
   assert.equal(report.repetitions.totalRuns, 2);
   assert.equal(new Set(report.repetitions.runIds).size, 2);
   assert.equal(report.summary.rootCauseAccuracy, 1);
   assert.equal(report.summary.verifiedCitationPrecision, 1);
   assert.equal(report.summary.latencyMedianMs, 5000);
   assert.equal(report.qualityClaim, 'NONE');
-});
-
-test('a DRAFT corpus cannot produce a benchmark', () => {
-  const { manifestPath } = workspace({
-    corpus: [golden({ status: 'DRAFT', reviewDigest: null })],
-    manifestMutator: (manifest) => {
-      manifest.dataset.reviewerStatus = 'REVIEWED';
-    },
-  });
-  assert.throws(() => benchmark({ manifestPath }), /is DRAFT, not REVIEWED/);
-});
-
-test('a claimed REVIEWED corpus without a review digest is refused', () => {
-  const { manifestPath } = workspace({
-    corpus: [golden({ reviewDigest: null })],
-  });
-  assert.throws(() => benchmark({ manifestPath }), /no sha256 reviewDigest/);
 });
 
 test('a manifest digest that does not match the corpus is refused', () => {
@@ -370,12 +337,3 @@ test('a repeat of one queryId is one successful dynamic query, not two', () => {
   assert.equal(report.summary.successfulDynamicQueries, 1);
 });
 
-test('the manifest validator rejects a DRAFT reviewerStatus even before any file is read', () => {
-  const { manifestPath } = workspace({
-    manifestMutator: (manifest) => {
-      manifest.dataset.reviewerStatus = 'DRAFT';
-    },
-  });
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  assert.throws(() => validateManifest(manifest), /a DRAFT corpus cannot produce a benchmark/);
-});

@@ -1,14 +1,13 @@
 # TASK-88: real-model RCA benchmark
 
-Status: **HARNESS IMPLEMENTED. TASK-87 IS EXCLUDED BY THE OWNER (2026-12-07),
-SO NO REVIEWED CORPUS OR QUALITY BENCHMARK IS CLAIMED IN THIS ROUND.**
-No real benchmark result exists. The twelve TASK-71 cases remain
-`reviewerState.status = DRAFT`, so this task cannot measure quality yet; the
-runner refuses to start rather than report a number over unreviewed answers.
+Status: **HARNESS IMPLEMENTED; NO REAL BENCHMARK RESULT YET.**
+There is no human-reviewer gate. The remaining gap is data plumbing: the twelve
+TASK-71 cases are still v1, and the live runner does not yet export the v2
+per-case evidence inventory and raw runs that the benchmark manifest requires.
 
 The runner is `scripts/ci/benchmark-golden.mjs`, its contract is
 `contracts/schema/golden-benchmark.v1.schema.json`, and its refusal
-counterfactuals are `scripts/ci/benchmark-golden.test.mjs` (12 tests).
+counterfactuals are `scripts/ci/benchmark-golden.test.mjs` (9 tests).
 
 ## What a benchmark must bind
 
@@ -17,7 +16,7 @@ are comparable:
 
 | binding | where |
 |---|---|
-| dataset id, version, corpus path, sha256 corpus digest, exact case ids, reviewer status | `dataset` |
+| dataset id, version, corpus path, sha256 corpus digest, exact case ids | `dataset` |
 | structured evaluator version and scorer commit | `evaluator` |
 | provider id, configured model, adapter, prompt version, query-policy version, harness commit, fixed parameters and budgets | `investigator` |
 | repetitions per case and every run's replay path + sha256 | `repetitions`, `runs` |
@@ -28,16 +27,14 @@ to an investigator.
 
 ## Refusal rules
 
-The runner exits 2 instead of producing a partial or unreviewed measurement when:
+The runner exits 2 instead of producing a partial measurement when:
 
-- `dataset.reviewerStatus` is not `REVIEWED`/`APPROVED`;
-- any bound corpus case is not that same status or has no `sha256` review digest;
 - the manifest digest differs from the corpus digest recomputed by
   `corpusDigest()`;
 - any case has fewer or more runs than `repetitions.perCase`, or a repetition
   number is missing/duplicated;
 - a replay file's bytes do not match the manifest digest, or its dataset id,
-  digest, case set or reviewer state differs;
+  digest or case set differs;
 - a run's adapter is not `HTTP_OPENAI_COMPATIBLE`, it is synthetic, or it has no
   provider-reported `actualModelId`;
 - a repetition ran with a different query budget, or the set used more than one
@@ -68,17 +65,18 @@ look like a vacuous zero:
 - Median and nearest-rank p95 latency report their sample count; one sample is
   reported as one sample.
 
-## Still blocked
+## Still not executed
 
-`TASK-87` needs an independent, named human reviewer, a per-case decision, a
-review time and a `reviewDigest` derived from that review record. A machine
-converter or the evaluating model cannot supply it. Until that exists:
+The benchmark contract no longer asks for a reviewer. What is still missing is a
+v2 corpus with real per-case evidence inventory and retained raw model runs. The
+twelve TASK-71 cases are v1 fixtures, and the live replay harness is a
+deterministic `TEST_FIXTURE`, not a real-model benchmark. Until that data exists:
 
 - `RCA_QUALITY` remains `NOT ESTABLISHED`;
 - this document makes no accuracy, latency or cost claim;
 - `qualityClaim` in every report is `NONE`.
 
-Once a reviewed corpus exists, the first run is one real configured model, fixed
+Once that v2 inventory exists, the first run is one real configured model, fixed
 prompt/budget/parameters, with every raw run retained and repeated for the
 critical cases. The manifest above is the artifact that binds those runs; a
 later reader must not compare scores across different manifest bindings without

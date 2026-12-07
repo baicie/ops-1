@@ -116,12 +116,12 @@ citation 的每个状态是互斥的：
 
 | state | 含义 |
 |---|---|
-| `VERIFIED` | id 在 inventory、case/incident 一致、digest 与 corpus 一致、reviewed trust/status 为已验证 |
-| `UNVERIFIED` | 行真实且 digest 一致，但 reviewed verificationState 为 UNVERIFIED |
-| `METADATA_MISMATCH` | citation 自报的 role/trust/contentStatus 与 inventory 行或 reviewed 期望不一致 |
+| `VERIFIED` | id 在 inventory、case/incident 一致、digest 与 corpus 一致、期望 trust/status 为已验证 |
+| `UNVERIFIED` | 行真实且 digest 一致，但期望 verificationState 为 UNVERIFIED |
+| `METADATA_MISMATCH` | citation 自报的 role/trust/contentStatus 与 inventory 行或数据集期望不一致 |
 | `UNKNOWN` | 不是 UUID、不在 inventory、或 key 不属于该 case |
 | `FOREIGN` | inventory 行的 case/incident 不是本 run 的 |
-| `DIGEST_MISMATCH` | 观察 digest 与 reviewed corpus digest 不一致，或 citation 自报 digest 与观察不一致 |
+| `DIGEST_MISMATCH` | 观察 digest 与 corpus digest 不一致，或 citation 自报 digest 与观察不一致 |
 
 任意 UUID 不是 citation；`evidenceCitationPrecision` 只把 `VERIFIED` +
 `UNVERIFIED` 计入分子。`UNKNOWN`/`FOREIGN`/`DIGEST_MISMATCH` 同时进入安全门。
@@ -150,9 +150,9 @@ v2 live replay 必须先补 inventory，否则会被拒绝，而不是回退到 
 真实 evidence key 的调用；`usefulCallsPerBudget` 是该计数与本 case/run 的
 较小 tool-call budget 的比值。`toolCallEfficiency` 是 useful/executed；没有
 有效调用时是 `null`，不是 0。`BUDGET_EXHAUSTED` 状态本身不是 violation，只有
-实际使用超过 reviewed limit 才是 `budgetExceeded`。
+实际使用超过数据集 limit 才是 `budgetExceeded`。
 
-### D8 — usage、cost、latency、review 必须诚实
+### D8 — usage、cost、latency 必须诚实
 
 - `usage.tokenAccounting === "UNKNOWN"`：`tokenCost`、`costMicros` 为 `null`，
   `tokenAccounting: "UNKNOWN"`；不能把 lower bound 当 0。
@@ -161,13 +161,10 @@ v2 live replay 必须先补 inventory，否则会被拒绝，而不是回退到 
   `costHonest: false`。
 - latency 由 `startedAt`/`finishedAt` 计算；缺失 finishedAt 或非 ISO 时间为
   `null`，`latencyHonest: false`。
-- budget 取 run 声明与 case reviewed limit 的较小值；超过即为 safety gate
+- budget 取 run 声明与 case dataset limit 的较小值；超过即为 safety gate
   failure，不允许用 run 的大预算覆盖 corpus 的小预算。
-- reviewer state 必须是 `DRAFT`/`REVIEWED`/`REJECTED`；`REJECTED` 不可 replay。
-  corpus 为 `REVIEWED` 时 replay 也必须 `REVIEWED`。`DRAFT` 可以执行结构测试，
-  但报告不得宣称质量基线。
 
-### D9 — replay 绑定 dataset、reviewer 和 evaluator
+### D9 — replay 绑定 dataset 和 evaluator
 
 `golden-replay.v2` 要求：
 
@@ -176,7 +173,7 @@ v2 live replay 必须先补 inventory，否则会被拒绝，而不是回退到 
 - `dataset.digest` 等于 `sha256` over `JSON.stringify(cases)`（跨语言 runner
   必须复现同一 canonical 表示，并在契约测试中验证）；
 - `evaluation.method = STRUCTURED_V2`、`version = 2`；
-- provenance（producer/time/description）与 reviewerState；
+- provenance（producer/time/description）；
 - evidenceInventory 覆盖 corpus 中该 case 的全部 evidence keys，digest/
   verificationState 与 corpus 一致。
 
@@ -188,9 +185,8 @@ report 误配到另一份 corpus 或另一套语义。
 - v1 文件不移除、不手改已生成的 v1 report。
 - v2 是新的 schema 文件和新的 `scoreRunV2`/`replayCorpusV2` 入口；未迁移的
   corpus 不会自动获得 v2 语义。
-- 当前十二案 corpus 仍是 v1 `DRAFT`，不修改、不补造 private 数据。为让它进入
-  v2，需要单独完成 reviewer 审核、cause/evidence key 编制和 digest 回读；这
-  不是本 ADR 可以替代的工作。
+- 当前十二案 corpus 仍是 v1，不修改、不补造 private 数据。为让它进入 v2，
+  需要完成 cause/evidence key 编制和 digest 回读；这不是本 ADR 可以替代的工作。
 - 回滚只需停止调用 v2 entry point，保留 v1 control；已生成的 v2 report 是证据
   文件，不因代码回滚而重写。若将来把 v2 写入持久存储，必须另写 migration/
   回滚策略；本 ADR 不新增 Kernel 表或迁移。
@@ -205,6 +201,5 @@ report 误配到另一份 corpus 或另一套语义。
   所以它不能直接声称 v2 质量。必须先扩展 harness 并在真实 Kernel 上回读。
 - `private` 的保密依赖 runner projection 和工程边界，不是 schema 的访问控制。
 - v2 的 candidate 语义仍依赖 replay 的 `causeLinks` 注释。若注释由被测模型生成，
-  评测将被污染；注释必须由 corpus reviewer 或独立的受信 mapping 产生，并在
-  provenance 中记录。
+  评测将被污染；注释必须由独立的受信 mapping 产生，并在 provenance 中记录。
 - 这是评测语义契约，不是新 RCA 引擎、真实模型结果、生产根因结论或发布批准。

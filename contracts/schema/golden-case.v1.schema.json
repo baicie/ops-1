@@ -132,11 +132,10 @@
     "provenance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["author", "createdAt", "reviewStatus"],
+      "required": ["author", "createdAt"],
       "properties": {
         "author": { "type": "string", "minLength": 3, "maxLength": 200 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "reviewStatus": { "enum": ["DRAFT", "REVIEWED"] }
+        "createdAt": { "type": "string", "format": "date-time" }
       }
     }
   }

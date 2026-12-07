@@ -69,8 +69,8 @@ step "corpus provenance"
 jq -e '.cases | length == 12' "$CORPUS" >/dev/null || {
   echo "the corpus must contain exactly 12 cases for this live replay"; exit 2;
 }
-jq -r '.cases[] | [.caseId, .category, .provenance.reviewStatus] | @tsv' "$CORPUS"
-ok "12 corpus cases read; all reports are labelled DRAFT in the source"
+jq -r '.cases[] | [.caseId, .category, .provenance.author] | @tsv' "$CORPUS"
+ok "12 corpus cases read with their provenance"
 
 step "one real incident + Evidence per corpus case"
 RUNS_FILE="$OUT_DIR/runs-$RUN.json"

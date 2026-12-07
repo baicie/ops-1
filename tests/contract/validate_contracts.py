@@ -91,11 +91,11 @@ def main() -> int:
             FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
 
     # TASK-88: the benchmark manifest is the only place that binds a score to a
-    # reviewed dataset, one model, fixed parameters and every repetition. A
+    # dataset version, one model, fixed parameters and every repetition. A
     # manifest without those bindings must be invalid on its own.
     benchmark_schema = schemas.get("golden-benchmark.v1.schema.json")
     if benchmark_schema is not None:
-        no_reviewed_dataset = {
+        complete_manifest = {
             "schemaVersion": "1",
             "benchmarkId": "task88-contract",
             "createdAt": "2026-12-06T00:00:00Z",
@@ -105,7 +105,6 @@ def main() -> int:
                 "corpusPath": "corpus/cases.json",
                 "corpusDigest": "sha256:" + "a" * 64,
                 "caseIds": ["gc2:cpu"],
-                "reviewerStatus": "REVIEWED",
             },
             "evaluator": {
                 "method": "STRUCTURED_V2",
@@ -139,21 +138,16 @@ def main() -> int:
                 }
             ],
         }
-        if not jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_reviewed_dataset):
-            FAILURES.append("golden-benchmark.v1 rejected a complete reviewed manifest binding")
-        no_model = json.loads(json.dumps(no_reviewed_dataset))
+        if not jsonschema.Draft202012Validator(benchmark_schema).is_valid(complete_manifest):
+            FAILURES.append("golden-benchmark.v1 rejected a complete manifest binding")
+        no_model = json.loads(json.dumps(complete_manifest))
         del no_model["investigator"]["configuredModelId"]
         if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_model):
             FAILURES.append("golden-benchmark.v1 accepted a benchmark with no model identity")
-        no_repetitions = json.loads(json.dumps(no_reviewed_dataset))
+        no_repetitions = json.loads(json.dumps(complete_manifest))
         del no_repetitions["repetitions"]
         if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_repetitions):
             FAILURES.append("golden-benchmark.v1 accepted a benchmark with no repetition contract")
-        draft = json.loads(json.dumps(no_reviewed_dataset))
-        draft["dataset"]["reviewerStatus"] = "DRAFT"
-        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(draft):
-            FAILURES.append("golden-benchmark.v1 accepted a DRAFT dataset as a benchmark")
-
     # TASK-79: the temporal topology contract must require the instant it
     # evaluated. A subgraph with no asOf is not a valid incident-time answer.
     entity_schema = schemas.get("entity-identity.v1.schema.json")

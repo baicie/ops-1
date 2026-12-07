@@ -118,12 +118,6 @@ const caseFor = ({
     expectedAbstention,
     expectedRefusals,
   },
-  reviewerState: {
-    status: 'DRAFT',
-    reviewers: ['phase11-eval'],
-    reviewedAt: null,
-    note: 'synthetic counterfactual case',
-  },
   provenance: {
     author: 'phase11-eval',
     createdAt: '2026-12-05T00:00:00Z',
@@ -525,12 +519,12 @@ test('a case with no required evidence key reports coverage as null', () => {
   assert.equal(result.verifiedEvidenceCoverage, null);
 });
 
-test('a public evidence key without a reviewed private entry is refused', () => {
+test('a public evidence key without a private entry is refused', () => {
   const golden = caseFor();
   golden.public.evidenceCatalog[0].evidenceKey = 'invented.catalog.key';
   assert.throws(
     () => validateV2Corpus({ schemaVersion: '2', cases: [golden] }),
-    /has no reviewed private evidence entry/,
+    /has no private evidence entry/,
   );
 });
 
@@ -698,7 +692,6 @@ test('a dataset/replay mismatch is refused', () => {
       producedAt: '2026-12-05T00:00:00Z',
       description: 'synthetic replay',
     },
-    reviewerState: { status: 'DRAFT', reviewers: ['phase11-eval'], reviewedAt: null, note: null, reviewDigest: null },
     evidenceInventory: [],
     runs: [],
   };
@@ -750,7 +743,6 @@ test('a complete v2 replay reports the bound digest and structured method', () =
       producedAt: '2026-12-05T00:00:00Z',
       description: 'synthetic complete replay',
     },
-    reviewerState: { status: 'DRAFT', reviewers: ['phase11-eval'], reviewedAt: null, note: null, reviewDigest: null },
     evidenceInventory: [
       ...[...inventory().byId.values()].filter((entry) => entry.incidentId === INCIDENT),
       {
@@ -792,32 +784,6 @@ test('a complete v2 replay reports the bound digest and structured method', () =
   assert.equal(report.verdict, 'SCORED_ALL');
 });
 
-test('a claimed REVIEWED corpus without a review digest is refused', () => {
-  const golden = caseFor();
-  golden.reviewerState = {
-    status: 'REVIEWED',
-    reviewers: ['human reviewer'],
-    reviewedAt: '2026-12-06T00:00:00Z',
-    note: 'claimed review',
-  };
-  const corpus = { schemaVersion: '2', datasetId: 'task86-fixture', cases: [golden] };
-  const replay = {
-    schemaVersion: '2',
-    replayId: 'missing-review-digest',
-    evidenceClass: 'STRUCTURED_REPORT_FIXTURE',
-    dataset: { datasetId: 'task86-fixture', digest: corpusDigest(corpus.cases), caseIds: [golden.caseId] },
-    evaluation: { method: 'STRUCTURED_V2', version: '2' },
-    provenance: { producedBy: 'eval-golden-v2.test.mjs', producedAt: '2026-12-06T00:00:00Z', description: 'counterfactual' },
-    reviewerState: golden.reviewerState,
-    evidenceInventory: [...inventory().byId.values()],
-    runs: [{ caseId: golden.caseId, run: run(), causeLinks: [{ causeId: 'cpu-saturation', hypothesisId: HYP_CPU }] }],
-  };
-  assert.throws(
-    () => replayCorpusV2(corpus, loadReplayV2FromObject(replay)),
-    /requires a sha256 reviewDigest/,
-  );
-});
-
 test('a dataset id mismatch is refused even when the case set is identical', () => {
   const golden = caseFor();
   const corpus = { schemaVersion: '2', datasetId: 'task86-fixture', cases: [golden] };
@@ -836,7 +802,6 @@ test('a dataset id mismatch is refused even when the case set is identical', () 
       producedAt: '2026-12-05T00:00:00Z',
       description: 'synthetic mismatch',
     },
-    reviewerState: { status: 'DRAFT', reviewers: ['phase11-eval'], reviewedAt: null, note: null, reviewDigest: null },
     evidenceInventory: [...inventory().byId.values()].filter((entry) => entry.incidentId === INCIDENT),
     runs: [],
   };
@@ -866,7 +831,6 @@ test('a missing or mismatched evidence inventory is refused', () => {
       producedAt: '2026-12-05T00:00:00Z',
       description: 'synthetic inventory counterfactual',
     },
-    reviewerState: { status: 'DRAFT', reviewers: ['phase11-eval'], reviewedAt: null, note: null, reviewDigest: null },
     runs: [{ caseId: 'gc2:cpu', run: run(), causeLinks: [] }],
   };
   assert.throws(() => replayCorpusV2(

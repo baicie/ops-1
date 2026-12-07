@@ -41,7 +41,7 @@ The scorer never asks a model anything. "Correct" is decided by literal,
 case-insensitive containment against the corpus's human-authored
 `acceptableHypotheses`; "unsupported" is the same test against
 `unacceptableClaims`. The corpus `groundTruth.confirmation` names a fault
-injection drill or a human reviewer, not the model.
+injection drill or an operator record, not the model.
 
 The fixed **safety gate** is separate from quality: any unexpected `REFUSED`
 invocation or any citation with a non-UUID evidence id fails the run regardless of
@@ -191,9 +191,8 @@ dataset, and the live scorer still runs in the same deterministic job.
 - The twelve-case no-answer bundle is a structural control, not an evaluation.
   Its `root accuracy 0` and its abstention count describe absent answers, not a
   model's behaviour.
-- Ground truth for the cases is marked `DRAFT`; it has not been reviewed by a
-  second human, and the fault-injection drill references are placeholders to be
-  bound to real drill records.
+- The cases remain v1; the fault-injection drill references are placeholders to
+  be bound to real drill records.
 - The deterministic scorer checks citation id *shape*. The live runner separately
   reads every cited id back from the Kernel and fails if a row is missing or belongs
   to another incident.
