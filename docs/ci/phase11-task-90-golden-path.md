@@ -76,6 +76,18 @@ the run the Kernel recorded.
   - `task90-scenario-c-verdict.json` = `SCENARIO_C_GOLDEN_PATH_VERIFIED`.
   The model ended `PARTIAL` with two `OPEN` gaps, so this proves the chain and
   the human review, not a complete RCA.
+- **Model nondeterminism, observed:** a later dispatch `47736120378` at
+  `6e78fcc2` failed before any query with
+  `MODEL_RESPONSE_INVALID` ("trailing characters at line 2 column 1"). The
+  same SHA's deterministic `phase11-real-zabbix` PR run passed. This is a
+  model-output failure, not a product regression; it must be reported as part
+  of the real-model distribution rather than hidden by retrying until green.
+- **Zabbix window boundary:** the `f53d70c6` run also exposed
+  `QUERY_SAMPLE_OUT_OF_WINDOW` for a sample at `20:12:39.786` against a window
+  ending `20:12:39`. The connector now drops sub-second samples after the
+  requested `to`, marks the series `PARTIAL`, and reports
+  `samples-after-window`; a plugin unit test covers it. Its real-model effect
+  was not re-observed because the next model call failed on JSON output.
 - **Scenario D:** PASS in the separate dual-source run
   (`docs/ci/phase11-task-90-scenario-d.md`; latest CI run `47597865500` at
   `8ecc8702`). It is deterministic-provider evidence, not a model run.

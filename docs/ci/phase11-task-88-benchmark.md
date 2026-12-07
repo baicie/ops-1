@@ -1,6 +1,7 @@
 # TASK-88: real-model RCA benchmark
 
-Status: **HARNESS IMPLEMENTED, EXECUTION BLOCKED ON THE REVIEWED CORPUS.**
+Status: **HARNESS IMPLEMENTED. TASK-87 IS EXCLUDED BY THE OWNER (2026-12-07),
+SO NO REVIEWED CORPUS OR QUALITY BENCHMARK IS CLAIMED IN THIS ROUND.**
 No real benchmark result exists. The twelve TASK-71 cases remain
 `reviewerState.status = DRAFT`, so this task cannot measure quality yet; the
 runner refuses to start rather than report a number over unreviewed answers.
