@@ -1,0 +1,99 @@
+openapi: 3.1.0
+info:
+  title: OpsWeave Ops cluster observation (proposed)
+  version: 1.0.0-draft
+  description: All responses are private and no-store. See contracts/cluster-observation-v1.md.
+servers:
+  - url: /api/v1/apps/opsweave.ops
+security:
+  - cookieSession: []
+  - bearerSession: []
+paths:
+  /workspaces/{workspaceId}/clusters:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    get:
+      operationId: listOpsClusters
+      summary: Read all bounded cluster summaries in one authorized workspace
+      responses:
+        '200':
+          description: Empty items means no registered cluster
+          content:
+            application/json:
+              schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/ClusterList'}
+        default: {$ref: '#/components/responses/Error'}
+  /workspaces/{workspaceId}/clusters/{clusterId}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/Cluster'
+    get:
+      operationId: getOpsCluster
+      summary: Read one cluster with target observations at a common database time
+      responses:
+        '200':
+          description: Shared facility view without endpoint configuration
+          content:
+            application/json:
+              schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/ClusterDetail'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: applyOpsCluster
+      summary: Admin with clusters.read and clusters.manage applies a complete desired configuration
+      description: Maximum 32 KiB. Compare expectedRevision before changes. Omission never deletes targets.
+      parameters:
+        - in: header
+          name: x-csrf-token
+          description: Required for a cookie-authenticated write
+          required: false
+          schema: {type: string, minLength: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/ApplyCluster'}
+      responses:
+        '200': {$ref: '#/components/responses/Applied'}
+        '201': {$ref: '#/components/responses/Applied'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /workspaces/{workspaceId}/clusters/{clusterId}/configuration:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/Cluster'
+    get:
+      operationId: getOpsClusterConfiguration
+      summary: Admin with both verbs reads back the applied references and revision
+      responses:
+        '200':
+          description: No destination or credentials
+          content:
+            application/json:
+              schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Configuration'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    cookieSession: {type: apiKey, in: cookie, name: opsweave_session}
+    bearerSession: {type: http, scheme: bearer}
+  parameters:
+    Workspace:
+      name: workspaceId
+      in: path
+      required: true
+      schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Id'}
+    Cluster:
+      name: clusterId
+      in: path
+      required: true
+      schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Id'}
+  responses:
+    Applied:
+      description: CREATED for 201, UPDATED or UNCHANGED for 200
+      content:
+        application/json:
+          schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Receipt'}
+    Error:
+      description: Stable error code and requestId. See the status and retry matrix in cluster-observation-v1.md.
+      content:
+        application/json:
+          schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Error'}

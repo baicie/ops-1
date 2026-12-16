@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: OpsWeave HTTP probe private single-call protocol (proposed)
+  version: 1.0.0-draft
+  description: >-
+    Plugin view after the Node data proxy has authenticated the Kernel and removed its bearer token.
+    A single signed ticket in the required JSON body authenticates the caller.
+    No browser or public Gateway action. Refer to cluster-observation-v1.md for signature and budget rules.
+paths:
+  /internal/http-probe/v1/run:
+    post:
+      operationId: runHttpProbeOnce
+      summary: Execute one authorized, bounded HTTP GET
+      x-internal: true
+      x-ticket-claims:
+        $ref: '../schema/cluster-observation.v1.schema.json#/$defs/Claims'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/ProbeRequest'}
+      responses:
+        '200':
+          description: A completed probe including negative target results. Target status is in the body.
+          content:
+            application/json:
+              schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/ProbeResult'}
+        '401': {$ref: '#/components/responses/Rejected'}
+        '403': {$ref: '#/components/responses/Rejected'}
+        '409': {$ref: '#/components/responses/Rejected'}
+        '429': {$ref: '#/components/responses/Rejected'}
+        '503': {$ref: '#/components/responses/Rejected'}
+        default: {$ref: '#/components/responses/Rejected'}
+components:
+  responses:
+    Rejected:
+      description: No valid target observation. Never forward this error as a target status.
+      content:
+        application/json:
+          schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Error'}

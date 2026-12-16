@@ -4,6 +4,12 @@ Updated: 2026-10-22 (Asia/Shanghai)
 
 This file separates three things that must never be conflated: **implemented code**, **tests actually run**, and **design claims**. Entries not executed on real hardware are `NOT_RUN`, even when local simulations pass.
 
+## 2026-12-16 · OPS-CLUSTER-P1 · Design only
+
+- [First-stage onboarding and observation](design/cluster-observation-p1/README.md) and ADR-034–036 are proposed. The [handoff](design/cluster-observation-p1/04-work-packages.md) records suggested owners and acceptance steps.
+- Implementation **PLANNED**. Offline schema, example, signature and OpenAPI checks are separate from runtime proof. See [contract checks](design/cluster-observation-p1/contract-check.md).
+- Existing baseline [session regression](design/cluster-observation-p1/01-system-design.md) reproduced with a local Kernel and PostgreSQL. New feature runtime, migration, authorization, OCI, UI, recovery and real-site evidence **NOT_RUN**. Product **NOT_RELEASED**. No change to existing release gates. See the [risk and acceptance register](design/cluster-observation-p1/05-acceptance.md).
+
 ## Environment used for the evidence below
 
 | Item | Value |
