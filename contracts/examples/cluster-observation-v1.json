@@ -1,0 +1,442 @@
+{
+  "fixtureOnly": true,
+  "description": "Documentation addresses and zero digests. No real endpoint, credential, deployment or observation. Signature verification only, never execute.",
+  "publicKeyHex": "4544bf39894d587ead42693676e87b361e3ee73a86ba0df164a4d26f7e533156",
+  "manifest": {
+    "schemaVersion": "1.1",
+    "id": "opsweave.http-probe",
+    "version": "0.0.1",
+    "publisher": "trusted-team",
+    "compatibility": {"kernelApiMajor":1,"webSdkMajor":1},
+    "artifactDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "frontend": null,
+    "backend": {
+      "runtime": "oci",
+      "imageRef": "registry.example.invalid/opsweave/http-probe@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "protocol": {"name":"http-json","version":"1","containerPort":8080},
+      "health": {
+        "readinessPath": "/_opsweave/health/ready",
+        "livenessPath": "/_opsweave/health/live",
+        "startupPath": "/_opsweave/health/startup"
+      },
+      "apiPrefix": "/api/http-probe"
+    },
+    "provides": [],
+    "requires": [],
+    "permissions": [],
+    "resources": {"cpuMillis":250,"memoryMiB":128}
+  },
+  "valid": {
+    "Policy": {
+      "version": 1,
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "collectors": [
+        {
+          "collectorId": "00000000-0000-4000-8000-000000000300",
+          "nodeId": "00000000-0000-4000-8000-000000000400",
+          "name": "示例采集点"
+        }
+      ],
+      "profiles": [
+        {
+          "profileId": "00000000-0000-4000-8000-000000000700",
+          "collectorId": "00000000-0000-4000-8000-000000000300",
+          "destination": {"host":"orders.example.invalid","ipv4":"192.0.2.10","port":443,"path":"/health","tls":"VERIFY"}
+        },
+        {
+          "profileId": "00000000-0000-4000-8000-000000000701",
+          "collectorId": "00000000-0000-4000-8000-000000000300",
+          "destination": {"host":"search.example.invalid","ipv4":"192.0.2.11","port":443,"path":"/health","tls":"VERIFY"}
+        },
+        {
+          "profileId": "00000000-0000-4000-8000-000000000702",
+          "collectorId": "00000000-0000-4000-8000-000000000300",
+          "destination": {"host":"login.example.invalid","ipv4":"192.0.2.12","port":443,"path":"/health","tls":"VERIFY"}
+        }
+      ]
+    },
+    "ApplyCluster": {
+      "expectedRevision": 0,
+      "name": "示例服务集群",
+      "targets": [
+        {
+          "targetId": "00000000-0000-4000-8000-000000000800",
+          "name": "订单",
+          "profileId": "00000000-0000-4000-8000-000000000700",
+          "enabled": true
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000801",
+          "name": "查询",
+          "profileId": "00000000-0000-4000-8000-000000000701",
+          "enabled": true
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000802",
+          "name": "登录",
+          "profileId": "00000000-0000-4000-8000-000000000702",
+          "enabled": true
+        }
+      ]
+    },
+    "Receipt": {
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "clusterId": "00000000-0000-4000-8000-000000000200",
+      "revision": 1,
+      "result": "CREATED"
+    },
+    "Configuration": {
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "clusterId": "00000000-0000-4000-8000-000000000200",
+      "revision": 1,
+      "name": "示例服务集群",
+      "targets": [
+        {
+          "targetId": "00000000-0000-4000-8000-000000000800",
+          "name": "订单",
+          "profileId": "00000000-0000-4000-8000-000000000700",
+          "enabled": true
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000801",
+          "name": "查询",
+          "profileId": "00000000-0000-4000-8000-000000000701",
+          "enabled": true
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000802",
+          "name": "登录",
+          "profileId": "00000000-0000-4000-8000-000000000702",
+          "enabled": true
+        }
+      ]
+    },
+    "ClusterList": {
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "asOf": "2026-12-16T08:00:10.000Z",
+      "items": [
+        {
+          "clusterId": "00000000-0000-4000-8000-000000000200",
+          "name": "示例服务集群",
+          "revision": 1,
+          "state": "UNHEALTHY",
+          "counts": {"healthy":2,"unhealthy":1,"unknown":0,"noData":0,"disabled":0}
+        }
+      ]
+    },
+    "ClusterDetail": {
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "asOf": "2026-12-16T08:00:10.000Z",
+      "cluster": {
+        "clusterId": "00000000-0000-4000-8000-000000000200",
+        "name": "示例服务集群",
+        "revision": 1,
+        "state": "UNHEALTHY",
+        "counts": {"healthy":2,"unhealthy":1,"unknown":0,"noData":0,"disabled":0}
+      },
+      "targets": [
+        {
+          "targetId": "00000000-0000-4000-8000-000000000800",
+          "name": "订单",
+          "collectorName": "示例采集点",
+          "bindingGeneration": 1,
+          "state": "UNHEALTHY",
+          "reason": "HTTP_STATUS",
+          "lastAttempt": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:01.000Z",
+            "occurredAt": "2026-12-16T08:00:01.000Z",
+            "durationMs": 121,
+            "httpStatus": 503,
+            "reason": "HTTP_STATUS"
+          },
+          "lastHttp": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:01.000Z",
+            "occurredAt": "2026-12-16T08:00:01.000Z",
+            "durationMs": 121,
+            "httpStatus": 503,
+            "reason": "HTTP_STATUS"
+          }
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000801",
+          "name": "查询",
+          "collectorName": "示例采集点",
+          "bindingGeneration": 1,
+          "state": "HEALTHY",
+          "reason": "HTTP_OK",
+          "lastAttempt": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:02.000Z",
+            "occurredAt": "2026-12-16T08:00:02.000Z",
+            "durationMs": 36,
+            "httpStatus": 200,
+            "reason": "HTTP_OK"
+          },
+          "lastHttp": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:02.000Z",
+            "occurredAt": "2026-12-16T08:00:02.000Z",
+            "durationMs": 36,
+            "httpStatus": 200,
+            "reason": "HTTP_OK"
+          }
+        },
+        {
+          "targetId": "00000000-0000-4000-8000-000000000802",
+          "name": "登录",
+          "collectorName": "示例采集点",
+          "bindingGeneration": 1,
+          "state": "HEALTHY",
+          "reason": "HTTP_OK",
+          "lastAttempt": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:03.000Z",
+            "occurredAt": "2026-12-16T08:00:03.000Z",
+            "durationMs": 28,
+            "httpStatus": 204,
+            "reason": "HTTP_OK"
+          },
+          "lastHttp": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:03.000Z",
+            "occurredAt": "2026-12-16T08:00:03.000Z",
+            "durationMs": 28,
+            "httpStatus": 204,
+            "reason": "HTTP_OK"
+          }
+        }
+      ]
+    },
+    "TargetView": {
+      "targetId": "00000000-0000-4000-8000-000000000801",
+      "name": "查询",
+      "collectorName": "示例采集点",
+      "bindingGeneration": 1,
+      "state": "UNKNOWN",
+      "reason": "TIMEOUT",
+      "lastAttempt": {
+        "bindingGeneration": 1,
+        "collectorName": "示例采集点",
+        "observedAt": "2026-12-16T08:00:05.000Z",
+        "occurredAt": "2026-12-16T08:00:05.000Z",
+        "durationMs": 3000,
+        "httpStatus": null,
+        "reason": "TIMEOUT"
+      },
+      "lastHttp": {
+        "bindingGeneration": 1,
+        "collectorName": "示例采集点",
+        "observedAt": "2026-12-16T08:00:02.000Z",
+        "occurredAt": "2026-12-16T08:00:02.000Z",
+        "durationMs": 36,
+        "httpStatus": 200,
+        "reason": "HTTP_OK"
+      }
+    },
+    "Claims": {
+      "v": 1,
+      "aud": "opsweave.http-probe",
+      "op": "HTTP_GET_ONCE",
+      "attemptId": "00000000-0000-4000-8000-000000000600",
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "clusterId": "00000000-0000-4000-8000-000000000200",
+      "targetId": "00000000-0000-4000-8000-000000000800",
+      "profileId": "00000000-0000-4000-8000-000000000700",
+      "collectorId": "00000000-0000-4000-8000-000000000300",
+      "nodeId": "00000000-0000-4000-8000-000000000400",
+      "instanceId": "00000000-0000-4000-8000-000000000500",
+      "bindingGeneration": 1,
+      "nodeGeneration": 1,
+      "activationGeneration": 1,
+      "pluginId": "opsweave.http-probe",
+      "pluginVersion": "0.0.1",
+      "issuedAt": "2026-12-16T08:00:00.000Z",
+      "expiresAt": "2026-12-16T08:00:05.000Z",
+      "destination": {"host":"orders.example.invalid","ipv4":"192.0.2.10","port":443,"path":"/health","tls":"VERIFY"}
+    },
+    "ProbeRequest": {
+      "ticket": "owp1.eyJ2IjoxLCJhdWQiOiJvcHN3ZWF2ZS5odHRwLXByb2JlIiwib3AiOiJIVFRQX0dFVF9PTkNFIiwiYXR0ZW1wdElkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwNjAwIiwid29ya3NwYWNlSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAxMDAiLCJjbHVzdGVySWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAyMDAiLCJ0YXJnZXRJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDgwMCIsInByb2ZpbGVJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDcwMCIsImNvbGxlY3RvcklkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMzAwIiwibm9kZUlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwNDAwIiwiaW5zdGFuY2VJZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDUwMCIsImJpbmRpbmdHZW5lcmF0aW9uIjoxLCJub2RlR2VuZXJhdGlvbiI6MSwiYWN0aXZhdGlvbkdlbmVyYXRpb24iOjEsInBsdWdpbklkIjoib3Bzd2VhdmUuaHR0cC1wcm9iZSIsInBsdWdpblZlcnNpb24iOiIwLjAuMSIsImlzc3VlZEF0IjoiMjAyNi0xMi0xNlQwODowMDowMC4wMDBaIiwiZXhwaXJlc0F0IjoiMjAyNi0xMi0xNlQwODowMDowNS4wMDBaIiwiZGVzdGluYXRpb24iOnsiaG9zdCI6Im9yZGVycy5leGFtcGxlLmludmFsaWQiLCJpcHY0IjoiMTkyLjAuMi4xMCIsInBvcnQiOjQ0MywicGF0aCI6Ii9oZWFsdGgiLCJ0bHMiOiJWRVJJRlkifX0._QpwFJtcFr9kF38khbUIvAVbujPSNDpnbR81dx7WSXhXE-P4kGMb5TUU_pgMbxw4489HLaZtvewyTRLrpaPlDQ"
+    },
+    "ProbeResult": {
+      "attemptId": "00000000-0000-4000-8000-000000000600",
+      "occurredAt": "2026-12-16T08:00:01.000Z",
+      "durationMs": 121,
+      "outcome": "HTTP_RESPONSE",
+      "httpStatus": 503
+    },
+    "Error": {
+      "code": "REVISION_CONFLICT",
+      "message": "Configuration changed",
+      "requestId": "00000000-0000-4000-8000-000000000900",
+      "retryable": false
+    }
+  },
+  "invalid": [
+    {
+      "type": "DesiredTarget",
+      "input": {
+        "targetId": "00000000-0000-4000-8000-000000000800",
+        "name": "订单",
+        "profileId": "00000000-0000-4000-8000-000000000700",
+        "enabled": true,
+        "url": "https://forbidden.example.invalid/"
+      }
+    },
+    {"type":"ApplyCluster","input":{"expectedRevision":0,"name":"示例服务集群","targets":[]}},
+    {
+      "type": "ApplyCluster",
+      "input": {
+        "expectedRevision": 0,
+        "name": "示例服务集群",
+        "targets": [
+          {
+            "targetId": "00000000-0000-4000-8000-000000000800",
+            "name": "订单",
+            "profileId": "00000000-0000-4000-8000-000000000700",
+            "enabled": true
+          }
+        ],
+        "workspaceId": "00000000-0000-4000-8000-000000000100"
+      }
+    },
+    {
+      "type": "Destination",
+      "input": {"host":"orders.example.invalid","ipv4":"192.0.2.10","port":443,"path":"/health?debug","tls":"VERIFY"}
+    },
+    {
+      "type": "ProbeResult",
+      "input": {
+        "attemptId": "00000000-0000-4000-8000-000000000600",
+        "occurredAt": "2026-12-16T08:00:01.000Z",
+        "durationMs": 121,
+        "outcome": "TIMEOUT",
+        "httpStatus": 503
+      }
+    },
+    {
+      "type": "ProbeResult",
+      "input": {
+        "attemptId": "00000000-0000-4000-8000-000000000600",
+        "occurredAt": "2026-12-16T08:00:01.000Z",
+        "durationMs": 121,
+        "outcome": "HTTP_RESPONSE",
+        "httpStatus": null
+      }
+    },
+    {
+      "type": "ProbeResult",
+      "input": {
+        "attemptId": "00000000-0000-4000-8000-000000000600",
+        "occurredAt": "2026-12-16T08:00:01.000Z",
+        "durationMs": 121,
+        "outcome": "HTTP_RESPONSE",
+        "httpStatus": 503,
+        "body": "redacted"
+      }
+    },
+    {
+      "type": "Observation",
+      "input": {
+        "bindingGeneration": 1,
+        "collectorName": "示例采集点",
+        "observedAt": "2026-12-16T08:00:01.000Z",
+        "occurredAt": "2026-12-16T08:00:01.000Z",
+        "durationMs": 121,
+        "httpStatus": 503,
+        "reason": "HTTP_OK"
+      }
+    },
+    {
+      "type": "TargetView",
+      "input": {
+        "targetId": "00000000-0000-4000-8000-000000000801",
+        "name": "查询",
+        "collectorName": "示例采集点",
+        "bindingGeneration": 1,
+        "state": "HEALTHY",
+        "reason": "TIMEOUT",
+        "lastAttempt": {
+          "bindingGeneration": 1,
+          "collectorName": "示例采集点",
+          "observedAt": "2026-12-16T08:00:05.000Z",
+          "occurredAt": "2026-12-16T08:00:05.000Z",
+          "durationMs": 3000,
+          "httpStatus": null,
+          "reason": "TIMEOUT"
+        },
+        "lastHttp": {
+          "bindingGeneration": 1,
+          "collectorName": "示例采集点",
+          "observedAt": "2026-12-16T08:00:02.000Z",
+          "occurredAt": "2026-12-16T08:00:02.000Z",
+          "durationMs": 36,
+          "httpStatus": 200,
+          "reason": "HTTP_OK"
+        }
+      }
+    },
+    {
+      "type": "TargetView",
+      "input": {
+        "targetId": "00000000-0000-4000-8000-000000000800",
+        "name": "订单",
+        "collectorName": "示例采集点",
+        "bindingGeneration": 1,
+        "state": "UNHEALTHY",
+        "reason": "HTTP_STATUS",
+        "lastAttempt": {
+          "bindingGeneration": 1,
+          "collectorName": "示例采集点",
+          "observedAt": "2026-12-16T08:00:01.000Z",
+          "occurredAt": "2026-12-16T08:00:01.000Z",
+          "durationMs": 121,
+          "httpStatus": 503,
+          "reason": "HTTP_STATUS"
+        },
+        "lastHttp": {
+          "bindingGeneration": 1,
+          "collectorName": "示例采集点",
+          "observedAt": "2026-12-16T08:00:01.000Z",
+          "occurredAt": "2026-12-16T08:00:01.000Z",
+          "durationMs": 121,
+          "httpStatus": 503,
+          "reason": "HTTP_STATUS"
+        },
+        "profileId": "00000000-0000-4000-8000-000000000700"
+      }
+    },
+    {"type":"ProbeRequest","input":{"ticket":"owa2.invalid.placeholder"}},
+    {
+      "type": "Claims",
+      "input": {
+        "v": 1,
+        "aud": "opsweave.http-probe",
+        "op": "SOURCE_COLLECT",
+        "attemptId": "00000000-0000-4000-8000-000000000600",
+        "workspaceId": "00000000-0000-4000-8000-000000000100",
+        "clusterId": "00000000-0000-4000-8000-000000000200",
+        "targetId": "00000000-0000-4000-8000-000000000800",
+        "profileId": "00000000-0000-4000-8000-000000000700",
+        "collectorId": "00000000-0000-4000-8000-000000000300",
+        "nodeId": "00000000-0000-4000-8000-000000000400",
+        "instanceId": "00000000-0000-4000-8000-000000000500",
+        "bindingGeneration": 1,
+        "nodeGeneration": 1,
+        "activationGeneration": 1,
+        "pluginId": "opsweave.http-probe",
+        "pluginVersion": "0.0.1",
+        "issuedAt": "2026-12-16T08:00:00.000Z",
+        "expiresAt": "2026-12-16T08:00:05.000Z",
+        "destination": {"host":"orders.example.invalid","ipv4":"192.0.2.10","port":443,"path":"/health","tls":"VERIFY"}
+      }
+    }
+  ]
+}
