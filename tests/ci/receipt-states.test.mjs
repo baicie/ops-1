@@ -31,11 +31,22 @@ const artifactClaim = (overrides = {}) => ({
   subject: { repository: 'baicie/ops-1', sha: SHA },
   artifactEvidence: {
     expectedImageDigest: D(1),
+    reference: `ghcr.io/baicie/opsweave@${D(1)}`,
     verificationState: 'VERIFIED',
     observedIndexDigest: D(1),
+    targetPlatform: 'linux/amd64',
+    platformManifests: [
+      { platform: 'linux/amd64', manifestDigest: D(2), configDigest: D(3) },
+    ],
     ...overrides,
   },
   state: 'ARTIFACT_VERIFIED',
+});
+
+const PASSING_BUSINESS = JSON.stringify({
+  caseId: 'staging-platform-readyz-v1',
+  statusCode: 200,
+  body: { status: 'ready', database: 'connected' },
 });
 
 const fullChain = () => ({
@@ -44,6 +55,10 @@ const fullChain = () => ({
     expectedImageDigest: D(1),
     reference: `ghcr.io/baicie/opsweave@${D(1)}`,
     verificationState: 'VERIFIED',
+    targetPlatform: 'linux/amd64',
+    platformManifests: [
+      { platform: 'linux/amd64', manifestDigest: D(2), configDigest: D(3) },
+    ],
     verificationScope: 'FULL_DEPLOYMENT',
     pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(2) }],
   },
@@ -52,13 +67,27 @@ const fullChain = () => ({
     bundles: [{ bundleId: 'ops-bundle', digest: D(2), observedDigest: D(2) }],
   },
   deploymentEvidence: { servedCommit: SHA, generation: 3, activeRevisionId: 'rev-1', imageDigest: D(1) },
-  businessEvidence: { expectedResult: '{"ok":true}', observedResult: '{"ok":true}' },
+  businessEvidence: {
+    caseId: 'staging-platform-readyz-v1',
+    expectedResult: PASSING_BUSINESS,
+    observedResult: PASSING_BUSINESS,
+  },
   state: 'STAGING_ACCEPTED',
 });
 
 /** A reader that answers with whatever the case is testing. */
-const readerSaying = (state, digest = D(1)) => async () => ({
-  state, observedIndexDigest: digest, observedManifestDigest: digest, observedPlatform: 'linux/amd64',
+const readerSaying = (
+  state,
+  indexDigest = D(1),
+  manifestDigest = D(2),
+  configDigest = D(3),
+  platform = 'linux/amd64',
+) => async () => ({
+  state,
+  observedIndexDigest: indexDigest,
+  observedManifestDigest: manifestDigest,
+  observedConfigDigest: configDigest,
+  observedPlatform: platform,
 });
 
 const deploymentSaying = (over = {}) => async () => ({
@@ -67,7 +96,7 @@ const deploymentSaying = (over = {}) => async () => ({
   imageDigest: D(1),
   activeRevisionId: 'rev-1',
   generation: 3,
-  businessResult: '{"ok":true}',
+  businessResult: PASSING_BUSINESS,
   ...over,
 });
 
@@ -117,16 +146,16 @@ test('a receipt that merely WRITES VERIFIED is refused without an independent re
 
 test('an independent read that disagrees with the recorded digest blocks the elevation', async () => {
   const out = await highestProvableLevel(artifactClaim(), {
-    codeEstablished: true, registryReader: readerSaying('VERIFIED', D(9)),
+    codeEstablished: true, registryReader: readerSaying('VERIFIED', D(9), D(2), D(3)),
   });
   assert.equal(out.level, 'CODE_CERTIFIED', 'the receipt says D(1); the registry says D(9)');
-  assert.ok(out.refused.some((r) => /records sha256:0*1.*reports/.test(r.why)));
+  assert.ok(out.refused.some((r) => /ARTIFACT_INDEX_MISMATCH/.test(r.why)));
 });
 
 test('image digest mismatch is refused even when the read succeeded', async () => {
   const receipt = artifactClaim({ expectedImageDigest: D(2) });
   const out = await highestProvableLevel(receipt, {
-    codeEstablished: true, registryReader: readerSaying('VERIFIED', D(1)),
+    codeEstablished: true, registryReader: readerSaying('VERIFIED', D(1), D(2), D(3)),
   });
   assert.equal(out.level, 'CODE_CERTIFIED');
 });
@@ -164,13 +193,88 @@ test('a matching independent read DOES elevate', async () => {
   assert.ok(out.reached.includes('ARTIFACT_VERIFIED'));
 });
 
-test('the index digest is accepted as well as the platform manifest digest', async () => {
-  // Comparing only one of them is the "Index 与 Platform Digest 混淆" case.
-  const reader = async () => ({
-    state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+test('all four immutable artifact facts must match', async () => {
+  const out = await highestProvableLevel(artifactClaim(), {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), D(2), D(3), 'linux/amd64'),
   });
-  const out = await highestProvableLevel(artifactClaim(), { codeEstablished: true, registryReader: reader });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
+});
+
+test('legacy artifact evidence is refused without expected platform components', async () => {
+  const legacy = artifactClaim();
+  delete legacy.artifactEvidence.targetPlatform;
+  delete legacy.artifactEvidence.platformManifests;
+  const out = await highestProvableLevel(legacy, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((r) => /LEGACY_ARTIFACT_EVIDENCE/.test(r.why)));
+});
+
+test('a platform manifest mismatch blocks artifact verification', async () => {
+  const out = await highestProvableLevel(artifactClaim(), {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), D(9), D(3)),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((r) => /ARTIFACT_PLATFORM_MANIFEST_MISMATCH/.test(r.why)));
+});
+
+test('a config digest mismatch blocks artifact verification', async () => {
+  const out = await highestProvableLevel(artifactClaim(), {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), D(2), D(9)),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((r) => /ARTIFACT_CONFIG_MISMATCH/.test(r.why)));
+});
+
+test('a target platform mismatch blocks artifact verification', async () => {
+  const out = await highestProvableLevel(artifactClaim(), {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), D(2), D(3), 'linux/arm64'),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((r) => /ARTIFACT_PLATFORM_MISMATCH/.test(r.why)));
+});
+
+test('duplicate target platform expectations are refused', async () => {
+  const r = artifactClaim();
+  r.artifactEvidence.platformManifests.push({
+    platform: 'linux/amd64',
+    manifestDigest: D(2),
+    configDigest: D(3),
+  });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((r) => /exactly one platformManifests entry/.test(r.why)));
+});
+
+test('both expected and observed config digests absent is refused instead of equal', async () => {
+  const r = artifactClaim();
+  delete r.artifactEvidence.platformManifests[0].configDigest;
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), D(2), undefined),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((entry) => /ARTIFACT_CONFIG_MISSING/.test(entry.why)));
+});
+
+test('both expected and observed manifest digests absent is refused instead of equal', async () => {
+  const r = artifactClaim();
+  delete r.artifactEvidence.platformManifests[0].manifestDigest;
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED', D(1), undefined, D(3)),
+  });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((entry) => /ARTIFACT_PLATFORM_MANIFEST_MISSING/.test(entry.why)));
 });
 
 // ---------------------------------------------------------------------------
@@ -219,6 +323,124 @@ test('the full chain with every block correct does reach STAGING_ACCEPTED', asyn
     codeEstablished: true, registryReader: readerSaying('VERIFIED'), deploymentReader: deploymentSaying(),
   });
   assert.equal(out.level, 'STAGING_ACCEPTED');
+});
+
+test('missing one expected bundle refuses staging acceptance', async () => {
+  const r = fullChain();
+  r.artifactEvidence.pluginBundleDigests.push({ bundleId: 'second-bundle', digest: D(4) });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying(),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUNDLE_EVIDENCE_INCOMPLETE/.test(entry.why)));
+});
+
+test('duplicate bundle identities refuse staging acceptance even when counts match', async () => {
+  const r = fullChain();
+  r.artifactEvidence.pluginBundleDigests.push({
+    bundleId: 'ops-bundle',
+    digest: D(2),
+  });
+  r.bundleEvidence.bundles.push({
+    bundleId: 'ops-bundle',
+    digest: D(2),
+    observedDigest: D(2),
+  });
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying(),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUNDLE_EVIDENCE_DUPLICATE/.test(entry.why)));
+});
+
+test('a malformed frozen bundle identity refuses staging acceptance', async () => {
+  const r = fullChain();
+  r.artifactEvidence.pluginBundleDigests.push(null);
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying(),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUNDLE_EVIDENCE_INVALID/.test(entry.why)));
+});
+
+test('P1-1 consistent business failure on receipt and host readback is refused', async () => {
+  const r = fullChain();
+  const failing = JSON.stringify({
+    caseId: 'staging-platform-readyz-v1',
+    statusCode: 503,
+    body: { status: 'not_ready', database: 'unavailable' },
+  });
+  r.businessEvidence.observedResult = failing;
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying({ businessResult: failing }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUSINESS_ASSERTION_FAILED/.test(entry.why)));
+});
+
+test('P1-1 self-authored failing expectation matching observation and readback is refused', async () => {
+  const r = fullChain();
+  const failing = JSON.stringify({
+    caseId: 'staging-platform-readyz-v1',
+    statusCode: 200,
+    body: { status: 'not_ready', database: 'connected' },
+  });
+  r.businessEvidence = { expectedResult: failing, observedResult: failing };
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying({ businessResult: failing }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUSINESS_EXPECTATION_INVALID/.test(entry.why)));
+});
+
+test('P1-1 host business readback mismatching observation is refused', async () => {
+  const r = fullChain();
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying({
+      businessResult: JSON.stringify({
+        caseId: 'staging-platform-readyz-v1',
+        statusCode: 200,
+        body: { status: 'ready', database: 'connected', extra: 'drift' },
+      }),
+    }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUSINESS_READBACK_MISMATCH/.test(entry.why)));
+});
+
+test('P1-1 missing or unreadable host business readback is refused', async () => {
+  const r = fullChain();
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying({ businessResult: '' }),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /BUSINESS_READBACK_UNAVAILABLE/.test(entry.why)));
+});
+
+test('P1-1 missing deploymentEvidence.imageDigest cannot reach STAGING_ACCEPTED', async () => {
+  const r = fullChain();
+  delete r.deploymentEvidence.imageDigest;
+  const out = await highestProvableLevel(r, {
+    codeEstablished: true,
+    registryReader: readerSaying('VERIFIED'),
+    deploymentReader: deploymentSaying(),
+  });
+  assert.equal(out.level, 'ARTIFACT_VERIFIED');
+  assert.ok(out.refused.some((entry) => /imageDigest is missing/.test(entry.why)));
 });
 
 // ---------------------------------------------------------------------------

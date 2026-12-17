@@ -131,6 +131,9 @@ NODE_READY_COUNT="0"
 NODE_READY_CHECKED_AT=""
 SERVED_SHA=""
 SERVED_SHA_STATE="unknown"
+ACTIVE_REVISION_ID=""
+DEPLOYMENT_GENERATION=""
+BUSINESS_RESULT_JSON="null"
 API_JAR=""
 API_CSRF=""
 BOOTSTRAP_TMP=""
@@ -352,6 +355,13 @@ json_or_null() {
 
 bool_str() {
   if [ "${1-}" = "true" ]; then printf 'true'; else printf 'false'; fi
+}
+
+int_or_null() {
+  case "${1-}" in
+    ''|*[!0-9]*|0) printf 'null' ;;
+    *) printf '%s' "$1" ;;
+  esac
 }
 
 # Extract a scalar field from a single-line JSON document without jq (the host has no toolchain).
@@ -1536,6 +1546,118 @@ node_readiness_check() {
   done
 }
 
+# Collect live readiness/business and active plugin revision facts from the running
+# Kernel without ever inventing values when the Kernel is unreachable or
+# unauthenticated. Absence keeps ACTIVE_REVISION_ID / DEPLOYMENT_GENERATION
+# empty and BUSINESS_RESULT_JSON=null so staging-readback refuses promotion.
+collect_business_probe() {
+  local code body compact
+  BUSINESS_RESULT_JSON="null"
+  code="$(http_status "$BASE_URL/readyz")"
+  case "$code" in
+    ''|000|*[!0-9]*) return 0 ;;
+  esac
+  body="$(curl -sS --connect-timeout 5 --max-time 10 "$BASE_URL/readyz" 2>/dev/null || true)"
+  compact="$(printf '%s' "$body" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  case "$compact" in
+    \{*\})
+      if command -v python3 >/dev/null 2>&1; then
+        compact="$(printf '%s' "$compact" | python3 -c '
+import json, sys
+try:
+    obj = json.load(sys.stdin)
+    if isinstance(obj, dict):
+        sys.stdout.write(json.dumps(obj, separators=(",", ":")))
+except Exception:
+    pass
+' 2>/dev/null || true)"
+      fi
+      if [ -n "$compact" ]; then
+        BUSINESS_RESULT_JSON="$(printf '{"caseId":"staging-platform-readyz-v1","statusCode":%s,"body":%s}' "$code" "$compact")"
+      fi
+      ;;
+    *)
+      if [ "$code" != "200" ]; then
+        BUSINESS_RESULT_JSON="$(printf '{"caseId":"staging-platform-readyz-v1","statusCode":%s,"body":{}}' "$code")"
+      fi
+      ;;
+  esac
+  return 0
+}
+
+parse_active_plugin_id() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+  tr -d '\r\n' <"$file" | awk '
+    BEGIN { RS="\\},\\{" }
+    {
+      id = ""; ver = ""; sys = ($0 ~ /"isSystem"[[:space:]]*:[[:space:]]*true/) ? "true" : "false"
+      if (match($0, /"id"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+        id = substr($0, RSTART, RLENGTH)
+        sub(/.*"id"[[:space:]]*:[[:space:]]*"/, "", id)
+        sub(/"$/, "", id)
+      }
+      if (match($0, /"activeVersion"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+        ver = substr($0, RSTART, RLENGTH)
+        sub(/.*"activeVersion"[[:space:]]*:[[:space:]]*"/, "", ver)
+        sub(/"$/, "", ver)
+      }
+      if (id != "" && ver != "" && sys != "true") {
+        if (id == "opsweave.data-catalog") { preferred = id; exit }
+        if (first == "") first = id
+      }
+    }
+    END { if (preferred != "") print preferred; else if (first != "") print first }
+  '
+}
+
+parse_active_revision_fields() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+  tr -d '\r\n' <"$file" | awk '
+    {
+      if (match($0, /"activeRevision"[[:space:]]*:[[:space:]]*\{[^}]*\}/)) {
+        block = substr($0, RSTART, RLENGTH)
+        id = ""; gen = ""
+        if (match(block, /"id"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+          id = substr(block, RSTART, RLENGTH)
+          sub(/.*"id"[[:space:]]*:[[:space:]]*"/, "", id)
+          sub(/"$/, "", id)
+        }
+        if (match(block, /"generation"[[:space:]]*:[[:space:]]*[0-9]+/)) {
+          gen = substr(block, RSTART, RLENGTH)
+          sub(/.*"generation"[[:space:]]*:[[:space:]]*/, "", gen)
+        }
+        if (id != "" && gen ~ /^[0-9]+$/ && gen + 0 >= 1) {
+          printf "%s %s\n", id, gen
+        }
+      }
+    }
+  '
+}
+
+collect_kernel_revision_facts() {
+  local code plugin_id rev_pair rev_id rev_gen
+  ACTIVE_REVISION_ID=""
+  DEPLOYMENT_GENERATION=""
+  [ -d "$DATA_DIR" ] && [ -w "$DATA_DIR" ] || return 0
+  api_login >/dev/null 2>&1 || return 0
+  code="$(api_get /api/v1/plugins "$BOOTSTRAP_TMP/plugins.json")"
+  [ "$code" = "200" ] || return 0
+  plugin_id="$(parse_active_plugin_id "$BOOTSTRAP_TMP/plugins.json")"
+  [ -n "$plugin_id" ] || return 0
+  code="$(api_get "/api/v1/plugins/$plugin_id" "$BOOTSTRAP_TMP/plugin-detail.json")"
+  [ "$code" = "200" ] || return 0
+  rev_pair="$(parse_active_revision_fields "$BOOTSTRAP_TMP/plugin-detail.json")"
+  [ -n "$rev_pair" ] || return 0
+  read -r rev_id rev_gen <<<"$rev_pair"
+  if [ -n "$rev_id" ] && [[ "$rev_gen" =~ ^[0-9]+$ ]] && [ "$rev_gen" -ge 1 ]; then
+    ACTIVE_REVISION_ID="$rev_id"
+    DEPLOYMENT_GENERATION="$rev_gen"
+  fi
+  return 0
+}
+
 write_record() {
   local sha="$1" healthy="$2" rolled_back="$3" target="$4" mode="$5"
   local file="$DEPLOY_DIR/$sha.json" previous state
@@ -1560,6 +1682,8 @@ write_record() {
     printf '  "backup": {"dir": %s, "postgres": %s},\n' "$(json_str "$BACKUP_DIR")" "$(json_or_null "$BACKUP_DB")"
     printf '  "health": %s,\n' "$(health_json)"
     printf '  "served_commit": %s,\n' "$(served_json)"
+    printf '  "active_revision_id": %s,\n' "$(json_or_null "$ACTIVE_REVISION_ID")"
+    printf '  "generation": %s,\n' "$(int_or_null "$DEPLOYMENT_GENERATION")"
     printf '  "node": %s\n' "$(node_json)"
     printf '}\n'
   } >"$file.tmp"
@@ -1686,6 +1810,8 @@ cmd_deploy() {
     warn "release $sha failed to start"
   fi
   if [ "$healthy" -eq 1 ]; then
+    collect_business_probe || true
+    collect_kernel_revision_facts || true
     commit_pointers "$sha" "$previous_running"
     write_record "$sha" true false "" "deploy"
     log "release $sha deployed and healthy"
@@ -1750,7 +1876,7 @@ last_deploy_json() {
 }
 
 current_json() {
-  local sha="$1" record healthy rolled
+  local sha="$1" record healthy rolled rev_id gen
   if [ -z "$sha" ]; then
     printf 'null'
     return 0
@@ -1760,13 +1886,17 @@ current_json() {
   rolled="false"
   if [ "$(record_field "$record" healthy)" = "true" ]; then healthy="true"; fi
   if [ "$(record_field "$record" rolled_back)" = "true" ]; then rolled="true"; fi
-  printf '{"sha": %s, "image": %s, "digest": %s, "deployed_at": %s, "healthy": %s, "rolled_back": %s}' \
+  rev_id="${ACTIVE_REVISION_ID:-$(record_field "$record" active_revision_id)}"
+  gen="${DEPLOYMENT_GENERATION:-$(record_field "$record" generation)}"
+  printf '{"sha": %s, "image": %s, "digest": %s, "deployed_at": %s, "healthy": %s, "rolled_back": %s, "active_revision_id": %s, "generation": %s}' \
     "$(json_str "$sha")" \
     "$(json_str "$IMAGE_REPO:$sha")" \
     "$(json_or_null "$(record_field "$record" digest)")" \
     "$(json_or_null "$(record_field "$record" deployed_at)")" \
     "$healthy" \
-    "$rolled"
+    "$rolled" \
+    "$(json_or_null "$rev_id")" \
+    "$(int_or_null "$gen")"
 }
 
 status_json() {
@@ -1788,6 +1918,7 @@ status_json() {
   printf '  "healthy": %s,\n' "$healthy"
   printf '  "health": %s,\n' "$(health_json)"
   printf '  "served_commit": %s,\n' "$(served_json)"
+  printf '  "business_result": %s,\n' "${BUSINESS_RESULT_JSON:-null}"
   printf '  "node_identity": {"status": %s, "path": %s},\n' "$(json_str "$identity")" "$(json_str "$(node_identity_file)")"
   printf '  "services": [\n'
   for svc in ${ALL_SERVICES[@]+"${ALL_SERVICES[@]}"}; do
@@ -1831,6 +1962,8 @@ cmd_status() {
   # Observational only: an unreachable version endpoint is reported as state, never allowed to
   # abort a read-only status call the way it aborts a deploy.
   served_commit_check "" || true
+  collect_business_probe || true
+  collect_kernel_revision_facts || true
   status_json
   if [ "$JSON_ONLY" -eq 0 ]; then
     status_human

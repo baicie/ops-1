@@ -496,8 +496,14 @@ jobs:
       # TASK-58C: STAGING_ACCEPTED needs the host's report, not the receipt's
       # description of it. Missing generation/active revision is UNAVAILABLE, not
       # an invented success.
-      - name: Staging deployment readback
-        run: node --test scripts/lib/staging-readback.test.mjs
+      - name: Staging deployment readback and trusted business assertions
+        run: |
+          node --test scripts/lib/staging-readback.test.mjs
+          node --test scripts/lib/business-acceptance.test.mjs
+      - name: Candidate manifest builder and certification evidence pipeline
+        run: |
+          node --test scripts/ci/build-candidate-manifest.test.mjs
+          node --test scripts/ci/collect-certification-evidence.test.mjs
       # TASK-71: the golden-corpus scorer is decision logic, not a report. Its
       # counterfactuals check that a model cannot grade itself, that an
       # unacceptable claim is detected, that unexpected refusals fail the safety

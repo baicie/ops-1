@@ -50,3 +50,20 @@ test('TASK-58C a served-commit state other than match is a MISMATCH', async () =
   assert.equal(read.state, 'MISMATCH');
   assert.match(read.reason, /served_commit.state=mismatch/);
 });
+
+test('P1-1/2 empty business_result and zero generation are UNAVAILABLE, and object business_result is preserved', async () => {
+  const emptyBiz = await deploymentReaderFromStatus(status({ business_result: '' }))();
+  assert.equal(emptyBiz.state, 'UNAVAILABLE');
+  assert.match(emptyBiz.reason, /business_result/);
+
+  const zeroGen = await deploymentReaderFromStatus(status({
+    current: { sha: SHA, digest: D(1), active_revision_id: 'rev-1', generation: 0 },
+  }))();
+  assert.equal(zeroGen.state, 'UNAVAILABLE');
+  assert.match(zeroGen.reason, /current\.generation/);
+
+  const objBiz = { caseId: 'staging-platform-readyz-v1', statusCode: 200, body: { status: 'ready', database: 'connected' } };
+  const okRead = await deploymentReaderFromStatus(status({ business_result: objBiz }))();
+  assert.equal(okRead.state, 'VERIFIED');
+  assert.deepEqual(okRead.businessResult, objBiz);
+});

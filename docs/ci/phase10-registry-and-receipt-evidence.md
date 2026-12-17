@@ -49,7 +49,7 @@ could not see this. The fix carries the token into the second request and adds
 ## The receipt
 
 `ci.yml` run `46586487281` (attempt 1) is a successful push run on
-`ea4bbcd3`. The receipt was written with:
+`ea4bbcd3`. The pre-TASK-60 historical receipt was written with:
 
 ```
 node scripts/release-receipt.mjs write \
@@ -59,7 +59,7 @@ node scripts/release-receipt.mjs write \
   --artifact-evidence <readback JSON>
 ```
 
-It records:
+At the time it was written, it recorded:
 
 - `state: ARTIFACT_VERIFIED`
 - `artifactEvidence.verificationState: VERIFIED`
@@ -70,7 +70,7 @@ It records:
   not match `reliability.yml`'s static push trigger. This is the TASK-59
   applicability contract, not a spliced green from another commit.
 
-Independent verification:
+The historical verifier accepted that receipt independently:
 
 ```
 node scripts/release-receipt.mjs verify \
@@ -82,8 +82,13 @@ state: ARTIFACT_VERIFIED (evidence proves ARTIFACT_VERIFIED)
 ```
 
 The receipt itself is committed at
-`docs/ci/evidence/release-receipt-ea4bbcd3.json` so a reader can run the
-`verify` command against the exact document, not a transcription.
+`docs/ci/evidence/release-receipt-ea4bbcd3.json` so a reader can run the old
+verification command against the exact document, not a transcription. The
+current TASK-60 verifier intentionally refuses to elevate this historical
+receipt because its reference and expected fields predate the digest-first
+platform manifest/config binding. Running the current `verify` command against
+it reports `NOT_CERTIFIED` for the stored `ARTIFACT_VERIFIED` claim; the
+historical file is not edited.
 
 ### Counterfactual: a rewritten tag cannot elevate
 
@@ -107,3 +112,6 @@ field.
 - That every commit is certifiable: a commit whose producer workflow is
   applicable but produced no run still refuses. The exemption is only
   `NOT_APPLICABLE` with same-commit file evidence.
+- That this historical receipt reaches `ARTIFACT_VERIFIED` under the current
+  verifier. New candidates must include an immutable reference, the target
+  platform manifest digest and the config digest.

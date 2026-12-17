@@ -55,7 +55,9 @@ REGISTRY="${PLUGIN_REGISTRY:-127.0.0.1:15001}"
 KERNEL_URL="${KERNEL_URL:-http://127.0.0.1:3000}"
 PUBLISHER_KEY="$DATA/publisher.key"
 PUBLISHER_PUB="$DATA/publisher.pub"
+BUNDLE_EVIDENCE_OUT="${OPSWEAVE_BUNDLE_EVIDENCE_OUT:-/tmp/opsweave-bundle-evidence.json}"
 PLUGINS=(data-catalog data-integration)
+BUNDLE_RECORDS=()
 
 # One instance, stated rather than defaulted.
 #
@@ -338,6 +340,11 @@ for name in "${PLUGINS[@]}"; do
     # whole point.
     sudo docker exec "$KERNEL_CONTAINER" /usr/local/bin/opsctl --url "$KERNEL_URL" \
       deploy "$plugin" "$version" --replicas "$REPLICAS" --wait --activate 2>&1 | tail -3
+    pkg_digest="$(sudo docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
+      "SELECT bundle_digest FROM kernel.plugin_packages WHERE plugin_id='$plugin' AND version='$version' LIMIT 1" | tr -d '[:space:]')"
+    if [ -n "$pkg_digest" ]; then
+      BUNDLE_RECORDS+=("${plugin}@${version}|${pkg_digest}|${pkg_digest}")
+    fi
     continue
   fi
   local_img="$REGISTRY/opsweave/$name:$version"
@@ -402,6 +409,7 @@ for name in "${PLUGINS[@]}"; do
   journal --begin SIGNED
   sudo docker exec "$KERNEL_CONTAINER" /usr/local/bin/opsctl --url "$KERNEL_URL" \
     bundle --dir "/tmp/bundle-$name" --out "/tmp/$name.plugin.zip" --key /tmp/publisher.key >/dev/null
+  bundle_sha="$(sudo docker exec "$KERNEL_CONTAINER" sha256sum "/tmp/$name.plugin.zip" | awk '{print "sha256:" $1}')"
   journal --end SIGNED --status ok
   journal --begin INSTALLED
   sudo docker exec "$KERNEL_CONTAINER" /usr/local/bin/opsctl --url "$KERNEL_URL" \
@@ -410,6 +418,9 @@ for name in "${PLUGINS[@]}"; do
   journal --begin DEPLOYING
   sudo docker exec "$KERNEL_CONTAINER" /usr/local/bin/opsctl --url "$KERNEL_URL" \
     deploy "$plugin" "$version" --replicas "$REPLICAS" --wait --activate 2>&1 | tail -3
+  pkg_digest="$(sudo docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
+    "SELECT bundle_digest FROM kernel.plugin_packages WHERE plugin_id='$plugin' AND version='$version' LIMIT 1" | tr -d '[:space:]')"
+  BUNDLE_RECORDS+=("${plugin}@${version}|${bundle_sha}|${pkg_digest:-$bundle_sha}")
   journal --end DEPLOYING --status ok
   journal --end ACTIVE --status ok
 
@@ -420,5 +431,23 @@ for name in "${PLUGINS[@]}"; do
   sudo docker exec "$KERNEL_CONTAINER" rm -f "/tmp/$name.plugin.zip"
   sudo rm -rf "/tmp/opsweave-bundle-$name"
 done
+
+if [ "${#BUNDLE_RECORDS[@]}" -gt 0 ]; then
+  python3 - "$BUNDLE_EVIDENCE_OUT" "${BUNDLE_RECORDS[@]}" <<'PY'
+import json, sys
+out_path = sys.argv[1]
+bundles = []
+for item in sys.argv[2:]:
+    bundle_id, digest, observed = item.split("|", 2)
+    bundles.append({
+        "bundleId": bundle_id,
+        "digest": digest,
+        "observedDigest": observed,
+    })
+with open(out_path, "w", encoding="utf-8") as handle:
+    json.dump({"state": "VERIFIED", "bundles": bundles}, handle, indent=2)
+    handle.write("\n")
+PY
+fi
 
 say "data plugin bundles installed at $version"

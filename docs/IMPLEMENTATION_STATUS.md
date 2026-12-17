@@ -618,3 +618,29 @@ seven of the eight measured `Core → ops` dependency edges, pipeline definition
 not being workspace-owned, `sources` still reading platform APIs, the Ops Web not
 yet hiding ungranted applications, `incidents.rs`/`investigations.rs` production
 code not split, and the legacy `/api/v1/incidents/*` aliases.
+
+## Phase 10 receipt evidence binding (2026-12-13)
+
+Authority: [ADR-033](adr/ADR-033-receipt-evidence-binding-and-historical-compatibility.md).
+
+**Implemented.** New artifact receipts now require an immutable reference and
+independent agreement across the OCI image index digest, selected platform
+manifest digest, config digest and target platform. The CLI forwards the
+observed config digest into the decision procedure instead of dropping it.
+
+**Historical evidence.** Existing Phase 10 receipts remain unchanged. The
+current verifier reads them but cannot elevate a pre-TASK-60 receipt above
+`CODE_CERTIFIED` when it lacks the new expected platform/config fields or uses
+a tag/commit reference. A stored `ARTIFACT_VERIFIED` claim is reported as not
+re-provable (`verify` returns `NOT_CERTIFIED`); the historical file itself is
+not rewritten.
+
+**Tests.** Receipt state tests cover missing component evidence, index mismatch,
+platform manifest mismatch, config mismatch, target-platform mismatch and
+incomplete, duplicate or malformed bundle identity sets.
+Contract validation also checks that the release artifact example's
+`candidateId` matches its source/build/artifact identity.
+
+**Product status remains `NO_GO`.** TASK-56 Registry authorization, TASK-57
+staging capacity, real staging acceptance, mTLS, OCI image signatures, SBOM and
+the real multi-host release gate remain unresolved.

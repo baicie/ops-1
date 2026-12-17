@@ -36,6 +36,8 @@
  * does not happen.
  */
 
+import { evaluateBusinessEvidence } from './business-acceptance.mjs';
+
 export const LEVELS = Object.freeze([
   'CODE_CERTIFIED',
   'ARTIFACT_VERIFIED',
@@ -47,19 +49,27 @@ export const LEVELS = Object.freeze([
 export const MACHINE_PROVABLE = Object.freeze(['CODE_CERTIFIED', 'ARTIFACT_VERIFIED', 'STAGING_ACCEPTED']);
 
 const DIGEST_RE = /^sha256:[a-f0-9]{64}$/;
+const PLATFORM_RE = /^[a-z0-9]+\/[a-z0-9]+$/;
+
+function isDigest(value) {
+  return typeof value === 'string' && DIGEST_RE.test(value);
+}
 
 /**
  * A receipt reference may name bytes (`repo@sha256:...`) or a bare digest.
  * `repo:sha` is a tag lookup and is refused: a later build can move it, which
- * is the TASK-60 defect. A missing reference is accepted only when the receipt
- * separately records `expectedImageDigest`, because that is still digest-first.
+ * is the TASK-60 defect. A missing reference is refused at receipt elevation,
+ * even when `expectedImageDigest` is present, because the receipt must carry its
+ * immutable identity explicitly.
  */
 function judgeArtifactReference(art) {
   const reference = art.reference;
   if (reference === undefined || reference === null || reference === '') {
-    return art.expectedImageDigest
-      ? { ok: true, digest: art.expectedImageDigest, why: null }
-      : { ok: false, digest: null, why: 'artifactEvidence has neither a digest reference nor expectedImageDigest' };
+    return {
+      ok: false,
+      digest: null,
+      why: 'ARTIFACT_REFERENCE_MISSING: artifactEvidence.reference must name an immutable digest',
+    };
   }
   if (typeof reference !== 'string') {
     return { ok: false, digest: null, why: `artifactEvidence.reference is ${typeof reference}, not a string` };
@@ -72,9 +82,71 @@ function judgeArtifactReference(art) {
   return {
     ok: false,
     digest: null,
-    why: `artifactEvidence.reference ${JSON.stringify(reference)} is a tag or is malformed; `
+    why: `TAG_REFERENCE_NOT_IMMUTABLE: artifactEvidence.reference ${JSON.stringify(reference)} `
+      + 'is not a sha256 digest (tag, commit or malformed reference); '
       + 'a frozen candidate must be referenced by sha256 digest, not by a mutable tag',
   };
+}
+
+function artifactComponentMismatches(art, readback) {
+  const mismatches = [];
+  const targetPlatform = art.targetPlatform;
+  const platformManifests = Array.isArray(art.platformManifests)
+    ? art.platformManifests
+    : [];
+  const matchingPlatforms = platformManifests.filter((entry) => entry?.platform === targetPlatform);
+  const expectedPlatform = matchingPlatforms[0];
+
+  if (!targetPlatform || !PLATFORM_RE.test(targetPlatform) || matchingPlatforms.length !== 1) {
+    mismatches.push(
+      'LEGACY_ARTIFACT_EVIDENCE: artifactEvidence.targetPlatform must have exactly one platformManifests entry',
+    );
+    return mismatches;
+  }
+  if (!isDigest(art.expectedImageDigest) || !isDigest(readback.observedIndexDigest)) {
+    mismatches.push(
+      `ARTIFACT_INDEX_MISSING: expected index ${art.expectedImageDigest ?? '<missing>'}, `
+        + `observed ${readback.observedIndexDigest ?? '<missing>'}`,
+    );
+  } else if (readback.observedIndexDigest !== art.expectedImageDigest) {
+    mismatches.push(
+      `ARTIFACT_INDEX_MISMATCH: registry index ${readback.observedIndexDigest}`
+        + ` != expected ${art.expectedImageDigest}`,
+    );
+  }
+  if (!isDigest(expectedPlatform?.manifestDigest) || !isDigest(readback.observedManifestDigest)) {
+    mismatches.push(
+      `ARTIFACT_PLATFORM_MANIFEST_MISSING: expected ${targetPlatform} manifest `
+        + `${expectedPlatform?.manifestDigest ?? '<missing>'}, observed ${readback.observedManifestDigest ?? '<missing>'}`,
+    );
+  } else if (readback.observedManifestDigest !== expectedPlatform.manifestDigest) {
+    mismatches.push(
+      `ARTIFACT_PLATFORM_MANIFEST_MISMATCH: registry ${targetPlatform} manifest `
+        + `${readback.observedManifestDigest} != expected ${expectedPlatform.manifestDigest}`,
+    );
+  }
+  if (!isDigest(expectedPlatform?.configDigest) || !isDigest(readback.observedConfigDigest)) {
+    mismatches.push(
+      `ARTIFACT_CONFIG_MISSING: expected ${targetPlatform} config `
+        + `${expectedPlatform?.configDigest ?? '<missing>'}, observed ${readback.observedConfigDigest ?? '<missing>'}`,
+    );
+  } else if (readback.observedConfigDigest !== expectedPlatform.configDigest) {
+    mismatches.push(
+      `ARTIFACT_CONFIG_MISMATCH: registry config ${readback.observedConfigDigest}`
+        + ` != expected ${expectedPlatform.configDigest}`,
+    );
+  }
+  if (typeof readback.observedPlatform !== 'string' || !PLATFORM_RE.test(readback.observedPlatform)) {
+    mismatches.push(
+      `ARTIFACT_PLATFORM_MISSING: registry platform ${readback.observedPlatform ?? '<missing>'} is absent or invalid`,
+    );
+  } else if (readback.observedPlatform !== targetPlatform) {
+    mismatches.push(
+      `ARTIFACT_PLATFORM_MISMATCH: registry platform ${readback.observedPlatform}`
+        + ` != expected ${targetPlatform}`,
+    );
+  }
+  return mismatches;
 }
 
 /**
@@ -85,7 +157,8 @@ function judgeArtifactReference(art) {
  * @param {boolean} opts.codeEstablished  the existing merge-gate check returned clean
  * @param {(artifact: object) => Promise<object>} [opts.registryReader]
  *        re-reads the registry. Receives `artifactEvidence`; returns
- *        `{ state, observedIndexDigest, observedManifestDigest, observedPlatform }`.
+ *        `{ state, observedIndexDigest, observedManifestDigest,
+ *           observedConfigDigest, observedPlatform }`.
  *        REQUIRED for ARTIFACT_VERIFIED - without it the receipt would be grading its
  *        own homework, which is the defect the brief names.
  * @param {(deployment: object, business: object) => Promise<object>} [opts.deploymentReader]
@@ -99,6 +172,7 @@ export async function highestProvableLevel(receipt, {
   codeEstablished,
   registryReader = null,
   deploymentReader = null,
+  businessCase = null,
 } = {}) {
   const reached = [];
   const refused = [];
@@ -111,7 +185,10 @@ export async function highestProvableLevel(receipt, {
   // ---- ARTIFACT_VERIFIED -------------------------------------------------
   const art = receipt.artifactEvidence;
   if (!art) {
-    refused.push({ level: 'ARTIFACT_VERIFIED', why: 'no artifactEvidence block: nothing about a registry was recorded' });
+    refused.push({
+      level: 'ARTIFACT_VERIFIED',
+      why: 'ARTIFACT_EVIDENCE_MISSING: no artifactEvidence block: nothing about a registry was recorded',
+    });
   } else if (art.verificationState !== 'VERIFIED') {
     refused.push({ level: 'ARTIFACT_VERIFIED', why: `artifactEvidence.verificationState is ${JSON.stringify(art.verificationState)}, not VERIFIED` });
   } else if (!judgeArtifactReference(art).ok) {
@@ -140,17 +217,11 @@ export async function highestProvableLevel(receipt, {
       if (readback.state !== 'VERIFIED') {
         refused.push({ level: 'ARTIFACT_VERIFIED', why: `the independent registry readback returned ${readback.state}` });
       } else {
-        // THE DIGESTS MUST AGREE, and the comparison has to say WHICH pair it compared.
-        const pairs = [
-          ['expectedImageDigest', readback.observedManifestDigest],
-          ['expectedImageDigest', readback.observedIndexDigest],
-        ];
-        const matched = pairs.some(([k, observed]) => art[k] && observed && art[k] === observed);
-        if (!matched) {
+        const mismatches = artifactComponentMismatches(art, readback);
+        if (mismatches.length) {
           refused.push({
             level: 'ARTIFACT_VERIFIED',
-            why: `the receipt records ${art.expectedImageDigest} but the registry reports `
-              + `index ${readback.observedIndexDigest} / manifest ${readback.observedManifestDigest}`,
+            why: mismatches.join('; '),
           });
         } else {
           reached.push('ARTIFACT_VERIFIED');
@@ -176,11 +247,32 @@ export async function highestProvableLevel(receipt, {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence has no bundles: there is nothing that could have been verified' });
     } else if (!Array.isArray(art.pluginBundleDigests) || art.pluginBundleDigests.length === 0) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'artifactEvidence records no pluginBundleDigests to verify the bundle evidence against' });
+    } else if (art.pluginBundleDigests.some((entry) => !entry
+      || typeof entry.bundleId !== 'string' || entry.bundleId === ''
+      || !DIGEST_RE.test(entry.digest ?? ''))) {
+      refused.push({
+        level: 'STAGING_ACCEPTED',
+        why: 'BUNDLE_EVIDENCE_INVALID: artifactEvidence.pluginBundleDigests contains a missing or malformed identity',
+      });
     } else if (bundle.bundles.some((entry) => !entry || !DIGEST_RE.test(entry.digest ?? '') || entry.observedDigest !== entry.digest)) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence contains a bundle whose digest was not observed to match' });
+    } else if (bundle.bundles.length !== art.pluginBundleDigests.length) {
+      refused.push({
+        level: 'STAGING_ACCEPTED',
+        why: `BUNDLE_EVIDENCE_INCOMPLETE: observed ${bundle.bundles.length} bundle(s), expected ${art.pluginBundleDigests.length}`,
+      });
+    } else if (new Set(bundle.bundles.map((entry) => entry?.bundleId)).size !== bundle.bundles.length
+      || new Set(art.pluginBundleDigests.map((entry) => entry?.bundleId)).size !== art.pluginBundleDigests.length) {
+      refused.push({
+        level: 'STAGING_ACCEPTED',
+        why: 'BUNDLE_EVIDENCE_DUPLICATE: bundle evidence or frozen bundle identities repeat a bundleId',
+      });
     } else if (bundle.bundles.some((entry) => {
       const expected = art.pluginBundleDigests.find((candidate) => candidate.bundleId === entry.bundleId);
       return !expected || expected.digest !== entry.digest;
+    }) || art.pluginBundleDigests.some((expected) => {
+      const observed = bundle.bundles.find((entry) => entry.bundleId === expected.bundleId);
+      return !observed || observed.digest !== expected.digest;
     })) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'bundleEvidence contains a bundle identity the artifact manifest did not freeze' });
     } else if (art.verificationScope !== 'FULL_DEPLOYMENT') {
@@ -190,13 +282,19 @@ export async function highestProvableLevel(receipt, {
         level: 'STAGING_ACCEPTED',
         why: `the deployment serves ${JSON.stringify(dep.servedCommit)}, not the certified commit ${receipt.subject?.sha}`,
       });
-    } else if (dep.imageDigest && dep.imageDigest !== art.expectedImageDigest) {
+    } else if (!isDigest(dep.imageDigest)) {
+      refused.push({
+        level: 'STAGING_ACCEPTED',
+        why: 'deploymentEvidence.imageDigest is missing or not a sha256 digest',
+      });
+    } else if (dep.imageDigest !== art.expectedImageDigest) {
       refused.push({
         level: 'STAGING_ACCEPTED',
         why: `the deployment ran ${dep.imageDigest}, not the verified artifact ${art.expectedImageDigest}`,
       });
-    } else if (!dep.activeRevisionId || !dep.generation) {
-      refused.push({ level: 'STAGING_ACCEPTED', why: 'deploymentEvidence is missing activeRevisionId or generation' });
+    } else if (typeof dep.activeRevisionId !== 'string' || dep.activeRevisionId.length === 0
+      || !Number.isInteger(dep.generation) || dep.generation < 1) {
+      refused.push({ level: 'STAGING_ACCEPTED', why: 'deploymentEvidence is missing activeRevisionId or positive integer generation' });
     } else if (!bus.observedResult || !bus.expectedResult) {
       refused.push({ level: 'STAGING_ACCEPTED', why: 'businessEvidence is missing expectedResult or observedResult' });
     } else if (!deploymentReader) {
@@ -225,14 +323,21 @@ export async function highestProvableLevel(receipt, {
         if (readback.imageDigest !== dep.imageDigest) {
           mismatches.push(`image ${readback.imageDigest} != ${dep.imageDigest}`);
         }
-        if (String(readback.activeRevisionId) !== String(dep.activeRevisionId)) {
+        if (typeof readback.activeRevisionId !== 'string' || readback.activeRevisionId.length === 0
+          || String(readback.activeRevisionId) !== String(dep.activeRevisionId)) {
           mismatches.push(`active revision ${readback.activeRevisionId} != ${dep.activeRevisionId}`);
         }
-        if (String(readback.generation) !== String(dep.generation)) {
+        if (!Number.isInteger(readback.generation) || readback.generation < 1
+          || String(readback.generation) !== String(dep.generation)) {
           mismatches.push(`generation ${readback.generation} != ${dep.generation}`);
         }
-        if (readback.businessResult !== bus.observedResult) {
-          mismatches.push('business response differs from the recorded observation');
+        const businessEval = evaluateBusinessEvidence({
+          businessEvidence: bus,
+          readbackResult: readback.businessResult,
+          businessCase,
+        });
+        if (!businessEval.ok) {
+          mismatches.push(businessEval.why);
         }
         if (mismatches.length) {
           refused.push({ level: 'STAGING_ACCEPTED', why: `the independent deployment readback disagrees: ${mismatches.join('; ')}` });
@@ -264,6 +369,7 @@ export async function checkClaimedState(receipt, {
   codeEstablished,
   registryReader = null,
   deploymentReader = null,
+  businessCase = null,
 } = {}) {
   const claimed = receipt.state;
   if (claimed === undefined) return [];
@@ -271,7 +377,12 @@ export async function checkClaimedState(receipt, {
     return [`receipt.state is ${JSON.stringify(claimed)}, which is not one of ${LEVELS.join(', ')}`];
   }
 
-  const provable = await highestProvableLevel(receipt, { codeEstablished, registryReader, deploymentReader });
+  const provable = await highestProvableLevel(receipt, {
+    codeEstablished,
+    registryReader,
+    deploymentReader,
+    businessCase,
+  });
   const problems = [];
 
   const claimIndex = LEVELS.indexOf(claimed);

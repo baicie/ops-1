@@ -288,6 +288,36 @@ test('a private multi-arch index authenticates the platform manifest fetch too',
   assert.equal(platformAuthorization, 'Bearer tok');
 });
 
+test('a platform manifest read failure is not an index verification', async () => {
+  const index = {
+    mediaType: 'application/vnd.oci.image.index.v1+json',
+    manifests: [{ digest: D(2), platform: { os: 'linux', architecture: 'amd64' } }],
+  };
+  const fetchImpl = fakeFetch([
+    ['/manifests/' + D(2), () => new Response('', { status: 403 })],
+    ['/v2/opsweave/app/manifests/latest', () =>
+      manifestReply(D(1), index, 'application/vnd.oci.image.index.v1+json')],
+  ]);
+  const r = await verifyRegistryReference({
+    registry: '127.0.0.1:5001', repository: 'opsweave/app', reference: 'latest',
+    expectedDigest: D(1), targetPlatform: 'linux/amd64', fetchImpl,
+  });
+  assert.equal(r.state, STATE.ACCESS_DENIED);
+  assert.equal(r.reasonCode, 'PLATFORM_MANIFEST_HTTP_403');
+});
+
+test('a missing config digest is incomplete evidence, not VERIFIED', async () => {
+  const fetchImpl = fakeFetch([
+    ['/v2/opsweave/app/manifests/0.0.1', () => manifestReply(D(1), {})],
+  ]);
+  const r = await verifyRegistryReference({
+    registry: '127.0.0.1:5001', repository: 'opsweave/app', reference: '0.0.1',
+    expectedDigest: D(1), fetchImpl,
+  });
+  assert.equal(r.state, STATE.UNSUPPORTED);
+  assert.equal(r.reasonCode, 'PLATFORM_ARTIFACT_INCOMPLETE');
+});
+
 test('the wrong architecture in the index is UNSUPPORTED, not a mismatch', async () => {
   const index = {
     mediaType: 'application/vnd.oci.image.index.v1+json',

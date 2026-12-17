@@ -95,7 +95,9 @@ python3 tests/contract/validate_contracts.py    passed; 18 schemas, 7 examples
 - The existing final receipt `docs/ci/evidence/release-receipt-cfdf33e5.json`
   is a historical document. It says `artifactEvidence.reference` names the SHA
   tag and `bundleDigest: null`; it must not be edited to look like the new
-  contract. A future candidate gets a new receipt.
+  contract. The current verifier does not re-accept it at `ARTIFACT_VERIFIED`
+  (`verify` reports `NOT_CERTIFIED`); the historical file is unchanged. A
+  future candidate gets a new receipt.
 - No registry read of a new digest was possible without TASK-56 authorisation.
 - The nightly's first run under the new workflow has not happened; its
   `resolve` step is covered by local static/guard tests, not by a live Actions
