@@ -1,0 +1,24 @@
+{
+  "adapter": "TEST_FIXTURE",
+  "automationJobId": "c99a330d-6b81-46ee-9ccb-41aeccc6cd25",
+  "browserScreenshots": [
+    "task70-real-zabbix-1440.png",
+    "task70-real-zabbix-390.png"
+  ],
+  "dynamicQuery": "VERIFIED",
+  "evidenceContentRef": "sha256:b9031278c169d46ad3d23d7345d97c186e429063470eb1056ca2c8cc0c2b45f9",
+  "evidenceId": "8b860f3b-8f00-4b3b-94f6-46ffe286291d",
+  "faultMode": "CONTROLLED_TRAPPER_TELEMETRY",
+  "generatedAt": "2026-12-04T18:24:35.069290Z",
+  "incidentId": "f177534b-de4a-462f-a820-b643edb71f4e",
+  "investigationRunId": "55ce9074-7a2d-4c52-b779-89dd0863b13f",
+  "modelAdapter": "HTTP_OPENAI_COMPATIBLE_DETERMINISTIC_PROVIDER",
+  "queryEvidenceId": "0d85f264-8d96-4299-999b-3e0aa48d6019",
+  "queryInvestigationRunId": "649beecb-f6e5-4508-9b9d-00f398a904a3",
+  "realModel": "BLOCKED_AUTH",
+  "realTelemetry": "REAL_TELEMETRY_VERIFIED",
+  "schema": "opsweave.task70.run-summary/v1",
+  "ui": "PASS",
+  "upstream": "real-zabbix",
+  "zabbix": "VERIFIED"
+}

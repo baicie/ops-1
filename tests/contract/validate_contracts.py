@@ -57,6 +57,107 @@ def main() -> int:
     for example, schema in mapping.items():
         validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema)
 
+    # TASK-86: the v2 golden schemas are decision contracts, so their examples
+    # are validated, not merely parsed as schemas. The weakenings below prove
+    # the schema rejects prose-only evidence, a UUID-only inventory row and a
+    # replay that omits its dataset binding.
+    v2_pairs = {
+        "golden-case.v2.json": "golden-case.v2.schema.json",
+        "golden-replay.v2.json": "golden-replay.v2.schema.json",
+    }
+    for example, schema_name in v2_pairs.items():
+        validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema_name)
+
+    golden_case_schema = schemas.get("golden-case.v2.schema.json")
+    if golden_case_schema:
+        no_digest = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        del no_digest["private"]["evidence"][0]["contentDigest"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_digest):
+            FAILURES.append("golden-case.v2 accepted evidence without a content digest")
+        no_public_split = load(CONTRACTS / "examples" / "golden-case.v2.json")
+        no_public_split["acceptableHypotheses"] = ["CPU saturation"]
+        if jsonschema.Draft202012Validator(golden_case_schema).is_valid(no_public_split):
+            FAILURES.append("golden-case.v2 accepted a v1 prose field")
+
+    golden_replay_schema = schemas.get("golden-replay.v2.schema.json")
+    if golden_replay_schema:
+        no_dataset = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del no_dataset["dataset"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(no_dataset):
+            FAILURES.append("golden-replay.v2 accepted a replay with no dataset binding")
+        uuid_only_inventory = load(CONTRACTS / "examples" / "golden-replay.v2.json")
+        del uuid_only_inventory["evidenceInventory"][0]["evidenceKey"]
+        if jsonschema.Draft202012Validator(golden_replay_schema).is_valid(uuid_only_inventory):
+            FAILURES.append("golden-replay.v2 accepted a UUID-only evidence inventory row")
+
+    # TASK-88: the benchmark manifest is the only place that binds a score to a
+    # dataset version, one model, fixed parameters and every repetition. A
+    # manifest without those bindings must be invalid on its own.
+    benchmark_schema = schemas.get("golden-benchmark.v1.schema.json")
+    if benchmark_schema is not None:
+        complete_manifest = {
+            "schemaVersion": "1",
+            "benchmarkId": "task88-contract",
+            "createdAt": "2026-12-06T00:00:00Z",
+            "dataset": {
+                "datasetId": "phase11-task88",
+                "datasetVersion": "v1",
+                "corpusPath": "corpus/cases.json",
+                "corpusDigest": "sha256:" + "a" * 64,
+                "caseIds": ["gc2:cpu"],
+            },
+            "evaluator": {
+                "method": "STRUCTURED_V2",
+                "version": "2",
+                "scorerVersion": "2",
+                "scorerCommit": "b" * 40,
+            },
+            "investigator": {
+                "providerId": "http-openai-compatible-v1",
+                "configuredModelId": "deepseek-v4.1-flash",
+                "adapter": "HTTP_OPENAI_COMPATIBLE",
+                "promptVersion": "task82-p1",
+                "queryPolicyVersion": "task76-q1",
+                "harnessCommit": "c" * 40,
+                "parameters": {"temperature": 0, "maxOutputTokens": 2048, "seed": None},
+                "budget": {
+                    "maxSteps": 8,
+                    "maxToolCalls": 20,
+                    "maxQueries": 2,
+                    "tokenBudget": 20000,
+                    "deadlineSeconds": 30,
+                },
+            },
+            "repetitions": {"perCase": 1, "totalRuns": 1},
+            "runs": [
+                {
+                    "caseId": "gc2:cpu",
+                    "repetition": 1,
+                    "replayPath": "replays/1.json",
+                    "replayDigest": "sha256:" + "d" * 64,
+                }
+            ],
+        }
+        if not jsonschema.Draft202012Validator(benchmark_schema).is_valid(complete_manifest):
+            FAILURES.append("golden-benchmark.v1 rejected a complete manifest binding")
+        no_model = json.loads(json.dumps(complete_manifest))
+        del no_model["investigator"]["configuredModelId"]
+        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_model):
+            FAILURES.append("golden-benchmark.v1 accepted a benchmark with no model identity")
+        no_repetitions = json.loads(json.dumps(complete_manifest))
+        del no_repetitions["repetitions"]
+        if jsonschema.Draft202012Validator(benchmark_schema).is_valid(no_repetitions):
+            FAILURES.append("golden-benchmark.v1 accepted a benchmark with no repetition contract")
+    # TASK-79: the temporal topology contract must require the instant it
+    # evaluated. A subgraph with no asOf is not a valid incident-time answer.
+    entity_schema = schemas.get("entity-identity.v1.schema.json")
+    if entity_schema:
+        subgraph = entity_schema["$defs"]["Subgraph"]
+        if "asOf" not in subgraph.get("required", []):
+            FAILURES.append("entity-identity accepted a Subgraph without asOf")
+        if "asOf" not in subgraph.get("properties", {}):
+            FAILURES.append("entity-identity Subgraph has no asOf property")
+
     # Negative contract checks: v1.0 must not be read as v1.1, tag images must be rejected.
     manifest_schema = schemas["plugin-manifest.v1.schema.json"]
     v10 = load(CONTRACTS / "examples" / "plugin-manifest.json")
@@ -194,6 +295,149 @@ def main() -> int:
             ):
                 FAILURES.append(f"{example_name}: {error.message}")
 
+    # TASK-78: a verified QueryResult has two independent commitments (raw and
+    # normalized) and a point-level absence rule. These are negative checks, so
+    # a schema that accepts everything cannot satisfy them.
+    telemetry_query_schema = schemas.get("telemetry-query.v1.schema.json")
+    if telemetry_query_schema:
+        query_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryResult",
+            }
+        )
+        point_validator = jsonschema.Draft202012Validator(
+            {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$defs": telemetry_query_schema["$defs"],
+                "$ref": "#/$defs/QueryPoint",
+            }
+        )
+        if point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": None}
+        ):
+            FAILURES.append("telemetry-query accepted a null point with no absenceReason")
+        if point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": 0,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query accepted a zero carrying an absenceReason")
+        if not point_validator.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": 0}
+        ):
+            FAILURES.append("telemetry-query rejected a real zero")
+        if not point_validator.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": None,
+                "absenceReason": "NOT_RECORDED",
+            }
+        ):
+            FAILURES.append("telemetry-query rejected an explained absence")
+
+    source_query_schema = schemas.get("telemetry-source-query.v1.schema.json")
+    if source_query_schema is None:
+        FAILURES.append("telemetry-source-query.v1.schema.json: missing connector envelope")
+    else:
+        def source_validator(definition: str) -> jsonschema.Draft202012Validator:
+            return jsonschema.Draft202012Validator(
+                {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "$defs": source_query_schema["$defs"],
+                    "$ref": f"#/$defs/{definition}",
+                }
+            )
+
+        source_point = source_validator("MetricSample")
+        if source_point.is_valid({"observedAt": "2026-12-05T00:00:00Z", "value": None}):
+            FAILURES.append("telemetry-source-query accepted a null point with no absenceReason")
+        if source_point.is_valid(
+            {"observedAt": "2026-12-05T00:00:00Z", "value": 0, "absenceReason": "NOT_RECORDED"}
+        ):
+            FAILURES.append("telemetry-source-query accepted zero carrying an absence")
+        if not source_point.is_valid({"observedAt": "2026-12-05T00:00:00Z", "value": 0}):
+            FAILURES.append("telemetry-source-query rejected a real zero")
+        if not source_point.is_valid(
+            {
+                "observedAt": "2026-12-05T00:00:00Z",
+                "value": None,
+                "absenceReason": "NOT_A_NUMBER",
+            }
+        ):
+            FAILURES.append("telemetry-source-query rejected an explained non-finite absence")
+        source_request = source_validator("QueryRequest")
+        if source_request.is_valid(
+            {
+                "schemaVersion": "telemetry-source-query/v1",
+                "signalKind": "METRIC",
+                "queryId": "00000000-0000-4000-8000-000000000085",
+                "queryFingerprint": "sha256:" + "a" * 64,
+                "entityRefs": [{"entityType": "HOST", "nativeId": "web-01"}],
+                "metricRefs": ["cpu_utilization"],
+                "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+                "aggregation": "RAW",
+                "resolutionSeconds": 60,
+                "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+                "deadlineMs": 5000,
+                "query": "up{job=\"*\"}",
+            }
+        ):
+            FAILURES.append("telemetry-source-query accepted caller-supplied query text")
+        source_request_missing_entity = {
+            "schemaVersion": "telemetry-source-query/v1",
+            "signalKind": "METRIC",
+            "queryId": "00000000-0000-4000-8000-000000000085",
+            "queryFingerprint": "sha256:" + "a" * 64,
+            "entityRefs": [],
+            "metricRefs": ["cpu_utilization"],
+            "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+            "aggregation": "RAW",
+            "resolutionSeconds": 60,
+            "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+            "deadlineMs": 5000,
+        }
+        if source_request.is_valid(source_request_missing_entity):
+            FAILURES.append("telemetry-source-query accepted a query with no entity scope")
+        source_request_missing_identity = {
+            "schemaVersion": "telemetry-source-query/v1",
+            "signalKind": "METRIC",
+            "entityRefs": [{"entityType": "HOST", "nativeId": "web-01"}],
+            "metricRefs": ["cpu_utilization"],
+            "window": {"from": "2026-12-05T00:00:00Z", "to": "2026-12-05T00:05:00Z"},
+            "aggregation": "RAW",
+            "resolutionSeconds": 60,
+            "limits": {"maxSeries": 4, "maxPoints": 100, "maxBytes": 65536},
+            "deadlineMs": 5000,
+        }
+        if source_request.is_valid(source_request_missing_identity):
+            FAILURES.append("telemetry-source-query accepted a query with no Kernel identity")
+        source_request_bad_identity = dict(source_request_missing_identity)
+        source_request_bad_identity["queryId"] = "not-a-uuid"
+        source_request_bad_identity["queryFingerprint"] = "sha256:not-a-digest"
+        if source_request.is_valid(source_request_bad_identity):
+            FAILURES.append("telemetry-source-query accepted a malformed query identity")
+        source_series = source_validator("CollectionSeries")
+        if source_series.is_valid(
+            {
+                "metricRef": "cpu_utilization",
+                "outcome": "OK",
+                "points": [
+                    {
+                        "observedAt": "2026-12-05T00:00:00Z",
+                        "value": 0,
+                        "absenceReason": "NOT_A_NUMBER",
+                    }
+                ],
+            }
+        ):
+            FAILURES.append(
+                "telemetry-source-query accepted a numeric point with an absence reason"
+            )
+
     # A schema revision must be a positive immutable version; a preview must
     # declare readOnly=true. These are negative contract tests, not runtime
     # authorization tests.
@@ -327,7 +571,13 @@ def main() -> int:
             "zabbix-source-v1.yaml": [
                 "/sources", "/sources/{sourceId}/probe",
                 "/sources/{sourceId}/hosts", "/sources/{sourceId}/items",
-                "/sources/{sourceId}/collect",
+                "/sources/{sourceId}/collect", "/sources/{sourceId}/query",
+                "/collections/{collectionId}/attestation",
+            ],
+            "prometheus-source-v1.yaml": [
+                "/sources", "/sources/{sourceId}/probe",
+                "/sources/{sourceId}/entities", "/sources/{sourceId}/metrics",
+                "/sources/{sourceId}/query",
                 "/collections/{collectionId}/attestation",
             ],
             # G12 shipped both of these behind this validator's blind spot: the dict above only
@@ -348,6 +598,11 @@ def main() -> int:
                 "/incidents/{incidentId}/timeline",
             ],
             "investigation-v1.yaml": [
+                "/entities",
+                "/entities/{entityId}",
+                "/entities/{entityId}/relations",
+                "/entities/{entityId}/subgraph",
+                "/telemetry/sources/{sourceId}/entities/sync",
                 "/incidents/{incidentId}/investigations",
                 "/incidents/{incidentId}/investigations/{runId}",
                 "/incidents/{incidentId}/investigations/{runId}/cancel",

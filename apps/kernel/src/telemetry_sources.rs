@@ -39,6 +39,7 @@ pub struct SourceRow {
     pub invalid_reason: Option<String>,
     pub automation_item_ids: Vec<String>,
     pub automation_window_seconds: i32,
+    pub automation_event_trigger_ids: Vec<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -55,6 +56,7 @@ pub struct SourceView {
     invalid_reason: Option<String>,
     automation_item_ids: Vec<String>,
     automation_window_seconds: i32,
+    automation_event_trigger_ids: Vec<String>,
     updated_at: DateTime<Utc>,
 }
 
@@ -71,6 +73,7 @@ impl From<SourceRow> for SourceView {
             invalid_reason: row.invalid_reason,
             automation_item_ids: row.automation_item_ids,
             automation_window_seconds: row.automation_window_seconds,
+            automation_event_trigger_ids: row.automation_event_trigger_ids,
             updated_at: row.updated_at,
         }
     }
@@ -93,7 +96,7 @@ pub async fn list_sources(
     auth.require_admin()?;
     let rows = sqlx::query_as::<_, SourceRow>(
         "SELECT source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,invalid_reason,
-                automation_item_ids,automation_window_seconds,updated_at
+                automation_item_ids,automation_window_seconds,automation_event_trigger_ids,updated_at
            FROM kernel.telemetry_sources
           ORDER BY workspace_id, source_id",
     )
@@ -201,8 +204,9 @@ pub async fn sync(
         sqlx::query(
             "INSERT INTO kernel.telemetry_sources
                  (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,invalid_reason,
-                  automation_item_ids,automation_window_seconds,updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
+                  automation_item_ids,automation_metric_hosts,automation_window_seconds,
+                  automation_event_trigger_ids,updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now())
              ON CONFLICT (source_id) DO UPDATE
                SET workspace_id=EXCLUDED.workspace_id,
                    plugin_id=EXCLUDED.plugin_id,
@@ -212,7 +216,9 @@ pub async fn sync(
                    state=EXCLUDED.state,
                    invalid_reason=EXCLUDED.invalid_reason,
                    automation_item_ids=EXCLUDED.automation_item_ids,
+                   automation_metric_hosts=EXCLUDED.automation_metric_hosts,
                    automation_window_seconds=EXCLUDED.automation_window_seconds,
+                   automation_event_trigger_ids=EXCLUDED.automation_event_trigger_ids,
                    updated_at=now()",
         )
         .bind(source.source_id)
@@ -224,7 +230,9 @@ pub async fn sync(
         .bind(state)
         .bind(reason)
         .bind(&source.item_ids)
+        .bind(sqlx::types::Json(&source.metric_hosts))
         .bind(source.window_seconds as i32)
+        .bind(&source.event_trigger_ids)
         .execute(&mut *tx)
         .await?;
 
@@ -332,14 +340,16 @@ mod tests {
             secret_ref: "secretref:zabbix/main".into(),
             state: state.into(),
             item_ids: vec!["10401".into()],
+            metric_hosts: std::collections::HashMap::new(),
             window_seconds: 300,
+            event_trigger_ids: Vec::new(),
         }
     }
 
     async fn row(pool: &PgPool, source_id: Uuid) -> SourceRow {
         sqlx::query_as::<_, SourceRow>(
             "SELECT source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state,invalid_reason,
-                    automation_item_ids,automation_window_seconds,updated_at
+                    automation_item_ids,automation_window_seconds,automation_event_trigger_ids,updated_at
                FROM kernel.telemetry_sources WHERE source_id=$1",
         )
         .bind(source_id)
@@ -365,8 +375,8 @@ mod tests {
         let incident_id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO kernel.incidents
-                 (incident_id,title,severity,status,source,native_id,started_at,owner,workspace_id,source_id,origin)
-             VALUES ($1,'B1 dedup test','MINOR','OPEN','ZABBIX',$2,now(),$3,$4,$5,'AUTOMATION')",
+                 (incident_id,title,severity,status,source,native_id,correlation_key,started_at,owner,workspace_id,source_id,origin)
+             VALUES ($1,'B1 dedup test','MINOR','OPEN','ZABBIX',$2,$2,now(),$3,$4,$5,'AUTOMATION')",
         )
         .bind(incident_id)
         .bind(native_id)
@@ -379,7 +389,77 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn incidents_are_unique_per_workspace_source_and_native_id() {
+    async fn the_checkpoint_is_durable_and_only_moves_with_an_explicit_write() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let _guard = DB_TEST_LOCK.lock().await;
+        let source = source(crate::scope::legacy_workspace(), "READY");
+        sqlx::query(
+            "INSERT INTO kernel.telemetry_sources
+                 (source_id,workspace_id,plugin_id,secret_ref,endpoint,tls_policy,state)
+             VALUES ($1,$2,'zabbix-source','secretref:zabbix/main','https://zabbix.example/api_jsonrpc.php','VERIFY','READY')",
+        )
+        .bind(source.source_id)
+        .bind(source.workspace_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.event_poll_checkpoints
+                 (source_id,checkpoint,last_observed_at,last_outcome,last_error_code)
+             VALUES ($1,'100',now(),'OK',NULL)",
+        )
+        .bind(source.source_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        // A second writer with a newer checkpoint replaces the row; nothing
+        // appends, because there is exactly one cursor per source.
+        sqlx::query(
+            "UPDATE kernel.event_poll_checkpoints
+                SET checkpoint='105', last_outcome='PARTIAL'
+              WHERE source_id=$1",
+        )
+        .bind(source.source_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let (checkpoint, outcome): (String, String) = sqlx::query_as(
+            "SELECT checkpoint,last_outcome FROM kernel.event_poll_checkpoints WHERE source_id=$1",
+        )
+        .bind(source.source_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(checkpoint, "105");
+        assert_eq!(outcome, "PARTIAL");
+        // A failed poll records the error but must not invent a later cursor.
+        sqlx::query(
+            "UPDATE kernel.event_poll_checkpoints
+                SET last_outcome='UNAVAILABLE', last_error_code='POLL_FAILED'
+              WHERE source_id=$1",
+        )
+        .bind(source.source_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let checkpoint: String = sqlx::query_scalar(
+            "SELECT checkpoint FROM kernel.event_poll_checkpoints WHERE source_id=$1",
+        )
+        .bind(source.source_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            checkpoint, "105",
+            "a failure is not a reason to move past unread events"
+        );
+        cleanup(&pool, source.source_id).await;
+    }
+
+    #[tokio::test]
+    async fn incidents_are_unique_per_workspace_source_and_correlation_key() {
         let Some(pool) = test_pool().await else {
             return;
         };
@@ -439,7 +519,7 @@ mod tests {
                 .and_then(|error| error.code())
                 .as_deref(),
             Some("23505"),
-            "the workspace+source+native index must refuse the duplicate: {duplicate}"
+            "the workspace+source+correlation index must refuse the duplicate: {duplicate}"
         );
 
         let _ = sqlx::query("DELETE FROM kernel.incidents WHERE source_id = ANY($1::uuid[])")

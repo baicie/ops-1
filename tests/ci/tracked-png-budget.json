@@ -14,8 +14,8 @@
   ],
   "$howToRegenerate": "node tests/ci/check-tracked-png-budget.mjs --print-manifest",
   "totals": {
-    "maxFiles": 410,
-    "maxBytes": 71554236
+    "maxFiles": 420,
+    "maxBytes": 72944555
   },
   "directories": {
     "artifacts/ui": {
@@ -45,6 +45,10 @@
     },
     "artifacts/ui/overview-partial": {
       "maxFiles": 6
+    },
+    "artifacts/phase11/task70-real-zabbix-3b2f49b0/screenshots": {
+      "maxFiles": 2,
+      "note": "The committed TASK-70 proof bundle: one real operator view at 1440 and one at 390."
     },
     "artifacts/ui/studio": {
       "maxFiles": 18
@@ -108,6 +112,22 @@
       "maxFiles": 2,
       "filename": "^activity-1440-(light|dark)\\.png$",
       "note": "The badge-colour fix evidence: the one element whose computed colour changed. 390 and the node chart were captured and dropped — the chart cannot render on macOS (node reports cpu=null) and the badge is the same two colours at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-8e8791d7/screenshots": {
+      "maxFiles": 2,
+      "note": "The committed TASK-70 Linux proof bundle: one real operator view at 1440 and one at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-d2796d98/screenshots": {
+      "maxFiles": 2,
+      "note": "The final TASK-70 Linux proof bundle: one real operator view at 1440 and one at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/screenshots": {
+      "maxFiles": 2,
+      "note": "The exact-SHA TASK-70 Linux proof with the non-empty dynamic-query assertion: one real operator view at 1440 and one at 390."
+    },
+    "artifacts/phase11/task70-real-zabbix-linux-6f101332/screenshots": {
+      "maxFiles": 2,
+      "note": "Exact-HEAD TASK-70 Linux proof: real Zabbix evidence at 1440 and 390."
     }
   },
   "knownMissingDocReferences": [

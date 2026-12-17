@@ -1,0 +1,76 @@
+# TASK-84: a disposable, isolated physical-CPU-contention scenario. It uses the
+# same real Zabbix 7.0 server/frontend pair as TASK-70 but deliberately does NOT
+# reuse TASK-70's trapper item. The workload image runs a passive agent that
+# reads its own cgroup CPU counters.
+#
+# `cpus: 0.50` is the controlled resource limit. The workload's bounded burners
+# compete for that quota; the agent-side `nr_throttled`/`throttled_usec` counters
+# prove the quota was exercised when the kernel reports them.
+services:
+  zabbix-db:
+    image: postgres:16-alpine@sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK84_ZABBIX_DB_PASSWORD:?set TASK84_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zabbix -d zabbix"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest@sha256:1b5e2c6430ae2c1c87c62546af78d625d083ce1feebfd7a1f57f1d6512ed3fee
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK84_ZABBIX_DB_PASSWORD:?set TASK84_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      ZBX_STARTPOLLERS: "5"
+      ZBX_CACHESIZE: "32M"
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest@sha256:9ed0825b6d887bba3744b6e6854aae133e40d6ad727cdc588b2841cf7241c8f2
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_SERVER_PORT: "10051"
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK84_ZABBIX_DB_PASSWORD:?set TASK84_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      PHP_TZ: UTC
+    ports:
+      - "${TASK84_ZABBIX_PORT:-18094}:8080"
+
+  workload:
+    build:
+      context: ./workload
+      dockerfile: Dockerfile
+    cpus: "0.50"
+    mem_limit: "256m"
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: "18084"
+      TASK84_WORK_MS: "35"
+    ports:
+      - "${TASK84_WORKLOAD_PORT:-18084}:18084"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:18084/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30

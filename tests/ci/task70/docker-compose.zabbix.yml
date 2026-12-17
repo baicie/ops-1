@@ -1,0 +1,47 @@
+# An isolated, real Zabbix 7.0 server for TASK-70. It is deliberately separate
+# from the OpsWeave platform compose files: this database contains only the
+# Zabbix schema, and the frontend is the only upstream the Zabbix Source plugin
+# is allowed to call.
+services:
+  zabbix-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK70_ZABBIX_DB_PASSWORD:?set TASK70_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zabbix -d zabbix"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK70_ZABBIX_DB_PASSWORD:?set TASK70_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      ZBX_STARTPOLLERS: "5"
+      ZBX_CACHESIZE: "32M"
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_SERVER_PORT: "10051"
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${TASK70_ZABBIX_DB_PASSWORD:?set TASK70_ZABBIX_DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      PHP_TZ: UTC
+    ports:
+      - "${TASK70_ZABBIX_PORT:-18090}:8080"

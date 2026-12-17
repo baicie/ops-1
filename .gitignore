@@ -245,3 +245,13 @@ artifacts/g12d/
 # Visual System V1 baseline matrices are local evidence; promote individual images deliberately.
 artifacts/ui/visual-v1/
 artifacts/ui/visual-v2/
+
+# TASK-69 panel screenshots are per-run evidence uploaded by the CI job, not a
+# baseline; the tracked-PNG budget has no headroom for them.
+tests/ui/artifacts/task69/
+tests/ui/artifacts/task79/
+
+# Python bytecode from the TASK-70 Zabbix provisioning helper. The helper is
+# tracked; its compiled cache is per-machine output and must never enter a commit.
+__pycache__/
+*.pyc
