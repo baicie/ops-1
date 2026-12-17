@@ -45,3 +45,7 @@ These are design contracts. The Kernel/API implementation must be verified separ
 - Decision record: [ADR-032](../docs/adr/ADR-032-immutable-release-artifact-identity.md).
 - The example's digests are syntax samples. They are not evidence that any
   registry object exists.
+
+## Ops Web 候选宿主
+
+[宿主行为 v1](ops-web-host-v1.md) 为 Proposed 内部前端契约，限定会话、请求、写入和已有工作空间扩展的行为。未增加 API、Manifest 或 SDK 版本。
