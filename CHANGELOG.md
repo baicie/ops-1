@@ -2,9 +2,10 @@
 
 ## Unreleased
 
+- Removed developer details and a preview host from tracked examples, diagnostics and reports. Added [repository privacy checks](docs/standards/12-repository-privacy.md).
+- Preview jobs require a configured origin and dedicated credentials. [Configure staging](contracts/staging-preview.md) before deploying or verifying. Public preview links are optional.
 - Restored authenticated access to Ops routes. Node charts use the requested observation window and split at restarts. Fleet totals follow desired instances, and late responses cannot replace a different node's data.
 - Rebuilding a rollback target retains its placement rules and replica count by default. See the [deployment and downgrade notes](contracts/ops-observation-recovery-v1.md).
-- Removed machine-specific account references from database tests and refreshed the diagnostic captures using relative paths.
 
 ## 0.0.1 — Platform Foundation
 

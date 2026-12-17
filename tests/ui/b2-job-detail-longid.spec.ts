@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { previewOrigin, reviewLogin } from './support/preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,13 +27,11 @@ import path from 'node:path';
  *   B2_MODE=after  pnpm --filter @opsweave/ui-tests test b2-job-detail-longid   # assert the fix
  */
 
-test.use({ channel: process.env.V3_CHANNEL || 'chrome' });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off' });
 
 const MODE: 'before' | 'after' = process.env.B2_MODE === 'after' ? 'after' : 'before';
 const OUT = process.env.B2_OUT || path.resolve('../../artifacts/ui/visual-v3/b2', MODE);
-const BASE = process.env.OPSWEAVE_URL || 'http://127.0.0.1:5173';
-const ADMIN_EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
-const ADMIN_PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
+const BASE = previewOrigin('OPSWEAVE_URL', process.env.OPSWEAVE_URL || 'http://127.0.0.1:5173');
 const VIEWPORTS = [{ w: 1440, h: 900, name: '1440' }, { w: 390, h: 844, name: '390' }];
 
 /** A capture from staging, verbatim: the only place in the repo that carries a real digest. */
@@ -104,11 +103,7 @@ async function measureLongRuns(page: Page) {
 }
 
 async function signIn(contextPage: Page) {
-  await contextPage.goto(BASE + '/login');
-  await contextPage.fill('input[type=email]', ADMIN_EMAIL);
-  await contextPage.fill('input[type=password]', ADMIN_PASSWORD);
-  await contextPage.click('[data-testid=login-submit]');
-  await contextPage.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 30000 });
+  await reviewLogin(contextPage, BASE);
 }
 
 async function open(browser: Browser, width: number, height: number) {
@@ -143,7 +138,7 @@ test.beforeAll(() => { fs.mkdirSync(OUT, { recursive: true }); });
 test.setTimeout(180_000);
 
 test('job detail: real long ids at 390 and 1440', async ({ browser }) => {
-  const report: Record<string, unknown> = { mode: MODE, base: BASE };
+  const report: Record<string, unknown> = { mode: MODE };
   for (const viewport of VIEWPORTS) {
     const { context, page } = await open(browser, viewport.w, viewport.h);
     const jobId = await realJobId(page);

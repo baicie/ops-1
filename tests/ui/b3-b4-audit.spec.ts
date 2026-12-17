@@ -1,4 +1,5 @@
 
+import { previewOrigin, reviewLogin } from './support/preview.mjs';
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,13 +15,11 @@ import path from 'node:path';
  *   B34_MODE=after  pnpm --filter @opsweave/ui-tests exec playwright test b3-b4-audit
  */
 
-test.use({ channel: process.env.V3_CHANNEL || 'chrome' });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off' });
 
 const MODE = process.env.B34_MODE === 'after' ? 'after' : 'before';
 const OUT = path.resolve('../../artifacts/ui/visual-v3/b3b4', MODE);
-const BASE = process.env.OPSWEAVE_URL || 'http://127.0.0.1:5174';
-const EMAIL = 'admin@opsweave.local';
-const PASSWORD = 'OpsWeave!2026';
+const BASE = previewOrigin('OPSWEAVE_URL', process.env.OPSWEAVE_URL || 'http://127.0.0.1:5174');
 
 const PLUGIN = 'dev.opsweave.hello';
 const NODE = '9b426dab-27c4-45ce-9773-b51a3db4f246';
@@ -44,11 +43,7 @@ const TARGETS: Target[] = [
 ];
 
 async function signIn(page: Page) {
-  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' });
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 30000 });
+  await reviewLogin(page, BASE);
 }
 
 /** Every character box of a line, so "the menu covers the text" becomes a number. */

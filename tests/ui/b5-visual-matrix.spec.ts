@@ -1,4 +1,5 @@
 import { test, type Browser, type Page } from '@playwright/test';
+import { checkPreview, reviewLogin } from './support/preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -19,14 +20,12 @@ import path from 'node:path';
  * committed. B5_ONLY=jobs,nodes narrows the run; B5_VIEWPORT=390 narrows the widths.
  */
 
-test.use({ channel: process.env.V3_CHANNEL || 'chrome' });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off' });
 
 const MODE = process.env.B5_MODE === 'after' ? 'after' : 'before';
 const OUT = process.env.B5_OUT || path.resolve('/tmp/opsweave-b5', MODE);
-const BASE = process.env.OPSWEAVE_URL || 'http://redacted.example.invalid:3000';
-const EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
-const PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
-const ORIGIN = new URL(BASE).origin;
+let BASE: string;
+test.beforeAll(() => { BASE = checkPreview(); });
 
 const JOB = 'e273620e-0580-449f-b7ee-e23e3f065b9e';
 const NODE = '9b426dab-27c4-45ce-9773-b51a3db4f246';
@@ -68,18 +67,14 @@ const report: any[] = [];
 const textIndex = new Map<string, string[]>();
 
 async function signIn(browser: Browser, locale: string) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' });
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 30000 });
+  await reviewLogin(page, BASE);
   const state = await ctx.storageState();
   await ctx.close();
   state.origins = [
     {
-      origin: ORIGIN,
+      origin: BASE,
       localStorage: [
         { name: 'opsweave-locale', value: locale },
         { name: 'opsweave-theme', value: 'light' },
@@ -303,12 +298,12 @@ test('b5 matrix', async ({ browser }) => {
           { name: 'opsweave-locale', value: lang },
           { name: 'opsweave-theme', value: theme },
         ];
-        const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, storageState: state, ignoreHTTPSErrors: true });
+        const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, storageState: state });
         const page = await ctx.newPage();
         if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
         for (const target of PAGES_RUN) {
           const anonState = { cookies: [], origins: state.origins };
-          const ctxForPage = target.auth === 'login' ? await browser.newContext({ viewport: { width: vp.w, height: vp.h }, storageState: anonState, ignoreHTTPSErrors: true }) : ctx;
+          const ctxForPage = target.auth === 'login' ? await browser.newContext({ viewport: { width: vp.w, height: vp.h }, storageState: anonState }) : ctx;
           const p: Page = target.auth === 'login' ? await ctxForPage.newPage() : page;
           if (lang === 'en' && target.auth === 'login') await p.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
           const id = 'r' + vp.w + '-' + theme + '-' + (lang === 'zh-CN' ? 'zh' : 'en') + '__' + target.key;
@@ -345,7 +340,7 @@ test('b5 interaction', async ({ browser }) => {
   fs.mkdirSync(OUT, { recursive: true });
   const base = await signIn(browser, 'en');
   const state = JSON.parse(JSON.stringify(base));
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: state, ignoreHTTPSErrors: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: state });
   await ctx.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
   const page = await ctx.newPage();
   const out: any = {};
@@ -420,7 +415,7 @@ test('b5 interaction', async ({ browser }) => {
   await page.screenshot({ path: path.join(OUT, 'ix-keyboard-task.png'), fullPage: false });
 
   // 390 keyboard + focus on the drawer/nav
-  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: state, ignoreHTTPSErrors: true });
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: state });
   await ctx2.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
   const p2 = await ctx2.newPage();
   await p2.goto(BASE + '/admin/jobs', { waitUntil: 'domcontentloaded' });
@@ -451,7 +446,7 @@ test('b5 states', async ({ browser }) => {
   fs.mkdirSync(OUT, { recursive: true });
   const base = await signIn(browser, 'en');
   const state = JSON.parse(JSON.stringify(base));
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: state, ignoreHTTPSErrors: true });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: state });
   await ctx.addInitScript(() => window.localStorage.setItem('opsweave-locale', 'en'));
   const page = await ctx.newPage();
   const out: any[] = [];

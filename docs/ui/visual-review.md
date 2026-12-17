@@ -28,13 +28,18 @@ Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wiz
 - `core operator pages render` asserts headings and no overflow for Plugins, Nodes, Access, Settings, Diagnostics and Ops Center.
 - `dynamic remote extension` asserts the remote UMD loads, registers and calls the Gateway.
 - `instance log viewer` asserts a real log line arrives over SSE.
+
+## 2026-12-17 · 诊断页证据脱敏
+
+沿用 [原始采集记录](https://github.com/baicie/ops-1/commit/63c83a479cd42d585fbfada9b5da140320b8e491) 的三个浏览器截图，采集时使用隔离 Kernel 和相对数据目录。仅替换证据，保留原路径和状态含义。本次没有重跑浏览器矩阵，也没有修改页面行为。
+
+| 状态 | 数据来源 | 证据 |
+| --- | --- | --- |
+| 连接正常 | 登录后读取诊断接口 | [诊断页](../../artifacts/ui/settings_diagnostics.png) |
+| 字段缺失 | admin-polish 缺字段 fixture | [未知状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-unknown.png) |
+| 数据过期 | async-stale 轮询失败与测试时钟 fixture | [过期状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-stale-clock.png) |
+
 ## 2026-12-17 · OPS-PUBLIC-OBS
-
-The following three diagnostic captures were regenerated at their existing paths on an isolated local Kernel with relative data and web roots. This replaces the earlier workstation-specific captures. The paths still resolve and the tracked image budget is unchanged.
-
-- [Connected](../../artifacts/ui/settings_diagnostics.png) uses the authenticated diagnostics response.
-- [Unknown](../../artifacts/ui/g08-admin-polish/state-diagnostics-unknown.png) uses the missing-field fixture in `admin-polish.spec.ts`.
-- [Stale](../../artifacts/ui/g08-admin-polish/state-diagnostics-stale-clock.png) uses the failed-poll fixture and clock in `async-stale.spec.ts`.
 
 The [observation matrix](observability-state-matrix.md) was reviewed in Chromium at 1440, 1024 and 390 CSS pixels in English and Simplified Chinese, light and dark. Before the fix a real authorized session returned to login. The repaired session showed the fleet and three series, with separate segments for a collection gap and a restart. A stopped instance was excluded. The remaining unreachable instance was not marked ready. Mobile stacked fields retained the status, time controls and graph labels.
 

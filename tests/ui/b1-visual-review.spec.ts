@@ -1,4 +1,5 @@
 import { test, type Browser, type Page } from '@playwright/test';
+import { checkPreview, isLoopback, previewOrigin, reviewLogin } from './support/preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,13 +15,9 @@ import path from 'node:path';
  * This is a capture harness: it asserts nothing about taste. The judgement is in the report.
  */
 
-test.use({ channel: process.env.V3_CHANNEL || 'chrome' });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off' });
 
-const STAGING = process.env.B1_STAGING || 'http://redacted.example.invalid:3000';
-const LOCAL = process.env.OPSWEAVE_URL || 'http://127.0.0.1:5173';
 const OUT = process.env.B1_OUT || path.resolve('../../artifacts/ui/visual-v3/b1');
-const ADMIN_EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
-const ADMIN_PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
 
 interface Target { key: string; label: string; path: string; base: 'staging' | 'local'; mobile?: boolean; dark?: boolean }
 
@@ -39,22 +36,14 @@ const TARGETS: Target[] = [
   { key: 'workspace', label: 'Business Workspace', path: '/app/home', base: 'staging' },
 ];
 
-async function signIn(page: Page, base: string) {
-  await page.goto(base + '/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 30000 });
-}
-
-async function context(browser: Browser, base: string, width: number, height: number, theme: 'light' | 'dark') {
+async function context(browser: Browser, base: string, width: number, height: number, theme: 'light' | 'dark', account = 'OPSWEAVE_ADMIN') {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, baseURL: base });
   await ctx.addInitScript((value) => {
     localStorage.setItem('opsweave-theme', value);
     localStorage.setItem('opsweave-locale', 'en');
   }, theme);
   const page = await ctx.newPage();
-  await signIn(page, base);
+  await reviewLogin(page, base, process.env, account);
   return { ctx, page };
 }
 
@@ -225,6 +214,11 @@ test.beforeAll(() => { fs.mkdirSync(OUT, { recursive: true }); });
 test.setTimeout(600_000);
 
 test('B1 capture: twelve surfaces, two viewports, both themes', async ({ browser }) => {
+  const STAGING = previewOrigin('B1_STAGING');
+  const LOCAL = previewOrigin('OPSWEAVE_URL', process.env.OPSWEAVE_URL || 'http://127.0.0.1:5173');
+  if (!isLoopback(new URL(LOCAL))) throw new Error('B1 local comparison requires a loopback origin');
+  // A missing local credential must fail the run before the per-page capture error handler.
+  checkPreview({ ...process.env, OPSWEAVE_URL: LOCAL }, 'B1_LOCAL');
   const report: Record<string, unknown> = {};
 
   // 1440 light: the judgement surface.
@@ -234,7 +228,7 @@ test('B1 capture: twelve surfaces, two viewports, both themes', async ({ browser
       const base = target.base === 'local' ? LOCAL : STAGING;
       try {
         if (target.base === 'local') {
-          const local = await context(browser, LOCAL, 1440, 900, 'light');
+          const local = await context(browser, LOCAL, 1440, 900, 'light', 'B1_LOCAL');
           await local.page.goto(base + target.path);
           await local.page.waitForSelector('#main-content h1', { timeout: 20000 });
           await local.page.waitForTimeout(1200);
@@ -261,7 +255,7 @@ test('B1 capture: twelve surfaces, two viewports, both themes', async ({ browser
     for (const target of TARGETS.filter((entry) => entry.mobile)) {
       try {
         if (target.base === 'local') {
-          const local = await context(browser, LOCAL, 390, 844, 'light');
+          const local = await context(browser, LOCAL, 390, 844, 'light', 'B1_LOCAL');
           await local.page.goto(LOCAL + target.path);
           await local.page.waitForSelector('#main-content h1', { timeout: 20000 });
           await local.page.waitForTimeout(1200);
@@ -290,7 +284,7 @@ test('B1 capture: twelve surfaces, two viewports, both themes', async ({ browser
     for (const target of TARGETS.filter((entry) => entry.dark)) {
       try {
         if (target.base === 'local') {
-          const local = await context(browser, LOCAL, 1440, 900, 'dark');
+          const local = await context(browser, LOCAL, 1440, 900, 'dark', 'B1_LOCAL');
           await local.page.goto(LOCAL + target.path);
           await local.page.waitForSelector('#main-content h1', { timeout: 20000 });
           await local.page.waitForTimeout(1200);
