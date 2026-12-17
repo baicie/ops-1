@@ -4,6 +4,26 @@ Updated: 2026-10-22 (Asia/Shanghai)
 
 This file separates three things that must never be conflated: **implemented code**, **tests actually run**, and **design claims**. Entries not executed on real hardware are `NOT_RUN`, even when local simulations pass.
 
+## 2026-12-17 · Ops session, history and recovery repairs
+
+**Implemented in this branch.** [ADR-037](adr/ADR-037-ops-observation-recovery.md) and the [v1 contract](../contracts/ops-observation-recovery-v1.md) cover route order, START counts, time windows, client cancellation and placement inheritance. The shared reader bounds a read at 30 seconds, skips concurrent ticks and invalidates old session or resource responses. No DDL or grant updates. Install the Kernel before the clients. Before downgrading, pause pinned recovery and follow the contract's placement checks.
+
+**Verified locally.** PostgreSQL 17.10 on a private Unix socket, dedicated databases and synthetic records. An authenticated Ops user saw 401 on both Fleet and incidents before the fix, then 200 on both. Missing and revoked grants gave 403. A cookie write without CSRF was refused. A corrupt placement failed closed. A staged rollback without eligible capacity kept the old active version. [UI observations](ui/visual-review.md) and the [interaction matrix](ui/observability-state-matrix.md) record the scope of the browser work.
+
+| Verification | Result |
+| --- | --- |
+| `cargo test --locked --offline -p opsweave-kernel -- --test-threads=1`, with OPSWEAVE_REQUIRE_TEST_DATABASE=1 and an isolated OPSWEAVE_TEST_DATABASE_URL | 427 passed, including four new DB regressions |
+| Same with `--no-default-features` | 259 passed |
+| `cargo test --locked --offline -p opsweave-opsctl`, `cargo fmt --all -- --check`, Clippy with both packages, all targets and warnings denied | 8 CLI tests passed, both checks passed |
+| `pnpm --fail-if-no-match --filter @opsweave/<package> test` | ops-web 240, platform-client 116, ui 58, platform-console 62 passed |
+| `pnpm build:web`, `node scripts/check-i18n.mjs` | Both bundles built with size warnings. 2,047 keys per locale, the same 18 unused keys as the baseline |
+| Playwright `observability-surface.spec.ts` | 11 fixture cases passed. Four live matrix cases passed with OBS_DATA=live, OBS_NODE_ID and the matrix title filter. The live path uses a real session and a test node with recent observations |
+| `node scripts/check-ui-metrics.mjs <run-output>/metrics` | 24 fixture and 24 populated live measurements passed. The separate empty-instance run could not measure eight row heights |
+| `node --test tests/ci/catalog-receipt-endpoint.test.mjs` and `node tests/ci/g13a_evidence_roundtrip.mjs` | 9 receipt tests and cross-process round trip passed with fixture upstream |
+| `python3 tests/contract/validate_contracts.py` | 18 schemas and 7 examples passed. No built plugin bundle was supplied |
+
+**Product status.** No release decision. Multi-host OCI activation, real upstream collection and production recovery are NOT_RUN. Physical placement still depends on unique labels. Earlier clients that explicitly supply two replicas continue to override the stored count. This work repairs existing paths and does not implement the proposed external cluster collector.
+
 ## Environment used for the evidence below
 
 | Item | Value |

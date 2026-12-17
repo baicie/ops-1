@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Restored authenticated access to Ops routes. Node charts use the requested observation window and split at restarts. Fleet totals follow desired instances, and late responses cannot replace a different node's data.
+- Rebuilding a rollback target retains its placement rules and replica count by default. See the [deployment and downgrade notes](contracts/ops-observation-recovery-v1.md).
+- Removed machine-specific account references from database tests and refreshed the diagnostic captures using relative paths.
+
 ## 0.0.1 — Platform Foundation
 
 - Rust Kernel with PostgreSQL desired/observed/effective state, RBAC, audit and operation receipts.
