@@ -132,8 +132,9 @@ enum Command {
         version: String,
         #[arg(long)]
         expected_revision: Option<i64>,
-        #[arg(long, default_value_t = 2)]
-        replicas: i32,
+        /// Override the replica count inherited from the previous deployment.
+        #[arg(long)]
+        replicas: Option<i32>,
     },
     /// Uninstall a plugin while retaining its data.
     Uninstall { plugin: String },
@@ -953,15 +954,12 @@ async fn main() -> Result<()> {
                     detail["activeRevision"]["generation"].as_i64().unwrap_or(0)
                 }
             };
+            let mut request = json!({"targetVersion": version, "expectedRevision": expected});
+            if let Some(count) = replicas {
+                request["desiredReplicas"] = json!(count);
+            }
             let result = api
-                .post(
-                    &format!("/api/v1/plugins/{plugin}/rollback"),
-                    json!({
-                        "targetVersion": version,
-                        "expectedRevision": expected,
-                        "desiredReplicas": replicas
-                    }),
-                )
+                .post(&format!("/api/v1/plugins/{plugin}/rollback"), request)
                 .await?;
 
             // The Kernel can only redeploy a target that is not READY any more; it
@@ -1277,6 +1275,25 @@ mod publish_state_machine_tests {
 
 #[cfg(test)]
 mod replica_policy_tests {
+    #[test]
+    fn rollback_uses_the_saved_replica_count_unless_overridden() {
+        use super::{Cli, Command, Parser};
+        let parse = |extra: &[&str]| {
+            let cli = Cli::try_parse_from(
+                ["opsctl", "rollback", "sample", "1.0.0"]
+                    .into_iter()
+                    .chain(extra.iter().copied()),
+            )
+            .unwrap();
+            let Command::Rollback { replicas, .. } = cli.command else {
+                unreachable!()
+            };
+            replicas
+        };
+        assert_eq!(parse(&[]), None);
+        assert_eq!(parse(&["--replicas", "1"]), Some(1));
+    }
+
     /// The topology this repository deploys is one node with
     /// `maxInstancesPerNode: 1`, so the only satisfiable replica count there is 1.
     ///

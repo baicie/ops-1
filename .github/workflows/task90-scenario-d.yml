@@ -1,0 +1,73 @@
+name: task90-scenario-d
+
+# Scenario D is deliberately isolated: it needs a real Zabbix server, a real
+# Prometheus, Docker, two shipped OCI connectors, PostgreSQL and a Node runtime
+# on one Linux runner. It is diagnostic product acceptance, not a merge gate, so
+# it has its own workflow rather than slowing every unrelated push.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/task90-scenario-d.yml'
+      - 'tests/ci/task90_scenario_d.sh'
+      - 'tests/ci/task90/**'
+      - 'tests/ci/task70/**'
+      - 'tests/ci/task85/**'
+      - 'plugins/**'
+      - 'apps/kernel/src/**'
+      - 'apps/kernel/migrations/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  scenario-d:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      OPSWEAVE_TASK90D_PLUGIN_HOST: 172.17.0.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: workspace
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: host tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: build the OpsWeave processes
+        run: cargo build --locked -p opsweave-kernel -p opsweave-node -p opsweave-opsctl
+      - name: Scenario D assertion units
+        run: node --test tests/ci/task90/assert_scenario_d.test.mjs
+      - name: install connector dependencies
+        run: |
+          npm ci --prefix plugins/zabbix-source/backend
+          npm ci --prefix plugins/prometheus-source/backend
+      - name: connector unit tests
+        run: |
+          node --test plugins/zabbix-source/backend/zabbix.test.mjs
+          node --test plugins/prometheus-source/backend/prometheus.test.mjs
+      - name: sign the test publisher
+        run: ./target/debug/opsctl keygen --out-dir keys
+      - name: real Zabbix + real Prometheus in one bounded investigation
+        env:
+          TASK90D_ARTIFACT_DIR: ${{ runner.temp }}/task90d-evidence
+        run: |
+          set -euo pipefail
+          bash tests/ci/task90_scenario_d.sh
+      - name: upload Scenario D evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: task90-scenario-d-${{ github.sha }}
+          path: ${{ runner.temp }}/task90d-evidence
+          if-no-files-found: error
+          retention-days: 30

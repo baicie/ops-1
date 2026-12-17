@@ -107,8 +107,12 @@ test('the home task space names what is missing instead of rendering a zero', as
   await expect(shipped).not.toHaveAttribute('data-missing-capability', /.+/);
   await expect(shipped.locator('a[href="/app/incidents"]')).toHaveCount(1);
 
-  // The three areas whose interface still does not exist keep the unavailable state and name it.
-  for (const id of ['home-investigations', 'home-services', 'home-evidence']) {
+  // Investigations now has its own route and reuses the shipped panel, so only the two
+  // areas whose interfaces still do not exist keep the unavailable state.
+  const investigations = page.getByTestId('home-investigations');
+  await expect(investigations).toHaveAttribute('data-source-status', 'available');
+  await expect(investigations.locator('a[href="/app/investigations"]')).toHaveCount(1);
+  for (const id of ['home-services', 'home-evidence']) {
     const area = page.getByTestId(id);
     await expect(area, id).toHaveAttribute('data-source-status', 'unavailable');
     await expect(area.locator('[data-state="unavailable"]')).toHaveCount(1);
@@ -118,15 +122,26 @@ test('the home task space names what is missing instead of rendering a zero', as
   // No KPI wall: no metric card, no table, no count badge on the home page at all.
   await expect(page.locator('[data-testid="metric-card"], [data-metric-card], .ow-metric, table')).toHaveCount(0);
 
-  // Four destinations are still declared as not shipped, one row each; incidents and
-  // observability are shipped and say what they actually expose instead of what they are waiting
-  // for. Observability moved in G14.4 when it gained a granted endpoint of its own; sources stays
-  // because every read it makes is still a platform API (see dual-surface.spec.ts).
-  await expect(page.locator('[data-surface-status="not-shipped"]')).toHaveCount(4);
+  // Three destinations are still declared as not shipped, one row each; incidents,
+  // investigations and observability are shipped and say what they actually expose instead of
+  // what they are waiting for. Sources stays because every read it makes is still a platform API
+  // (see dual-surface.spec.ts).
+  await expect(page.locator('[data-surface-status="not-shipped"]')).toHaveCount(3);
   await expect(page.getByTestId('workspace-home').locator('[data-surface-status="not-shipped"][data-capability="sources"]')).toHaveCount(1);
-  const shippedRow = page.locator('[data-surface-status="shipped"][data-capability="incidents"]');
-  await expect(shippedRow).toHaveCount(1);
-  await expect(shippedRow.locator('a[href="/app/incidents"]')).toHaveCount(1);
+  for (const capability of ['incidents', 'investigations']) {
+    const shippedRow = page.locator(`[data-surface-status="shipped"][data-capability="${capability}"]`);
+    await expect(shippedRow).toHaveCount(1);
+  }
+});
+
+test('/app/investigations is a real list/detail route, not the not-shipped placeholder', async ({ page }) => {
+  await stubGrant(page, 'admin');
+  await signIn(page);
+  await page.goto('/app/investigations');
+  await expect(page.getByTestId('investigations-page')).toBeVisible();
+  await expect(page.getByTestId('surface-not-yet')).toHaveCount(0);
+  await expect(page.getByTestId('investigation-incident-list')).toBeVisible();
+  await expect(page.getByTestId('investigation-workspace-empty')).toBeVisible();
 });
 
 test('a viewer is never offered, or shown, a platform resource total', async ({ page }) => {

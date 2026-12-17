@@ -287,14 +287,14 @@ mod tests {
 }
 
 #[cfg(test)]
-mod database_tests {
+pub(crate) mod database_tests {
     use super::*;
     use sqlx::postgres::PgConnectOptions;
     use sqlx::PgPool;
 
     const REQUIRE_DATABASE_ENV: &str = "OPSWEAVE_REQUIRE_TEST_DATABASE";
 
-    async fn test_pool() -> Option<PgPool> {
+    pub(crate) async fn test_pool() -> Option<PgPool> {
         let url = match std::env::var("OPSWEAVE_TEST_DATABASE_URL") {
             Ok(url) => url,
             Err(_) => {
@@ -313,6 +313,130 @@ mod database_tests {
             .await
             .expect("the test database rejected the migrations");
         Some(pool)
+    }
+
+    #[tokio::test]
+    async fn ops_routes_enforce_session_before_grant_and_cookie_csrf() {
+        use argon2::{password_hash::SaltString, Argon2, PasswordHasher};
+        use axum::{body::Body, extract::ConnectInfo, http::Request};
+        use std::net::SocketAddr;
+        use tower::ServiceExt;
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let user = Uuid::new_v4();
+        let email = format!("session-{user}@example.invalid");
+        let password = Uuid::new_v4().to_string();
+        let salt = SaltString::encode_b64(user.as_bytes()).unwrap();
+        let hash = Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .unwrap()
+            .to_string();
+        sqlx::query(
+            "INSERT INTO kernel.users (id,email,display_name,password_hash,role)
+                     VALUES ($1,$2,'App session test',$3,'admin')",
+        )
+        .bind(user)
+        .bind(&email)
+        .bind(hash)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let state = crate::state::AppState::new(
+            crate::config::Config::from_env(),
+            pool.clone(),
+            vec![0; 32],
+        )
+        .unwrap();
+        let app = crate::routes::build(state);
+        let login = Request::post("/api/v1/auth/login")
+            .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 45123))))
+            .header("content-type", "application/json")
+            .body(Body::from(
+                serde_json::json!({"email": email, "password": password}).to_string(),
+            ))
+            .unwrap();
+        let reply = app.clone().oneshot(login).await.unwrap();
+        assert_eq!(reply.status(), 200);
+        let cookie = reply.headers()["set-cookie"]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap();
+        let call = |method: &str, uri: &str, cookie: &str| {
+            app.clone().oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header("cookie", cookie)
+                    .header("content-type", "application/json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+        };
+        let fleet = "/api/v1/apps/opsweave.ops/observability/fleet";
+        let incidents = "/api/v1/apps/opsweave.ops/incidents";
+        assert_eq!(
+            call("GET", "/api/v1/auth/me", cookie)
+                .await
+                .unwrap()
+                .status(),
+            200
+        );
+        if cfg!(feature = "business-ops") {
+            assert_eq!(call("GET", fleet, "").await.unwrap().status(), 401);
+            assert_eq!(call("GET", fleet, cookie).await.unwrap().status(), 403);
+            sqlx::query(
+                "INSERT INTO kernel.application_grants (application_id,user_id) VALUES ($1,$2)",
+            )
+            .bind(OPS_APPLICATION)
+            .bind(user)
+            .execute(&pool)
+            .await
+            .unwrap();
+            for uri in [fleet, incidents, "/api/v1/incidents"] {
+                assert_eq!(
+                    call("GET", uri, cookie).await.unwrap().status(),
+                    200,
+                    "{uri}"
+                );
+            }
+            let denied = call("POST", incidents, cookie).await.unwrap();
+            assert_eq!(denied.status(), 403);
+            let bytes = axum::body::to_bytes(denied.into_body(), 4096)
+                .await
+                .unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["code"],
+                "CSRF_FAILED"
+            );
+            sqlx::query("DELETE FROM kernel.application_grants WHERE user_id=$1")
+                .bind(user)
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert_eq!(call("GET", fleet, cookie).await.unwrap().status(), 403);
+        } else {
+            for uri in [fleet, incidents] {
+                assert_eq!(
+                    call("GET", uri, cookie).await.unwrap().status(),
+                    404,
+                    "{uri}"
+                );
+            }
+        }
+        sqlx::query("DELETE FROM kernel.sessions WHERE user_id=$1")
+            .bind(user)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM kernel.users WHERE id=$1")
+            .bind(user)
+            .execute(&pool)
+            .await
+            .unwrap();
     }
 
     /// An account with no grant must be refused, and one with a grant must be

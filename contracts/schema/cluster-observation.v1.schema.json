@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/cluster-observation.v1.schema.json",
+  "title": "OpsWeave cluster observation v1 · proposed",
+  "description": "Use named definitions. Additional cross-field and policy rules are in cluster-observation-v1.md.",
+  "$defs": {
+    "Id": {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"},
+    "Instant": {"type":"string","format":"date-time","pattern":"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"},
+    "Name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+    },
+    "Destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host","ipv4","port","path","tls"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 253,
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+        },
+        "ipv4": {"type":"string","format":"ipv4"},
+        "port": {"type":"integer","minimum":1,"maximum":65535},
+        "path": {"type":"string","minLength":1,"maxLength":256,"pattern":"^/[a-zA-Z0-9._~/-]*$"},
+        "tls": {"enum":["VERIFY","TEST_PLAINTEXT"]}
+      }
+    },
+    "Collector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["collectorId","nodeId","name"],
+      "properties": {"collectorId":{"$ref":"#/$defs/Id"},"nodeId":{"$ref":"#/$defs/Id"},"name":{"$ref":"#/$defs/Name"}}
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profileId","collectorId","destination"],
+      "properties": {
+        "profileId": {"$ref":"#/$defs/Id"},
+        "collectorId": {"$ref":"#/$defs/Id"},
+        "destination": {"$ref":"#/$defs/Destination"}
+      }
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version","workspaceId","collectors","profiles"],
+      "properties": {
+        "version": {"const":1},
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "collectors": {"type":"array","items":{"$ref":"#/$defs/Collector"},"minItems":1,"maxItems":4},
+        "profiles": {"type":"array","items":{"$ref":"#/$defs/Profile"},"minItems":1,"maxItems":40}
+      }
+    },
+    "DesiredTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetId","name","profileId","enabled"],
+      "properties": {
+        "targetId": {"$ref":"#/$defs/Id"},
+        "name": {"$ref":"#/$defs/Name"},
+        "profileId": {"$ref":"#/$defs/Id"},
+        "enabled": {"type":"boolean"}
+      }
+    },
+    "ApplyCluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedRevision","name","targets"],
+      "properties": {
+        "expectedRevision": {"type":"integer","minimum":0,"maximum":9007199254740991},
+        "name": {"$ref":"#/$defs/Name"},
+        "targets": {"type":"array","items":{"$ref":"#/$defs/DesiredTarget"},"minItems":1,"maxItems":20}
+      }
+    },
+    "Configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId","clusterId","revision","name","targets"],
+      "properties": {
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "clusterId": {"$ref":"#/$defs/Id"},
+        "revision": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "name": {"$ref":"#/$defs/Name"},
+        "targets": {"type":"array","items":{"$ref":"#/$defs/DesiredTarget"},"minItems":1,"maxItems":20}
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId","clusterId","revision","result"],
+      "properties": {
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "clusterId": {"$ref":"#/$defs/Id"},
+        "revision": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "result": {"enum":["CREATED","UPDATED","UNCHANGED"]}
+      }
+    },
+    "Counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["healthy","unhealthy","unknown","noData","disabled"],
+      "properties": {
+        "healthy": {"type":"integer","minimum":0,"maximum":20},
+        "unhealthy": {"type":"integer","minimum":0,"maximum":20},
+        "unknown": {"type":"integer","minimum":0,"maximum":20},
+        "noData": {"type":"integer","minimum":0,"maximum":20},
+        "disabled": {"type":"integer","minimum":0,"maximum":20}
+      }
+    },
+    "ClusterSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clusterId","name","revision","state","counts"],
+      "properties": {
+        "clusterId": {"$ref":"#/$defs/Id"},
+        "name": {"$ref":"#/$defs/Name"},
+        "revision": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "state": {"enum":["DISABLED","NO_DATA","UNKNOWN","HEALTHY","UNHEALTHY","PARTIAL"]},
+        "counts": {"$ref":"#/$defs/Counts"}
+      }
+    },
+    "ClusterList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId","asOf","items"],
+      "properties": {
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "asOf": {"$ref":"#/$defs/Instant"},
+        "items": {"type":"array","items":{"$ref":"#/$defs/ClusterSummary"},"minItems":0,"maxItems":10}
+      }
+    },
+    "Observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingGeneration","collectorName","observedAt","occurredAt","durationMs","httpStatus","reason"],
+      "properties": {
+        "bindingGeneration": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "collectorName": {"$ref":"#/$defs/Name"},
+        "observedAt": {"$ref":"#/$defs/Instant"},
+        "occurredAt": {"anyOf":[{"$ref":"#/$defs/Instant"},{"type":"null"}]},
+        "durationMs": {"anyOf":[{"type":"integer","minimum":0,"maximum":3000},{"type":"null"}]},
+        "httpStatus": {"anyOf":[{"type":"integer","minimum":200,"maximum":599},{"type":"null"}]},
+        "reason": {
+          "enum": [
+            "HTTP_OK",
+            "HTTP_STATUS",
+            "CONNECT_ERROR",
+            "TLS_ERROR",
+            "TIMEOUT",
+            "PROTOCOL_ERROR",
+            "PROBE_REJECTED",
+            "PROBE_UNAVAILABLE",
+            "BAD_RESULT",
+            "CLOCK_SKEW",
+            "ATTEMPT_EXPIRED"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties":{"reason":{"const":"HTTP_OK"}}},
+          "then": {"properties":{"httpStatus":{"type":"integer","minimum":200,"maximum":299}}}
+        },
+        {
+          "if": {"properties":{"reason":{"const":"HTTP_STATUS"}}},
+          "then": {"properties":{"httpStatus":{"type":"integer","minimum":300,"maximum":599}}}
+        },
+        {
+          "if": {
+            "properties": {"reason":{"enum":["HTTP_OK","HTTP_STATUS","CONNECT_ERROR","TLS_ERROR","TIMEOUT","PROTOCOL_ERROR"]}}
+          },
+          "then": {
+            "properties": {"durationMs":{"type":"integer","minimum":0,"maximum":3000},"occurredAt":{"$ref":"#/$defs/Instant"}}
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "CONNECT_ERROR",
+                  "TLS_ERROR",
+                  "TIMEOUT",
+                  "PROTOCOL_ERROR",
+                  "PROBE_REJECTED",
+                  "PROBE_UNAVAILABLE",
+                  "BAD_RESULT",
+                  "CLOCK_SKEW",
+                  "ATTEMPT_EXPIRED"
+                ]
+              }
+            }
+          },
+          "then": {"properties":{"httpStatus":{"const":null}}}
+        },
+        {
+          "if": {
+            "properties": {"reason":{"enum":["PROBE_REJECTED","PROBE_UNAVAILABLE","BAD_RESULT","CLOCK_SKEW","ATTEMPT_EXPIRED"]}}
+          },
+          "then": {"properties":{"durationMs":{"const":null},"occurredAt":{"const":null}}}
+        }
+      ]
+    },
+    "HttpObservation": {
+      "allOf": [{"$ref":"#/$defs/Observation"},{"properties":{"httpStatus":{"type":"integer","minimum":200,"maximum":599}}}]
+    },
+    "TargetView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetId","name","collectorName","bindingGeneration","state","reason","lastAttempt","lastHttp"],
+      "properties": {
+        "targetId": {"$ref":"#/$defs/Id"},
+        "name": {"$ref":"#/$defs/Name"},
+        "collectorName": {"$ref":"#/$defs/Name"},
+        "bindingGeneration": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "state": {"enum":["DISABLED","NO_DATA","UNKNOWN","HEALTHY","UNHEALTHY"]},
+        "reason": {
+          "enum": [
+            "HTTP_OK",
+            "HTTP_STATUS",
+            "TARGET_DISABLED",
+            "AWAITING_SAMPLE",
+            "COLLECTION_PAUSED",
+            "POLICY_UNAVAILABLE",
+            "COLLECTOR_UNAVAILABLE",
+            "STALE",
+            "CONNECT_ERROR",
+            "TLS_ERROR",
+            "TIMEOUT",
+            "PROTOCOL_ERROR",
+            "PROBE_REJECTED",
+            "PROBE_UNAVAILABLE",
+            "BAD_RESULT",
+            "CLOCK_SKEW",
+            "ATTEMPT_EXPIRED"
+          ]
+        },
+        "lastAttempt": {"anyOf":[{"$ref":"#/$defs/Observation"},{"type":"null"}]},
+        "lastHttp": {"anyOf":[{"$ref":"#/$defs/HttpObservation"},{"type":"null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties":{"state":{"const":"HEALTHY"}}},
+          "then": {
+            "properties": {
+              "reason": {"const":"HTTP_OK"},
+              "lastAttempt": {"allOf":[{"$ref":"#/$defs/HttpObservation"},{"properties":{"reason":{"const":"HTTP_OK"}}}]},
+              "lastHttp": {"$ref":"#/$defs/HttpObservation"}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"state":{"const":"UNHEALTHY"}}},
+          "then": {
+            "properties": {
+              "reason": {"const":"HTTP_STATUS"},
+              "lastAttempt": {"allOf":[{"$ref":"#/$defs/HttpObservation"},{"properties":{"reason":{"const":"HTTP_STATUS"}}}]},
+              "lastHttp": {"$ref":"#/$defs/HttpObservation"}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"state":{"const":"NO_DATA"}}},
+          "then": {"properties":{"reason":{"const":"AWAITING_SAMPLE"}}}
+        },
+        {
+          "if": {"properties":{"state":{"const":"DISABLED"}}},
+          "then": {"properties":{"reason":{"const":"TARGET_DISABLED"}}}
+        },
+        {
+          "if": {"properties":{"state":{"const":"UNKNOWN"}}},
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "COLLECTION_PAUSED",
+                  "POLICY_UNAVAILABLE",
+                  "COLLECTOR_UNAVAILABLE",
+                  "STALE",
+                  "CONNECT_ERROR",
+                  "TLS_ERROR",
+                  "TIMEOUT",
+                  "PROTOCOL_ERROR",
+                  "PROBE_REJECTED",
+                  "PROBE_UNAVAILABLE",
+                  "BAD_RESULT",
+                  "CLOCK_SKEW",
+                  "ATTEMPT_EXPIRED"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ClusterDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId","asOf","cluster","targets"],
+      "properties": {
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "asOf": {"$ref":"#/$defs/Instant"},
+        "cluster": {"$ref":"#/$defs/ClusterSummary"},
+        "targets": {"type":"array","items":{"$ref":"#/$defs/TargetView"},"minItems":1,"maxItems":20}
+      }
+    },
+    "Claims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "aud",
+        "op",
+        "attemptId",
+        "workspaceId",
+        "clusterId",
+        "targetId",
+        "profileId",
+        "collectorId",
+        "nodeId",
+        "instanceId",
+        "bindingGeneration",
+        "nodeGeneration",
+        "activationGeneration",
+        "pluginId",
+        "pluginVersion",
+        "issuedAt",
+        "expiresAt",
+        "destination"
+      ],
+      "properties": {
+        "v": {"const":1},
+        "aud": {"const":"opsweave.http-probe"},
+        "op": {"const":"HTTP_GET_ONCE"},
+        "attemptId": {"$ref":"#/$defs/Id"},
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "clusterId": {"$ref":"#/$defs/Id"},
+        "targetId": {"$ref":"#/$defs/Id"},
+        "profileId": {"$ref":"#/$defs/Id"},
+        "collectorId": {"$ref":"#/$defs/Id"},
+        "nodeId": {"$ref":"#/$defs/Id"},
+        "instanceId": {"$ref":"#/$defs/Id"},
+        "bindingGeneration": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "nodeGeneration": {"type":"integer","minimum":0,"maximum":9007199254740991},
+        "activationGeneration": {"type":"integer","minimum":1,"maximum":9007199254740991},
+        "pluginId": {"const":"opsweave.http-probe"},
+        "pluginVersion": {"type":"string","minLength":5,"maxLength":64,"pattern":"^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$"},
+        "issuedAt": {"$ref":"#/$defs/Instant"},
+        "expiresAt": {"$ref":"#/$defs/Instant"},
+        "destination": {"$ref":"#/$defs/Destination"}
+      }
+    },
+    "ProbeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticket"],
+      "properties": {
+        "ticket": {"type":"string","minLength":94,"maxLength":7900,"pattern":"^owp1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$"}
+      }
+    },
+    "ProbeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attemptId","occurredAt","durationMs","outcome","httpStatus"],
+      "properties": {
+        "attemptId": {"$ref":"#/$defs/Id"},
+        "occurredAt": {"$ref":"#/$defs/Instant"},
+        "durationMs": {"type":"integer","minimum":0,"maximum":3000},
+        "outcome": {"enum":["HTTP_RESPONSE","CONNECT_ERROR","TLS_ERROR","TIMEOUT","PROTOCOL_ERROR"]},
+        "httpStatus": {"anyOf":[{"type":"integer","minimum":200,"maximum":599},{"type":"null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties":{"outcome":{"const":"HTTP_RESPONSE"}}},
+          "then": {"properties":{"httpStatus":{"type":"integer","minimum":200,"maximum":599}}}
+        },
+        {
+          "if": {"properties":{"outcome":{"enum":["CONNECT_ERROR","TLS_ERROR","TIMEOUT","PROTOCOL_ERROR"]}}},
+          "then": {"properties":{"httpStatus":{"const":null}}}
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code","message","requestId","retryable"],
+      "properties": {
+        "code": {"type":"string","minLength":1,"maxLength":80,"pattern":"^[A-Z][A-Z0-9_]*$"},
+        "message": {"type":"string","minLength":1,"maxLength":256},
+        "requestId": {"type":"string","minLength":1,"maxLength":128},
+        "retryable": {"type":"boolean"}
+      }
+    }
+  }
+}

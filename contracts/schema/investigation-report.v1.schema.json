@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/investigation-report.v1.schema.json",
+  "title": "Investigation RCA Report v1",
+  "description": "A deterministic projection of a finished InvestigationRun. It is not a Human Verdict and adds no fact that is not already stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "incidentId",
+    "status",
+    "stopReason",
+    "adapter",
+    "synthetic",
+    "startedAt",
+    "finishedAt",
+    "hypotheses",
+    "evidenceGaps",
+    "unresolvedEvidenceGaps",
+    "verifications",
+    "assessments",
+    "mostPlausibleHypothesisId",
+    "rankingBasis",
+    "limitations",
+    "isHumanVerdict"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "opsweave.investigation-report/v1" },
+    "runId": { "type": "string", "format": "uuid" },
+    "incidentId": { "type": "string", "format": "uuid" },
+    "status": {
+      "enum": ["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "EXPIRED", "BUDGET_EXHAUSTED", "STOPPED"]
+    },
+    "stopReason": { "type": ["string", "null"] },
+    "adapter": { "enum": ["TEST_FIXTURE", "HTTP_OPENAI_COMPATIBLE"] },
+    "synthetic": { "type": "boolean" },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": ["string", "null"], "format": "date-time" },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hypothesisId",
+          "ordinal",
+          "revision",
+          "previousRevisionId",
+          "revisionNote",
+          "createdAt",
+          "statement",
+          "stance",
+          "confidence",
+          "reasoning",
+          "uncertainty",
+          "gapCodes",
+          "supportingEvidenceIds",
+          "contradictingEvidenceIds"
+        ],
+        "properties": {
+          "hypothesisId": { "type": "string", "format": "uuid" },
+          "ordinal": { "type": "integer", "minimum": 1 },
+          "revision": { "type": "integer", "minimum": 1, "maximum": 64 },
+          "previousRevisionId": { "type": ["string", "null"], "format": "uuid" },
+          "revisionNote": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "statement": { "type": "string" },
+          "stance": { "enum": ["SUPPORTED", "CONTRADICTED", "UNCERTAIN", "CONFLICTED"] },
+          "confidence": { "enum": ["HIGH", "MEDIUM", "LOW"] },
+          "reasoning": { "type": "string" },
+          "uncertainty": { "type": ["string", "null"] },
+          "gapCodes": { "type": "array", "items": { "type": "string" } },
+          "supportingEvidenceIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+          "contradictingEvidenceIds": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+        }
+      }
+    },
+    "evidenceGaps": { "type": "array", "items": { "type": "object" } },
+    "unresolvedEvidenceGaps": { "type": "array", "items": { "type": "object" } },
+    "verifications": { "type": "array", "items": { "type": "object" } },
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hypothesisId",
+          "state",
+          "basis",
+          "supportingEvidenceCount",
+          "contradictingEvidenceCount",
+          "verifiedBy",
+          "limitationCode",
+          "limitations"
+        ],
+        "properties": {
+          "hypothesisId": { "type": "string", "format": "uuid" },
+          "state": { "enum": ["UNVERIFIED", "UNSUPPORTED", "CORRELATED", "VERIFIED"] },
+          "basis": {
+            "enum": [
+              "NO_CITATIONS",
+              "FAILED_VERIFICATION",
+              "VERIFICATION_MISSING",
+              "TEMPORAL_CORRELATION_ONLY",
+              "DIRECT_VERIFICATION"
+            ]
+          },
+          "supportingEvidenceCount": { "type": "integer", "minimum": 0 },
+          "contradictingEvidenceCount": { "type": "integer", "minimum": 0 },
+          "verifiedBy": { "type": ["string", "null"], "format": "uuid" },
+          "limitationCode": { "type": ["string", "null"] },
+          "limitations": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "mostPlausibleHypothesisId": { "type": ["string", "null"], "format": "uuid" },
+    "rankingBasis": { "type": "string" },
+    "limitations": { "type": ["string", "null"] },
+    "isHumanVerdict": { "const": false }
+  }
+}

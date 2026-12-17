@@ -1,22 +1,32 @@
 import * as React from 'react';
 import { api, ApiError } from '@opsweave/platform-client';
 import { useI18n, useT } from '@opsweave/platform-client/i18n';
-import { ageMessage } from '@opsweave/platform-client/age';
+import { ageMessage, clockMessage } from '@opsweave/platform-client/age';
 import { cn } from '@opsweave/ui/utils';
 import { Badge, type BadgeVariant } from '@opsweave/ui/badge';
 import { Button } from '@opsweave/ui/button';
-import { useToast } from '@opsweave/ui/Ui';
+import { Field, useToast } from '@opsweave/ui/Ui';
+import { Input } from '@opsweave/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@opsweave/ui/select';
 import {
   VERDICT_SAFETY_KEY,
   adapterBadgeKey,
+  assessmentStateKey,
+  assessmentTone,
   canCancel,
   canReview,
   cancelInvestigation,
   confidenceKey,
+  executionTrace,
+  executionTraceKey,
   gapCodeKey,
+  gapReasonKey,
+  gapStatusKey,
+  gapTone,
   gateKey,
   invocationErrorKey,
   isSynthetic,
+  listInvestigationProviders,
   listInvestigations,
   outcomeKey,
   outcomeTone,
@@ -27,9 +37,13 @@ import {
   statusTone,
   stopReasonKey,
   toolKey,
+  verificationResultKey,
+  verificationTone,
   startInvestigation,
   type InvestigationCitation,
   type InvestigationHypothesis,
+  type InvestigationInvocation,
+  type InvestigationProvider,
   type InvestigationRun,
   type ReviewDecision,
 } from './investigation-model';
@@ -75,6 +89,13 @@ function variantFor(tone: 'neutral' | 'positive' | 'warning' | 'negative'): Badg
 
 const REVIEW_NOTE_MIN = 10;
 const REVIEW_NOTE_MAX = 2000;
+const START_LIMITS = {
+  maxSteps: 8,
+  maxToolCalls: 12,
+  maxQueries: 4,
+  tokenBudget: 20_000,
+  deadlineSeconds: 30,
+} as const;
 
 export function InvestigationPanel({ incidentId, canOperate, className }: { incidentId: string; canOperate: boolean; className?: string }) {
   const t = useT();
@@ -90,6 +111,14 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const [note, setNote] = React.useState('');
   const [openCitation, setOpenCitation] = React.useState<string | null>(null);
   const [citationBody, setCitationBody] = React.useState<CitationBody>(null);
+  const [providers, setProviders] = React.useState<InvestigationProvider[]>([]);
+  const [providerId, setProviderId] = React.useState('');
+  const [providerState, setProviderState] = React.useState<'loading' | 'ready' | 'failed'>('loading');
+  const [maxSteps, setMaxSteps] = React.useState(String(START_LIMITS.maxSteps));
+  const [maxToolCalls, setMaxToolCalls] = React.useState(String(START_LIMITS.maxToolCalls));
+  const [maxQueries, setMaxQueries] = React.useState(String(START_LIMITS.maxQueries));
+  const [tokenBudget, setTokenBudget] = React.useState(String(START_LIMITS.tokenBudget));
+  const [deadlineSeconds, setDeadlineSeconds] = React.useState(String(START_LIMITS.deadlineSeconds));
 
   // The identity of the reads in flight. A response is applied only when the incident it was
   // issued for, the run it belongs to and the citation a reader opened are still the same
@@ -139,7 +168,15 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
       // is exactly what just failed.
       // Re-stated on every failure: a banner that kept the first error would name the wrong
       // reason for the second one, and the reader would act on a stale diagnosis.
-      setStale({ code, at: lastGoodAt.current ?? new Date().toISOString() });
+      //
+      // A FIRST read has no earlier rows to keep. Saying "showing the last successful read"
+      // when none exists is false, and it also made the unavailable panel unreachable: this
+      // branch must only mark a stale view when there is a view.
+      if (lastGoodAt.current !== null) {
+        setStale({ code, at: lastGoodAt.current });
+      } else {
+        setStale(null);
+      }
     }
   }, [incidentId]);
 
@@ -158,6 +195,35 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
     void refresh();
   }, [incidentId, refresh]);
 
+  React.useEffect(() => {
+    if (!canOperate) {
+      setProviders([]);
+      setProviderId('');
+      setProviderState('ready');
+      return;
+    }
+    let live = true;
+    setProviderState('loading');
+    listInvestigationProviders()
+      .then((payload) => {
+        if (!live) return;
+        const enabled = payload.items.filter((provider) => provider.enabled);
+        setProviders(enabled);
+        const selected = enabled.find((provider) => provider.providerId === payload.defaultProviderId)
+          ?? enabled.find((provider) => provider.isDefault)
+          ?? enabled[0];
+        setProviderId(selected?.providerId ?? '');
+        setProviderState(enabled.length > 0 ? 'ready' : 'failed');
+      })
+      .catch(() => {
+        if (!live) return;
+        setProviders([]);
+        setProviderId('');
+        setProviderState('failed');
+      });
+    return () => { live = false; };
+  }, [canOperate]);
+
   // A different run is a different set of citations: content opened for one run must not stay
   // under another, even though both belong to the same incident.
   React.useEffect(() => {
@@ -168,12 +234,30 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
   const current = runs.find((run) => run.runId === selected) ?? null;
   // Everything that writes is gated on the last read having succeeded.
   const writable = canOperate && stale === null && state !== 'failed';
+  const limits = {
+    maxSteps: Number(maxSteps),
+    maxToolCalls: Number(maxToolCalls),
+    maxQueries: Number(maxQueries),
+    tokenBudget: Number(tokenBudget),
+    deadlineSeconds: Number(deadlineSeconds),
+  };
+  const limitsValid = Number.isInteger(limits.maxSteps) && limits.maxSteps >= 1 && limits.maxSteps <= 200
+    && Number.isInteger(limits.maxToolCalls) && limits.maxToolCalls >= 1 && limits.maxToolCalls <= 500
+    && Number.isInteger(limits.maxQueries) && limits.maxQueries >= 1 && limits.maxQueries <= 50
+    && Number.isInteger(limits.tokenBudget) && limits.tokenBudget >= 1 && limits.tokenBudget <= 4_000_000
+    && Number.isInteger(limits.deadlineSeconds) && limits.deadlineSeconds >= 1 && limits.deadlineSeconds <= 300;
+  const providerReady = !canOperate || providerState === 'ready';
 
   async function onStart() {
+    if (!limitsValid || !providerReady) return;
     const issuedAt = epoch.current;
     setBusy('start');
     try {
-      const run = await startInvestigation(incidentId, { idempotencyKey: crypto.randomUUID() });
+      const run = await startInvestigation(incidentId, {
+        idempotencyKey: crypto.randomUUID(),
+        ...(providerId ? { providerId } : {}),
+        ...limits,
+      });
       if (epoch.current !== issuedAt) return;
       setRuns((previous) => [run, ...previous.filter((item) => item.runId !== run.runId)]);
       setSelected(run.runId);
@@ -273,14 +357,28 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
 
   return (
     <section className={cn('panel', className)} data-testid="incident-investigations" data-region="ai" data-runs={runs.length} data-state={state} data-stale={stale ? 'true' : 'false'}>
-      <div className="panel-head">
+      <div className="panel-head investigation-context" data-testid="investigation-context">
         <div>
           <h2>{t('investigations.title')}</h2>
           <p>{t('investigations.description')}</p>
+          <dl className="investigation-context-facts" data-testid="investigation-context-facts">
+            <div>
+              <dt>{t('investigations.context.incident')}</dt>
+              <dd className="mono">{incidentId.slice(0, 8)}</dd>
+            </div>
+            <div>
+              <dt>{t('investigations.context.coverage')}</dt>
+              <dd>{t('investigations.context.coverageValue', { runs: runs.length })}</dd>
+            </div>
+            <div>
+              <dt>{t('investigations.context.availability')}</dt>
+              <dd>{t('investigations.context.availabilityValue')}</dd>
+            </div>
+          </dl>
         </div>
         <div className="inline-actions">
           {writable ? (
-            <Button variant="default" data-testid="investigation-start" disabled={busy !== null} onClick={onStart}>
+            <Button variant="default" data-testid="investigation-start" disabled={busy !== null || !limitsValid || !providerReady} onClick={onStart}>
               {busy === 'start' ? t('investigations.action.starting') : t('investigations.action.start')}
             </Button>
           ) : null}
@@ -289,6 +387,53 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
           </Button>
         </div>
       </div>
+
+      {writable ? (
+        <details className="investigation-start-options pad" data-testid="investigation-start-options">
+          <summary>{t('investigations.options.title')}</summary>
+          <p className="muted small">{t('investigations.options.description')}</p>
+          <div className="form-stack">
+            <Field label={t('investigations.field.provider')} htmlFor="investigation-provider">
+              {providerState === 'loading' ? (
+                <p className="muted small" aria-busy="true" data-testid="investigation-provider-loading">{t('investigations.options.loading')}</p>
+              ) : providerState === 'failed' ? (
+                <p className="muted small" data-testid="investigation-provider-unavailable">{t('investigations.options.unavailable')}</p>
+              ) : (
+                <Select value={providerId} onValueChange={setProviderId}>
+                  <SelectTrigger id="investigation-provider" data-testid="investigation-provider" aria-label={t('investigations.field.provider')}>
+                    <SelectValue placeholder={t('investigations.options.providerPlaceholder')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map((provider) => (
+                      <SelectItem key={provider.providerId} value={provider.providerId} data-testid={'investigation-provider-option-' + provider.providerId}>
+                        {provider.displayName}{provider.isDefault ? ' · ' + t('investigations.options.default') : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+            <div className="investigation-limit-grid">
+              <Field label={t('investigations.options.maxSteps')} htmlFor="investigation-max-steps">
+                <Input id="investigation-max-steps" data-testid="investigation-max-steps" type="number" min={1} max={200} value={maxSteps} onChange={(event) => setMaxSteps(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.maxToolCalls')} htmlFor="investigation-max-tool-calls">
+                <Input id="investigation-max-tool-calls" data-testid="investigation-max-tool-calls" type="number" min={1} max={500} value={maxToolCalls} onChange={(event) => setMaxToolCalls(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.maxQueries')} htmlFor="investigation-max-queries">
+                <Input id="investigation-max-queries" data-testid="investigation-max-queries" type="number" min={1} max={50} value={maxQueries} onChange={(event) => setMaxQueries(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.tokenBudget')} htmlFor="investigation-token-budget">
+                <Input id="investigation-token-budget" data-testid="investigation-token-budget" type="number" min={1} max={4_000_000} value={tokenBudget} onChange={(event) => setTokenBudget(event.target.value)} />
+              </Field>
+              <Field label={t('investigations.options.deadlineSeconds')} htmlFor="investigation-deadline-seconds">
+                <Input id="investigation-deadline-seconds" data-testid="investigation-deadline-seconds" type="number" min={1} max={300} value={deadlineSeconds} onChange={(event) => setDeadlineSeconds(event.target.value)} />
+              </Field>
+            </div>
+            {!limitsValid ? <p className="inline-error" role="alert" data-testid="investigation-limits-invalid">{t('investigations.options.invalid')}</p> : null}
+          </div>
+        </details>
+      ) : null}
 
       <p className="muted small pad investigation-safety" data-testid="investigation-verdict-untouched">
         {t(VERDICT_SAFETY_KEY)}
@@ -384,13 +529,72 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
           <dl className="investigation-meta" data-testid="investigation-meta">
             <div><dt>{t('investigations.metric.steps')}</dt><dd className="mono">{current.usage.steps} / {current.budget.maxSteps}</dd></div>
             <div><dt>{t('investigations.metric.calls')}</dt><dd className="mono">{current.usage.toolCalls} / {current.budget.maxToolCalls}</dd></div>
-            <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.totalTokens} / {current.budget.tokenBudget}</dd></div>
-            <div><dt>{t('investigations.metric.cost')}</dt><dd>{t(costKey(current.usage.costBasis))}</dd></div>
+            <div><dt>{t('investigations.metric.queries')}</dt><dd className="mono">{current.usage.queries} / {current.budget.maxQueries}</dd></div>
+            {current.usage.transcriptEvidenceOmitted > 0 ? (
+              <div><dt>{t('investigations.metric.omittedEvidence')}</dt><dd className="mono" data-testid="investigation-omitted-evidence">{current.usage.transcriptEvidenceOmitted}</dd></div>
+            ) : null}
+            <div><dt>{t('investigations.metric.tokens')}</dt><dd className="mono">{current.usage.tokenAccounting === 'UNKNOWN'
+              ? t('investigations.metric.tokensUnknown', { budget: current.budget.tokenBudget })
+              : `${current.usage.totalTokens} / ${current.budget.tokenBudget}`}</dd></div>
+            <div><dt>{t('investigations.metric.cost')}</dt><dd>{t(current.usage.tokenAccounting === 'UNKNOWN'
+              ? 'investigations.cost.usageUnknown' : costKey(current.usage.costBasis))}</dd></div>
             <div><dt>{t('investigations.field.deadline')}</dt><dd><span title={current.deadlineAt}>{ageMessage(locale, current.deadlineAt)}</span></dd></div>
             <div><dt>{t('investigations.field.retries')}</dt><dd className="mono">{current.usage.retries} / {current.budget.maxRetries}</dd></div>
             <div><dt>{t('investigations.field.toolTimeout')}</dt><dd className="mono">{current.budget.toolTimeoutMs}</dd></div>
             <div><dt>{t('investigations.field.provider')}</dt><dd className="mono">{current.adapterProviderId}</dd></div>
+            <div><dt>{t('investigations.field.modelAlias')}</dt><dd className="mono" data-testid="investigation-model-alias">{current.adapterModelId ?? t('investigations.value.notRecorded')}</dd></div>
+            <div><dt>{t('investigations.field.actualModel')}</dt><dd className="mono" data-testid="investigation-actual-model">{current.actualModelId ?? t('investigations.value.notReported')}</dd></div>
           </dl>
+
+          <h3>{t('investigations.trace.title')}</h3>
+          <p className="muted small" data-testid="investigation-trace-note">{t('investigations.trace.note')}</p>
+          {executionTrace(current).length === 0 ? (
+            <p className="muted small" data-testid="investigation-trace-empty">{t('investigations.trace.empty')}</p>
+          ) : (
+            <ol className="record-list investigation-trace" data-testid="investigation-trace-list">
+              {executionTrace(current).map((row) => (
+                <li
+                  key={row.key}
+                  data-trace-kind={row.kind}
+                  data-trace-status={row.status}
+                  data-testid="investigation-trace-row"
+                >
+                  <div className="record-line">
+                    <strong>{t(executionTraceKey(row.kind))}</strong>
+                    <span className="muted small">{clockMessage(locale, row.at)}</span>
+                    <span className="mono small">{row.refId.slice(0, 8)}</span>
+                    <Badge
+                      variant={variantFor(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapTone(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceTone(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeTone(row.status as InvestigationInvocation['outcome'])
+                              : verificationTone(row.status),
+                      )}
+                      data-trace-status-label={row.status}
+                    >
+                      {t(
+                        row.kind === 'GAP_DECLARED' || row.kind === 'GAP_UPDATED'
+                          ? gapStatusKey(row.status)
+                          : row.kind === 'HYPOTHESIS_DECLARED' || row.kind === 'HYPOTHESIS_REVISED'
+                            ? stanceKey(row.status)
+                            : row.kind === 'TOOL_INVOCATION'
+                              ? outcomeKey(row.status)
+                              : verificationResultKey(row.status),
+                      )}
+                    </Badge>
+                    {row.revision !== null ? (
+                      <span className="muted small">
+                        {t('investigations.trace.revision', { revision: row.revision })}
+                      </span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
 
           <h3>{t('investigations.hypotheses.title')}</h3>
           {current.hypotheses.length === 0 ? (
@@ -440,6 +644,98 @@ export function InvestigationPanel({ incidentId, canOperate, className }: { inci
                     <div className="muted small" data-testid="investigation-tool-error">
                       {t(invocationErrorKey(invocation.errorCode))}
                     </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3>{t('investigations.gaps.title')}</h3>
+          {current.evidenceGaps.length === 0 ? (
+            <p className="muted small" data-testid="investigation-gaps-empty">{t('investigations.gaps.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-gaps-list">
+              {current.evidenceGaps.map((gap) => (
+                <li
+                  key={gap.gapId}
+                  data-gap-status={gap.status}
+                  data-testid="investigation-gap"
+                >
+                  <div className="record-line">
+                    <Badge variant={variantFor(gapTone(gap.status))} data-testid="investigation-gap-status">
+                      {t(gapStatusKey(gap.status))}
+                    </Badge>
+                    <strong className="mono">{gap.requiredSignal}</strong>
+                    <span className="muted small" data-testid="investigation-gap-reason" data-reason-code={gap.reasonCode}>
+                      · {t(gapReasonKey(gap.reasonCode))}
+                    </span>
+                    <span className="muted small">· {t('investigations.gaps.priority', { priority: gap.priority })}</span>
+                  </div>
+                  {gap.resolvedByEvidenceIds.length > 0 ? (
+                    <p className="muted small" data-testid="investigation-gap-resolved">
+                      {t('investigations.gaps.resolvedBy', { count: gap.resolvedByEvidenceIds.length })}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3>{t('investigations.assessment.title')}</h3>
+          {current.assessments.length === 0 ? (
+            <p className="muted small" data-testid="investigation-assessments-empty">{t('investigations.assessment.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-assessments">
+              {current.assessments.map((assessment) => {
+                const hypothesis = current.hypotheses.find((item) => item.hypothesisId === assessment.hypothesisId);
+                return (
+                  <li key={assessment.hypothesisId} data-state={assessment.state} data-testid="investigation-assessment">
+                    <div className="record-line">
+                      <Badge variant={variantFor(assessmentTone(assessment.state))} data-testid="investigation-assessment-state">
+                        {t(assessmentStateKey(assessment.state))}
+                      </Badge>
+                      <strong>{hypothesis ? hypothesis.statement : assessment.hypothesisId}</strong>
+                    </div>
+                    {assessment.limitations ? (
+                      <p className="investigation-caveat" data-testid="investigation-assessment-limitation">{assessment.limitations}</p>
+                    ) : null}
+                    <p className="muted small" data-testid="investigation-assessment-basis">
+                      {t('investigations.assessment.rankingBasis', { basis: current.rankingBasis })}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <h3>{t('investigations.verifications.title')}</h3>
+          {current.verifications.length === 0 ? (
+            <p className="muted small" data-testid="investigation-verifications-empty">{t('investigations.verifications.empty')}</p>
+          ) : (
+            <ul className="record-list" data-testid="investigation-verifications-list">
+              {current.verifications.map((verification) => (
+                <li
+                  key={verification.verificationId}
+                  data-result={verification.result}
+                  data-testid="investigation-verification"
+                >
+                  <div className="record-line">
+                    <Badge variant={variantFor(verificationTone(verification.result))} data-testid="investigation-verification-result">
+                      {t(verificationResultKey(verification.result))}
+                    </Badge>
+                    <strong>{verification.question}</strong>
+                  </div>
+                  <p className="muted small">{t('investigations.verifications.expected', { observation: verification.expectedObservation })}</p>
+                  {verification.actualObservation ? (
+                    <p className="muted small" data-testid="investigation-verification-actual">
+                      {t('investigations.verifications.actual', { observation: verification.actualObservation })}
+                    </p>
+                  ) : null}
+                  <p className="muted small" data-testid="investigation-verification-evidence">
+                    {t('investigations.verifications.cited', { count: verification.actualEvidenceRefs.length })}
+                  </p>
+                  {verification.limitations ? (
+                    <p className="investigation-caveat">{verification.limitations}</p>
                   ) : null}
                 </li>
               ))}
@@ -534,6 +830,16 @@ function Hypothesis({
         </span>
       </div>
       <p className="investigation-statement" data-testid="investigation-statement">{hypothesis.statement}</p>
+      {hypothesis.revision > 1 ? (
+        <p className="inline-actions" data-testid="investigation-revision">
+          <Badge variant="outline">{t('investigations.hypotheses.revision', { revision: hypothesis.revision })}</Badge>
+          {hypothesis.revisionNote ? (
+            <span className="muted small">
+              {t('investigations.hypotheses.revisionNote', { note: hypothesis.revisionNote })}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       <p className="muted small" data-testid="investigation-reasoning">{hypothesis.reasoning}</p>
       {hypothesis.uncertainty ? (
         <p className="investigation-caveat" data-testid="investigation-uncertainty">{hypothesis.uncertainty}</p>

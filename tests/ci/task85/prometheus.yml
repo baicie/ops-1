@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 2s
+  scrape_timeout: 1s
+  evaluation_interval: 2s
+
+scrape_configs:
+  - job_name: task85
+    static_configs:
+      - targets: ["task85-exporter:19091"]
+        labels:
+          service: checkout

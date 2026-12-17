@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/telemetry-source-query.v1.schema.json",
+  "title": "OpsWeave Telemetry Source Query v1",
+  "description": "Provider-neutral request and collection envelope used by every telemetry.source.v1 connector. The Kernel constructs the request from a validated QuerySpec and never names a provider query language; the connector owns metric-template resolution, label scoping, outbound requests and source attestation.",
+  "$defs": {
+    "EntityRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityType", "nativeId"],
+      "properties": {
+        "entityType": { "enum": ["HOST", "SERVICE", "APPLICATION", "INSTANCE"] },
+        "nativeId": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "QueryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "signalKind",
+        "queryId",
+        "queryFingerprint",
+        "entityRefs",
+        "metricRefs",
+        "window",
+        "aggregation",
+        "resolutionSeconds",
+        "limits",
+        "deadlineMs"
+      ],
+      "properties": {
+        "schemaVersion": { "const": "telemetry-source-query/v1" },
+        "signalKind": { "const": "METRIC" },
+        "queryId": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "entityRefs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/EntityRef" }
+        },
+        "metricRefs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" }
+          }
+        },
+        "aggregation": { "enum": ["RAW", "AVG", "MIN", "MAX"] },
+        "resolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSeries", "maxPoints", "maxBytes"],
+          "properties": {
+            "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 }
+          }
+        },
+        "deadlineMs": { "type": "integer", "minimum": 100, "maximum": 30000 }
+      }
+    },
+    "CollectionOutcome": {
+      "enum": ["OK", "EMPTY", "NO_DATA", "PARTIAL", "UNKNOWN", "INVALID", "UNAVAILABLE", "TIMEOUT", "UNSUPPORTED"]
+    },
+    "MetricSample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observedAt", "value"],
+      "properties": {
+        "observedAt": { "type": "string", "format": "date-time" },
+        "value": {
+          "type": ["number", "null"],
+          "description": "A finite number, or null when no measurement exists. NaN and Infinity are not JSON numbers and must never be converted to 0."
+        },
+        "absenceReason": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "value": { "type": "null" } }, "required": ["value"] },
+          "then": {
+            "required": ["absenceReason"],
+            "properties": { "absenceReason": { "type": "string" } }
+          },
+          "else": {
+            "properties": { "absenceReason": { "type": "null" } }
+          }
+        }
+      ]
+    },
+    "CollectionSeries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metricRef", "outcome", "points"],
+      "properties": {
+        "metricRef": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "entityRef": {
+          "oneOf": [
+            { "$ref": "#/$defs/EntityRef" },
+            { "type": "null" }
+          ]
+        },
+        "displayName": { "type": ["string", "null"], "maxLength": 300 },
+        "unit": { "type": ["string", "null"], "maxLength": 40 },
+        "labels": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": { "maxLength": 100 },
+          "additionalProperties": { "type": "string", "maxLength": 300 }
+        },
+        "outcome": { "$ref": "#/$defs/CollectionOutcome" },
+        "points": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/MetricSample" }
+        },
+        "detail": { "type": ["string", "null"], "maxLength": 1000 }
+        ,
+        "sourceShape": {
+          "type": "string",
+          "enum": ["MATRIX", "VECTOR"],
+          "description": "The source result shape. The Kernel does not branch on it; it is retained so signed evidence preserves whether the bytes came from a range matrix or an instant vector."
+        }
+      }
+    },
+    "CollectionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "collectionId",
+        "sourceId",
+        "queryId",
+        "queryFingerprint",
+        "outcome",
+        "series",
+        "requestedMetricRefs",
+        "answeredMetricRefs",
+        "effectiveTimeRange",
+        "limits",
+        "observedAt",
+        "contentRef"
+      ],
+      "properties": {
+        "schemaVersion": { "const": "telemetry-source-query/v1" },
+        "collectionId": { "type": "string", "format": "uuid" },
+        "sourceId": { "type": "string", "format": "uuid" },
+        "queryId": { "type": "string", "format": "uuid" },
+        "queryFingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "outcome": { "$ref": "#/$defs/CollectionOutcome" },
+        "series": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/CollectionSeries" }
+        },
+        "requestedMetricRefs": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "answeredMetricRefs": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "effectiveTimeRange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxSeries", "maxPoints", "maxBytes"],
+          "properties": {
+            "maxSeries": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "maxPoints": { "type": "integer", "minimum": 1, "maximum": 2000 },
+            "maxBytes": { "type": "integer", "minimum": 1, "maximum": 262144 }
+          }
+        },
+        "truncation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["truncated", "reason"],
+          "properties": {
+            "truncated": { "type": "boolean" },
+            "reason": { "type": ["string", "null"], "maxLength": 1000 }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 1000 }
+        },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "effectiveResolutionSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "effectiveAggregation": { "enum": ["RAW", "AVG", "MIN", "MAX", "UNSUPPORTED"] },
+        "contentRef": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxBytes": { "type": "integer", "minimum": 1 },
+            "originalBytes": { "type": "integer", "minimum": 0 },
+            "requestedPoints": { "type": "integer", "minimum": 0 },
+            "returnedPoints": { "type": "integer", "minimum": 0 },
+            "requestedSeries": { "type": "integer", "minimum": 0 },
+            "returnedSeries": { "type": "integer", "minimum": 0 },
+            "droppedSeries": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectorId", "queryTemplateVersion"],
+          "properties": {
+            "connectorId": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "queryTemplateVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "sourceQueryDigest": {
+              "type": ["string", "null"],
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "sourceQueries": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "type": "string", "maxLength": 1000 },
+              "description": "Registered connector queries actually sent, including the trusted entity matcher. Kept in signed evidence; the Kernel's model-facing projection does not expose provider query text."
+            }
+          }
+        }
+      }
+    }
+  }
+}
