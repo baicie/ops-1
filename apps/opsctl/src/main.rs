@@ -41,9 +41,9 @@ enum Command {
     },
     /// Authenticate and store a local session for opsctl.
     Login {
-        #[arg(long)]
+        #[arg(long, env = "OPSWEAVE_LOGIN_EMAIL", hide_env_values = true)]
         email: String,
-        #[arg(long)]
+        #[arg(long, env = "OPSWEAVE_LOGIN_PASSWORD", hide_env_values = true)]
         password: String,
     },
     /// Platform status from the authorized overview API.

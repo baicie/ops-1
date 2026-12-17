@@ -1,4 +1,5 @@
 import { test, type Browser } from '@playwright/test';
+import { checkPreview, reviewLogin } from './support/preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -9,13 +10,11 @@ import path from 'node:path';
  * flagged, so a claim like "the studio action row is behind the drafts panel" arrives as a rect,
  * a stacking result (elementFromPoint) and a gap in pixels rather than as an adjective.
  */
-test.use({ channel: process.env.V3_CHANNEL || 'chrome' });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off' });
 
 const OUT = process.env.B5_OUT || '/tmp/opsweave-b5/probe';
-const BASE = process.env.OPSWEAVE_URL || 'http://redacted.example.invalid:3000';
-const EMAIL = 'admin@opsweave.local';
-const PASSWORD = 'OpsWeave!2026';
-const ORIGIN = new URL(BASE).origin;
+let BASE: string;
+test.beforeAll(() => { BASE = checkPreview(); });
 const JOB = 'e273620e-0580-449f-b7ee-e23e3f065b9e';
 const NODE = '9b426dab-27c4-45ce-9773-b51a3db4f246';
 const PLUGIN = 'dev.opsweave.hello';
@@ -27,14 +26,10 @@ const results: any[] = [];
 async function signIn(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' });
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 30000 });
+  await reviewLogin(page, BASE);
   const state = await ctx.storageState();
   await ctx.close();
-  state.origins = [{ origin: ORIGIN, localStorage: [{ name: 'opsweave-locale', value: 'en' }, { name: 'opsweave-theme', value: 'light' }] }];
+  state.origins = [{ origin: BASE, localStorage: [{ name: 'opsweave-locale', value: 'en' }, { name: 'opsweave-theme', value: 'light' }] }];
   return state;
 }
 
