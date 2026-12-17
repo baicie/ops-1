@@ -60,3 +60,7 @@ These are design contracts. The Kernel/API implementation must be verified separ
   acceptance case schema (`expectedStatusCode`, `matchMode`, `requiredFields`)
   that prevents a receipt writer from grading a consistent failure as passing.
 - Decision record: [ADR-033](../docs/adr/ADR-033-receipt-evidence-binding-and-historical-compatibility.md).
+
+## Ops Web 候选宿主
+
+[宿主行为 v1](ops-web-host-v1.md) 为 Proposed 内部前端契约，限定会话、请求、写入和已有工作空间扩展的行为。未增加 API、Manifest 或 SDK 版本。

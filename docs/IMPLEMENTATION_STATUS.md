@@ -644,3 +644,10 @@ Contract validation also checks that the release artifact example's
 **Product status remains `NO_GO`.** TASK-56 Registry authorization, TASK-57
 staging capacity, real staging acceptance, mTLS, OCI image signatures, SBOM and
 the real multi-host release gate remain unresolved.
+
+## 2026-12-17 · OPS-WEB-ZEUS · Design only
+
+- **Design** · [Ops Web 迁移交接](design/ops-web-zeus/README.md) documents the React baseline, a separately compiled Zeus Native candidate, [internal host contract](../contracts/ops-web-host-v1.md), ADR-038 through ADR-041, 36 work items, failure cases and an A → B → A recovery drill. Approval, dependency pairing and confirmation of the application grant and observation fixes remain open.
+- **Implementation** · PLANNED. No runtime, API, database, plugin ABI, dependency, CI, stack policy or deployment changes. The console stays on React.
+- **Verification** · NOT_RUN for the proposed migration, including builds, live authentication and observation, performance, plugin upgrades, visual review and image rollback. Existing schema and source checks cannot certify these scenarios.
+- **Product** · No release change. [Rollout and risks](design/ops-web-zeus/05-rollout.md) describe prerequisites, refusal conditions and retirement of the temporary build.
