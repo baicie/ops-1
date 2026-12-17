@@ -465,6 +465,14 @@ describe('buildSeries', () => {
   // covered the hour. Every case below therefore states the window it is drawn in.
   const hourWindow = (): SeriesWindow => ({ fromMs: NOW - 3600_000, toMs: NOW });
 
+  it('excludes samples outside the requested observation window instead of clamping them to its edges', () => {
+    const samples = [sample(61, 1), sample(60, 0.1), sample(0, 0.4), sample(-1, 1)];
+    const series = buildSeries(samples, 'cpu', hourWindow(), maxGapFor(1));
+    expect(series.plotted).toBe(2);
+    expect(series.peak?.value).toBe(0.4);
+    expect(series.newest?.at).toBe(samples[2].observedAt);
+  });
+
   it('breaks the line at a gap instead of drawing through it', () => {
     // The whole reason this page draws its own chart: a library would interpolate across the
     // hole, and a line that crosses a 45-minute silence asserts readings nobody took.

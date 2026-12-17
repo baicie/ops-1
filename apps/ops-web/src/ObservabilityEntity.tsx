@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '@opsweave/platform-client';
 import { useDocumentTitle } from '@opsweave/platform-client/hooks';
 import { useI18n, useT } from '@opsweave/platform-client/i18n';
-import type { AuditEvent, InstanceView, NodeView } from '@opsweave/platform-client/contracts';
+import type { AuditEvent, InstanceView } from '@opsweave/platform-client/contracts';
 import { Icon } from '@opsweave/ui/icons';
 import { Button, buttonVariants } from '@opsweave/ui/button';
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@opsweave/ui/table';
@@ -208,11 +208,8 @@ export function ObservabilityEntityPage() {
   const [hours, setHours] = React.useState<HistoryWindowHours>(1);
 
   const { data: node, error, loading, reload, observedAt } = useObservedPolling(
-    // G14.4: the ops application reads its OWN granted projection, not the platform
-      // console's node view (which carries the endpoint and inventory). Same reason
-      // the fleet list moved.
-      () => api.get<FleetNode>(`/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}`),
-    POLL_MS,
+    (signal) => api.get<FleetNode>(`/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}`, signal),
+    POLL_MS, nodeId,
   );
   const {
     data: instances,
@@ -220,8 +217,8 @@ export function ObservabilityEntityPage() {
     loading: instancesLoading,
     reload: reloadInstances,
   } = useObservedPolling(
-    () => api.get<InstanceView[]>(`/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}/instances`),
-    POLL_MS,
+    (signal) => api.get<InstanceView[]>(`/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}/instances`, signal),
+    POLL_MS, nodeId,
   );
   // The audit log is not polled: an event that already happened does not change, and a 10s
   // poll on an append-only log is traffic for nothing. It reloads with the node.
@@ -231,29 +228,24 @@ export function ObservabilityEntityPage() {
     loading: eventsLoading,
     reload: reloadEvents,
   } = useObservedPolling(
-    () => api.get<AuditEvent[]>(`/api/v1/audit?subjectType=node&subjectId=${nodeId}&limit=40`),
-    0,
+    (signal) => api.get<AuditEvent[]>(`/api/v1/audit?subjectType=node&subjectId=${nodeId}&limit=40`, signal),
+    0, nodeId,
   );
 
-  // The history window is a query, so it is re-fetched when the window changes - and the
-  // request carries the window's own bounds, which is also what the series is drawn against.
-  const [history, setHistory] = React.useState<{ samples: HistorySample[]; failed: boolean } | null>(null);
-  const [windowBounds, setWindowBounds] = React.useState<{ fromMs: number; toMs: number } | null>(null);
-  React.useEffect(() => {
-    let cancelled = false;
+  // Bind the drawing bounds to the response that was fetched for them. A node
+  // or window change invalidates the old request even with no polling timer.
+  const { data: history, error: historyError } = useObservedPolling(async (signal) => {
     const toMs = Date.now();
     const fromMs = toMs - hours * 3600_000;
-    setWindowBounds({ fromMs, toMs });
-    setHistory(null);
-    const query = `limit=500&resolution=${resolutionFor(hours)}&from=${encodeURIComponent(new Date(fromMs).toISOString())}`;
-    void api.get<HistorySample[]>(
-        `/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}/history?${query}`,
-      )
-      .then((items) => { if (!cancelled) setHistory({ samples: items || [], failed: false }); })
-      // A failed history request is not an empty history. The panel says which one it is.
-      .catch(() => { if (!cancelled) setHistory({ samples: [], failed: true }); });
-    return () => { cancelled = true; };
-  }, [nodeId, hours]);
+    const query = new URLSearchParams({
+      limit: '500', resolution: resolutionFor(hours),
+      from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString(),
+    });
+    const samples = await api.get<HistorySample[]>(
+      `/api/v1/apps/opsweave.ops/observability/nodes/${nodeId}/history?${query}`, signal,
+    );
+    return { samples, fromMs, toMs };
+  }, 0, `${nodeId}/${hours}`);
 
   useDocumentTitle(node?.name || t('observabilityEntity.title'));
 
@@ -271,16 +263,16 @@ export function ObservabilityEntityPage() {
   const snapshotStale = sampleIsStale(snapshot?.sampledAt);
 
   const series = React.useMemo(() => {
-    if (!history || !windowBounds) return null;
-    return METRIC_KEYS.map((metric) => buildSeries(history.samples, metric, windowBounds, maxGapFor(hours)));
-  }, [history, windowBounds, hours]);
+    if (!history) return null;
+    return METRIC_KEYS.map((metric) => buildSeries(history.samples, metric, history, maxGapFor(hours)));
+  }, [history, hours]);
   // One collection summary for the whole panel: how many samples this window holds, how many
   // breaks the plots will show, and when the newest reading arrived. The per-plot notes still
   // carry each metric's own missing count; this line is the scope the reader checks first.
   const collection = React.useMemo(() => {
     // A failed read is not an empty history: the panel below says it failed, and this line
     // must not say "0 samples / newest never" above it.
-    if (!history || history.failed || !series) return null;
+    if (!history || historyError || !series) return null;
     const newest = series
       .map((entry) => entry.newest?.at ?? null)
       .filter((value): value is string => Boolean(value))
@@ -291,7 +283,7 @@ export function ObservabilityEntityPage() {
       gaps: series.length ? Math.max(...series.map((entry) => entry.gaps)) : 0,
       newest,
     };
-  }, [history, series]);
+  }, [history, historyError, series]);
 
   const runs = React.useMemo(() => foldEvents(events || []), [events]);
 
@@ -459,9 +451,9 @@ export function ObservabilityEntityPage() {
                   ))}
                 </div>
               </div>
-              {history === null ? (
+              {!history && !historyError ? (
                 <p className="stat-note ow-series-pending" role="status">{t('observabilityEntity.history.loading')}</p>
-              ) : history.failed ? (
+              ) : historyError ? (
                 // A query that failed is not a node with no history: saying "no samples" here
                 // would be the page inventing an answer the kernel never gave.
                 <div className="ow-series-failed" role="alert">
