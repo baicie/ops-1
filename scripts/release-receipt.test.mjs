@@ -24,14 +24,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   SCHEMA, REQUIRED_SUITES, suiteStates, verifyReceipt, PASSING_STATES, CERTIFICATION_STATES, REQUIRED_SUITE_PRODUCER,
-  suitesWithoutProducer, elevateReceipt, readArtifactEvidence, fetchRunFacts,
+  suitesWithoutProducer, elevateReceipt, readArtifactEvidence, fetchRunFacts, attachStagingReadback,
 } from './release-receipt.mjs';
 import {
   buildReleaseArtifact,
   validateCandidateAgainstRun,
 } from './lib/release-artifact.mjs';
+import { checkClaimedState } from './lib/receipt-states.mjs';
 
 const SHA = 'a'.repeat(40);
 const REPO = 'baicie/ops-1';
@@ -314,10 +316,21 @@ test('TASK-05 the right producer is still credited', () => {
 // --- TASK-58B: the evidence decision is WIRED, not just a library ----------
 
 const D = (n) => `sha256:${String(n).padStart(64, '0')}`;
+const PLATFORM_ARTIFACT = {
+  reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+  targetPlatform: 'linux/amd64',
+  platformManifests: [
+    { platform: 'linux/amd64', manifestDigest: D(2), configDigest: D(3) },
+  ],
+};
 
 test('TASK-58B a receipt does not elevate itself without a registry read', async () => {
   const r = receipt({
-    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
+    },
   });
   const out = await elevateReceipt(r, { registryReader: null });
   assert.equal(out.level, 'CODE_CERTIFIED');
@@ -325,17 +338,31 @@ test('TASK-58B a receipt does not elevate itself without a registry read', async
   assert.equal(r.state, 'CODE_CERTIFIED');
 });
 
+const PASSING_BUSINESS = JSON.stringify({
+  caseId: 'staging-platform-readyz-v1',
+  statusCode: 200,
+  body: { status: 'ready', database: 'connected' },
+});
+
 test('TASK-58B an independently verified artifact elevates the receipt', async () => {
   const r = receipt({
-    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
+    },
   });
   const out = await elevateReceipt(r, {
     registryReader: async () => ({
-      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+      state: 'VERIFIED',
+      observedIndexDigest: D(1),
+      observedManifestDigest: D(2),
+      observedConfigDigest: D(3),
+      observedPlatform: 'linux/amd64',
     }),
     deploymentReader: async () => ({
       state: 'VERIFIED', servedCommit: SHA, imageDigest: D(1), activeRevisionId: 'rev-1', generation: 1,
-      businessResult: 'ok',
+      businessResult: PASSING_BUSINESS,
     }),
   });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
@@ -344,7 +371,11 @@ test('TASK-58B an independently verified artifact elevates the receipt', async (
 
 test('TASK-58B a registry MISMATCH blocks the artifact level', async () => {
   const r = receipt({
-    artifactEvidence: { expectedImageDigest: D(1), verificationState: 'VERIFIED' },
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
+    },
   });
   const out = await elevateReceipt(r, {
     registryReader: async () => ({
@@ -475,8 +506,29 @@ test('TASK-60 a SHA-tag reference cannot elevate a receipt', async () => {
     }),
   });
   assert.equal(out.level, 'CODE_CERTIFIED');
-  assert.ok(out.refused.some((x) => x.level === 'ARTIFACT_VERIFIED' && /tag/.test(x.why)),
+  assert.ok(out.refused.some((x) => x.level === 'ARTIFACT_VERIFIED' && /TAG_REFERENCE_NOT_IMMUTABLE/.test(x.why)),
     JSON.stringify(out.refused));
+});
+
+test('TASK-60 the committed historical receipt stays below artifact verification', async () => {
+  const stored = JSON.parse(
+    readFileSync('docs/ci/evidence/release-receipt-cfdf33e5.json', 'utf8'),
+  );
+  const historical = structuredClone(stored);
+  const registryReader = async () => ({
+    state: 'VERIFIED',
+    observedIndexDigest: historical.artifactEvidence.observedIndexDigest,
+    observedManifestDigest: historical.artifactEvidence.observedManifestDigest,
+    observedConfigDigest: historical.artifactEvidence.observedConfigDigest,
+    observedPlatform: historical.artifactEvidence.observedPlatform,
+  });
+  const out = await elevateReceipt(historical, { registryReader });
+  assert.equal(out.level, 'CODE_CERTIFIED');
+  assert.ok(out.refused.some((entry) => /immutable|legacy|reference/i.test(entry.why)));
+
+  const problems = await checkClaimedState(stored, { codeEstablished: true, registryReader });
+  assert.ok(problems.some((problem) => /receipt.state is ARTIFACT_VERIFIED/.test(problem)));
+  assert.ok(problems.some((problem) => /TAG_REFERENCE_NOT_IMMUTABLE/.test(problem)));
 });
 
 test('TASK-60 a digest reference can elevate a receipt', async () => {
@@ -485,11 +537,16 @@ test('TASK-60 a digest reference can elevate a receipt', async () => {
       expectedImageDigest: D(1),
       reference: `ghcr.io/baicie/opsweave@${D(1)}`,
       verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
     },
   });
   const out = await elevateReceipt(r, {
     registryReader: async () => ({
-      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+      state: 'VERIFIED',
+      observedIndexDigest: D(1),
+      observedManifestDigest: D(2),
+      observedConfigDigest: D(3),
+      observedPlatform: 'linux/amd64',
     }),
   });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
@@ -502,11 +559,16 @@ test('TASK-60 a bundle mismatch blocks full deployment, not platform verificatio
       expectedImageDigest: D(1),
       reference: `ghcr.io/baicie/opsweave@${D(1)}`,
       verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
       pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
       verificationScope: 'FULL_DEPLOYMENT',
     },
     deploymentEvidence: { servedCommit: SHA, activeRevisionId: 'rev-1', generation: 1, imageDigest: D(1) },
-    businessEvidence: { expectedResult: 'ok', observedResult: 'ok' },
+    businessEvidence: {
+      caseId: 'staging-platform-readyz-v1',
+      expectedResult: PASSING_BUSINESS,
+      observedResult: PASSING_BUSINESS,
+    },
     bundleEvidence: {
       state: 'VERIFIED',
       bundles: [{ bundleId: 'ops-bundle', digest: D(4), observedDigest: D(99) }],
@@ -514,7 +576,11 @@ test('TASK-60 a bundle mismatch blocks full deployment, not platform verificatio
   });
   const out = await elevateReceipt(r, {
     registryReader: async () => ({
-      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+      state: 'VERIFIED',
+      observedIndexDigest: D(1),
+      observedManifestDigest: D(2),
+      observedConfigDigest: D(3),
+      observedPlatform: 'linux/amd64',
     }),
   });
   assert.equal(out.level, 'ARTIFACT_VERIFIED');
@@ -528,11 +594,16 @@ test('TASK-60 matching platform and bundle evidence reaches STAGING_ACCEPTED', a
       expectedImageDigest: D(1),
       reference: `ghcr.io/baicie/opsweave@${D(1)}`,
       verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
       pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
       verificationScope: 'FULL_DEPLOYMENT',
     },
     deploymentEvidence: { servedCommit: SHA, activeRevisionId: 'rev-1', generation: 1, imageDigest: D(1) },
-    businessEvidence: { expectedResult: 'ok', observedResult: 'ok' },
+    businessEvidence: {
+      caseId: 'staging-platform-readyz-v1',
+      expectedResult: PASSING_BUSINESS,
+      observedResult: PASSING_BUSINESS,
+    },
     bundleEvidence: {
       state: 'VERIFIED',
       bundles: [{ bundleId: 'ops-bundle', digest: D(4), observedDigest: D(4) }],
@@ -540,11 +611,15 @@ test('TASK-60 matching platform and bundle evidence reaches STAGING_ACCEPTED', a
   });
   const out = await elevateReceipt(r, {
     registryReader: async () => ({
-      state: 'VERIFIED', observedIndexDigest: D(1), observedManifestDigest: D(2), observedPlatform: 'linux/amd64',
+      state: 'VERIFIED',
+      observedIndexDigest: D(1),
+      observedManifestDigest: D(2),
+      observedConfigDigest: D(3),
+      observedPlatform: 'linux/amd64',
     }),
     deploymentReader: async () => ({
       state: 'VERIFIED', servedCommit: SHA, imageDigest: D(1), activeRevisionId: 'rev-1', generation: 1,
-      businessResult: 'ok',
+      businessResult: PASSING_BUSINESS,
     }),
   });
   assert.equal(out.level, 'STAGING_ACCEPTED');
@@ -554,4 +629,57 @@ test('TASK-60 a candidate from attempt 1 cannot certify attempt 2', () => {
   const frozen = candidate({ build: { ...candidate().build, runAttempt: 1 } });
   const problems = validateCandidateAgainstRun(frozen, { commitSha: SHA, runId: 7, runAttempt: 2 });
   assert.ok(problems.some((p) => /attempt/.test(p)), JSON.stringify(problems));
+});
+
+test('P1-1/2 attachStagingReadback promotes full evidence and rejects host business failure', async () => {
+  const r = receipt({
+    artifactEvidence: {
+      expectedImageDigest: D(1),
+      reference: `ghcr.io/baicie/opsweave@${D(1)}`,
+      verificationState: 'VERIFIED',
+      ...PLATFORM_ARTIFACT,
+      pluginBundleDigests: [{ bundleId: 'ops-bundle', digest: D(4) }],
+      verificationScope: 'FULL_DEPLOYMENT',
+    },
+    bundleEvidence: {
+      state: 'VERIFIED',
+      bundles: [{ bundleId: 'ops-bundle', digest: D(4), observedDigest: D(4) }],
+    },
+  });
+  const okStatus = {
+    healthy: true,
+    served_commit: { sha: SHA, state: 'match' },
+    current: { sha: SHA, digest: D(1), active_revision_id: 'rev-1', generation: 2 },
+    business_result: {
+      caseId: 'staging-platform-readyz-v1',
+      statusCode: 200,
+      body: { status: 'ready', database: 'connected' },
+    },
+  };
+  const { deploymentReader, trustedCase } = attachStagingReadback(r, { status: okStatus });
+  const regReader = async () => ({
+    state: 'VERIFIED',
+    observedIndexDigest: D(1),
+    observedManifestDigest: D(2),
+    observedConfigDigest: D(3),
+    observedPlatform: 'linux/amd64',
+  });
+  const okOut = await elevateReceipt(r, { registryReader: regReader, deploymentReader, businessCase: trustedCase });
+  assert.equal(okOut.level, 'STAGING_ACCEPTED');
+
+  const failStatus = {
+    ...okStatus,
+    business_result: {
+      caseId: 'staging-platform-readyz-v1',
+      statusCode: 503,
+      body: { status: 'not_ready', database: 'unavailable' },
+    },
+  };
+  const badAttached = attachStagingReadback(r, { status: failStatus });
+  const failOut = await elevateReceipt(r, {
+    registryReader: regReader,
+    deploymentReader: badAttached.deploymentReader,
+    businessCase: badAttached.trustedCase,
+  });
+  assert.equal(failOut.level, 'ARTIFACT_VERIFIED');
 });

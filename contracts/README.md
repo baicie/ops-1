@@ -9,6 +9,12 @@
 - `openapi/` 是候选接口清单，覆盖 0.0.1 关键 UI 请求/状态；实现可扩展字段前必须修改 Schema。
 - 0.0.1 生产 readiness、安全授权、响应时间、mTLS 通道需真实 E2E 验收。
 
+## 第一阶段集群接入与观测（拟议）
+
+[协议语义](cluster-observation-v1.md) · [工作空间 API](openapi/ops-clusters-v1.yaml) · [私有单次探测](openapi/http-probe-v1.yaml) · [JSON Schema](schema/cluster-observation.v1.schema.json) · [合成样例](examples/cluster-observation-v1.json) · [离线核对](../docs/design/cluster-observation-p1/contract-check.md)
+
+本期协议供两端评审和开发。现有平台、Runtime 和 G13 自动化接口保持原有语义。实施与发布需独立验证。
+
 ## 错误模型
 所有错误含稳定 `code`、`message`、`requestId`（必需）、`retryable`，可选 `details`；对外不暴露敏感堆栈、Node 私网地址和凭据。标准错误：`FORBIDDEN`、`UNAUTHENTICATED`、`SIGNATURE_INVALID`、`INCOMPATIBLE_VERSION`、`CAPABILITY_UNAVAILABLE`、`DEPENDENCY_BLOCKED`、`RESOURCE_EXHAUSTED`、`CONFLICT`、`UNKNOWN_OUTCOME`、`CURSOR_EXPIRED`、`NODE_UNREACHABLE`。
 
@@ -47,6 +53,13 @@ These are design contracts. The Kernel/API implementation must be verified separ
 - Decision record: [ADR-032](../docs/adr/ADR-032-immutable-release-artifact-identity.md).
 - The example's digests are syntax samples. They are not evidence that any
   registry object exists.
+- `release-receipt-v1.md` — receipt state ladder and the required independent
+  binding between image index, target platform manifest, config digest and
+  observed platform, plus trusted staging business acceptance criteria.
+- `schema/staging-business-acceptance.v1.schema.json` — trusted business
+  acceptance case schema (`expectedStatusCode`, `matchMode`, `requiredFields`)
+  that prevents a receipt writer from grading a consistent failure as passing.
+- Decision record: [ADR-033](../docs/adr/ADR-033-receipt-evidence-binding-and-historical-compatibility.md).
 
 ## Ops Web 候选宿主
 

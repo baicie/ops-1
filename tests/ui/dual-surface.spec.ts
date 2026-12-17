@@ -257,7 +257,9 @@ test('the workspace states what is missing instead of inventing business data', 
   await signIn(page);
 
   // The home page lists every capability this build does not serve end to end, each marked as
-  // such. Four, not five: `observability` moved to shipped in G14.4, and the reason it was
+  // such. Three, not four: `investigations` moved to shipped when its standalone list/detail
+  // route began serving the same authorized panel, and `observability` moved to shipped in G14.4.
+  // The reason it was
   // allowed to move is the one this comment has always stated. "Shipped" does NOT mean "the
   // route renders" - it means a caller can actually reach the data with an authorization it can
   // be granted. Observability used to read the platform console's `/api/v1/nodes`, which carries
@@ -277,9 +279,10 @@ test('the workspace states what is missing instead of inventing business data', 
   await expect(page).toHaveURL(/\/admin\/overview$/);
   await page.goto('/app/home');
   await expect(page.getByTestId('workspace-home')).toBeVisible();
-  await expect(page.locator('[data-surface-status="not-shipped"]')).toHaveCount(4);
+  await expect(page.locator('[data-surface-status="not-shipped"]')).toHaveCount(3);
   await expect(page.locator('[data-surface-status="shipped"][data-capability="observability"]')).toHaveCount(1);
   await expect(page.locator('[data-surface-status="shipped"][data-capability="incidents"]')).toHaveCount(1);
+  await expect(page.locator('[data-surface-status="shipped"][data-capability="investigations"]')).toHaveCount(1);
 
   // A capability that still has no interface keeps the placeholder: it states the absence and
   // shows no fabricated business data. It used to be /app/incidents here; that route is a real

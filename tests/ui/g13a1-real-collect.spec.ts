@@ -15,6 +15,8 @@ import { login } from './support/workbench-fixtures';
 
 const INCIDENT_ID = process.env.G13A1_INCIDENT_ID || '';
 const SOURCE_ID = process.env.G13A1_SOURCE_ID || '';
+const HOST_ID = process.env.G13A1_ZABBIX_HOST_ID || '10084';
+const ITEM_ID = process.env.G13A1_ZABBIX_ITEM_ID || '10401';
 const SKIP = !INCIDENT_ID || !SOURCE_ID
   ? 'G13A1_INCIDENT_ID and G13A1_SOURCE_ID are set by tests/ci/g13a1_gateway_e2e.sh'
   : false;
@@ -32,10 +34,10 @@ async function collectAndSave(page: import('@playwright/test').Page): Promise<nu
   await page.getByTestId('incident-collect-open').click();
   await expect(page.getByTestId('incident-collect')).toBeVisible();
   await page.getByTestId('incident-collect-source').selectOption(SOURCE_ID);
-  await expect(page.getByTestId('incident-collect-host').locator('option[value="10084"]')).toHaveCount(1, { timeout: 30_000 });
-  await page.getByTestId('incident-collect-host').selectOption('10084');
-  await expect(page.getByTestId('incident-collect-item-10401')).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('incident-collect-item-10401').check();
+  await expect(page.getByTestId('incident-collect-host').locator(`option[value="${HOST_ID}"]`)).toHaveCount(1, { timeout: 30_000 });
+  await page.getByTestId('incident-collect-host').selectOption(HOST_ID);
+  await expect(page.getByTestId(`incident-collect-item-${ITEM_ID}`)).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId(`incident-collect-item-${ITEM_ID}`).check();
   await page.getByTestId('incident-collect-run').click();
   await expect(page.getByTestId('incident-collect-result')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('incident-collect-result')).toHaveAttribute('data-outcome', 'OK');

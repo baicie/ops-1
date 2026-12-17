@@ -4,11 +4,17 @@ import {
   TOOL_NAMES,
   VERDICT_SAFETY_KEY,
   adapterBadgeKey,
+  assessmentStateKey,
   canCancel,
   canReview,
   citationsOf,
   confidenceKey,
+  executionTrace,
+  executionTraceKey,
   gapCodeKey,
+  gapReasonKey,
+  gapStatusKey,
+  gapTone,
   invocationErrorKey,
   isSynthetic,
   outcomeKey,
@@ -16,6 +22,8 @@ import {
   statusKey,
   stopReasonKey,
   toolKey,
+  verificationResultKey,
+  verificationTone,
   type InvestigationHypothesis,
   type InvestigationRun,
 } from './investigation-model';
@@ -42,6 +50,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     adapterLabel: 'TEST_FIXTURE - deterministic test adapter output',
     adapterProviderId: 'test-fixture-v1',
     adapterModelId: null,
+      actualModelId: null,
     synthetic: true,
     hypothesisKind: 'AI_HYPOTHESIS',
     isHumanVerdict: false,
@@ -52,6 +61,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     budget: {
       maxSteps: 8,
       maxToolCalls: 12,
+      maxQueries: 4,
       toolTimeoutMs: 2000,
       maxRetries: 1,
       tokenBudget: 20000,
@@ -60,6 +70,8 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     usage: {
       steps: 3,
       toolCalls: 2,
+      queries: 1,
+      transcriptEvidenceOmitted: 0,
       retries: 0,
       hypotheses: 1,
       promptTokens: 120,
@@ -67,6 +79,7 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
       totalTokens: 180,
       costMicros: 0,
       costBasis: 'TEST_FIXTURE_NO_COST',
+      tokenAccounting: 'REPORTED',
     },
     stopReason: 'FINAL_ANSWER',
     detail: null,
@@ -76,6 +89,11 @@ function run(overrides: Partial<InvestigationRun> = {}): InvestigationRun {
     finishedAt: '2026-10-31T08:00:01Z',
     deadlineAt: '2026-10-31T08:00:30Z',
     hypotheses: [],
+    evidenceGaps: [],
+    verifications: [],
+    assessments: [],
+    mostPlausibleHypothesisId: null,
+    rankingBasis: 'NO_SUPPORTED_HYPOTHESIS',
     toolInvocations: [],
     review: null,
     ...overrides,
@@ -96,6 +114,7 @@ describe('the closed vocabularies map onto real message keys', () => {
       'CANCELLED',
       'EXPIRED',
       'BUDGET_EXHAUSTED',
+      'STOPPED',
     ]) {
       expect(keyExists(statusKey(status))).toBe(true);
     }
@@ -112,6 +131,7 @@ describe('the closed vocabularies map onto real message keys', () => {
       'PROVIDER_ERROR',
       'INTERNAL_ERROR',
       'REFUSED',
+      'NO_PROGRESS',
     ]) {
       expect(keyExists(stopReasonKey(reason))).toBe(true);
     }
@@ -135,7 +155,7 @@ describe('the closed vocabularies map onto real message keys', () => {
   });
 
   it('covers exactly the five tools', () => {
-    expect(TOOL_NAMES).toHaveLength(5);
+    expect(TOOL_NAMES).toHaveLength(6);
     for (const tool of TOOL_NAMES) expect(keyExists(toolKey(tool))).toBe(true);
     // A tool the investigator invents has no message key of its own: it renders as unknown
     // rather than as a plausible name.
@@ -146,6 +166,12 @@ describe('the closed vocabularies map onto real message keys', () => {
   it('covers every invocation outcome', () => {
     for (const outcome of ['OK', 'REFUSED', 'ERROR', 'TIMEOUT', 'BUDGET_EXHAUSTED']) {
       expect(keyExists(outcomeKey(outcome))).toBe(true);
+    }
+  });
+
+  it('covers every evidence-assessment state the kernel can return', () => {
+    for (const state of ['UNVERIFIED', 'UNSUPPORTED', 'CORRELATED', 'VERIFIED']) {
+      expect(keyExists(assessmentStateKey(state))).toBe(true);
     }
   });
 
@@ -165,6 +191,37 @@ describe('the closed vocabularies map onto real message keys', () => {
     }
     for (const confidence of ['HIGH', 'MEDIUM', 'LOW']) {
       expect(keyExists(confidenceKey(confidence))).toBe(true);
+    }
+  });
+});
+
+describe('TASK-69 gap and verification display', () => {
+  it('keeps UNKNOWN, NO_DATA and UNAVAILABLE as different reasons', () => {
+    const unknown = gapReasonKey('UNKNOWN');
+    const noData = gapReasonKey('NO_DATA');
+    const unavailable = gapReasonKey('SOURCE_UNAVAILABLE');
+    expect(new Set([unknown, noData, unavailable]).size).toBe(3);
+    for (const key of [unknown, noData, unavailable]) expect(key in en).toBe(true);
+  });
+
+  it('gives a resolved gap and an unavailable source different tones', () => {
+    expect(gapTone('RESOLVED')).toBe('positive');
+    expect(gapTone('UNAVAILABLE')).toBe('negative');
+    expect(gapTone('BUDGET_EXHAUSTED')).toBe('warning');
+  });
+
+  it('maps every gap status to an existing message key', () => {
+    for (const status of ['OPEN', 'QUERYING', 'RESOLVED', 'UNAVAILABLE', 'REFUSED', 'BUDGET_EXHAUSTED']) {
+      const key = gapStatusKey(status);
+      expect(key in en, `${status} -> ${key}`).toBe(true);
+    }
+  });
+
+  it('does not let a contradicting verification look like support', () => {
+    expect(verificationTone('SUPPORTS')).toBe('positive');
+    expect(verificationTone('CONTRADICTS')).toBe('negative');
+    for (const result of ['SUPPORTS', 'CONTRADICTS', 'INCONCLUSIVE', 'UNAVAILABLE']) {
+      expect(verificationResultKey(result) in en).toBe(true);
     }
   });
 });
@@ -234,6 +291,10 @@ describe('citations', () => {
     const hypothesis: InvestigationHypothesis = {
       hypothesisId: '00000000-0000-4000-8000-000000000020',
       ordinal: 1,
+      revision: 1,
+      previousRevisionId: null,
+      revisionNote: null,
+      createdAt: '2026-10-31T08:00:00Z',
       statement: 'a statement long enough to be stored',
       stance: 'SUPPORTED',
       confidence: 'HIGH',
@@ -247,5 +308,103 @@ describe('citations', () => {
     const all = citationsOf([hypothesis, hypothesis]);
     expect(all).toHaveLength(2);
     expect(all.map((item) => item.role).sort()).toEqual(['CONTRADICTING', 'SUPPORTING']);
+  });
+});
+
+describe('the execution trace is a projection of recorded facts', () => {
+  it('orders revisions, gaps, calls and verifications by their own timestamps', () => {
+    const trace = executionTrace(run({
+      startedAt: '2026-10-31T08:00:00Z',
+      hypotheses: [{
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        ordinal: 1,
+        revision: 2,
+        previousRevisionId: '00000000-0000-4000-8000-000000000021',
+        revisionNote: 'the second read contradicted the first',
+        createdAt: '2026-10-31T08:00:04Z',
+        statement: 'the revised statement',
+        stance: 'CONTRADICTED',
+        confidence: 'LOW',
+        reasoning: 'a reasoning sentence long enough',
+        uncertainty: 'the second observation is still partial',
+        gapCodes: ['TOOL_TIMED_OUT'],
+        supportingEvidence: [],
+        contradictingEvidence: [],
+        isHumanVerdict: false,
+      }],
+      evidenceGaps: [{
+        gapId: '00000000-0000-4000-8000-000000000030',
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        requiredSignal: 'cpu.utilization',
+        entityRefs: [],
+        timeFrom: null,
+        timeTo: null,
+        reasonCode: 'NO_DATA',
+        priority: 1,
+        status: 'RESOLVED',
+        resolvedByEvidenceIds: ['00000000-0000-4000-8000-000000000010'],
+        createdAt: '2026-10-31T08:00:01Z',
+        updatedAt: '2026-10-31T08:00:03Z',
+      }],
+      toolInvocations: [{
+        invocationId: '00000000-0000-4000-8000-000000000050',
+        sequence: 1,
+        attempt: 1,
+        tool: 'query_metrics',
+        arguments: {},
+        outcome: 'OK',
+        errorCode: null,
+        errorDetail: null,
+        authorizationPredicate: 'QUERY_SCOPE_PREDICATE',
+        scopeActor: null,
+        resultBytes: 120,
+        evidenceRefs: ['00000000-0000-4000-8000-000000000010'],
+        durationMs: 42,
+        startedAt: '2026-10-31T08:00:02Z',
+        finishedAt: '2026-10-31T08:00:02Z',
+      }],
+      verifications: [{
+        verificationId: '00000000-0000-4000-8000-000000000040',
+        hypothesisId: '00000000-0000-4000-8000-000000000020',
+        invocationId: '00000000-0000-4000-8000-000000000050',
+        question: 'Did CPU stay above 90% for the whole window?',
+        expectedObservation: 'cpu above 90 for 8 minutes',
+        actualObservation: null,
+        actualEvidenceRefs: [],
+        result: 'INCONCLUSIVE',
+        limitations: null,
+        createdAt: '2026-10-31T08:00:05Z',
+      }],
+    }));
+    expect(trace.map((row) => row.kind)).toEqual([
+      'GAP_DECLARED',
+      'TOOL_INVOCATION',
+      'GAP_UPDATED',
+      'HYPOTHESIS_REVISED',
+      'VERIFICATION',
+    ]);
+    expect(trace.every((row) => keyExists(executionTraceKey(row.kind)))).toBe(true);
+    expect(trace.some((row) => row.at === undefined || row.at === null)).toBe(false);
+  });
+
+  it('does not invent a gap update when nothing recorded one', () => {
+    const trace = executionTrace(run({
+      evidenceGaps: [{
+        gapId: '00000000-0000-4000-8000-000000000030',
+        hypothesisId: null,
+        requiredSignal: 'cpu.utilization',
+        entityRefs: [],
+        timeFrom: null,
+        timeTo: null,
+        reasonCode: 'NO_DATA',
+        priority: 1,
+        status: 'OPEN',
+        resolvedByEvidenceIds: [],
+        createdAt: '2026-10-31T08:00:01Z',
+        updatedAt: '2026-10-31T08:00:01Z',
+      }],
+    }));
+    expect(trace).toHaveLength(1);
+    expect(trace[0].kind).toBe('GAP_DECLARED');
   });
 });

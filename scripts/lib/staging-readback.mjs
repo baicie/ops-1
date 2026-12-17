@@ -17,6 +17,18 @@ function text(value) {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+function normalizeBusiness(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return value;
+  }
+  return null;
+}
+
 export function deploymentReaderFromStatus(status, { businessResult = null } = {}) {
   return async () => {
     if (!status || typeof status !== 'object') {
@@ -26,8 +38,8 @@ export function deploymentReaderFromStatus(status, { businessResult = null } = {
     const current = status.current ?? {};
     const imageDigest = text(current.digest);
     const activeRevisionId = text(current.active_revision_id) || text(current.activeRevisionId);
-    const generation = Number.isInteger(current.generation) ? current.generation : null;
-    const observedBusiness = businessResult ?? status.business_result ?? null;
+    const generation = Number.isInteger(current.generation) && current.generation >= 1 ? current.generation : null;
+    const observedBusiness = normalizeBusiness(businessResult) ?? normalizeBusiness(status.business_result);
     const missing = [];
     if (!servedCommit) missing.push('served_commit.sha');
     if (!imageDigest) missing.push('current.digest');

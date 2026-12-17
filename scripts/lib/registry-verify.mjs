@@ -314,10 +314,20 @@ export async function verifyRegistryReference({
       const platformHeaders = { accept: OCI_MANIFEST_TYPES.join(', ') };
       if (bearer) platformHeaders.authorization = `Bearer ${bearer}`;
       const platformResponse = await get(`${base}/v2/${repository}/manifests/${entry.digest}`, platformHeaders);
-      if (platformResponse.ok) {
-        const platformBody = await platformResponse.json().catch(() => null);
-        result.configDigest = platformBody?.config?.digest || null;
+      if (!platformResponse.ok) {
+        result.state = platformResponse.status === 401 || platformResponse.status === 403
+          ? STATE.ACCESS_DENIED
+          : platformResponse.status === 404
+            ? STATE.NOT_FOUND
+            : platformResponse.status === 429
+              ? STATE.RATE_LIMITED
+              : STATE.UNAVAILABLE;
+        result.reasonCode = `PLATFORM_MANIFEST_HTTP_${platformResponse.status}`;
+        result.reason = `the registry could not read the ${targetPlatform} platform manifest`;
+        return result;
       }
+      const platformBody = await platformResponse.json().catch(() => null);
+      result.configDigest = platformBody?.config?.digest || null;
     } else {
       result.manifestDigest = headerDigest;
       result.observedPlatform = targetPlatform;
@@ -326,6 +336,13 @@ export async function verifyRegistryReference({
       // so explicitly is better than leaving the reader to infer it from two equal
       // strings.
       result.indexDigest = headerDigest;
+    }
+
+    if (!result.manifestDigest || !result.configDigest || !result.observedPlatform) {
+      result.state = STATE.UNSUPPORTED;
+      result.reasonCode = 'PLATFORM_ARTIFACT_INCOMPLETE';
+      result.reason = `the registry response omitted a manifest, config or platform for ${targetPlatform}`;
+      return result;
     }
 
     // ---- 5. the comparison, and WHICH digest was compared ----

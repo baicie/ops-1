@@ -1,0 +1,58 @@
+{
+  "apiVersion": "7.0.32",
+  "eventClock": 1796420932,
+  "eventId": "18",
+  "faultInjectedAt": "2026-12-04T21:48:52Z",
+  "faultMode": "CONTROLLED_TRAPPER_TELEMETRY",
+  "generatedAt": "2026-12-04T21:50:04.714317Z",
+  "history": [
+    {
+      "clock": "1796420752",
+      "itemid": "50741",
+      "ns": "499379694",
+      "value": "12"
+    },
+    {
+      "clock": "1796420782",
+      "itemid": "50741",
+      "ns": "520686239",
+      "value": "18"
+    },
+    {
+      "clock": "1796420812",
+      "itemid": "50741",
+      "ns": "541762008",
+      "value": "21"
+    },
+    {
+      "clock": "1796420842",
+      "itemid": "50741",
+      "ns": "562249137",
+      "value": "19"
+    },
+    {
+      "clock": "1796420932",
+      "itemid": "50741",
+      "ns": "583611201",
+      "value": "91"
+    },
+    {
+      "clock": "1796420942",
+      "itemid": "50741",
+      "ns": "604817547",
+      "value": "96"
+    },
+    {
+      "clock": "1796420952",
+      "itemid": "50741",
+      "ns": "625592707",
+      "value": "97"
+    }
+  ],
+  "hostId": "10684",
+  "hostName": "task70-workload-1796420981-5054",
+  "itemId": "50741",
+  "itemKey": "task70_cpu_saturation",
+  "schema": "opsweave.task70.real-zabbix-provision/v1",
+  "triggerId": "25227"
+}

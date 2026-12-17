@@ -38,3 +38,9 @@ Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wiz
 | 连接正常 | 登录后读取诊断接口 | [诊断页](../../artifacts/ui/settings_diagnostics.png) |
 | 字段缺失 | admin-polish 缺字段 fixture | [未知状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-unknown.png) |
 | 数据过期 | async-stale 轮询失败与测试时钟 fixture | [过期状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-stale-clock.png) |
+
+## 2026-12-17 · OPS-PUBLIC-OBS
+
+The [observation matrix](observability-state-matrix.md) was reviewed in Chromium at 1440, 1024 and 390 CSS pixels in English and Simplified Chinese, light and dark. Before the fix a real authorized session returned to login. The repaired session showed the fleet and three series, with separate segments for a collection gap and a restart. A stopped instance was excluded. The remaining unreachable instance was not marked ready. Mobile stacked fields retained the status, time controls and graph labels.
+
+The first live run had no instance rows, leaving eight desktop row-height measurements unavailable. Repeating with one START and one STOP record produced all 24 measurements. The isolated database holds synthetic observations. Session, API and rendering are real. Per-run screenshots and metrics stay in the run output, outside the curated PNG set. This is manual review and DOM measurement, without a pixel-diff claim.

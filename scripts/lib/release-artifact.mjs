@@ -134,12 +134,20 @@ export function validateReleaseArtifact(manifest) {
   if (!Array.isArray(artifact.platformManifests) || artifact.platformManifests.length === 0) {
     problems.push('artifact.platformManifests is empty');
   } else {
+    const platforms = new Set();
     for (const [index, entry] of artifact.platformManifests.entries()) {
       if (!entry || typeof entry !== 'object') {
         problems.push(`artifact.platformManifests[${index}] is not an object`);
         continue;
       }
       requireString(entry.platform, `artifact.platformManifests[${index}].platform`, problems);
+      if (!/^[a-z0-9]+\/[a-z0-9]+$/.test(entry.platform ?? '')) {
+        problems.push(`artifact.platformManifests[${index}].platform is not os/architecture`);
+      } else if (platforms.has(entry.platform)) {
+        problems.push(`artifact.platformManifests repeats ${entry.platform}`);
+      } else {
+        platforms.add(entry.platform);
+      }
       if (!isDigest(entry.manifestDigest)) problems.push(`artifact.platformManifests[${index}].manifestDigest is not a sha256 digest`);
       if (!isDigest(entry.configDigest)) problems.push(`artifact.platformManifests[${index}].configDigest is not a sha256 digest`);
     }

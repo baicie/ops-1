@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1",
+  "caseId": "staging-platform-readyz-v1",
+  "description": "Trusted staging readiness and database connectivity business probe against GET /readyz.",
+  "request": {
+    "method": "GET",
+    "path": "/readyz"
+  },
+  "assertion": {
+    "expectedStatusCode": 200,
+    "matchMode": "JSON_SUBSET",
+    "requiredFields": {
+      "status": "ready",
+      "database": "connected"
+    }
+  }
+}

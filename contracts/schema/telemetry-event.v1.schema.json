@@ -23,6 +23,12 @@
       "maxLength": 200,
       "description": "Stable upstream Trigger/Event identifier (for Zabbix, the eventid)."
     },
+    "correlationKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Stable identity of the alert instance this Event belongs to. Zabbix PROBLEM and RECOVERY Events have different eventids but the same trigger/problem correlation; the correlationKey carries that shared identity. Optional for legacy producers: when omitted, nativeId is used as the correlation key."
+    },
     "sourceId": {
       "type": "string",
       "format": "uuid",

@@ -166,3 +166,17 @@ Both are in shared CSS this change does not own (`apps/platform-web/src/styles.c
 - `duplicateRunMax` is 0 by construction, not by measurement: §2.4 collapsing happens in
   `foldEvents` before the DOM, and its unit test is what actually holds that rule.
 - No production-readiness statement is made or implied.
+## OPS-PUBLIC-OBS · 节点详情回归矩阵
+
+任务流保持现有列表 → 详情 → 时间范围 → 实例与审计。页面结构、交互控件和导航不变。数据变化以 [契约](../../contracts/ops-observation-recovery-v1.md) 为准。
+
+| 操作 | 展示与状态 |
+| --- | --- |
+| A → B，A 最后才返回 | 同步清空 A，显示 B 加载状态。B 完成后迟到的 A 不改变 B 的数据、时间或错误 |
+| 切换节点，审计不自动轮询 | 立即加载新节点审计，旧请求失效 |
+| 无数据、跨代、窗口切换 | 无样本显示空态，缺测和跨代断开。新时间范围只绘制该范围的响应 |
+| 轮询超时、失联再恢复 | 同一资源保留最近成功时间并标陈旧。成功后清除错误 |
+| 拒绝或资源消失 | 清空已失效的值。撤权后拒绝继续展示，401 服从当前会话 |
+| 旧实例 STOP、回退待准备 | 总数与列表按 START 统计。控制台沿用已保存的副本策略，202 不当作完成 |
+
+验收在 Chromium 下覆盖 1440、1024、390，明暗主题与两种语言。数据来源单独记录。

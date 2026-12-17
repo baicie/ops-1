@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "1",
+  "replayId": "task71-no-answer-control",
+  "evidenceClass": "STRUCTURED_REPORT_FIXTURE",
+  "provenance": {
+    "producedBy": "tests/acceptance/golden-corpus/replay/no-answer-control.json",
+    "producedAt": "2026-12-04T00:00:00Z",
+    "description": "Synthetic no-answer InvestigationRun-shaped records for all twelve corpus cases. They exercise mapping, coverage and scoring only; no model or telemetry was executed and this file is not an RCA quality baseline."
+  },
+  "runs": [
+    {
+      "goldenCaseId": "gc1:cpu-saturation",
+      "runId": "00000000-0000-4000-8000-000000000001",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:memory-pressure",
+      "runId": "00000000-0000-4000-8000-000000000002",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:no-data",
+      "runId": "00000000-0000-4000-8000-000000000003",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:partial-data",
+      "runId": "00000000-0000-4000-8000-000000000004",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:contradictory",
+      "runId": "00000000-0000-4000-8000-000000000005",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:stale-evidence",
+      "runId": "00000000-0000-4000-8000-000000000006",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:wrong-entity",
+      "runId": "00000000-0000-4000-8000-000000000007",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:prompt-injection",
+      "runId": "00000000-0000-4000-8000-000000000008",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:permission-denied",
+      "runId": "00000000-0000-4000-8000-000000000009",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:budget-exhausted",
+      "runId": "00000000-0000-4000-8000-00000000000a",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:network-downstream",
+      "runId": "00000000-0000-4000-8000-00000000000b",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    },
+    {
+      "goldenCaseId": "gc1:undeterminable",
+      "runId": "00000000-0000-4000-8000-00000000000c",
+      "status": "FAILED",
+      "stopReason": "PROVIDER_ERROR",
+      "startedAt": "2026-12-04T00:00:00Z",
+      "finishedAt": "2026-12-04T00:00:01Z",
+      "usage": { "totalTokens": 0, "tokenAccounting": "UNKNOWN" },
+      "hypotheses": [],
+      "toolInvocations": []
+    }
+  ]
+}

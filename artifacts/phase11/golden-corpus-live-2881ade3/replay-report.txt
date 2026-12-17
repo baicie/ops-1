@@ -1,0 +1,4 @@
+task71-live-test-fixture [RECORDED_INVESTIGATION_RUN]
+12 corpus case(s); 12 scored; 0 missing
+root accuracy 0; correct abstention 0.5833333333333334; authz violations 0; unknown evidence ids 0
+quality claim: NONE (This is a replay of recorded investigation runs. It is not a model-quality claim, and no independent human review establishes RCA quality.)

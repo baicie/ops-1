@@ -1,0 +1,4 @@
+NAME                                   IMAGE                                             COMMAND                  SERVICE         CREATED         STATUS                   PORTS
+opsweave-task70-5064-zabbix-db-1       postgres:16-alpine                                "docker-entrypoint.s…"   zabbix-db       2 minutes ago   Up 2 minutes (healthy)   5432/tcp
+opsweave-task70-5064-zabbix-server-1   zabbix/zabbix-server-pgsql:alpine-7.0-latest      "/usr/bin/docker-ent…"   zabbix-server   2 minutes ago   Up 2 minutes             10051/tcp
+opsweave-task70-5064-zabbix-web-1      zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest   "docker-entrypoint.sh"   zabbix-web      2 minutes ago   Up 2 minutes (healthy)   8081/tcp, 8443/tcp, 0.0.0.0:18090->8080/tcp, [::]:18090->8080/tcp

@@ -24,6 +24,8 @@ on:
       - 'packages/**'
       - 'contracts/**'
       - 'tests/acceptance/g12_*.sh'
+      - 'tests/acceptance/golden_corpus_live.sh'
+      - 'tests/acceptance/golden-corpus/**'
       # `tests/acceptance/g11_*.sh` was here and NEVER MATCHED ANYTHING. Measured
       # 2026-11-21: the tree has no such file, and `git log --all --diff-filter=A`
       # shows none was ever added. A paths filter naming a file that does not
@@ -50,6 +52,13 @@ on:
       - 'tests/ui/support/**'
       - 'tests/ui/playwright.config.ts'
       - 'tests/ci/g12_acceptance_ci.sh'
+      - 'scripts/ci/eval-golden.mjs'
+      - 'scripts/ci/eval-golden.test.mjs'
+      - 'scripts/ci/eval-golden-v2.test.mjs'
+      - 'scripts/ci/benchmark-golden.mjs'
+      - 'scripts/ci/benchmark-golden.test.mjs'
+      - 'scripts/ci/replay-golden.mjs'
+      - 'scripts/ci/replay-golden.test.mjs'
       - 'tests/ci/check-tracked-png-budget.mjs'
       - '.github/workflows/g12-acceptance.yml'
   push:
@@ -60,6 +69,8 @@ on:
       - 'apps/ops-web/**'
       - 'packages/**'
       - 'tests/acceptance/g12_*.sh'
+      - 'tests/acceptance/golden_corpus_live.sh'
+      - 'tests/acceptance/golden-corpus/**'
       # The suite now includes g11-incident-slice.spec.ts and reads tests/ui/support/**, and the
       # harness itself decides which specs run - so a change to any of the three must rerun it on
       # main. Without these three lines a push that edits the suite's own inputs would land with
@@ -84,6 +95,13 @@ on:
       - 'tests/ui/playwright.config.ts'
       - 'tests/ui/g12d-seed.mjs'
       - 'tests/ci/g12_acceptance_ci.sh'
+      - 'scripts/ci/eval-golden.mjs'
+      - 'scripts/ci/eval-golden.test.mjs'
+      - 'scripts/ci/eval-golden-v2.test.mjs'
+      - 'scripts/ci/benchmark-golden.mjs'
+      - 'scripts/ci/benchmark-golden.test.mjs'
+      - 'scripts/ci/replay-golden.mjs'
+      - 'scripts/ci/replay-golden.test.mjs'
       - '.github/workflows/g12-acceptance.yml'
 
 permissions:
@@ -159,7 +177,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client jq
       # The harness runs `playwright install chromium` itself so a local run and a CI run take the
       # same path. Keeping it out of the step list means there is one place that decides the
       # browser version, and this job cannot pass while the local entry point is broken.

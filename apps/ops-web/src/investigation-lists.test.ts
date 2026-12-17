@@ -34,5 +34,11 @@ describe('the investigation panel lists records, not a trail', () => {
     expect(css).toContain('[data-testid="incident-investigations"] pre');
     expect(css).toMatch(/\[data-testid="incident-investigations"\] pre,[\s\S]*overflow-wrap: anywhere/);
   });
+
+  it('renders the incident context before the run, with its own wrapping fact rail', () => {
+    expect(panel).toContain('data-testid="investigation-context"');
+    expect(panel).toContain('data-testid="investigation-context-facts"');
+    expect(css).toMatch(/\.investigation-context-facts \{[^}]*flex-wrap: wrap/);
+  });
 });
 

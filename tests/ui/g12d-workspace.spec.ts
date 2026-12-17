@@ -99,6 +99,10 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
   await expect(page.getByTestId('investigation-rail')).toBeVisible();
   await expect(page.getByTestId('investigation-pane-analysis')).toBeVisible();
   await expect(page.getByTestId('investigation-pane-detail')).toBeVisible();
+  // The rail's rows are a public API read, not part of the incident document. A visible
+  // rail can still be loading, and counting rows before `ready` measures the request's
+  // latency rather than whether this account may read the queue.
+  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
   const wide = await page.evaluate(GEOMETRY);
   expect(wide.tabs, 'a desktop has three columns, not a tab strip').toBe(0);
   expect(wide.panes.filter((p) => p.hidden), 'no pane is hidden on a desktop').toEqual([]);
@@ -140,6 +144,7 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
 
   await page.getByTestId('investigation-tab-rail').click();
   await expect(page.getByTestId('investigation-pane-rail')).toBeVisible();
+  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
   const railAt390 = await page.evaluate(GEOMETRY);
   expect(railAt390.railRows, 'the rail is operable at 390, not hidden').toBeGreaterThan(1);
   expect(railAt390.docOverflow, '390: the rail does not push the page sideways').toBeLessThanOrEqual(1);
@@ -157,6 +162,7 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
   // Tablet: 1024 keeps three columns (the sidebar is gone there, so the width is there for them).
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(DETAIL);
+  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
   const tablet = await page.evaluate(GEOMETRY);
   expect(tablet.tabs).toBe(0);
   expect(tablet.panes.filter((p) => p.hidden)).toEqual([]);

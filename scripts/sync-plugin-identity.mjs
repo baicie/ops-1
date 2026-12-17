@@ -21,6 +21,7 @@ const TARGETS = [
   'plugins/data-catalog/backend/identity.mjs',
   'plugins/data-integration/backend/identity.mjs',
   'plugins/zabbix-source/backend/identity.mjs',
+  'plugins/prometheus-source/backend/identity.mjs',
 ];
 
 const check = process.argv.includes('--check');

@@ -151,12 +151,12 @@ export function ObservabilityPage() {
   useDocumentTitle(t('observability.title'));
 
   const { data, error, loading, reload, observedAt } = useObservedPolling(
-    () => api
+    (signal) => api
         // G14.4: the Ops application's own fleet read, behind the ops grant. The
         // platform console's /api/v1/nodes exposes every node's endpoint and
         // inventory and is gated on platform access; this projects only what a
         // health view needs.
-        .get<FleetResponse>('/api/v1/apps/opsweave.ops/observability/fleet')
+        .get<FleetResponse>('/api/v1/apps/opsweave.ops/observability/fleet', signal)
         .then((body) => body.nodes),
     POLL_MS,
   );

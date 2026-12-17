@@ -1000,6 +1000,16 @@ input::placeholder { color: var(--ow-text-muted); }
 .investigation-meta dt { margin: 0 0 2px; color: var(--ow-text-muted); font-size: var(--ow-type-label); font-weight: 600; }
 .investigation-meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--ow-text); font-size: var(--ow-type-meta); }
 
+/* Incident context is the left-hand fact rail the workspace brief names. It is a definition list,
+   not a card grid, so the incident identity, the run count and the answering adapter stay
+   readable when the panel is narrow. */
+.investigation-context-facts {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0;
+}
+.investigation-context-facts > div { min-width: 0; }
+.investigation-context-facts dt { margin: 0; color: var(--ow-text-muted); font-size: var(--ow-type-label); font-weight: 600; }
+.investigation-context-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--ow-text); font-size: var(--ow-type-meta); }
+
 /* A hypothesis is one block: what was inferred, what it is unsure of, and the reads it cites.
    The statement is set at reading size; reasoning and caveats are subordinate to it instead of
    being three paragraphs of equal weight. */
@@ -1013,6 +1023,17 @@ input::placeholder { color: var(--ow-text-muted); }
 [data-testid="incident-investigations"] [data-testid="investigation-uncertainty"],
 [data-testid="incident-investigations"] [data-testid="investigation-reasoning"] { max-width: var(--ow-readable); }
 .investigation-statement { margin: 0; max-width: var(--ow-readable); color: var(--ow-text); font-size: var(--ow-type-body); line-height: 1.6; }
+.entity-context { display: flex; flex-direction: column; gap: var(--ow-space-3); min-width: 0; }
+.entity-context-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ow-space-2); min-width: 0; }
+.entity-context-heading h3 { font-size: var(--ow-type-body); font-weight: 600; }
+.entity-context-heading p { margin-top: var(--ow-space-1); }
+.entity-context-body { display: flex; flex-direction: column; gap: var(--ow-space-3); min-width: 0; }
+.entity-context-facts { margin: 0; padding-top: 0; padding-bottom: 0; }
+.entity-context-facts dd { overflow-wrap: anywhere; }
+.entity-context-section { min-width: 0; }
+.entity-context-section h4 { margin-bottom: var(--ow-space-1); font-size: var(--ow-type-label); letter-spacing: .05em; color: var(--ow-text-muted); }
+.entity-context .record-list > li { min-width: 0; }
+.entity-context .record-line { min-width: 0; }
 .investigation-caveat {
   margin: 0; padding-left: 10px; max-width: var(--ow-readable);
   border-left: 2px solid var(--ow-warning); color: var(--ow-text-secondary); font-size: var(--ow-type-meta);

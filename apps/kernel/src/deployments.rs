@@ -1421,6 +1421,48 @@ pub async fn rollback(
     rollback_inner(&state, &auth, &plugin_id, &payload).await
 }
 
+/// A rollback rebuild is a new deployment of a known intent. Never drop a
+/// stored selector on a decoding error, even when every matching node is down.
+fn rollback_deployment(
+    payload: &RollbackRequest,
+    source: Option<&DeploymentRow>,
+) -> AppResult<CreateDeploymentRequest> {
+    let invalid = || {
+        AppError::conflict(
+            "ROLLBACK_PLACEMENT_INVALID",
+            "Cannot recover deployment placement. Check the saved selector and per-node limit.",
+        )
+    };
+    let (replicas, node_selector, per_node) = if let Some(row) = source {
+        let policy = &row.placement;
+        let selector = serde_json::from_value::<BTreeMap<String, String>>(
+            policy.get("nodeSelector").ok_or_else(invalid)?.clone(),
+        )
+        .map_err(|_| invalid())?;
+        let max = match policy.get("maxInstancesPerNode") {
+            Some(value) => value
+                .as_i64()
+                .filter(|n| (1..=20).contains(n))
+                .ok_or_else(invalid)? as i32,
+            None => 1,
+        };
+        (row.desired_replicas, selector, max)
+    } else {
+        // A staged package without either a previous deployment or an active
+        // revision has no placement to inherit. Keep the v1 bootstrap default.
+        (2, BTreeMap::new(), 1)
+    };
+    Ok(CreateDeploymentRequest {
+        version: payload.target_version.clone(),
+        desired_replicas: payload.desired_replicas.unwrap_or(replicas),
+        node_selector,
+        max_instances_per_node: Some(per_node),
+        // create_deployment_inner resolves resources from the target manifest.
+        cpu_millis: None,
+        memory_mib: None,
+    })
+}
+
 /// The rollback decision, separated from the HTTP handler so tests run THIS
 /// function rather than a copy of its branches.
 ///
@@ -1493,18 +1535,19 @@ async fn rollback_inner(
         // it is READY. Refusing outright would make "rollback to a version that
         // was never deployed here" impossible, which is wrong: the package only
         // has to be staged.
-        let package =
-            crate::packages::get_package(state, plugin_id, &payload.target_version).await?;
-        let manifest: ManifestV11 = serde_json::from_value(package.manifest)
-            .map_err(|error| AppError::internal(error.to_string()))?;
-        let create = CreateDeploymentRequest {
-            version: payload.target_version.clone(),
-            desired_replicas: payload.desired_replicas.unwrap_or(2),
-            node_selector: BTreeMap::new(),
-            max_instances_per_node: Some(1),
-            cpu_millis: Some(manifest.resources.cpu_millis),
-            memory_mib: Some(manifest.resources.memory_mib),
+        let active = match effective_before.as_deref() {
+            Some(version) => Some(
+                sqlx::query_as::<_, DeploymentRow>(
+                    "SELECT * FROM kernel.plugin_deployments WHERE plugin_id=$1 AND version=$2",
+                )
+                .bind(plugin_id)
+                .bind(version)
+                .fetch_one(&state.db)
+                .await?,
+            ),
+            None => None,
         };
+        let create = rollback_deployment(payload, active.as_ref())?;
         let (status, value) = create_deployment_inner(state, auth, plugin_id, &create).await?;
         let body = rollback_response(
             state,
@@ -1558,14 +1601,7 @@ async fn rollback_inner(
         // that is not READY, and the redeploy is asynchronous, so this call cannot
         // finish the rollback - it says so instead of returning a bare 200.
         other => {
-            let create = CreateDeploymentRequest {
-                version: payload.target_version.clone(),
-                desired_replicas: payload.desired_replicas.unwrap_or(2),
-                node_selector: BTreeMap::new(),
-                max_instances_per_node: Some(1),
-                cpu_millis: None,
-                memory_mib: None,
-            };
+            let create = rollback_deployment(payload, Some(&target))?;
             let (status, value) = create_deployment_inner(state, auth, plugin_id, &create).await?;
             let body = rollback_response(
                 state,
@@ -11208,6 +11244,117 @@ mod tests {
             .fetch_one(pool)
             .await
             .expect("count")
+        }
+
+        #[tokio::test]
+        async fn rollback_preserves_saved_placement_and_rejects_damage() {
+            let Some(pool) = test_pool().await else {
+                return;
+            };
+            let state = state_for(pool.clone());
+            let (plugin, _) = plugin_with_staged(&pool, "0.0.1").await;
+            let id = deployment_row(&pool, &plugin, "0.0.1", "FAILED").await;
+            let saved =
+                serde_json::json!({"nodeSelector":{"zone":"isolated"},"maxInstancesPerNode":3});
+            let mut req = crate::deployments::RollbackRequest {
+                target_version: "0.0.1".into(),
+                expected_revision: 0,
+                desired_replicas: None,
+            };
+            for count in [None, Some(3)] {
+                sqlx::query("UPDATE kernel.plugin_deployments SET status='FAILED',placement=$2,desired_replicas=1 WHERE id=$1")
+                   .bind(id).bind(&saved).execute(&pool).await.unwrap();
+                req.desired_replicas = count;
+                let (status, _) = super::super::rollback_inner(&state, &auth(), &plugin, &req)
+                    .await
+                    .unwrap();
+                assert_eq!(status, 202);
+                let row: (i32, serde_json::Value) = sqlx::query_as(
+                    "SELECT desired_replicas,placement FROM kernel.plugin_deployments WHERE id=$1",
+                )
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                assert_eq!(row, (count.unwrap_or(1), saved.clone()));
+            }
+            sqlx::query(
+                "UPDATE kernel.plugin_deployments SET status='FAILED',placement=$2 WHERE id=$1",
+            )
+            .bind(id)
+            .bind(serde_json::json!({"nodeSelector":{"zone":false}}))
+            .execute(&pool)
+            .await
+            .unwrap();
+            let err = super::super::rollback_inner(&state, &auth(), &plugin, &req)
+                .await
+                .unwrap_err();
+            assert_eq!(err.code, "ROLLBACK_PLACEMENT_INVALID");
+            let status: String =
+                sqlx::query_scalar("SELECT status FROM kernel.plugin_deployments WHERE id=$1")
+                    .bind(id)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(status, "FAILED");
+        }
+
+        #[tokio::test]
+        async fn rollback_to_staged_inherits_the_active_placement_even_without_capacity() {
+            let Some(pool) = test_pool().await else {
+                return;
+            };
+            let state = state_for(pool.clone());
+            let (plugin, _) = plugin_with_staged(&pool, "0.0.1").await;
+            let active = Uuid::new_v4();
+            let saved = serde_json::json!({"nodeSelector":{"unique":active.to_string()},"maxInstancesPerNode":1});
+            sqlx::query(r#"WITH pkg AS (
+                INSERT INTO kernel.plugin_packages (package_id,plugin_id,version,schema_version,publisher,
+                    manifest,artifact_digest,bundle_digest,payload_digest,status,signature_state)
+                SELECT $1,plugin_id,'0.0.2',schema_version,publisher,
+                    manifest || '{"version":"0.0.2"}',artifact_digest||'2',bundle_digest||'2',payload_digest||'2','INSTALLED',signature_state
+                  FROM kernel.plugin_packages WHERE plugin_id=$2 AND version='0.0.1'
+                  RETURNING package_id,plugin_id,version
+            ), live AS (
+                INSERT INTO kernel.plugin_deployments (id,plugin_id,package_id,version,desired_replicas,generation,placement,resources,status)
+                SELECT $1,plugin_id,package_id,version,1,1,$3,'{}','ACTIVE' FROM pkg
+                RETURNING id,plugin_id,package_id,version
+            )
+            INSERT INTO kernel.activation_revisions (id,plugin_id,package_id,version,deployment_id,generation,status,policy_digest)
+                SELECT $1,plugin_id,package_id,version,id,1,'ACTIVE','fixture' FROM live"#)
+               .bind(active).bind(&plugin).bind(&saved).execute(&pool).await.unwrap();
+            let req = crate::deployments::RollbackRequest {
+                target_version: "0.0.1".into(),
+                expected_revision: 1,
+                desired_replicas: None,
+            };
+            let (status, body) = super::super::rollback_inner(&state, &auth(), &plugin, &req)
+                .await
+                .unwrap();
+            assert_eq!(status, 202);
+            assert_eq!(body.0["rollbackCompleted"], false);
+            assert_eq!(body.0["effectiveVersion"], "0.0.2");
+            let row = sqlx::query_as::<_, super::super::DeploymentRow>(
+                "SELECT * FROM kernel.plugin_deployments WHERE plugin_id=$1 AND version='0.0.1'",
+            )
+            .bind(&plugin)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(row.desired_replicas, 1);
+            assert_eq!(row.placement, saved);
+            let id = row.id;
+            super::super::reconcile_deployment(&state, row)
+                .await
+                .unwrap();
+            let n: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM kernel.plugin_instances WHERE deployment_id=$1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(n, 0);
         }
 
         /// NO DEPLOYMENT FOR THE TARGET: CREATE ONE AND SAY "NOT YET".

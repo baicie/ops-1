@@ -1,0 +1,4 @@
+CONTAINER                               REPOSITORY                      TAG                 PLATFORM            IMAGE ID            SIZE                CREATED
+opsweave-task70-35554-zabbix-db-1       postgres                        16-alpine           linux/arm64/v8      f2f98726820d        114MB               2 weeks ago
+opsweave-task70-35554-zabbix-server-1   zabbix/zabbix-server-pgsql      alpine-7.0-latest   linux/arm64         44ef76450423        34.5MB              2 days ago
+opsweave-task70-35554-zabbix-web-1      zabbix/zabbix-web-nginx-pgsql   alpine-7.0-latest   linux/arm64         d4b864effb41        53.9MB              2 days ago

@@ -1,0 +1,50 @@
+name: phase11-physical-fault
+
+# TASK-84 is a real, disposable Docker scenario. It is separate from the
+# TASK-70 trapper drill and from the product golden path; the workflow exists so
+# the CI runner, rather than a developer's laptop, supplies the Linux Docker
+# daemon and the cgroup-v2 kernel.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/phase11-physical-fault.yml'
+      - 'tests/ci/task84_physical_fault.sh'
+      - 'tests/ci/task84/**'
+      - 'docs/ci/phase11-task-84-physical-fault.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('protected-{0}', github.run_id) || format('auto-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  physical-fault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      # The verifier counterexamples run without Docker, so a broken evidence
+      # decision is visible even when the daemon path is unavailable.
+      - name: TASK-84 verifier counterexamples
+        run: node --test tests/ci/task84/verify_task84_evidence.test.mjs
+
+      - name: TASK-84 isolated physical CPU contention
+        env:
+          TASK84_ARTIFACT_DIR: ${{ runner.temp }}/task84-evidence
+        run: bash tests/ci/task84_physical_fault.sh
+
+      - name: Upload TASK-84 evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: task84-physical-fault-${{ github.sha }}
+          path: ${{ runner.temp }}/task84-evidence
+          if-no-files-found: error
+          retention-days: 30

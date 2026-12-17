@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.opsweave.dev/staging-business-acceptance.v1.schema.json",
+  "title": "Staging Business Acceptance Case v1",
+  "description": "Trusted business acceptance expectation used to evaluate STAGING_ACCEPTED without trusting assertions invented inside the receipt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "caseId",
+    "description",
+    "request",
+    "assertion"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "caseId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "path"],
+      "properties": {
+        "method": {
+          "enum": ["GET", "POST"]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@/-]*$"
+        }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedStatusCode", "matchMode", "requiredFields"],
+      "properties": {
+        "expectedStatusCode": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 299
+        },
+        "matchMode": {
+          "enum": ["JSON_SUBSET", "EXACT_JSON"]
+        },
+        "requiredFields": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}
