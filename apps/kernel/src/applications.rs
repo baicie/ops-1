@@ -287,14 +287,14 @@ mod tests {
 }
 
 #[cfg(test)]
-mod database_tests {
+pub(crate) mod database_tests {
     use super::*;
     use sqlx::postgres::PgConnectOptions;
     use sqlx::PgPool;
 
     const REQUIRE_DATABASE_ENV: &str = "OPSWEAVE_REQUIRE_TEST_DATABASE";
 
-    async fn test_pool() -> Option<PgPool> {
+    pub(crate) async fn test_pool() -> Option<PgPool> {
         let url = match std::env::var("OPSWEAVE_TEST_DATABASE_URL") {
             Ok(url) => url,
             Err(_) => {

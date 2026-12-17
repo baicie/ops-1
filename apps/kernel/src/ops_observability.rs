@@ -29,7 +29,7 @@ use crate::applications::{require_application, OPS_APPLICATION};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::state::AppState;
-use axum::extract::State;
+use axum::extract::{rejection::QueryRejection, Query, State};
 use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -92,9 +92,9 @@ pub async fn fleet(State(state): State<AppState>, auth: AuthUser) -> AppResult<J
                (n.last_seen_at IS NULL
                 OR n.last_seen_at < now() - make_interval(secs => $1)) AS stale,
                (SELECT count(*) FROM kernel.plugin_instances i
-                 WHERE i.node_id = n.id AND i.state = 'READY')::bigint AS instances_ready,
+                 WHERE i.node_id = n.id AND i.desired_action = 'START' AND i.state = 'READY')::bigint AS instances_ready,
                (SELECT count(*) FROM kernel.plugin_instances i
-                 WHERE i.node_id = n.id)::bigint AS instances_total,
+                 WHERE i.node_id = n.id AND i.desired_action = 'START')::bigint AS instances_total,
                n.resource_snapshot,
                n.os,
                n.arch
@@ -142,9 +142,9 @@ pub async fn node_detail(
                (n.last_seen_at IS NULL
                 OR n.last_seen_at < now() - make_interval(secs => $2)) AS stale,
                (SELECT count(*) FROM kernel.plugin_instances i
-                 WHERE i.node_id = n.id AND i.state = 'READY')::bigint AS instances_ready,
+                 WHERE i.node_id = n.id AND i.desired_action = 'START' AND i.state = 'READY')::bigint AS instances_ready,
                (SELECT count(*) FROM kernel.plugin_instances i
-                 WHERE i.node_id = n.id)::bigint AS instances_total,
+                 WHERE i.node_id = n.id AND i.desired_action = 'START')::bigint AS instances_total,
                n.resource_snapshot, n.os, n.arch
           FROM kernel.nodes n
          WHERE n.id = $1 AND n.revoked_at IS NULL
@@ -163,6 +163,8 @@ pub async fn node_detail(
 #[serde(rename_all = "camelCase")]
 pub struct FleetSampleView {
     pub sample_id: i64,
+    pub observed_at: DateTime<Utc>,
+    pub generation: i64,
     pub sampled_at: DateTime<Utc>,
     pub cpu_utilization: Option<f64>,
     pub memory_used_bytes: Option<i64>,
@@ -173,6 +175,8 @@ pub struct FleetSampleView {
 
 #[derive(Debug, serde::Deserialize)]
 pub struct FleetHistoryQuery {
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
     pub limit: Option<i64>,
     pub resolution: Option<String>,
 }
@@ -187,9 +191,16 @@ pub async fn node_history(
     State(state): State<AppState>,
     auth: AuthUser,
     axum::extract::Path(node_id): axum::extract::Path<uuid::Uuid>,
-    axum::extract::Query(query): axum::extract::Query<FleetHistoryQuery>,
+    params: Result<Query<FleetHistoryQuery>, QueryRejection>,
 ) -> AppResult<Json<Vec<FleetSampleView>>> {
     require_application(&state.db, &auth, OPS_APPLICATION).await?;
+    let Query(query) =
+        params.map_err(|_| crate::error::AppError::bad_request("invalid history query"))?;
+    if matches!((query.from, query.to), (Some(start), Some(end)) if start > end) {
+        return Err(crate::error::AppError::bad_request(
+            "from must not exceed to",
+        ));
+    }
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
     let hourly = match query.resolution.as_deref().unwrap_or("raw") {
         "raw" => false,
@@ -208,10 +219,11 @@ pub async fn node_history(
     if exists.is_none() {
         return Err(crate::error::AppError::not_found("node not found"));
     }
-    let rows: Vec<FleetSampleView> = if hourly {
-        sqlx::query_as(
-            r#"
-            SELECT min(sample_id) AS sample_id,
+    // Bound the source observations before bucketing. Split generations even
+    // within one hour so a restart cannot disappear into an average.
+    let sql = if hourly {
+        r#"
+            SELECT min(sample_id) AS sample_id, max(observed_at) AS observed_at, generation,
                    (date_trunc('hour', observed_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS sampled_at,
                    avg(cpu_utilization)::float8 AS cpu_utilization,
                    max(memory_used_bytes) AS memory_used_bytes,
@@ -219,32 +231,30 @@ pub async fn node_history(
                    max(filesystem_used_bytes) AS filesystem_used_bytes,
                    max(filesystem_total_bytes) AS filesystem_total_bytes
               FROM kernel.node_resource_samples
-             WHERE node_id=$1
-             GROUP BY 2
-             ORDER BY 2 DESC
-             LIMIT $2
-            "#,
-        )
-        .bind(node_id)
-        .bind(limit)
-        .fetch_all(&state.db)
-        .await?
+             WHERE node_id=$1 AND ($2::timestamptz IS NULL OR observed_at >= $2)
+                              AND ($3::timestamptz IS NULL OR observed_at <= $3)
+             GROUP BY 4, generation
+             ORDER BY observed_at DESC, sample_id DESC
+             LIMIT $4
+            "#
     } else {
-        sqlx::query_as(
-            r#"
-            SELECT sample_id, sampled_at, cpu_utilization, memory_used_bytes,
+        r#"
+            SELECT sample_id, observed_at, generation, sampled_at, cpu_utilization, memory_used_bytes,
                    memory_total_bytes, filesystem_used_bytes, filesystem_total_bytes
               FROM kernel.node_resource_samples
-             WHERE node_id=$1
-             ORDER BY sampled_at DESC, sample_id DESC
-             LIMIT $2
-            "#,
-        )
+             WHERE node_id=$1 AND ($2::timestamptz IS NULL OR observed_at >= $2)
+                              AND ($3::timestamptz IS NULL OR observed_at <= $3)
+             ORDER BY observed_at DESC, sample_id DESC
+             LIMIT $4
+            "#
+    };
+    let rows = sqlx::query_as::<_, FleetSampleView>(sql)
         .bind(node_id)
+        .bind(query.from)
+        .bind(query.to)
         .bind(limit)
         .fetch_all(&state.db)
-        .await?
-    };
+        .await?;
     Ok(Json(rows))
 }
 
@@ -351,3 +361,6 @@ mod tests {
             .is_some_and(|v| !v.is_empty()));
     }
 }
+
+#[cfg(test)]
+mod database_tests;
