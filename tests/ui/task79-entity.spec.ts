@@ -223,10 +223,11 @@ test('the required 1440/1024/390 x light/dark x en/zh-CN matrix stays in bounds'
         await serve(page, 'ready');
         await page.goto('/task79-entity.html');
         await expect(page.getByTestId('entity-context')).toBeVisible();
-        await expect(page.getByRole('heading', {
-          level: 3,
-          name: locale === 'en' ? 'Entity context' : '实体上下文',
-        })).toBeVisible();
+        const heading = page.getByTestId('entity-context').getByRole('heading', { level: 3 });
+        await expect(heading).toBeVisible();
+        await expect(heading).toHaveText(locale === 'en' ? 'Entity context' : '实体上下文');
+        await expect(page.getByTestId('entity-metric')).toHaveCount(3);
+        await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );

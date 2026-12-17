@@ -16,7 +16,7 @@ gaps and a `gapResolutionRate` whose denominator is explicit and `null` when no
 gap was declared. `tokenUsageUnknown` counts runs whose provider omitted usage.
 These are metric definitions and plumbing, not a real-model benchmark.
 
-ADR: `docs/adr/ADR-037-rca-evaluation-semantics.md`
+ADR: `docs/adr/ADR-047-rca-evaluation-semantics.md`
 
 ## Scope and contract
 
@@ -108,7 +108,7 @@ control still has its historical HEURISTIC result, now visibly marked legacy.
 
 ## Exact verification
 
-Run in `.`:
+Run from the checkout root
 
 ```text
 node --test scripts/ci/eval-golden.test.mjs scripts/ci/replay-golden.test.mjs

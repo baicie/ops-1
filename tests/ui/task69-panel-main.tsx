@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nProvider } from '@opsweave/platform-client/i18n';
 import { ToastProvider } from '@opsweave/ui/Ui';
 import { InvestigationPanel } from '../../apps/ops-web/src/investigation-panel';
+import { applyDocumentTheme, resolveInitialTheme } from '@opsweave/ui/surface-chrome';
 import '@opsweave/ui/styles';
 
 /**
@@ -14,6 +15,7 @@ import '@opsweave/ui/styles';
  * cannot run; the screenshots it produces are of the real component, not a
  * redrawn mock. The fixture JSON is supplied by the spec.
  */
+applyDocumentTheme(resolveInitialTheme());
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <I18nProvider>

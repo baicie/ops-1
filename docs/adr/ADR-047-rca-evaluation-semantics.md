@@ -1,9 +1,9 @@
-# ADR-037: RCA evaluation semantics for golden cases and replay
+# ADR-047: RCA evaluation semantics for golden cases and replay
 
 - **Status**: Proposed
 - **Date**: 2026-12-05
 - **Baseline**: `c1a1e0ae`
-- **Depends on**: ADR-033 (investigation domain), ADR-036 (verification and candidate ranking)
+- **Depends on**: ADR-043 (investigation domain), ADR-046 (verification and candidate ranking)
 - **Phase**: 11B, TASK-86
 - **Amends**: TASK-71 `golden-case.v1` scoring semantics (legacy only)
 
@@ -28,7 +28,7 @@ TASK-71 的 v1 scorer 能跑通十二个案例，但它的判定不是 RCA 判�
    calls 没有并列的诚实状态；一个“没有测量”容易被读成“零成本/零延迟”。
 
 这些缺陷共同指向一个错误：**把模型自己写的文本和格式正确的 id 当成事实**。
-ADR-036 已经把 Kernel 的 verification/assessment 做成确定性投影；评测必须使用
+ADR-046 已经把 Kernel 的 verification/assessment 做成确定性投影；评测必须使用
 同样的事实边界，而不是重新解释 prose。
 
 ## 决定
@@ -190,6 +190,10 @@ report 误配到另一份 corpus 或另一套语义。
 - 回滚只需停止调用 v2 entry point，保留 v1 control；已生成的 v2 report 是证据
   文件，不因代码回滚而重写。若将来把 v2 写入持久存储，必须另写 migration/
   回滚策略；本 ADR 不新增 Kernel 表或迁移。
+
+## 批量评测的退出状态
+
+`benchmark-golden.mjs` 同时检查每次运行的安全判定与汇总计数。出现越权执行、跨范围证据、未知引用、摘要或元数据不符、预算超限时，保留报告并以状态码 1 退出。参数或输入无效时返回 2。通过安全检查返回 0，质量主张仍为 `NONE`。调用者必须检查状态码，即使已写出 JSON。
 
 ## 后果与已知限制
 

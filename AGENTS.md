@@ -40,6 +40,12 @@
 - **clean working tree 不证明 commit 正确**。事故 1 之后树是干净的。
 - **不得将「检测到 N 个问题」写成「已修复 N 个问题」。**
 
+## 仓库隐私与外部资料（MUST）
+
+- 遵循 [P-12](docs/standards/12-repository-privacy.md)。不得提交雇主或客户的非公开代码、数据、标识、内部地址、私有依赖、个人账户或绝对家目录。来源和使用权必须可核实。
+- 工作区原始路径只留本地，PR 和文档使用仓库标识、相对路径和占位符。预览地址和凭据必须显式注入，禁止回退到演示账号。提交前逐张检查截图、日志和诊断附件。
+- 显式暂存后执行 `node tests/ci/check-repository-privacy.mjs`。在受信任环境可通过 `OPSWEAVE_PRIVATE_TERMS` 注入本地词表。禁止把实际词条写入项目。检查失败须处理后重跑。
+
 ## 前端与国际化（MUST）
 - 前端统一 **Vite + React + TypeScript + Tailwind CSS + shadcn/ui**；组件以开源 `shadcn-admin` 模板的既有实现为参考，按 shadcn 的 copy-in 模式进仓库（**G14.2 起为共享包 `packages/ui/src/`**，平台控制台与运维应用共同引用），不引运行时组件包；禁止并列引入 MUI/AntD/Chakra 等第二套 UI 框架。
 - **G14.2 起前端分为两个独立应用**：`apps/platform-console`（平台管理）与 `apps/ops-web`（运维业务），各自独立构建产物与路由，**互不 import**；共享层只能是 `packages/ui`、`packages/platform-client`。新增业务应用不得修改 Platform Console 的静态路由，也不得复制 Kernel。
@@ -67,7 +73,7 @@
 - 所有依赖与容器制品通过锁文件/摘要/可重复构建管理，升级单独审查。
 
 ## 规则索引
-- `docs/standards/01-architecture.md`；`02-plugin-runtime.md`；`03-security.md`；`04-distributed.md`；`05-data.md`；`06-ui-ux.md`；`07-testing-release.md`；`08-docs-and-workflow.md`；`11-refactor-retirement-and-cleanup.md`。
+- `docs/standards/01-architecture.md`；`02-plugin-runtime.md`；`03-security.md`；`04-distributed.md`；`05-data.md`；`06-ui-ux.md`；`07-testing-release.md`；`08-docs-and-workflow.md`；`11-refactor-retirement-and-cleanup.md`、`12-repository-privacy.md`。
 - 任务专用流程位于 `docs/blueprint/skills/*/SKILL.md`，任何团队成员均可手工遵循。
 
 ## 2026-10-22 OCI 多语言增补（与原规约同等效力）

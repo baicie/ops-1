@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Removed developer details and a preview host from tracked examples, diagnostics and reports. Added [repository privacy checks](docs/standards/12-repository-privacy.md).
+- Preview jobs require a configured origin and dedicated credentials. [Configure staging](contracts/staging-preview.md) before deploying or verifying. Public preview links are optional.
+
 ## 0.0.1 — Platform Foundation
 
 - Rust Kernel with PostgreSQL desired/observed/effective state, RBAC, audit and operation receipts.

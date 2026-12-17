@@ -1,9 +1,9 @@
-# ADR-036: causal verification and RCA candidate ranking
+# ADR-046: causal verification and RCA candidate ranking
 
 - **Status**: Proposed
 - **Date**: 2026-12-05
 - **Baseline**: `3b2f49b0`
-- **Depends on**: ADR-033 (investigation domain contract), ADR-G12-004 (bounded investigation)
+- **Depends on**: ADR-043 (investigation domain contract), ADR-G12-004 (bounded investigation)
 - **Phase**: 11 Batch C, TASK-68
 
 ## 问题陈述

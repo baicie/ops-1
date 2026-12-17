@@ -10,7 +10,7 @@ not the full attack matrix listed below.
   `query_metrics` appears in the model's tool catalogue.
 - When off, the tool is not advertised and a call is refused with `TOOL_NOT_AVAILABLE`
   by the existing allowlist gate.
-- When on, the tool appears with the bounded QuerySpec schema from ADR-034.
+- When on, the tool appears with the bounded QuerySpec schema from ADR-044.
 - A valid call validates the spec, resolves the caller at call time, checks the role
   and workspace/source workspace, reserves the per-run query budget, resolves a READY
   plugin instance through the existing Node data endpoint, and calls the plugin's

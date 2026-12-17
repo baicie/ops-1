@@ -14,7 +14,7 @@ Base: `phase11/ai-investigation` at `954430a5a530d98f660e15e3e293bc5f3e0ca57b`.
   three additive tables with database guards for same-run hypotheses/invocations and
   same-incident evidence.
 - `apps/kernel/src/investigations.rs`: views and loaders for the three objects.
-- `docs/adr/ADR-033-investigation-domain-contract.md`: decisions and boundaries.
+- `docs/adr/ADR-043-investigation-domain-contract.md`: decisions and boundaries.
 
 ## Verification
 

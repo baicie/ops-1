@@ -55,7 +55,7 @@ G13-B0 要求的去重键是 `workspaceId + sourceId + nativeId`。直接改唯�
 
 ## 3. 去重键与并发
 
-事件捕获取代键：`workspaceId + sourceId + idempotencyKey`。
+事件幂等键：`workspaceId + sourceId + idempotencyKey`。
 Incident 关联键：`workspaceId + sourceId + correlationKey`；省略
 `correlationKey` 的旧 Event 使用 `nativeId`。
 
@@ -77,6 +77,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS incidents_workspace_source_native_idx
 - **新行**：必须写 `source_id`；`source` 扩展为 `MANUAL/API/ZABBIX`（B1 迁移），`native_id` 继续非空。
 - **并发**：`INSERT ... ON CONFLICT (workspace_id, source_id, native_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING incident_id`；无返回时按同键 SELECT 现有行。数据库唯一索引是最终裁决，不是 read-then-insert。
 - **幂等重试**：Event 表对 `idempotencyKey` 建唯一索引；第二次提交返回第一次的 `eventId/incidentId`，不产生第二条 Incident。
+- 轮询批次在事务内按工作空间、来源和幂等键查询已有事件，每条事件使用独立保存点。并发写入时以唯一约束为准，只回滚冲突事件的副作用。已关闭事件的原始请求重放沿用原事件和原故障，新的问题事件才可产生复发记录。
 - **历史不被静默合并**：迁移只加列/索引；如发现旧数据在同一 `(source,native_id)` 下有跨 Workspace 冲突，迁移**失败并列出冲突行**，由人工决定，不自动改写。
 
 回滚：删除新索引与新列即可回到旧键；已写入的新行在回滚后仍是合法 Incident（`source_id` 列被删则只能按旧键解释）。回滚脚本必须在维护窗口执行，并先导出 `workspace_id/source_id/native_id` 映射。

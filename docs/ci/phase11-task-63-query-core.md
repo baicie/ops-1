@@ -13,7 +13,7 @@ Base: `phase11/ai-investigation`, after TASK-62 at `feea9714`.
   sha256 query fingerprint, atomic `reserve_query_budget`.
 - `apps/kernel/migrations/0039_telemetry_query_budget.sql`: per-run max/used columns
   and CHECK constraints.
-- ADR-034 records the gateway boundary and the unwired transport.
+- ADR-044 records the gateway boundary and the unwired transport.
 
 Only `METRIC` is implemented. `LOG`, `TRACE`, `EVENT`, `TOPOLOGY` return
 `QUERY_SIGNAL_UNSUPPORTED`; they are not silently treated as empty metrics.

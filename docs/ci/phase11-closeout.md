@@ -3,12 +3,25 @@
 This is the TASK-73 closeout record. It is deliberately **not** a release approval.
 Every verdict below is tied to an artifact or a missing one; no number is invented.
 
+## Integration checks on 2026-12-17
+
+The investigation decision records use ADR-043 through ADR-049 to keep their
+identifiers distinct from the release, cluster and Ops decisions. The ingestion
+fix uses the existing event identity and a database savepoint for each event.
+Replaying an old event after closure cannot create a recurrence. There is no
+additional migration for this fix. Benchmark callers must check the exit status
+documented in [ADR-047](../adr/ADR-047-rca-evaluation-semantics.md).
+
+- `cargo test --offline --locked -p opsweave-kernel -p opsweave-opsctl -- --test-threads=1` passed 523 Kernel and 8 CLI tests on an isolated PostgreSQL instance with database tests required.
+- The five Node suites covering evaluation, v2, replay, benchmark and migration passed 75 tests.
+- The TASK-79 harness initially captured light colors under both theme labels. The new CSS assertion reproduced the failure. Both harnesses now run the Ops Web theme initialization before mounting. The TASK-69 and TASK-79 Playwright suites passed 13 and 4 checks with installed Chrome and fixture responses. The 1440, 1024 and 390 matrices covered both locales and both themes. These runs exercise the UI against fixtures. Live provider, real-model and site acceptance were outside this integration check.
+
 ## Deliverables and where they are
 
 | deliverable | artifact | state |
 |---|---|---|
 | Updated capability matrix | `docs/roadmap/phase11-capability-matrix.md` | present; reconciled with TASK-62/63/64/66/78/79/83/85/86/89 |
-| ADRs | `docs/adr/ADR-033` (domain), `ADR-034` (query gateway), `ADR-035` (entity identity), `ADR-036` (verification/ranking), `ADR-038` (typed QueryResult), `ADR-039` (provider-neutral source query) | present |
+| ADRs | `docs/adr/ADR-043` (domain), `ADR-044` (query gateway), `ADR-045` (entity identity), `ADR-046` (verification/ranking), `ADR-048` (typed QueryResult), `ADR-049` (provider-neutral source query) | present |
 | Query Gateway Contract | `contracts/schema/telemetry-query.v1.schema.json`; `contracts/schema/telemetry-source-query.v1.schema.json` | present; METRIC only; TASK-78 typed normalization; TASK-85 provider-neutral connector transport with explicit effective aggregation/resolution |
 | Agent Harness Design | matrix §6 + `docs/ci/phase11-status-97546b54.md` (no-progress withdrawn) | **partial**; the refactor is not complete |
 | Dynamic Evidence Acquisition Design | `docs/ci/phase11-task-67-tool-discovery.md`; `artifacts/phase11/task70-real-zabbix-linux-8c0b64cc/task70-query-investigation-run.json`; `docs/ci/phase11-task-85-prometheus.md` | present; live Zabbix query and real-Prometheus connector/Gateway acceptance, each through a deterministic HTTP provider |

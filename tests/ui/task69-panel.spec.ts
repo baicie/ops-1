@@ -140,8 +140,9 @@ test.beforeEach(async ({ page }) => {
   // The product default is Chinese; this harness asserts the English copy, so pin it
   // before the app's first paint exactly as a reader's saved preference would.
   await page.addInitScript(() => {
-    window.localStorage.setItem('opsweave-locale', 'en');
-    document.documentElement.dataset.theme = 'light';
+    if (!window.localStorage.getItem('opsweave-locale')) {
+      window.localStorage.setItem('opsweave-locale', 'en');
+    }
   });
   await page.route(`**/api/v1/incidents/${INCIDENT}/investigations*`, (route) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([run()]) });
@@ -317,13 +318,10 @@ for (const theme of ['light', 'dark'] as const) {
       await page.addInitScript(({ theme, locale }) => {
         window.localStorage.setItem('opsweave-locale', locale);
         window.localStorage.setItem('opsweave-theme', theme);
-        document.documentElement.dataset.theme = theme;
       }, { theme, locale });
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto('/task69-panel.html');
-      await page.evaluate((value) => {
-        document.documentElement.dataset.theme = value;
-      }, theme);
+      await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
       await expect(page.getByTestId('investigation-context-facts')).toBeVisible();
       await expect(page.getByTestId('investigation-gap-status')).toHaveCount(3);
       await expect(page.getByTestId('investigation-assessment-state')).toBeVisible();

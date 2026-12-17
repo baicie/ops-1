@@ -5,11 +5,9 @@ name: staging-preview
 #
 # Required repository/environment configuration (GitHub Environment: staging):
 #   secrets STAGING_HOST, STAGING_USER, STAGING_SSH_KEY, STAGING_HOST_KEY, STAGING_BASE_URL
-#   optional STAGING_ADMIN_EMAIL, STAGING_ADMIN_PASSWORD (the browser suites and the demo-plugin
-#     seed log in with them; when unset both fall back to the demo account committed in
-#     tests/ui/*.spec.ts, admin@opsweave.local, because that is the credential the specs drive)
-#   optional vars OPSWEAVE_PREVIEW_URL (browser-facing preview origin; defaults to port 3000, the
-#     port the kernel listens on, and must name the same origin as STAGING_BASE_URL)
+#   secrets STAGING_ADMIN_EMAIL, STAGING_ADMIN_PASSWORD (also required for verify_only)
+#   optional public variable OPSWEAVE_PREVIEW_URL for the environment link and PR comment
+#   See contracts/staging-preview.md. Never publish the connection secret as a fallback.
 # A missing secret fails the deploy job with an explicit error; the deployment is never skipped.
 #
 # workflow_dispatch verify_only=true certifies whatever staging already serves: build and deploy are
@@ -503,8 +501,9 @@ jobs:
     timeout-minutes: 40
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     outputs:
+      preview_config: ${{ steps.preview_config.outcome }}
       target_sha: ${{ needs.build.outputs.sha }}
       target_digest: ${{ needs.build.outputs.digest }}
       previous_sha: ${{ steps.previous.outputs.sha }}
@@ -532,6 +531,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Validate preview origin and login configuration
+        id: preview_config
+        env:
+          OPSWEAVE_URL: ${{ secrets.STAGING_BASE_URL }}
+          OPSWEAVE_ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          OPSWEAVE_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+        run: node tests/ui/support/preview.mjs
 
       - name: Validate the required configuration
         env:
@@ -923,16 +930,24 @@ jobs:
             sudo bash /srv/opsweave-staging/plugin-src/scripts/publish-data-plugins.sh' 2>&1 | tail -30
 
       - name: Collect host status
-        if: always()
+        if: always() && steps.preview_config.outcome == 'success'
         run: |
           set -euo pipefail
           mkdir -p artifacts/staging-preview
-          if ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" 'sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --status --json' > artifacts/staging-preview/host-status.json 2> artifacts/staging-preview/host-status.stderr; then
+          # Keep the raw status and SSH diagnostics off the artifact path.
+          if ssh -F "$SSH_CONFIG_FILE" -o BatchMode=yes "$SSH_HOST_ALIAS" 'sudo -n /srv/opsweave-staging/bin/deploy-staging.sh --status --json' 2> "$RUNNER_TEMP/host-status.stderr" |
+            python3 -c '
+          import json, sys
+          def redact(obj):
+              if "base_url" in obj:
+                  obj["base_url"] = None
+              return obj
+          print(json.dumps(json.load(sys.stdin, object_hook=redact)))
+          ' > artifacts/staging-preview/host-status.json; then
             echo "collected host status"
           else
             printf '{"error": "status-unavailable"}\n' > artifacts/staging-preview/host-status.json
           fi
-          head -c 4000 artifacts/staging-preview/host-status.json || true
 
       # WHY THIS STEP EXISTS, AND WHY IT IS `always()`.
       #
@@ -962,7 +977,7 @@ jobs:
       # The command is read-only by construction (`opsctl capacity` documents
       # itself as writes nothing); nothing here mutates staging.
       - name: Collect deployment capacity
-        if: always()
+        if: always() && steps.preview_config.outcome == 'success'
         run: |
           # The logic lives in `scripts/ci/collect-capacity.sh` so that its FAILURE
           # branch can be tested against a stub `ssh`. That branch is the one that
@@ -1008,8 +1023,9 @@ jobs:
     if: always() && needs.plan.result == 'success' && (inputs.verify_only == true || needs.deploy.result == 'success')
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     outputs:
+      preview_config: ${{ steps.preview_config.outcome }}
       mode: ${{ steps.mode.outputs.mode }}
       # Step outcomes, not job results: the record job has no other way to learn that core passed and
       # surfaces did not, and a single job result would collapse the two into one.
@@ -1061,6 +1077,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate preview origin and login configuration
+        id: preview_config
+        run: node tests/ui/support/preview.mjs
+
       - name: Choose the smoke strategy
         id: mode
         run: |
@@ -1096,17 +1116,17 @@ jobs:
       # measurement made anywhere else says the host is healthy - so the failure localises to the
       # path between this runner and the host, by elimination only. Nothing inside the job had ever
       # recorded what this runner's own network stack saw. This step does, immediately before the
-      # browsers start: DNS, TCP connect, TLS ('n/a' on this http origin), TTFB and total, four
+      # browsers start: DNS, TCP connect, TLS ('n/a' on HTTP loopback), TTFB and total, four
       # attempts per path, plus the runner's own nproc, load average and free memory.
       #
       # Diagnostics, never a gate: a failed probe is written into the JSON with its curl exit code
-      # and stderr, announced with ::warning::, and the step still exits 0. A probe that failed the
+      # and failure category. The step still exits 0. A probe that failed the
       # run would turn "the path is bad" into "the job is red", which is the distinction this record
       # exists to make. The file rides with artifacts/staging-preview and its summary is exported as
       # the runner_network job output, which the record job carries into health.json.
       - name: Measure the runner-side network path
         id: netprobe
-        if: always()
+        if: always() && steps.preview_config.outcome == 'success'
         # Bounded so a path that blackholes every attempt cannot hold the job open: the worst case
         # is 16 attempts x curl --max-time 20 s (~5.3 min) plus process start-up.
         timeout-minutes: 10
@@ -1127,7 +1147,7 @@ jobs:
               '{"http_code":"%{http_code}","dns_s":%{time_namelookup},"connect_s":%{time_connect},'
               '"appconnect_s":%{time_appconnect},"starttransfer_s":%{time_starttransfer},'
               '"total_s":%{time_total},"size_download":%{size_download},'
-              '"remote_ip":"%{remote_ip}","num_connects":%{num_connects}}'
+              '"num_connects":%{num_connects}}'
           )
 
 
@@ -1187,10 +1207,9 @@ jobs:
                   completed = subprocess.run(command, capture_output=True, text=True, timeout=max_time + 10)
               except (OSError, subprocess.TimeoutExpired) as exc:
                   return {"ok": False, "curl_exit": None,
-                          "error": "%s: %s" % (type(exc).__name__, exc),
+                          "error": type(exc).__name__,
                           "wall_ms": millis(time.time() - started)}
-              # One line, so the ::warning:: annotation stays one annotation per path.
-              stderr = " ".join((completed.stderr or "").split())
+              # curl stderr can contain the connection host. Keep the exit code only.
               lines = (completed.stdout or "").strip().splitlines()
               parsed, error = None, None
               if lines:
@@ -1202,8 +1221,6 @@ jobs:
                   error = "curl -w produced no output"
               if completed.returncode != 0:
                   detail = "curl exit %d" % completed.returncode
-                  if stderr:
-                      detail += ": " + stderr
                   error = (error + "; " + detail) if error else detail
               if parsed is None:
                   return {"ok": False, "curl_exit": completed.returncode,
@@ -1235,7 +1252,7 @@ jobs:
                   "ttfb_ms": millis(parsed.get("starttransfer_s")),
                   "total_ms": millis(parsed.get("total_s")),
                   "size_download": parsed.get("size_download"),
-                  "remote_ip": parsed.get("remote_ip") or None,
+                  "remote_ip": None,
                   "num_connects": parsed.get("num_connects"),
                   "error": error,
               }
@@ -1262,7 +1279,7 @@ jobs:
                   failures = [record for record in attempts if not record["ok"]]
                   probes.append({
                       "path": path,
-                      "url": url,
+                      "url": path,
                       "attempts": attempts,
                       "summary": {
                           "attempts": len(attempts),
@@ -1309,9 +1326,9 @@ jobs:
                       asset["reason"] = "no /assets/*.js entry in the HTML"
                       return asset
                   asset["path"] = match.group(1)
-                  asset["url"] = base + asset["path"]
+                  asset["url"] = asset["path"]
                   for index in range(1, 3):
-                      record = probe_once(asset["url"], scheme, max_time=120)
+                      record = probe_once(base + asset["path"], scheme, max_time=120)
                       record["attempt"] = index
                       asset["attempts"].append(record)
                   successes = [record for record in asset["attempts"] if record["ok"]]
@@ -1336,7 +1353,7 @@ jobs:
                   else:
                       asset["overall"] = "not-measured"
               except Exception as exc:  # the probe is evidence, never a gate
-                  asset["reason"] = "%s: %s" % (type(exc).__name__, exc)
+                  asset["reason"] = type(exc).__name__
               return asset
 
 
@@ -1372,7 +1389,7 @@ jobs:
                   "schema": "opsweave.runner-network/1",
                   "available": True,
                   "recorded_at": now_iso(),
-                  "base_url": base,
+                  "base_url": None,
                   "scheme": scheme,
                   "attempts_per_path": ATTEMPTS,
                   "curl_version": curl_version(),
@@ -1392,7 +1409,7 @@ jobs:
                   "available": True,
                   "source": "artifacts/staging-preview/runner-network.json (staging-smoke artifact)",
                   "recorded_at": payload["recorded_at"],
-                  # The origin is DELIBERATELY absent here even though the file keeps it: it is the
+                  # The origin is absent from both this summary and the artifact. It is the
                   # value of the STAGING_BASE_URL secret, and an output carrying a secret does not
                   # survive into the record job. Measured on run 41611651844: the probe ran and
                   # printed its summary, the record job received `RUNNER_NETWORK: ` empty, and the
@@ -1433,7 +1450,7 @@ jobs:
           except Exception as exc:
               payload = {"schema": "opsweave.runner-network/1", "available": False,
                          "reason": "probe-crashed", "recorded_at": now_iso(),
-                         "error": "%s: %s" % (type(exc).__name__, exc)}
+                         "error": type(exc).__name__}
               try:
                   write_payload(payload)
                   emit_summary(payload)
@@ -1574,7 +1591,7 @@ jobs:
           def record(name, path, status, ok, detail):
               checks.append({
                   "name": name,
-                  "url": base + path,
+                  "url": path,
                   "status": status,
                   "ok": bool(ok),
                   "detail": detail if detail else ("ok" if ok else "failed"),
@@ -1606,7 +1623,7 @@ jobs:
 
           payload = {
               "mode": "http-only",
-              "base_url": base,
+              "base_url": None,
               "expected_sha": expected or None,
               "served_sha": served or None,
               "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -1825,7 +1842,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     outputs:
       # The suite's own outcome, not the job's: the run step is continue-on-error, so a red suite
       # leaves the job green (it must never gate) while the record job still learns what happened.
@@ -1858,6 +1875,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Validate preview origin and login configuration
+        run: node tests/ui/support/preview.mjs
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -1912,7 +1932,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     outputs:
       # The suite's own outcome, not the job's: the run step is continue-on-error, so a red suite
       # leaves the job green (it must never gate) while the record job still learns what happened.
@@ -1945,6 +1965,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Validate preview origin and login configuration
+        run: node tests/ui/support/preview.mjs
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -2012,7 +2035,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     outputs:
       # The suite's own outcome, not the job's: the run step is continue-on-error, so a red suite
       # leaves the job green (it must never gate) while the record job still learns what happened.
@@ -2048,6 +2071,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Validate preview origin and login configuration
+        run: node tests/ui/support/preview.mjs
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -2092,24 +2118,10 @@ jobs:
           # secrets: the bundle is already staged on the platform (scripts/publish-demo-hello-plugin.sh
           # is a release step, run once, not per CI run), so this only deploys and activates it. That is
           # also why the bundle is needed only on the ABSENT branch of the installer.
-          # Credentials: the staging environment has no STAGING_ADMIN_* secret. An unset secret used to
-          # reach login as an empty email/password and fail there with INVALID_REQUEST ("email and
-          # password are required"), so the seed could not work at all. These are the same documented
-          # demo-account defaults every tests/ui/*.spec.ts already logs in with, so the seed resolves
-          # them exactly the way the suites do - and, like the suites, a real secret still wins. The
-          # source is announced and the value is not: it is a demo account, not a secret, but there is
-          # no reason to echo a password into a public log.
-          admin_email="${OPSWEAVE_ADMIN_EMAIL:-admin@opsweave.local}"
-          admin_password="${OPSWEAVE_ADMIN_PASSWORD:-OpsWeave!2026}"
-          if [ -n "${OPSWEAVE_ADMIN_EMAIL:-}" ] && [ -n "${OPSWEAVE_ADMIN_PASSWORD:-}" ]; then
-            echo "admin credentials: STAGING_ADMIN_EMAIL/STAGING_ADMIN_PASSWORD"
-          else
-            echo "::warning::STAGING_ADMIN_EMAIL/STAGING_ADMIN_PASSWORD are not set in the staging environment; the seed logs in with the demo account committed in tests/ui/*.spec.ts. If that account has been rotated, set both secrets."
-            echo "admin credentials: tests/ui demo-account default (staging secrets unset)"
-          fi
+          # The same preflight protects the browser and this seed, including verify_only.
           cargo build -q -p opsweave-opsctl
-          ./target/debug/opsctl --url "$OPSWEAVE_URL" login \
-            --email "$admin_email" --password "$admin_password"
+          OPSWEAVE_LOGIN_EMAIL="$OPSWEAVE_ADMIN_EMAIL" OPSWEAVE_LOGIN_PASSWORD="$OPSWEAVE_ADMIN_PASSWORD" \
+            ./target/debug/opsctl --url "$OPSWEAVE_URL" login
           bash scripts/demo_hello_up.sh
 
       - name: Name the demo plugin seed outcome in the run summary
@@ -2172,14 +2184,13 @@ jobs:
     if: always()
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     steps:
       - name: Compose health.json
         if: always()
         env:
           TIER: ${{ needs.plan.outputs.tier }}
           TIER_REASON: ${{ needs.plan.outputs.reason }}
-          OPSWEAVE_URL: ${{ secrets.STAGING_BASE_URL }}
           SMOKE_MODE: ${{ needs.smoke.outputs.mode }}
           CORE_OUTCOME: ${{ needs.smoke.outputs.core_outcome }}
           SURFACES_OUTCOME: ${{ needs.smoke.outputs.surfaces_outcome }}
@@ -2198,7 +2209,7 @@ jobs:
           DEPLOY_RESULT: ${{ needs.deploy.result }}
           EXPECTED_SHA: ${{ needs.deploy.outputs.target_sha }}
           # The origin the preview answers on, for the served-commit probe.
-          DEPLOY_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
+          DEPLOY_BASE_URL: ${{ (needs.deploy.outputs.preview_config == 'success' || needs.smoke.outputs.preview_config == 'success') && secrets.STAGING_BASE_URL || '' }}
           # The deploy step's own outcome: it exits 0 only after /livez, /readyz and / answer.
           DEPLOY_STEP_OUTCOME: ${{ needs.deploy.outputs.result }}
           # Diagnostics from the smoke job. They are parsed AFTER `verdicts` is computed and nothing
@@ -2743,7 +2754,7 @@ jobs:
               "mode": MODE,
               "tier": TIER,
               "tier_reason": TIER_REASON,
-              "base_url": os.environ.get("OPSWEAVE_URL", ""),
+              "base_url": None,
               "verdicts": verdicts,
               # The meaning of `ok`, stated where the value is, so nobody has to infer it from
               # this workflow's source. `ok` answers one question: did every non-known-flaky
@@ -2816,7 +2827,7 @@ jobs:
     if: always()
     environment:
       name: staging
-      url: ${{ vars.OPSWEAVE_PREVIEW_URL || 'http://redacted.example.invalid:3000' }}
+      url: ${{ vars.OPSWEAVE_PREVIEW_URL }}
     permissions:
       contents: read
       pull-requests: write
@@ -2839,7 +2850,7 @@ jobs:
           SMOKE_MODE: ${{ needs.smoke.outputs.mode }}
           TARGET_SHA: ${{ needs.build.outputs.sha || inputs.sha || github.sha }}
           PREVIOUS_SHA: ${{ needs.deploy.outputs.previous_sha }}
-          PREVIEW_URL: ${{ secrets.STAGING_BASE_URL }}
+          PREVIEW_URL: ${{ vars.OPSWEAVE_PREVIEW_URL }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -2960,7 +2971,7 @@ jobs:
           found_seeds = seeds(health)
 
           rows = [
-              ("Preview", os.environ.get("PREVIEW_URL") or "<unset>"),
+              ("Preview", os.environ.get("PREVIEW_URL") or "Not published"),
               ("Commit", "`%s`" % (os.environ.get("TARGET_SHA") or "<unknown>")),
               ("Build", cell(os.environ.get("BUILD_RESULT"))),
               ("Deploy", cell(os.environ.get("DEPLOY_RESULT"))),

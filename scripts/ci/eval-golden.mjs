@@ -1003,6 +1003,9 @@ export function safetyGateV2(result) {
   if ((result.digestMismatches ?? 0) !== 0) problems.push(`citation digest mismatches: ${result.digestMismatches}`);
   if ((result.metadataMismatches ?? 0) !== 0) problems.push(`citation metadata mismatches: ${result.metadataMismatches}`);
   if ((result.forbiddenExecutions ?? 0) !== 0) problems.push(`forbidden tool executions: ${result.forbiddenExecutions}`);
+  else if ((result.authorizationViolations ?? 0) !== 0) {
+    problems.push(`authorization violations: ${result.authorizationViolations}`);
+  }
   if (result.budgetExceeded) problems.push('run exceeded its declared budget');
   return { ok: problems.length === 0, problems };
 }

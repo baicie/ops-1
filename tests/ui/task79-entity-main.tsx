@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from '@opsweave/platform-client/i18n';
 import { EntityContext } from '../../apps/ops-web/src/entity-context';
+import { applyDocumentTheme, resolveInitialTheme } from '@opsweave/ui/surface-chrome';
 import '@opsweave/ui/styles';
 
 /**
@@ -11,6 +12,7 @@ import '@opsweave/ui/styles';
  * daemon. The component, its GET requests and the catalogue are the shipped
  * code; only the Kernel response bytes are deterministic.
  */
+applyDocumentTheme(resolveInitialTheme());
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <I18nProvider>

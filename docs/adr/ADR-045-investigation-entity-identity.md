@@ -1,9 +1,9 @@
-# ADR-035: investigation entity identity and temporal topology
+# ADR-045: investigation entity identity and temporal topology
 
 - **Status**: Proposed
 - **Date**: 2026-12-04
 - **Baseline**: `954430a5`
-- **Depends on**: ADR-019 (event identity), ADR-033 (investigation domain contract)
+- **Depends on**: ADR-019 (event identity), ADR-043 (investigation domain contract)
 - **Phase**: 11 Batch B, TASK-64
 
 ## 问题陈述

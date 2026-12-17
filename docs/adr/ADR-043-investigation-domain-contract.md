@@ -1,4 +1,4 @@
-# ADR-033: investigation domain contract
+# ADR-043: investigation domain contract
 
 - **Status**: Proposed
 - **Date**: 2026-12-04

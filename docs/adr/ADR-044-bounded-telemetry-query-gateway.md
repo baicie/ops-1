@@ -1,11 +1,11 @@
-# ADR-034: bounded telemetry query gateway
+# ADR-044: bounded telemetry query gateway
 
 - **Status**: Accepted
 - **Date**: 2026-12-04
 - **Baseline**: `954430a5`
-- **Depends on**: ADR-018 (automation principal), ADR-033 (investigation domain contract), `docs/standards/05-data.md`
+- **Depends on**: ADR-018 (automation principal), ADR-043 (investigation domain contract), `docs/standards/05-data.md`
 - **Phase**: 11 Batch B, TASK-63
-- **Amended by**: ADR-039 (provider-neutral connector query and connector-owned aggregation)
+- **Amended by**: ADR-049 (provider-neutral connector query and connector-owned aggregation)
 
 ## 问题陈述
 
@@ -86,7 +86,7 @@ Evidence。模型不能持有 attestation secret，不能指定 trust level。`e
 数据库上限约束、真实 Plugin transport、QueryResult 归一化和 Evidence 绑定。
 TASK-85 通过 `telemetry-source-query/v1` 完成了 Zabbix 与 Prometheus 共用的
 connector transport。transport 仍然只复用现有 Node data proxy/Gateway/attestation
-路径，Kernel 不包含 provider-specific client。详见 ADR-038 与 ADR-039。
+路径，Kernel 不包含 provider-specific client。详见 ADR-048 与 ADR-049。
 
 ## 回滚
 

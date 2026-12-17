@@ -9,7 +9,7 @@ exercised through deterministic plugin-transport fixtures, not a live Zabbix ins
 - repository: `baicie/ops-1`
 - baseSha: `9b6984b230677d31e583d67c1d803137fa6e25d8`
 - branch: `phase11/task79-entity-api`
-- worktree: `.`
+- worktree: `.` (checkout root)
 - initial status: clean
 - temporary evidence: `tests/ui/artifacts/task79/` (ignored, not a tracked baseline)
 - intended scope: entity contracts/read API, temporal subgraph, source metadata sync,

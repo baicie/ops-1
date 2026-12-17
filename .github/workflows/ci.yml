@@ -1131,6 +1131,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Check privacy rules and preview configuration
+        run: node --test tests/ci/check-repository-privacy.test.mjs tests/ci/preview-config.test.mjs
+      - name: Inspect the full checked-out index for private data
+        run: node tests/ci/check-repository-privacy.mjs
       - run: node tests/ci/check-spec-coverage.mjs
       # "Which suites does this change require" is answered twice - by
       # tests/ci/impact.mjs (read after the run) and by each workflow's

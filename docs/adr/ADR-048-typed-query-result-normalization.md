@@ -1,10 +1,10 @@
-# ADR-038: trusted normalized QueryResult
+# ADR-048: trusted normalized QueryResult
 
 - **Status**: Accepted
 - **Date**: 2026-12-05
-- **Depends on**: ADR-015 (evidence attestation), ADR-033 (investigation domain), ADR-034 (bounded query gateway), `docs/standards/05-data.md`
+- **Depends on**: ADR-015 (evidence attestation), ADR-043 (investigation domain), ADR-044 (bounded query gateway), `docs/standards/05-data.md`
 - **Phase**: 11 Batch 2, TASK-78
-- **Amended by**: ADR-039 (aggregation is a per-connector capability)
+- **Amended by**: ADR-049 (aggregation is a per-connector capability)
 
 ## Problem
 
@@ -84,7 +84,7 @@ source's observation times.
 `effectiveLimits` reports the bounds actually enforced. `truncation` reports whether
 the source or normalizer dropped any observation; dropping is never silent.
 
-ADR-039 retains the rule that a connector must not claim an aggregation it did not
+ADR-049 retains the rule that a connector must not claim an aggregation it did not
 execute, but moves the supported set from a global Zabbix-only RAW rule to a
 per-connector capability recorded in `effectiveAggregation`. Zabbix remains
 RAW-only. Prometheus may execute RAW/AVG/MIN/MAX through bounded template-generated

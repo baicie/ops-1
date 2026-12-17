@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { previewOrigin, reviewLogin } from './support/preview.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,22 +14,16 @@ import path from 'node:path';
  *   B4_MODE=after  pnpm --filter @opsweave/ui-tests exec playwright test b4-remaining
  */
 
-test.use({ channel: process.env.V3_CHANNEL || 'chrome', actionTimeout: 20_000, navigationTimeout: 60_000 });
+test.use({ channel: process.env.V3_CHANNEL || 'chrome', trace: 'off', actionTimeout: 20_000, navigationTimeout: 60_000 });
 
 const MODE = process.env.B4_MODE === 'after' ? 'after' : 'before';
 const OUT = path.resolve('../../artifacts/ui/visual-v3/b4-remaining', MODE);
-const BASE = process.env.OPSWEAVE_URL || 'http://127.0.0.1:5174';
-const EMAIL = 'admin@opsweave.local';
-const PASSWORD = 'OpsWeave!2026';
+const BASE = previewOrigin('OPSWEAVE_URL', process.env.OPSWEAVE_URL || 'http://127.0.0.1:5174');
 const PLUGIN = 'dev.opsweave.hello';
 const PIPELINE = 'host-metrics-pipeline';
 
 async function signIn(page: Page) {
-  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' });
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 30000 });
+  await reviewLogin(page, BASE);
 }
 
 /** Everything the four findings need, measured from the DOM and nowhere else. */

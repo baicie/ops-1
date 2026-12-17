@@ -13,7 +13,7 @@
 
 ## 规则文件
 
-这十一个文件是全部规则。索引必须完整：`tests/ci/check-path-integrity.mjs`
+以下文件构成项目规则。索引必须完整：`tests/ci/check-path-integrity.mjs`
 在某个文件缺席时失败，因为一条没人能发现的规则等于没有规则——这份索引
 原本只列了 09–11，前八条在仓库根目录里存在却不可达。
 
@@ -28,3 +28,4 @@
 - `09-oci-supply-chain.md`：OCI 不可变镜像、签名、镜像管理 socket 隔离、资源和供应链。
 - `10-language-agnostic.md`：语言无关 Runtime Protocol 与 SDK/业务边界。
 - `11-refactor-retirement-and-cleanup.md`：搬迁/退役的原子完成、门禁不得静默空转、活文档与历史记录的区分。
+- `12-repository-privacy.md`：外部资料授权、身份与环境脱敏、图片审查、索引检查和暴露处置。

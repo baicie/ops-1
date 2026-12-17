@@ -10,7 +10,7 @@ documents the original TASK-64 slice.**
   temporal relations, workspace/evidence guards.
 - `apps/kernel/src/entities.rs`: `resolve_entity`, `declare_relation`,
   `bounded_subgraph`.
-- ADR-035.
+- ADR-045.
 
 ## Verification
 

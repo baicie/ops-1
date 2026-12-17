@@ -22,7 +22,7 @@ Base: `phase11/ai-investigation` at `9b6984b2`.
   carrying an absence reason, while accepting a real zero and an explained
   absence.
 
-ADR-038 records the trust chain and the decision to refuse non-RAW aggregation
+ADR-048 records the trust chain and the decision to refuse non-RAW aggregation
 instead of mislabelling raw samples.
 
 ## Implementation

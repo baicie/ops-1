@@ -22,7 +22,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::{Acquire, PgPool};
 use uuid::Uuid;
 
 const MAX_PAYLOAD_BYTES: usize = 64 * 1024;
@@ -309,6 +309,46 @@ async fn store_event_inner(
     outer: Option<&mut sqlx::Transaction<'_, sqlx::Postgres>>,
 ) -> AppResult<(StatusCode, EventResponse)> {
     let correlation = correlation_key(req);
+    let mut owned = if outer.is_some() {
+        None
+    } else {
+        Some(db.begin().await?)
+    };
+    let mut outer = outer;
+
+    // Isolate each Event inside a SAVEPOINT so an idempotency conflict rolls
+    // back only this Event's side effects (including any Incident row it
+    // inserted) without disturbing earlier Events in a caller-owned batch
+    // transaction.
+    let mut event_tx = match (&mut owned, &mut outer) {
+        (Some(tx), _) => tx.begin().await?,
+        (None, Some(tx)) => tx.begin().await?,
+        (None, None) => unreachable!("either owned or outer transaction is present"),
+    };
+
+    // Check idempotency inside the transaction first so a replayed Event after
+    // its Incident closed—or a duplicate within the same poller batch—never
+    // creates a spurious recurrence Incident or job.
+    if let Some(existing) =
+        find_event_on(&mut *event_tx, req.workspace_id, req.source_id, key).await?
+    {
+        event_tx.rollback().await?;
+        if let Some(owned_tx) = owned.take() {
+            owned_tx.rollback().await?;
+        }
+        return Ok((
+            StatusCode::OK,
+            EventResponse {
+                event_id: existing.event_id,
+                incident_id: existing.incident_id,
+                deduplicated: true,
+                automation: None,
+            },
+        ));
+    }
+
+    // Evaluate out-of-order arrival inside the transaction so newer Events
+    // inserted earlier in the same poller page are visible.
     let late: bool = sqlx::query_scalar(
         "SELECT EXISTS(
              SELECT 1 FROM kernel.telemetry_events
@@ -319,19 +359,9 @@ async fn store_event_inner(
     .bind(req.source_id)
     .bind(correlation)
     .bind(req.occurred_at)
-    .fetch_one(db)
+    .fetch_one(&mut *event_tx)
     .await?;
 
-    let caller_tx = outer.is_some();
-    let mut owned = if caller_tx {
-        None
-    } else {
-        Some(db.begin().await?)
-    };
-    let tx: &mut sqlx::Transaction<'_, sqlx::Postgres> = match owned.as_mut() {
-        Some(tx) => tx,
-        None => outer.expect("outer transaction was checked above"),
-    };
     let active: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT incident_id, status FROM kernel.incidents
           WHERE workspace_id=$1 AND source_id=$2 AND correlation_key=$3
@@ -341,7 +371,7 @@ async fn store_event_inner(
     .bind(req.workspace_id)
     .bind(req.source_id)
     .bind(correlation)
-    .fetch_optional(&mut **tx)
+    .fetch_optional(&mut *event_tx)
     .await?;
 
     let mut incident_id = active.as_ref().map(|(id, _)| *id);
@@ -354,7 +384,7 @@ async fn store_event_inner(
         .bind(req.workspace_id)
         .bind(req.source_id)
         .bind(correlation)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *event_tx)
         .await?;
         let id = Uuid::new_v4();
         let title = incident_title(req);
@@ -385,7 +415,7 @@ async fn store_event_inner(
         .bind(req.workspace_id)
         .bind(req.source_id)
         .bind(recurrence)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *event_tx)
         .await?;
         incident_id = match inserted {
             Some(id) => Some(id),
@@ -404,12 +434,10 @@ async fn store_event_inner(
                 .bind(req.workspace_id)
                 .bind(req.source_id)
                 .bind(correlation)
-                .fetch_optional(&mut **tx)
+                .fetch_optional(&mut *event_tx)
                 .await?;
                 let Some(winner) = winner else {
-                    // The caller owns the transaction; returning the error
-                    // lets its transaction drop (rollback) instead of moving
-                    // the borrow out of this function.
+                    event_tx.rollback().await?;
                     return Err(AppError::conflict(
                         "EVENT_INCIDENT_CONFLICT",
                         "a concurrent Event changed this incident set; retry the same Idempotency-Key",
@@ -443,26 +471,31 @@ async fn store_event_inner(
     .bind(late)
     .bind(incident_id)
     .bind(correlation)
-    .fetch_optional(&mut **tx)
+    .fetch_optional(&mut *event_tx)
     .await?;
 
     if inserted.is_none() {
-        // Lost the idempotency race: return the winner's identifiers.
-        // The read below must see the winner's committed row, so this
-        // transaction has to release its snapshot and locks first. Dropping the
-        // owned transaction is an explicit rollback; a caller-owned one is left
-        // for that caller to roll back when it receives the result.
-        if let Some(owned) = owned.take() {
-            owned.rollback().await?;
+        // Lost the idempotency race: roll back the per-event savepoint so any
+        // incident inserted above is discarded even when running inside a
+        // caller-owned poller transaction.
+        event_tx.rollback().await?;
+        let existing = if let Some(owned_tx) = owned.take() {
+            owned_tx.rollback().await?;
+            find_event(db, req.workspace_id, req.source_id, key).await?
+        } else if let Some(outer_tx) = outer {
+            match find_event_on(&mut **outer_tx, req.workspace_id, req.source_id, key).await? {
+                Some(row) => Some(row),
+                None => find_event(db, req.workspace_id, req.source_id, key).await?,
+            }
+        } else {
+            unreachable!("either owned or outer transaction is present")
         }
-        let existing = find_event(db, req.workspace_id, req.source_id, key)
-            .await?
-            .ok_or_else(|| {
-                AppError::conflict(
-                    "EVENT_IDEMPOTENCY_CONFLICT",
-                    "the event conflicted but the winner is not readable",
-                )
-            })?;
+        .ok_or_else(|| {
+            AppError::conflict(
+                "EVENT_IDEMPOTENCY_CONFLICT",
+                "the event conflicted but the winner is not readable",
+            )
+        })?;
         return Ok((
             StatusCode::OK,
             EventResponse {
@@ -488,14 +521,14 @@ async fn store_event_inner(
         .bind(principal.principal_id())
         .bind(req.source_id)
         .bind(crate::automation_worker::default_max_attempts())
-        .execute(&mut **tx)
+        .execute(&mut *event_tx)
         .await?;
         job_id = Some(id);
     }
 
     if let Some(incident_id) = incident_id {
         crate::incidents::audit_automation_event(
-            tx,
+            &mut event_tx,
             principal.principal_id(),
             incident_id,
             json!({
@@ -511,7 +544,7 @@ async fn store_event_inner(
     }
 
     crate::audit::record_in_tx(
-        tx,
+        &mut event_tx,
         "telemetry.event.ingested",
         "AUTOMATION",
         &principal.principal_id().to_string(),
@@ -532,8 +565,9 @@ async fn store_event_inner(
     )
     .await?;
 
-    if let Some(owned) = owned.take() {
-        owned.commit().await?;
+    event_tx.commit().await?;
+    if let Some(owned_tx) = owned.take() {
+        owned_tx.commit().await?;
     }
     Ok((
         StatusCode::ACCEPTED,
@@ -1694,5 +1728,331 @@ mod tests {
             .await
             .unwrap();
         (status, String::from_utf8_lossy(&bytes).to_string())
+    }
+
+    async fn close_incident_for_test(pool: &PgPool, incident_id: Uuid) {
+        let service = Uuid::parse_str(crate::automation::AUTOMATION_USER_ID).unwrap();
+        sqlx::query(
+            "INSERT INTO kernel.incident_verdicts (incident_id,verdict,rationale,decided_by)
+             VALUES ($1,'CONFIRMED','fixture conclusion before closure',$2)",
+        )
+        .bind(incident_id)
+        .bind(service)
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE kernel.incidents SET status='CONCLUDED' WHERE incident_id=$1")
+            .bind(incident_id)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE kernel.incidents
+                SET status='CLOSED', closed_at=now(), closed_by=$2,
+                    closure_note='fixture closure', revision=revision+1
+              WHERE incident_id=$1",
+        )
+        .bind(incident_id)
+        .bind(service)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn poller_replayed_closed_problem_does_not_create_recurrence_or_job() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let native = format!("poller-replay-{}", Uuid::new_v4());
+        let first = event_request(workspace, source, &native, Utc::now());
+        let (_, first_view) = store_event(&pool, &actor, &first, &idempotency_key(&first))
+            .await
+            .unwrap();
+        let first_incident = first_view.incident_id.unwrap();
+        close_incident_for_test(&pool, first_incident).await;
+
+        let mut tx = pool.begin().await.unwrap();
+        let (code, resp) =
+            write_event_in_transaction(&pool, &actor, &first, &idempotency_key(&first), &mut tx)
+                .await
+                .unwrap();
+        assert_eq!(code, StatusCode::OK);
+        assert!(resp.deduplicated);
+        assert_eq!(resp.event_id, first_view.event_id);
+        assert_eq!(resp.incident_id, Some(first_incident));
+        tx.commit().await.unwrap();
+
+        let open_incidents: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM kernel.incidents WHERE source_id=$1 AND status='OPEN'",
+        )
+        .bind(source)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let events: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.telemetry_events WHERE source_id=$1")
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let jobs: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.automation_jobs WHERE source_id=$1")
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(open_incidents, 0);
+        assert_eq!(events, 1);
+        assert_eq!(jobs, 1);
+
+        cleanup_event_fixture(&pool, source, &[first_incident]).await;
+    }
+
+    #[tokio::test]
+    async fn poller_same_page_duplicate_is_deduplicated_within_transaction() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let native = format!("poller-dup-{}", Uuid::new_v4());
+        let req = event_request(workspace, source, &native, Utc::now());
+        let key = idempotency_key(&req);
+
+        let mut tx = pool.begin().await.unwrap();
+        let (c1, r1) = write_event_in_transaction(&pool, &actor, &req, &key, &mut tx)
+            .await
+            .unwrap();
+        let (c2, r2) = write_event_in_transaction(&pool, &actor, &req, &key, &mut tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+
+        assert_eq!(c1, StatusCode::ACCEPTED);
+        assert!(!r1.deduplicated);
+        assert_eq!(c2, StatusCode::OK);
+        assert!(r2.deduplicated);
+        assert_eq!(r2.event_id, r1.event_id);
+        assert_eq!(r2.incident_id, r1.incident_id);
+
+        let incidents: Vec<Uuid> =
+            sqlx::query_scalar("SELECT incident_id FROM kernel.incidents WHERE source_id=$1")
+                .bind(source)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let events: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.telemetry_events WHERE source_id=$1")
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let jobs: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.automation_jobs WHERE source_id=$1")
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(incidents.len(), 1);
+        assert_eq!(events, 1);
+        assert_eq!(jobs, 1);
+
+        cleanup_event_fixture(&pool, source, &incidents).await;
+    }
+
+    #[tokio::test]
+    async fn poller_same_page_out_of_order_marks_earlier_event_late() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let now = Utc::now();
+        let mut newer = event_request(workspace, source, "event-newer", now);
+        newer.correlation_key = Some(format!("same-trigger-{}", Uuid::new_v4()));
+        let mut older = event_request(
+            workspace,
+            source,
+            "event-older",
+            now - chrono::Duration::seconds(5),
+        );
+        older.correlation_key = newer.correlation_key.clone();
+
+        let mut tx = pool.begin().await.unwrap();
+        let (_, r_new) =
+            write_event_in_transaction(&pool, &actor, &newer, &idempotency_key(&newer), &mut tx)
+                .await
+                .unwrap();
+        let (_, r_old) =
+            write_event_in_transaction(&pool, &actor, &older, &idempotency_key(&older), &mut tx)
+                .await
+                .unwrap();
+        tx.commit().await.unwrap();
+
+        let new_late: bool =
+            sqlx::query_scalar("SELECT late FROM kernel.telemetry_events WHERE event_id=$1")
+                .bind(r_new.event_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let old_late: bool =
+            sqlx::query_scalar("SELECT late FROM kernel.telemetry_events WHERE event_id=$1")
+                .bind(r_old.event_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!new_late);
+        assert!(
+            old_late,
+            "earlier event inserted second in same tx must be marked late"
+        );
+
+        let incidents: Vec<Uuid> =
+            sqlx::query_scalar("SELECT incident_id FROM kernel.incidents WHERE source_id=$1")
+                .bind(source)
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        cleanup_event_fixture(&pool, source, &incidents).await;
+    }
+
+    #[tokio::test]
+    async fn poller_failed_batch_rollback_then_retry_ingests_cleanly() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let native = format!("poller-retry-{}", Uuid::new_v4());
+        let req = event_request(workspace, source, &native, Utc::now());
+        let key = idempotency_key(&req);
+
+        // First batch writes the event inside tx and then aborts before commit.
+        let mut failed_tx = pool.begin().await.unwrap();
+        let (_, first_attempt) =
+            write_event_in_transaction(&pool, &actor, &req, &key, &mut failed_tx)
+                .await
+                .unwrap();
+        assert!(!first_attempt.deduplicated);
+        failed_tx.rollback().await.unwrap();
+
+        // Retry batch commits cleanly with one Event, one Incident, and one Job.
+        let mut retry_tx = pool.begin().await.unwrap();
+        let (code, second_attempt) =
+            write_event_in_transaction(&pool, &actor, &req, &key, &mut retry_tx)
+                .await
+                .unwrap();
+        retry_tx.commit().await.unwrap();
+
+        assert_eq!(code, StatusCode::ACCEPTED);
+        assert!(!second_attempt.deduplicated);
+        let incident = second_attempt.incident_id.unwrap();
+        let events: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM kernel.telemetry_events WHERE source_id=$1")
+                .bind(source)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(events, 1);
+
+        cleanup_event_fixture(&pool, source, &[incident]).await;
+    }
+
+    #[tokio::test]
+    async fn poller_new_problem_after_closed_incident_creates_recurrence() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let correlation = format!("trigger-corr-{}", Uuid::new_v4());
+        let mut first = event_request(workspace, source, "evt-first", Utc::now());
+        first.correlation_key = Some(correlation.clone());
+        let (_, first_view) = store_event(&pool, &actor, &first, &idempotency_key(&first))
+            .await
+            .unwrap();
+        let first_incident = first_view.incident_id.unwrap();
+        close_incident_for_test(&pool, first_incident).await;
+
+        let mut recurrence_req = event_request(
+            workspace,
+            source,
+            "evt-second",
+            Utc::now() + chrono::Duration::seconds(5),
+        );
+        recurrence_req.correlation_key = Some(correlation);
+        let mut tx = pool.begin().await.unwrap();
+        let (code, second_view) = write_event_in_transaction(
+            &pool,
+            &actor,
+            &recurrence_req,
+            &idempotency_key(&recurrence_req),
+            &mut tx,
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+
+        assert_eq!(code, StatusCode::ACCEPTED);
+        assert!(!second_view.deduplicated);
+        let second_incident = second_view.incident_id.unwrap();
+        assert_ne!(second_incident, first_incident);
+        let rec_of: Option<Uuid> =
+            sqlx::query_scalar("SELECT recurrence_of FROM kernel.incidents WHERE incident_id=$1")
+                .bind(second_incident)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(rec_of, Some(first_incident));
+
+        cleanup_event_fixture(&pool, source, &[first_incident, second_incident]).await;
+    }
+
+    #[tokio::test]
+    async fn poller_savepoint_rolls_back_only_conflicting_event_incident() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let (workspace, source, actor) = seed_event_fixture(&pool).await;
+        let first = event_request(workspace, source, "evt-before", Utc::now());
+        let (_, first_view) = store_event(&pool, &actor, &first, &idempotency_key(&first))
+            .await
+            .unwrap();
+        let first_incident = first_view.incident_id.unwrap();
+        close_incident_for_test(&pool, first_incident).await;
+
+        // Batch has a genuinely new event AND a conflicting replay of a closed event.
+        // Neither may fail the other, and the conflicting replay must not open a second incident.
+        let fresh = event_request(
+            workspace,
+            source,
+            "evt-fresh-in-page",
+            Utc::now() + chrono::Duration::seconds(1),
+        );
+        let mut tx = pool.begin().await.unwrap();
+        let (c_fresh, r_fresh) =
+            write_event_in_transaction(&pool, &actor, &fresh, &idempotency_key(&fresh), &mut tx)
+                .await
+                .unwrap();
+        let (c_dup, r_dup) =
+            write_event_in_transaction(&pool, &actor, &first, &idempotency_key(&first), &mut tx)
+                .await
+                .unwrap();
+        tx.commit().await.unwrap();
+
+        assert_eq!(c_fresh, StatusCode::ACCEPTED);
+        assert!(!r_fresh.deduplicated);
+        assert_eq!(c_dup, StatusCode::OK);
+        assert!(r_dup.deduplicated);
+        assert_eq!(r_dup.incident_id, Some(first_incident));
+
+        let open_incidents: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT incident_id FROM kernel.incidents WHERE source_id=$1 AND status='OPEN'",
+        )
+        .bind(source)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(open_incidents, vec![r_fresh.incident_id.unwrap()]);
+
+        cleanup_event_fixture(&pool, source, &[first_incident, open_incidents[0]]).await;
     }
 }

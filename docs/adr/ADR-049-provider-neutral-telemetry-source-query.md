@@ -1,17 +1,17 @@
-# ADR-039: provider-neutral telemetry source query and connector-owned aggregation
+# ADR-049: provider-neutral telemetry source query and connector-owned aggregation
 
 - **Status**: Accepted
 - **Date**: 2026-12-06
 - **Baseline**: `2429bd72`
-- **Depends on**: ADR-015 (evidence attestation), ADR-034 (bounded telemetry query gateway), ADR-038 (typed QueryResult)
+- **Depends on**: ADR-015 (evidence attestation), ADR-044 (bounded telemetry query gateway), ADR-048 (typed QueryResult)
 - **Phase**: 11B, TASK-85
-- **Amends**: ADR-034's Zabbix-only transport boundary and ADR-038 D5's RAW-only connector rule
+- **Amends**: ADR-044's Zabbix-only transport boundary and ADR-048 D5's RAW-only connector rule
 
 ## Problem
 
-ADR-034 defined the bounded query gateway while Zabbix was the only telemetry
+ADR-044 defined the bounded query gateway while Zabbix was the only telemetry
 connector. Its first transport serialized Zabbix item ids to an upstream-shaped
-request, and ADR-038 made every connector RAW-only because the Zabbix history API
+request, and ADR-048 made every connector RAW-only because the Zabbix history API
 does not execute aggregation or re-bucketing.
 
 A second connector must not require a provider-specific branch in the Kernel.
