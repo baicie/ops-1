@@ -13,6 +13,8 @@ All paths are same-origin. User routes accept the `opsweave_session` HttpOnly co
 | GET | `/api/v1/apps/opsweave.ops/incidents` | the ops application's incident surface; requires an application grant |
 | GET | `/api/v1/apps/opsweave.ops/observability/fleet` | node liveness, staleness, instance counts and the resource sample — node health only, not APM/traces/logs |
 
+See [Ops session, node history and rollback](../contracts/ops-observation-recovery-v1.md) for the grant order, START counts and the inclusive observation window.
+
 The `/api/v1/apps/{applicationId}/...` paths require a row in
 `kernel.application_grants` for the calling account and answer
 `403 APPLICATION_FORBIDDEN` without one. A platform role does **not** imply an
@@ -35,7 +37,7 @@ their original gate and are permanent aliases for now.
 | POST | `/api/v1/plugins/{id}/activations` | `{ version, expectedRevision }` |
 | POST | `/api/v1/plugins/{id}/disable` | revokes effective routes |
 | POST | `/api/v1/plugins/{id}/enable` | requests redeploy, does not activate |
-| POST | `/api/v1/plugins/{id}/rollback` | `{ targetVersion, expectedRevision }` |
+| POST | `/api/v1/plugins/{id}/rollback` | `{ targetVersion, expectedRevision, desiredReplicas? } (inherit placement on rebuild)` |
 | POST | `/api/v1/plugins/{id}/uninstall` | retains data |
 | GET | `/api/v1/nodes` | node summaries with stale flag |
 | GET | `/api/v1/nodes/{id}` | node detail |
