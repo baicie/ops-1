@@ -47,8 +47,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('x-csrf-token', csrfToken);
   }
   const response = await fetch(path, { ...init, headers, credentials: 'same-origin' });
+  init.signal?.throwIfAborted();
   if (response.status === 204) return undefined as T;
   const text = await response.text();
+  init.signal?.throwIfAborted();
   let body: ErrorEnvelope | null = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = { message: text }; }
   if (!response.ok) {
@@ -69,7 +71,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
   postWithHeaders: <T>(path: string, body: unknown, headers: Record<string, string>) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body), headers }),
   // Every POST is one operator action, and the kernel refuses the deployment routes without

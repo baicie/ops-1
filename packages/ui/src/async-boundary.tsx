@@ -16,15 +16,7 @@ import { StatusIndicator, type IndicatorState } from './status-indicator';
  * "when did we see this" value is captured here, at the moment the promise resolved. It is
  * never synthesised from a timer and never back-dated.
  */
-export function useObservedPolling<T>(load: () => Promise<T>, intervalMs = 0) {
-  const [observedAt, setObservedAt] = React.useState<string | null>(null);
-  const { data, error, loading, reload } = usePolling(async () => {
-    const result = await load();
-    setObservedAt(new Date().toISOString());
-    return result;
-  }, intervalMs);
-  return { data, error, loading, reload, observedAt };
-}
+export const useObservedPolling = usePolling;
 
 /**
  * How many polling intervals a payload may age before it counts as stale. A poll that hits

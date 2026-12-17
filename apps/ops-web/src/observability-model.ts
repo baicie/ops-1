@@ -448,7 +448,7 @@ export function loadColumnEarnsWidth(rows: EntityRow[]): boolean {
 
 /* ── the time series ─────────────────────────────────────────────────────────── */
 
-/** One sample row of `GET /api/v1/nodes/{id}/resource-history`, as this page reads it. */
+/** One sample row of `GET /api/v1/apps/opsweave.ops/observability/nodes/{id}/history`, as this page reads it. */
 export interface HistorySample {
   sampleId: number;
   generation: number;
@@ -522,7 +522,7 @@ export function buildSeries(
   const span = Math.max(1, window.toMs - window.fromMs);
   const ordered = samples
     .map((sample) => ({ sample, at: Date.parse(sample.observedAt) }))
-    .filter((entry) => !Number.isNaN(entry.at))
+    .filter((entry) => entry.at >= window.fromMs && entry.at <= window.toMs)
     .sort((left, right) => left.at - right.at);
 
   const series: Series = { metric, segments: [], plotted: 0, missing: 0, gaps: 0, peak: null, newest: null };
