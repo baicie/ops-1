@@ -10,6 +10,21 @@ Convergence plan for the shared-bridge exposure: ADR-014 §9.
 The target host has **no** rust/node/psql toolchain, so images are built in CI only.
 Image: `ghcr.io/baicie/opsweave:<40-char-sha>` - never `latest`. Rollback = the previous SHA.
 
+## Before enabling staging-preview
+
+Configure the staging environment with a TLS origin in `STAGING_BASE_URL`, a dedicated
+`STAGING_ADMIN_EMAIL` and a unique `STAGING_ADMIN_PASSWORD`, including for verify-only
+runs. Retire old shared credentials and invalidate their sessions before restoring access.
+Keep the existing SSH and image settings. Leave the public variable `OPSWEAVE_PREVIEW_URL`
+empty for a private deployment. Only set it to a reviewed public link to the same preview.
+
+Browser reviews use `OPSWEAVE_ADMIN_EMAIL` and `OPSWEAVE_ADMIN_PASSWORD` from the
+environment. Supply `OPSWEAVE_URL` for B5, or `B1_STAGING` for B1. The B1 comparison
+requires a separate `B1_LOCAL_EMAIL` and `B1_LOCAL_PASSWORD` on the loopback frontend
+(default port 5173). Set `OPSWEAVE_PROXY_TARGET` explicitly before running the local
+Vite staging proxy. Keep credentials out of command lines, logs and recorded traces.
+See the [configuration contract](../../contracts/staging-preview.md) for recovery.
+
 ## 1. Build (CI, x86_64 runner)
 
 ```bash

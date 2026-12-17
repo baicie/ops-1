@@ -49,7 +49,9 @@ is never popped, applied, dropped or inspected with `git stash show`.
 
 ## The workspace record
 
-Every task writes these down before its first write, and keeps them for the PR:
+Keep the original record locally before the first write. In the PR use a repository
+slug, checkout-relative paths and temporary directory placeholders. Retain the
+actual owned paths locally for the deletion guard. See [P-12](../standards/12-repository-privacy.md).
 
 | field | why |
 |---|---|

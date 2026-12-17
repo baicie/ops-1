@@ -10,7 +10,7 @@ Executed with Playwright/Chromium against the running local Kernel at `http://12
 | 1024 × 900 | `overview-1024-light.png` | `overview-1024-dark.png` | Pass; sidebar/main composition remains readable |
 | 390 × 844 | `overview-390-light.png` | `overview-390-dark.png` | Pass; sidebar becomes a drawer, KPI cards stack |
 
-Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wizard.png`, `hello-extension.png`, `instance-logs.png`, plus the core routes (`plugins.png`, `nodes.png`, `activity.png`, `access.png`, `settings.png`, `ops-center.png`).
+Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wizard.png`, `hello-extension.png`, `instance-logs.png`, plus the core routes (`plugins.png`, `nodes.png`, `activity.png`, `access.png`, `settings.png`, `settings_diagnostics.png`, `ops-center.png`).
 
 ## Review notes
 
@@ -28,3 +28,13 @@ Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wiz
 - `core operator pages render` asserts headings and no overflow for Plugins, Nodes, Access, Settings, Diagnostics and Ops Center.
 - `dynamic remote extension` asserts the remote UMD loads, registers and calls the Gateway.
 - `instance log viewer` asserts a real log line arrives over SSE.
+
+## 2026-12-17 · 诊断页证据脱敏
+
+沿用 [原始采集记录](https://github.com/baicie/ops-1/commit/63c83a479cd42d585fbfada9b5da140320b8e491) 的三个浏览器截图，采集时使用隔离 Kernel 和相对数据目录。仅替换证据，保留原路径和状态含义。本次没有重跑浏览器矩阵，也没有修改页面行为。
+
+| 状态 | 数据来源 | 证据 |
+| --- | --- | --- |
+| 连接正常 | 登录后读取诊断接口 | [诊断页](../../artifacts/ui/settings_diagnostics.png) |
+| 字段缺失 | admin-polish 缺字段 fixture | [未知状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-unknown.png) |
+| 数据过期 | async-stale 轮询失败与测试时钟 fixture | [过期状态](../../artifacts/ui/g08-admin-polish/state-diagnostics-stale-clock.png) |
