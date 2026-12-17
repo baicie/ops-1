@@ -1,6 +1,6 @@
 # 执行计划 · 从第一周派工到发布评审
 
-[产品路线图](opsweave-next.md) · [集群任务 C/H/S/J](../design/cluster-observation-p1/04-work-packages.md) · [迁移任务 Z01–Z36](../design/ops-web-zeus/03-delivery.md) · [迁移验收 V0–V9](../design/ops-web-zeus/04-verification.md)
+[产品路线图](opsweave-next.md) · [第一阶段详细设计](opsweave-phase-1.md) · [集群任务 C/H/S/J](../design/cluster-observation-p1/04-work-packages.md) · [迁移任务 Z01–Z36](../design/ops-web-zeus/03-delivery.md) · [迁移验收 V0–V9](../design/ops-web-zeus/04-verification.md)
 
 **PLANNED · 2026-12-17 · `ede8f874`**。沿用两份已合入设计的编号。以下更新执行顺序与验收基线，不改变已存档的设计、权限或接口。周次为建议，完成以实测证据为准。
 

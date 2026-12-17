@@ -2,7 +2,7 @@
 
 **规划草案 · 2026-12-17 · 基于 `baicie/ops-1@ede8f874`**
 
-[执行计划与首批派工](opsweave-execution.md) · [集群设计](../design/cluster-observation-p1/README.md) · [Zeus 设计](../design/ops-web-zeus/README.md) · [实现状态](../IMPLEMENTATION_STATUS.md)
+[执行计划与首批派工](opsweave-execution.md) · [第一阶段详细设计](opsweave-phase-1.md) · [集群设计](../design/cluster-observation-p1/README.md) · [Zeus 设计](../design/ops-web-zeus/README.md) · [实现状态](../IMPLEMENTATION_STATUS.md)
 
 ## 下一次演示要回答什么
 
