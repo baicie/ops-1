@@ -4,6 +4,49 @@ Updated: 2026-10-22 (Asia/Shanghai)
 
 This file separates three things that must never be conflated: **implemented code**, **tests actually run**, and **design claims**. Entries not executed on real hardware are `NOT_RUN`, even when local simulations pass.
 
+## 2026-12-17 · Repository privacy and staging login
+
+**Implementation.** Repository maintainers added [P-12](standards/12-repository-privacy.md)
+and the [staging configuration contract](../contracts/staging-preview.md). The PR
+check reads the Git index. Three diagnostic images now use the reviewed captures
+from `63c83a47`. The existing routes, permissions, data model and image budget are
+unchanged. Historical reports retain the original observations with the staging
+host replaced by a reserved placeholder.
+
+**Local verification.** The privacy check on the pre-rewrite index with six
+private terms produced 28 rule matches, including overlapping classifications.
+An empty index failed closed. The revised index had no findings with the same
+terms. Neither result is a count of distinct incidents. Commands and evidence
+from the isolated checkout follow.
+
+| Check | Result |
+| --- | --- |
+| `node tests/ci/check-repository-privacy.mjs` and `node tests/ci/check-change-scope.mjs --staged` | Checked the index and reviewed the three intentional evidence replacements. Local OCR of the replacements found no workstation path markers. |
+| `node --test tests/ci/check-repository-privacy.test.mjs tests/ci/preview-config.test.mjs tests/ci/check-root-hygiene.test.mjs tests/ci/check-standards-location.test.mjs tests/ci/workflow-snapshot.test.mjs` | 51 passed, including refusal, timeout, offline and recovery cases. |
+| `cargo test --offline --locked -p opsweave-opsctl` and local CLI login | 8 passed. Explicit environment login exercised against a local Kernel. |
+| `node --test tests/ci/catalog-receipt-endpoint.test.mjs` and `node tests/ci/g13a_evidence_roundtrip.mjs` | 9 passed on isolated PostgreSQL. Fixture round trip passed, including workspace refusal and plugin restart. Real Zabbix and Gateway NOT_RUN. |
+| `pnpm build:web`, UI typecheck and `pnpm exec playwright test b5-visual-matrix.spec.ts -g 'b5 matrix'` from the UI test package | Both web builds passed. Local Chromium login and overview capture completed in 12 combinations of width, locale and theme. No visual equivalence claim. |
+| `bash tests/scripts/deploy-served-sha.test.sh`, workflow diagnostics and `actionlint` | 37 harness checks passed including rollback. Four loopback paths measured. The local page had no matching asset entry, so the separate asset-path check used a local HTTP fixture. Workflow lint passed. |
+| `python3 tests/contract/validate_contracts.py` and repository gates | 18 schemas and 7 examples checked. PNG budget, paths, standards, coverage, staging concurrency and impact checks passed. Impact check reported 56 warnings. |
+
+**Product and migration.** No release decision. Before deployment, configure TLS,
+a separate staging account and environment secrets as described in the contract.
+Keep the checks when reverting an application. No schema migration. Real staging,
+host upgrade failure, live permission changes and external secret rotation were
+NOT_RUN. Prior commits, other branch tips, downloaded artifacts and clones are
+outside the index check. The private list stays outside the repository. Review
+new images and data provenance manually.
+
+**History migration.** Maintainers checked the five published branches and one
+annotated tag in isolation. The rewritten graph preserves 577 commits and 31
+merge points. Local OCR flagged 35 distinct diagnostic images with workstation
+paths. The rewritten refs exclude those objects. Three reviewed captures are
+included here. Object IDs changed and old commit signatures no longer apply.
+For existing clones, preserve uncommitted work privately, start from a fresh
+checkout and review any patches before replaying them. Never push the original
+refs. Server caches, pull request refs, backups and third-party copies may still
+retain previous versions.
+
 ## 2026-12-16 · OPS-CLUSTER-P1 · Design only
 
 - [First-stage onboarding and observation](design/cluster-observation-p1/README.md) and ADR-034–036 are proposed. The [handoff](design/cluster-observation-p1/04-work-packages.md) records suggested owners and acceptance steps.

@@ -313,7 +313,7 @@ Modes:
 Options:
   --base-url <url>     Public origin written to OPSWEAVE_PUBLIC_URL in kernel.env (cookie security
                        and absolute links). Pass the address browsers use, e.g.
-                       http://redacted.example.invalid:18080. Falls back to the value already in staging.env,
+                       https://preview.example.invalid:18080. Falls back to the value already in staging.env,
                        and to http://127.0.0.1:18080 when the file only holds a placeholder.
   --json               With --status: JSON only on stdout.
   -h, --help           Show this help.
@@ -1892,7 +1892,7 @@ cmd_rollback() {
 
 main() {
   if [ -n "$BASE_URL_ARG" ] && ! printf '%s' "$BASE_URL_ARG" | grep -Eq '^https?://[A-Za-z0-9._~:/?#@!&()*+,;=%-]+$'; then
-    printf 'ERROR invalid --base-url value (expected an http(s) URL such as http://redacted.example.invalid:18080)\n' >&2
+    printf 'ERROR invalid --base-url value (expected an http(s) URL such as https://preview.example.invalid:18080)\n' >&2
     exit 2
   fi
   if [ -n "$SHA_ARG" ]; then
