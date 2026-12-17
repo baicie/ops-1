@@ -41,6 +41,18 @@ on:
         description: Full 40-character commit SHA to certify (must be on main)
         required: true
         type: string
+      staging_run_id:
+        description: Optional staging-preview.yml run id supplying candidate, bundle, and host status artifacts
+        required: false
+        type: string
+      image_digest:
+        description: Optional expected OCI image index digest (sha256:...) when certifying without a staging run
+        required: false
+        type: string
+      require_level:
+        description: Optional minimum receipt level to require (CODE_CERTIFIED, ARTIFACT_VERIFIED, STAGING_ACCEPTED)
+        required: false
+        type: string
   push:
     tags:
       - 'v*'
@@ -49,6 +61,7 @@ permissions:
   contents: read
   checks: read
   actions: read
+  packages: read
 
 concurrency:
   # Per certification, never shared. See the header.
@@ -119,6 +132,9 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
 
       - name: Wait for the suites this commit produced
         env:
@@ -159,28 +175,36 @@ jobs:
           node scripts/ci/release-check-ledger.mjs \
             --repo "$REPO" --sha "$SHA" --budget-seconds "${CERTIFY_WAIT_SECONDS:-2400}"
 
-      - name: Write the receipt
+      - name: Write and verify the receipt with independent evidence
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SHA: ${{ needs.resolve.outputs.sha }}
           REF: ${{ needs.resolve.outputs.ref }}
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          REQUIRE_LEVEL: ${{ inputs.require_level }}
         run: |
           set -euo pipefail
-          # The run id recorded in the receipt is the LATEST ci.yml run for this
-          # commit, which is the run whose `ci-gate` verdict the merge gate would
-          # have consulted. Recording this certification run instead would make
-          # the receipt cite a run that decided nothing.
-          RUN="$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=50" \
-            --jq '[.workflow_runs[] | select(.path | endswith("/ci.yml"))] | .[0].id' 2>/dev/null || echo "")"
-          if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
-            echo "::error::no ci.yml run exists for $SHA; there is nothing to certify"
-            exit 1
-          fi
-          node scripts/release-receipt.mjs write \
-            --repo "$REPO" --run "$RUN" --sha "$SHA" --ref "$REF" \
-            --image-digest "${IMAGE_DIGEST:-}" \
+          args=(
+            --repo "$REPO"
+            --sha "$SHA"
+            --ref "$REF"
+            --evidence-dir /tmp/certification-evidence
             --out "release-receipt-${SHA}.json"
+          )
+          if [ -n "${STAGING_RUN_ID:-}" ]; then
+            args+=(--staging-run "$STAGING_RUN_ID")
+          fi
+          if [ -n "${IMAGE_DIGEST:-}" ]; then
+            args+=(--image-digest "$IMAGE_DIGEST")
+          fi
+          if [ -n "${REQUIRE_LEVEL:-}" ]; then
+            args+=(--require-level "$REQUIRE_LEVEL")
+          fi
+          node scripts/ci/collect-certification-evidence.mjs "${args[@]}"
 
       - name: Upload the receipt
         uses: actions/upload-artifact@v4

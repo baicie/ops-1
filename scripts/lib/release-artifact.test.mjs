@@ -215,3 +215,10 @@ test('TASK-60 a platform-only candidate cannot claim plugin bundle verification'
   assert.equal(result.scopes.PLUGIN_BUNDLE, VERIFICATION_STATE.UNAVAILABLE);
   assert.equal(result.scopes.FULL_DEPLOYMENT, VERIFICATION_STATE.REFUSED);
 });
+
+test('TASK-60 duplicate platform entries refuse candidate validation', () => {
+  const frozen = manifest();
+  frozen.artifact.platformManifests.push({ ...frozen.artifact.platformManifests[0] });
+  const problems = validateReleaseArtifact(frozen);
+  assert.ok(problems.some((problem) => /repeats linux\/amd64/.test(problem)), JSON.stringify(problems));
+});

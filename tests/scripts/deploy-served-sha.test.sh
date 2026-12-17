@@ -67,10 +67,14 @@ write_curl_stub() {
 #!/usr/bin/env bash
 url=""
 want_code=0
+out_file=""
+cookie_jar=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    -o|-w) want_code=1; shift 2 ;;
-    --connect-timeout|--max-time) shift 2 ;;
+    -o) out_file="$2"; want_code=1; shift 2 ;;
+    -w) want_code=1; shift 2 ;;
+    -c) cookie_jar="$2"; shift 2 ;;
+    -b|-H|--data-binary|--config|--connect-timeout|--max-time) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac
@@ -81,8 +85,32 @@ code=404
 body=""
 case "$path" in
   /livez) code=200 ;;
-  /readyz) code=200 ;;
+  /readyz)
+    case "${STUB_READYZ_MODE:-empty}" in
+      ok) code=200; body='{"status":"ready","database":"connected"}' ;;
+      fail) code=503; body='{"status":"not_ready","database":"unavailable"}' ;;
+      *) code=200 ;;
+    esac
+    ;;
   /) code=200; body='<html><body><div id="root"></div></body></html>' ;;
+  /api/v1/auth/login)
+    if [ "${STUB_AUTH_MODE:-off}" = "ok" ]; then
+      code=200
+      body='{"csrfToken":"stub-csrf"}'
+    fi
+    ;;
+  /api/v1/plugins)
+    if [ "${STUB_AUTH_MODE:-off}" = "ok" ]; then
+      code=200
+      body='[{"id":"opsweave.data-catalog","activeVersion":"0.0.1","isSystem":false}]'
+    fi
+    ;;
+  /api/v1/plugins/opsweave.data-catalog)
+    if [ "${STUB_AUTH_MODE:-off}" = "ok" ]; then
+      code=200
+      body='{"id":"opsweave.data-catalog","activeRevision":{"id":"rev-abc-123","version":"0.0.1","generation":4,"status":"ACTIVE"}}'
+    fi
+    ;;
   /api/v1/version)
     case "${STUB_VERSION_MODE:-ok}" in
       unavailable) code=503 ;;
@@ -97,6 +125,12 @@ case "$path" in
     esac
     ;;
 esac
+if [ -n "$cookie_jar" ]; then
+  : >"$cookie_jar"
+fi
+if [ -n "$out_file" ] && [ "$out_file" != "/dev/null" ]; then
+  printf '%s' "$body" >"$out_file"
+fi
 if [ "$want_code" -eq 1 ]; then
   if [ "$code" = "200" ] || [ "$code" = "503" ]; then printf '%s' "$code"; else printf '000'; fi
   exit 0
@@ -379,6 +413,31 @@ CODE="$(STUB_REPO_DIGEST="$DIGEST" STUB_MANIFEST_DIGEST="$DIGEST" run_rollback "
 check "rollback exit code is zero" "$CODE" "0"
 check_contains "rollback pinned the recorded digest" "$SB/root/staging.env" "OPSWEAVE_IMAGE=$IMAGE_REPO@$DIGEST"
 check_contains "rollback log names the pinned digest" "$SB/stderr.log" "pinned to $DIGEST"
+
+# --- 9. --status --json emits real active_revision_id, generation, and business_result when available, and null when absent ---
+printf '\n[9] --status --json emits active_revision_id, generation, and business_result from live API + /readyz (or null)\n'
+SB="$SCENARIO_DIR/status-readback"
+setup_sandbox "$SB"
+cat >"$SB/root/kernel.env" <<'EOF'
+OPSWEAVE_BOOTSTRAP_ADMIN_EMAIL=admin@opsweave.local
+OPSWEAVE_BOOTSTRAP_ADMIN_PASSWORD=secret
+EOF
+DIGEST="sha256:$(printf 'e%.0s' {1..64})"
+CODE="$(STUB_REPO_DIGEST="$DIGEST" STUB_MANIFEST_DIGEST="$DIGEST" STUB_READYZ_MODE=ok STUB_AUTH_MODE=ok run_deploy_digest "$SB" "$NEW_SHA" "$NEW_SHA" ok "$DIGEST")"
+check "deploy with live metadata exit code is zero" "$CODE" "0"
+CODE="$(STUB_READYZ_MODE=ok STUB_AUTH_MODE=ok sandbox_exec "$SB" "$NEW_SHA" ok bash "$DEPLOY_SCRIPT" --status --json)"
+check "status --json exit code is zero" "$CODE" "0"
+check_contains "current_json includes active_revision_id" "$SB/stdout.log" '"active_revision_id": "rev-abc-123"'
+check_contains "current_json includes generation 4" "$SB/stdout.log" '"generation": 4'
+check_contains "status_json includes structured business_result" "$SB/stdout.log" '"statusCode":200'
+
+SB_FAIL="$SCENARIO_DIR/status-unavailable-meta"
+setup_sandbox "$SB_FAIL"
+CODE="$(STUB_READYZ_MODE=fail STUB_AUTH_MODE=off sandbox_exec "$SB_FAIL" "$OLD_SHA" ok bash "$DEPLOY_SCRIPT" --status --json)"
+check "status --json without auth still exits 0" "$CODE" "0"
+check_contains "missing auth yields null active_revision_id" "$SB_FAIL/stdout.log" '"active_revision_id": null'
+check_contains "missing auth yields null generation" "$SB_FAIL/stdout.log" '"generation": null'
+check_contains "failing /readyz records statusCode 503" "$SB_FAIL/stdout.log" '"statusCode":503'
 
 printf '\n%s passed, %s failed\n' "$PASSED" "$FAILED"
 [ "$FAILED" -eq 0 ]

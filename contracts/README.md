@@ -47,3 +47,10 @@ These are design contracts. The Kernel/API implementation must be verified separ
 - Decision record: [ADR-032](../docs/adr/ADR-032-immutable-release-artifact-identity.md).
 - The example's digests are syntax samples. They are not evidence that any
   registry object exists.
+- `release-receipt-v1.md` — receipt state ladder and the required independent
+  binding between image index, target platform manifest, config digest and
+  observed platform, plus trusted staging business acceptance criteria.
+- `schema/staging-business-acceptance.v1.schema.json` — trusted business
+  acceptance case schema (`expectedStatusCode`, `matchMode`, `requiredFields`)
+  that prevents a receipt writer from grading a consistent failure as passing.
+- Decision record: [ADR-033](../docs/adr/ADR-033-receipt-evidence-binding-and-historical-compatibility.md).

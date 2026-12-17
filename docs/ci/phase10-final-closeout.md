@@ -40,12 +40,12 @@ run, or a command run on this machine. Nothing is estimated.
 | TASK-56 registry credential | **BLOCKED_AUTH** | exact permission and storage stated |
 | TASK-57 capacity decision | **BLOCKED_AUTH** | three options with costs, none executed |
 | TASK-58A registry adapter | **implemented + real GHCR readback** | four digests (index/manifest/config/imageId) and seven states. Real HTTPS/Bearer/OCI-index reads on 2026-12-03: current build digest `VERIFIED`, the 12-01 digest against the same SHA tag `MISMATCH` (the tag was rewritten), immutable digest `VERIFIED`. Evidence: `docs/ci/phase10-registry-and-receipt-evidence.md`. Staging-host credential is still TASK-56 |
-| TASK-58B receipt states | **implemented and wired** | write/verify independently re-read GHCR; receipt for `ea4bbcd3` reaches `ARTIFACT_VERIFIED`; tampering the expected digest yields `NOT_CERTIFIED`. 48 receipt tests + 22 state tests. `STAGING_ACCEPTED` is still not reachable without TASK-56/57 |
+| TASK-58B receipt states | **implemented and wired** | write/verify independently re-read GHCR for new digest-first evidence; a historical pre-TASK-60 receipt is readable but cannot be elevated under the current verifier. Tampering the expected digest yields `NOT_CERTIFIED`. The current tests cover the code floor, artifact identity and staging evidence ladder. `STAGING_ACCEPTED` is still not reachable without TASK-56/57 |
 | TASK-58C identity chain | **commit link verified end to end** | `/api/v1/version` on a real install reports `"commitSha":"911e0e45..."` (#294, #300). Links above it are unverified — they need a real deployment |
 | TASK-59 three-layer verdict | **implemented, 19 cases** | a staging failure no longer becomes a code failure: run `46465294901` said `CODE FAILED` for a commit whose code suites passed; it now reports code VERIFIED / staging FAILED / release BLOCKED (#302) |
 | TASK-41B fresh install | **ACCEPTED on Linux** | run `47160916123` (attempt 1, exact SHA `cfdf33e5`): real Runtime image install, four services healthy, node READY, signed data plugins installed/deployed/activated READY, Gateway request 200, container labels match deployment/instance/version, 33/33 API business assertions. Evidence: `docs/ci/evidence/task-41b-44-platform-linux-47160916123.json` |
 | TASK-41C upgrade | **ACCEPTED** | run `47161059763` (attempt 1, exact `cfdf33e5`): historical build `8d9daad9` schema 36 upgraded to schema 37; 3 workspaces, 4 users, dataset records, package digests, active revisions and audit trail survived; plugin upgrade 0.0.2 and rollback 0.0.1; RBAC A=200/B=404/viewer write=403; code rollback REFUSED across the forward-only migration; DB restore recovery PASS; wrong exact SHA rejected. Evidence: `docs/ci/evidence/task-41c-historical-upgrade-47161059763.json` |
-| TASK-42 backup / DR | **ACCEPTED** | run `47161051342` (attempt 1, exact `cfdf33e5`): format 2 backup schema 37; fresh isolated target; restore recreated plugin roles and rebound DSNs; both plugins READY; business digest identical before/after; new ingestion run SUCCEEDED; RPO 0 s, RTO 138 s; corrupt dump, missing key/registry, wrong target, interrupted restore and still-running source all refused. 46/46 assertions. Evidence: `docs/ci/evidence/task-42-product-recovery-47161051342.json` |
+| TASK-42 backup / DR | **ACCEPTED** | run `47161051342` (attempt 1, exact `cfdf33e5`): format 2 backup schema 37; fresh isolated target; restore recreated plugin roles and rebound DSNs; both plugins READY; business digest identical before/after; new ingestion run SUCCEEDED; RPO 0 s, RTO 141 s; corrupt dump, missing key/registry, wrong target, interrupted restore and still-running source all refused. 46/46 assertions. Evidence: `docs/ci/evidence/task-42-product-recovery-47161051342.json` |
 | TASK-43 security audit | **partially** | see §10 |
 | TASK-44 golden path | **ACCEPTED** | run `47160916123` (attempt 1, exact `cfdf33e5`): real Chromium login → node READY → both plugins ACTIVE → catalog upgrade through the install wizard → records unchanged → two-step rollback through the product API → records unchanged at 390 px. `golden-path.json` overall PASS; API/browser/business all PASS; screenshots retained in the run artifact |
 | TASK-45 this document | **done** | — |
@@ -387,12 +387,12 @@ result.
 | 1 | Exact candidate code verification | **PASS** | `ci.yml` run `47160916511` success; main verification on `cfdf33e5` reports `codeVerdict: VERIFIED`, all 5 required code workflows success; the 10 required contexts are enforced | `cfdf33e5`, run `47160916511` / `47160916318` |
 | 2 | Required checks enforced | **PASS** | ruleset `26958761`: 10 contexts, `strict=true`, `bypass_actors=0`; proof A observed (a missing `ci-gate` blocks), proof F observed (a whole green PR merges) | `ruleset-enforcement-record.md` |
 | 3 | No blocking P0/P1 | **PASS for the code this phase touched** | every defect found was fixed with a named counterfactual; none is open | task table §2 |
-| 4 | Registry artifact identity | **PASS — at artifact level** | Real GHCR HTTPS readback for `cfdf33e5`: expected index `sha256:f9d81358…` = observed index; amd64 manifest `sha256:03300b00…`; config `sha256:1b4d6bbb…`. Receipt reaches **ARTIFACT_VERIFIED** and `verify` independently re-reads GHCR; a tampered digest becomes `NOT_CERTIFIED`. The older `ea4bbcd3` tag rewrite remains a recorded counterfactual | `cfdf33e5`, build `47160916295`, ci `47160916511` |
+| 4 | Registry artifact identity | **PASS — independent readback only** | Real GHCR HTTPS readback for `cfdf33e5`: expected index `sha256:f9d81358…` = observed index; amd64 manifest `sha256:03300b00…`; config `sha256:1b4d6bbb…`. The historical receipt still uses pre-TASK-60 fields and is intentionally not elevated by the current verifier. A new candidate must carry digest, platform manifest and config expectations. The older `ea4bbcd3` tag rewrite remains a recorded counterfactual | `cfdf33e5`, build `47160916295`, ci `47160916511` |
 | 5 | Real staging acceptance | **BLOCKED_AUTH** | Final run `47160916295` (2026-12-03): build succeeded and pushed `sha256:f9d81358…`, then the host pull answered `denied: denied` and capacity reported `freeSlotsTotal: 0` / `NO_CAPACITY` | needs TASK-56 + TASK-57 |
 | 6 | Fresh installation / upgrade | **PASS** | Linux Runtime install + real historical upgrade: run `47160916123` (install/business) and `47161059763` (schema 36→37, plugin upgrade/rollback, DB restore recovery) | `cfdf33e5`, runs `47160916123`, `47161059763` |
-| 7 | Product disaster recovery | **PASS** | format 2 backup, fresh isolated target, plugin roles/DSNs rebound, both plugins READY, business digest identical, new business run SUCCEEDED; RPO 0 s / RTO 138 s; refusal counterfactuals pass | `cfdf33e5`, run `47161051342` |
+| 7 | Product disaster recovery | **PASS** | format 2 backup, fresh isolated target, plugin roles/DSNs rebound, both plugins READY, business digest identical, new business run SUCCEEDED; RPO 0 s / RTO 141 s; refusal counterfactuals pass | `cfdf33e5`, run `47161051342` |
 | 8 | Complete browser golden path | **PASS** | real Chromium login, node/plugin identity, catalog upgrade and two-step rollback, records unchanged; 1440 px and 390 px screenshots; API/browser/business all PASS | `cfdf33e5`, run `47160916123` |
-| 9 | Independently verified release receipt | **PARTIAL** | final receipt `docs/ci/evidence/release-receipt-cfdf33e5.json` reaches **ARTIFACT_VERIFIED** and is independently re-verified against GHCR; **STAGING_ACCEPTED is not reachable** because no deployment serves the candidate | `cfdf33e5`, blocked by 5 |
+| 9 | Independently verified release receipt | **PARTIAL** | the independent GHCR readback for `cfdf33e5` is verified, while the historical receipt `docs/ci/evidence/release-receipt-cfdf33e5.json` is not re-accepted at `ARTIFACT_VERIFIED` by the current digest-first verifier (`verify` returns `NOT_CERTIFIED`; the file is unchanged). **STAGING_ACCEPTED is not reachable** because no deployment serves the candidate | `cfdf33e5`, blocked by 5 |
 
 **RELEASE = NO_GO.**
 
@@ -400,16 +400,20 @@ One condition is unmet: **real staging acceptance**. Final candidate run
 `47160916295` (2026-12-03) still shows both blockers at once — GHCR answers `denied`
 for `ghcr.io/baicie/opsweave`, and `freeSlots=0` with four instances on `staging-node`.
 The receipt therefore cannot reach `STAGING_ACCEPTED`; it reaches
-`ARTIFACT_VERIFIED` and no higher. Both blockers are external authorisations, not code.
+no higher than the code-level result under the current verifier because the
+historical receipt lacks digest-first component fields. Its stored
+`ARTIFACT_VERIFIED` claim is a historical record, not a current verification
+result: the current verifier reports `NOT_CERTIFIED` and does not rewrite the
+file. Both blockers are external authorisations, not code.
 
 **What changed in this revision.** The independent conditions moved:
 
 - Fresh Linux install + real business path: PASS (`47160916123`).
 - Historical schema 36→37 upgrade with business state: PASS (`47161059763`).
-- Complete product DR: PASS (`47161051342`, RPO 0 s / RTO 138 s).
+- Complete product DR: PASS (`47161051342`, RPO 0 s / RTO 141 s).
 - Complete browser golden path: PASS (`47160916123`).
-- Registry artifact identity: PASS at artifact level, including a real GHCR read and
-  an independently re-verified receipt for `cfdf33e5`.
+- Registry artifact identity: PASS for the independent GHCR readback. A new
+  digest-first receipt is still required for receipt-level artifact verification.
 - `codeVerdict` no longer absorbs a staging failure: run `46465294901` is the
   regression fixture; the current verdict is `code VERIFIED / staging FAILED /
   release BLOCKED` (TASK-59).

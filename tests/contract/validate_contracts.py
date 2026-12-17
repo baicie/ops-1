@@ -18,6 +18,20 @@ def load(path: Path):
         return json.load(handle)
 
 
+def release_artifact_candidate_id(document):
+    identity = {
+        key: document[key]
+        for key in ("source", "build", "artifact")
+    }
+    canonical = json.dumps(
+        identity,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return "ra1:" + hashlib.sha256(canonical).hexdigest()
+
+
 def check_schema(path: Path):
     schema = load(path)
     try:
@@ -36,6 +50,13 @@ def validate(path: Path, schema_path: Path):
     document = load(path)
     for error in sorted(validator.iter_errors(document), key=lambda item: list(item.path)):
         FAILURES.append(f"{path.relative_to(ROOT)}: {error.message}")
+    if schema_path.name == "release-artifact.v1.schema.json":
+        expected = release_artifact_candidate_id(document)
+        if document.get("candidateId") != expected:
+            FAILURES.append(
+                f"{path.relative_to(ROOT)}: candidateId does not match "
+                f"source/build/artifact identity, expected {expected}"
+            )
 
 
 def main() -> int:
@@ -53,9 +74,23 @@ def main() -> int:
         "log-event.json": "log-event.v1.schema.json",
         "frontend-asset-index.json": "frontend-asset-index.v1.schema.json",
         "release-artifact.json": "release-artifact.v1.schema.json",
+        "staging-business-acceptance.json": "staging-business-acceptance.v1.schema.json",
     }
     for example, schema in mapping.items():
         validate(CONTRACTS / "examples" / example, CONTRACTS / "schema" / schema)
+
+    # Negative contract check: a business acceptance case cannot expect a non-2xx
+    # failure status code or omit requiredFields.
+    biz_schema = schemas.get("staging-business-acceptance.v1.schema.json")
+    if biz_schema:
+        bad_biz = load(CONTRACTS / "examples" / "staging-business-acceptance.json")
+        bad_biz["assertion"]["expectedStatusCode"] = 500
+        if jsonschema.Draft202012Validator(biz_schema).is_valid(bad_biz):
+            FAILURES.append("staging-business-acceptance schema accepted status code 500")
+        empty_fields = load(CONTRACTS / "examples" / "staging-business-acceptance.json")
+        empty_fields["assertion"]["requiredFields"] = {}
+        if jsonschema.Draft202012Validator(biz_schema).is_valid(empty_fields):
+            FAILURES.append("staging-business-acceptance schema accepted empty requiredFields")
 
     # Negative contract checks: v1.0 must not be read as v1.1, tag images must be rejected.
     manifest_schema = schemas["plugin-manifest.v1.schema.json"]
