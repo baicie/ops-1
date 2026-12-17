@@ -10,7 +10,7 @@ Executed with Playwright/Chromium against the running local Kernel at `http://12
 | 1024 × 900 | `overview-1024-light.png` | `overview-1024-dark.png` | Pass; sidebar/main composition remains readable |
 | 390 × 844 | `overview-390-light.png` | `overview-390-dark.png` | Pass; sidebar becomes a drawer, KPI cards stack |
 
-Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wizard.png`, `hello-extension.png`, `instance-logs.png`, plus the core routes (`plugins.png`, `nodes.png`, `activity.png`, `access.png`, `settings.png`, `ops-center.png`).
+Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wizard.png`, `hello-extension.png`, `instance-logs.png`, plus the core routes (`plugins.png`, `nodes.png`, `activity.png`, `access.png`, `settings.png`, `settings_diagnostics.png`, `ops-center.png`).
 
 ## Review notes
 
@@ -28,3 +28,14 @@ Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wiz
 - `core operator pages render` asserts headings and no overflow for Plugins, Nodes, Access, Settings, Diagnostics and Ops Center.
 - `dynamic remote extension` asserts the remote UMD loads, registers and calls the Gateway.
 - `instance log viewer` asserts a real log line arrives over SSE.
+## 2026-12-17 · OPS-PUBLIC-OBS
+
+The following three diagnostic captures were regenerated at their existing paths on an isolated local Kernel with relative data and web roots. This replaces the earlier workstation-specific captures. The paths still resolve and the tracked image budget is unchanged.
+
+- [Connected](../../artifacts/ui/settings_diagnostics.png) uses the authenticated diagnostics response.
+- [Unknown](../../artifacts/ui/g08-admin-polish/state-diagnostics-unknown.png) uses the missing-field fixture in `admin-polish.spec.ts`.
+- [Stale](../../artifacts/ui/g08-admin-polish/state-diagnostics-stale-clock.png) uses the failed-poll fixture and clock in `async-stale.spec.ts`.
+
+The [observation matrix](observability-state-matrix.md) was reviewed in Chromium at 1440, 1024 and 390 CSS pixels in English and Simplified Chinese, light and dark. Before the fix a real authorized session returned to login. The repaired session showed the fleet and three series, with separate segments for a collection gap and a restart. A stopped instance was excluded. The remaining unreachable instance was not marked ready. Mobile stacked fields retained the status, time controls and graph labels.
+
+The first live run had no instance rows, leaving eight desktop row-height measurements unavailable. Repeating with one START and one STOP record produced all 24 measurements. The isolated database holds synthetic observations. Session, API and rendering are real. Per-run screenshots and metrics stay in the run output, outside the curated PNG set. This is manual review and DOM measurement, without a pixel-diff claim.
