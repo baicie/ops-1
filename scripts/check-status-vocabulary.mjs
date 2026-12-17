@@ -31,9 +31,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC_ROOTS = [
   'apps/platform-console/src',
   'apps/ops-web/src',
+  'apps/ops-web/zeus/src',
   'packages/ui/src',
   'packages/platform-client/src',
-].map((dir) => path.join(ROOT, dir)).filter((dir) => fs.existsSync(dir));
+].map((dir) => path.join(ROOT, dir));
+// Fail closed: `.filter(existsSync)` used to drop a renamed or moved root and
+// report a clean scan of everything that remained. A missing root is a broken
+// gate, never an exemption.
+const MISSING_ROOTS = SRC_ROOTS.filter((dir) => !fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory());
+if (MISSING_ROOTS.length > 0) {
+  console.error('status-vocabulary: these source roots are missing, so they were NOT scanned:');
+  for (const dir of MISSING_ROOTS) console.error('  ' + path.relative(ROOT, dir));
+  console.error('A new workspace package must be added to SRC_ROOTS; a removed one removed from it.');
+  process.exit(1);
+}
 
 /** Real acronyms. Anything else in caps is a wire code or a design tag wearing prose. */
 const ACRONYMS = new Set(['CPU','GPU','MB','GB','MIB','GIB','API','URL','URI','JSON','YAML','HTTP','HTTPS','UTC','ISO','ID','IP','DNS','TLS','SSE','OCI','RBAC','UI','UX','OK','PDF','CSV','SHA256','CLI','SDK','ZIP','CSRF','SSO']);
@@ -70,6 +81,12 @@ function resolveSource(relPath) {
   return null;
 }
 
+const violations = [];
+
+function fail(message) {
+  violations.push({ where: 'status-vocabulary', rule: 'missing-source', detail: message });
+}
+
 function readCodes() {
   const statusMap = resolveSource('status-tone.ts');
   if (!statusMap) fail('status-tone.ts is missing from every source root');
@@ -93,7 +110,6 @@ function walk(dir, out = []) {
 }
 
 const CODES = readCodes();
-const violations = [];
 const rel = (file) => {
   for (const root of SRC_ROOTS) {
     if (file.startsWith(root + path.sep)) {
@@ -144,8 +160,19 @@ for (const locale of ['en', 'zh-CN']) {
   }
 }
 
-for (const root of SRC_ROOTS) for (const file of walk(root)) {
-  if (!/\.tsx$/.test(file)) continue;
+const perRoot = SRC_ROOTS.map((root) => ({
+  root,
+  files: walk(root).filter((file) => /\.tsx$/.test(file)),
+}));
+// Zero scanned files under an existing root means the walk or the extension
+// filter stopped matching - not that the package has no copy to check.
+const emptyRoots = perRoot.filter(({ files }) => files.length === 0);
+if (emptyRoots.length > 0) {
+  console.error('status-vocabulary: these source roots expanded to zero TSX files:');
+  for (const { root } of emptyRoots) console.error('  ' + path.relative(ROOT, root));
+  process.exit(1);
+}
+for (const { root, files } of perRoot) for (const file of files) {
   const relPath = rel(file);
   if (isAllowed(relPath)) continue;
   // <code>, <pre> and <kbd> hold identifiers, not copy: an error code or a key cap is
@@ -192,4 +219,8 @@ if (violations.length) {
   process.exit(1);
 }
 
-console.log('status-vocabulary: clean (' + CODES.size + ' protocol codes; catalogs + JSX text scanned)');
+const scanned = perRoot.reduce((count, entry) => count + entry.files.length, 0);
+console.log(
+  'status-vocabulary: clean (' + CODES.size + ' protocol codes; catalogs + ' + scanned +
+  ' TSX files scanned: ' + perRoot.map(({ root, files }) => path.relative(ROOT, root) + '=' + files.length).join(', ') + ')',
+);

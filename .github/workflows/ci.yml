@@ -292,9 +292,15 @@ jobs:
       - run: pnpm --fail-if-no-match --filter @opsweave/ui typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/platform-console typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/ops-web typecheck
+      # ADR-038: the isolated Zeus candidate is a second toolchain inside the same
+      # application. Node 22 here resolves to the latest 22.x (>= 22.18), which
+      # satisfies Vite 8's `^22.18.0 || >=24.11.0` engine floor.
+      - run: pnpm --fail-if-no-match --filter @opsweave/ops-web-zeus typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/hello-web typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/data-catalog-web typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/data-integration-web typecheck
+      - run: pnpm --fail-if-no-match --filter @opsweave/ops-web-zeus build
+      - run: pnpm --fail-if-no-match --filter @opsweave/ops-web-zeus test
       # Fails on a missing message key or a key built from a template literal.
       - run: node scripts/check-i18n.mjs
       # One status vocabulary: a wire code rendered as copy fails the build. It sits beside the
@@ -305,6 +311,10 @@ jobs:
       # on-scale one stays legal (code-rules B6), a budget key no rule emits is an error, and a
       # stylesheet that matches zero spacing declarations fails rather than passing.
       - run: node --test scripts/check-ui-tokens.test.mjs
+      # Z10/V1: the candidate scan root is present and non-empty, and the gates
+      # fail closed on a bad key, a non-token colour, a missing root and an
+      # invalid package name. Every mutation runs on a temp copy.
+      - run: node --test tests/ci/candidate-gates.test.mjs
       # No live file may name a retired path (docs/standards/11-refactor-retirement-and-cleanup.md). The pre-G14.2 web package was deleted in
       # 461d4da and eight executables kept building or serving it; pnpm exits 0 on a filter that
       # matches nothing, so four harnesses were green while building zero bundles. This check
@@ -1378,6 +1388,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       # See .github/workflows/ci.yml's other jobs: `shared-key` replaces the
       # job-based key so this job reads the workspace cache instead of writing one
@@ -1385,7 +1397,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace
-      - run: pip install jsonschema pyyaml
+      - run: pip install jsonschema pyyaml cryptography
       # Build one real signed bundle BEFORE validating. Without this the validator
       # takes its `else` branch and prints "(no dist/plugins yet; bundle checks
       # skipped)", which is what it has done for the life of this job: the digest
@@ -1404,6 +1416,15 @@ jobs:
       # has never been observed to fail is not known to be a check.
       - name: The bundle checks can fail
         run: python3 tests/contract/test_bundle_validation.py
+      # C1: the cluster-observation / HTTP-probe contracts are checked by the
+      # Python validity + Ed25519 checker and by an independent Node crypto
+      # cross-check; the mutation cases prove each failure path is reachable.
+      - name: Cluster observation contracts, fixtures and Ed25519
+        run: python3 tests/contract/check_cluster_observation.py
+      - name: Independent Node Ed25519 cross-check
+        run: node tests/contract/check_cluster_observation.mjs
+      - name: Cluster observation checker counterfactuals
+        run: python3 tests/contract/test_cluster_observation_check.py
 
   # P001-A: the platform-only boundary is a claim until something boots it.
   #

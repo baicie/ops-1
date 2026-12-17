@@ -1,0 +1,30 @@
+{
+  "name": "@opsweave/ops-web-zeus",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Isolated Zeus Native candidate build for the Ops Web (ADR-038). Not the default /app entry.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@opsweave/platform-client": "workspace:*",
+    "@opsweave/ui": "workspace:*",
+    "@zeus-js/router": "0.2.0-rc.8",
+    "@zeus-js/zeus": "0.2.0-rc.8",
+    "@zeus-web/button": "0.2.0-rc.8"
+  },
+  "devDependencies": {
+    "@zeus-js/vite-plugin": "0.0.6",
+    "autoprefixer": "^10.6.2",
+    "jsdom": "^26.1.0",
+    "postcss": "^8.5.31",
+    "tailwindcss": "^3.4.19",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "^5.0.5"
+  }
+}

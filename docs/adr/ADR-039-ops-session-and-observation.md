@@ -1,6 +1,6 @@
 # ADR-039 · 共享身份协议，按会话和路由管理请求
 
-**Proposed · 2026-12-17 · OPS-WEB-ZEUS · 维护人 dsh，ds 验收**
+**Accepted · 批准日期 2026-12-17 · OPS-WEB-ZEUS · 维护人 dsh，ds 验收**
 
 依据 [ADR-022](ADR-022-platform-core-and-applications.md)、[S-03](../standards/03-security.md)、[D-04](../standards/04-distributed.md)、[数据规则](../standards/05-data.md)。关联 [038](ADR-038-ops-web-zeus-candidate.md)。
 

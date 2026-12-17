@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "apps/platform-console"
   - "apps/ops-web"
+  - "apps/ops-web/zeus"
   - "plugins/hello-ops/web"
   - "tests/ui"
   - "plugins/data-catalog/web"

@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { Icon } from '@opsweave/ui/icons';
 import { useT } from '@opsweave/platform-client/i18n';
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 import { cn } from '@opsweave/ui/utils';
-import { statusForCode, type StatusState } from './status-tone';
+import { statusForCode } from './status-tone';
+import type { IndicatorState } from './display-types';
 
 /**
  * The observational vocabulary of docs/09 §9.1, rendered as colour **plus** glyph **plus**
@@ -17,18 +18,9 @@ import { statusForCode, type StatusState } from './status-tone';
  * code cannot be green on a card and blue in the table above it. This file only adds the states
  * that never arrive as data (stale / loading / revoked / forbidden / conflict / noData / partial).
  */
-export type IndicatorState =
-  | StatusState
-  | 'stale'
-  | 'revoked'
-  | 'noData'
-  | 'partial'
-  | 'loading'
-  | 'forbidden'
-  | 'conflict'
-  // A severity word, not a health state: an INFO notice is neither "needs attention" nor
-  // "not configured", and borrowing either glyph made the chip contradict its own label.
-  | 'info';
+// One definition of the display-state vocabulary lives in the pure `./display-types`
+// module (imported above); re-exported here so existing React callers keep their import path.
+export type { IndicatorState };
 
 const LABEL_KEYS: Record<IndicatorState, MessageKey> = {
   ready: 'state.ready',

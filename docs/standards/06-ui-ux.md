@@ -14,6 +14,8 @@
 - 应用边界（G14.2 起）：`apps/platform-console` 与 `apps/ops-web` 是**两个独立构建**，互不 import；共享层只能是 `packages/ui` 与 `packages/platform-client`。新应用不得修改 Platform Console 的静态路由，也不得复制 Kernel。
 - 图标用 `lucide-react`；样式只用 Tailwind 工具类 + 语义化 CSS 变量（token），禁止新增第二套设计令牌或运行时 CSS-in-JS。
 - 禁止并列引入第二套 UI 框架（MUI/AntD/Chakra/Bootstrap）；迁移期间若确需并存，必须有 ADR 与下线日期。
+- 限定例外（[ADR-038](../adr/ADR-038-ops-web-zeus-candidate.md)，2026-12-17 批准）：仅 `apps/ops-web/zeus`（`@opsweave/ops-web-zeus`）这一个受控候选目录可使用 Zeus 编译器（`@zeus-js/zeus`、`@zeus-js/router`、`@zeus-js/vite-plugin`）与已列名的 Zeus UI 包（`@zeus-web/button`）。平台控制台、Ops Web 现有 React 入口与插件不获通用豁免，继续遵循本节 React 栈规则。例外维持 TypeScript、Tailwind、`--ow-*` 语义令牌、国际化、无障碍、双应用独立构建与截图门槛。
+- 到期动作：双构建截止 **2027-03-31T00:00:00Z**。到期前完成切换并退役 React 页面入口，或保留 React 并撤销候选、本例外及全部活引用；延期须另记 ADR，不得把到期实现为线上时间开关。
 - 迁移策略：**新代码必须用新栈**；存量页面按批次替换，每批同步更新 E2E 选择器与截图，不允许一次性大重写。
 
 ## 国际化（MUST）

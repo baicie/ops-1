@@ -2176,5 +2176,22 @@
   "workspace.tasks.open": "打开{name}",
   "workspace.tasks.services.description": "与分派给你的故障相关的服务，以及把它们关联起来的证据。",
   "workspace.tasks.services.scope": "本分区不读取平台资源清单，因此不展示任何资源总数：当前会话可能无权读取。",
-  "workspace.tasks.services.title": "关联服务"
+  "workspace.tasks.services.title": "关联服务",
+  "web.gate.denied": "服务器已明确拒绝此会话访问 opsweave.ops 应用。",
+  "web.gate.description": "此会话已登录，但读取运维数据需要 workspace 表面、workspace:access 能力以及已授予的 opsweave.ops 应用授权。",
+  "web.gate.missingDeclaration": "会话未携带可用的应用授权声明；请先重新核验再打开运维数据。",
+  "web.gate.noGrant": "此会话未声明 opsweave.ops 应用授权。",
+  "web.gate.rechecking": "核验中…",
+  "web.gate.reverify": "重新核验访问权限",
+  "web.gate.title": "此账号当前无法使用运维应用",
+  "web.history.truncated": "历史读取达到了 500 条上限；本窗口内更早的采样可能已被截断。",
+  "web.error.forbidden": "此账号无权读取该资源。",
+  "web.error.invalid": "响应不具备此界面可读取的结构。",
+  "web.error.timeout": "Kernel 未在超时前响应本次读取。",
+  "web.error.tryLater": "读取队列已满，请稍后重试。",
+  "web.notFound.back": "返回观测",
+  "web.notFound.description": "/app 下不存在该路径。",
+  "web.session.logoutUnconfirmed": "本浏览器已退出，但未能确认服务器会话已结束。请刷新后再登录。",
+  "web.session.reverifyFailed": "重新核验未得到响应；视图保留上次成功读取的结果。",
+  "web.shell.signedInAs": "已登录：{name}"
 }

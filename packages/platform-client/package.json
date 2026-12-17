@@ -14,6 +14,9 @@
     "./auth-generation": "./src/auth-generation.ts",
     "./auth": "./src/auth.tsx",
     "./contracts": "./src/contracts.ts",
+    "./core/access": "./src/core/access.ts",
+    "./core/messages": "./src/core/messages.ts",
+    "./core/transport": "./src/core/transport.ts",
     "./deploy-readback": "./src/deploy-readback.ts",
     "./facts-ledger": "./src/facts-ledger.ts",
     "./format": "./src/format.ts",
@@ -35,6 +38,7 @@
   "devDependencies": {
     "@types/react": "^19.1.0",
     "typescript": "^5.9.0",
+    "vite": "^7.1.0",
     "vitest": "^5.0.5",
     "jsdom": "^26.1.0"
   },

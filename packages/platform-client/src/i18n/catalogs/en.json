@@ -2176,5 +2176,22 @@
   "workspace.tasks.open": "Open {name}",
   "workspace.tasks.services.description": "The services behind the incidents assigned to you, and the evidence that links them.",
   "workspace.tasks.services.scope": "This area reads no platform resource list, so it states no resource total: this session may not be allowed to read one.",
-  "workspace.tasks.services.title": "Related services"
+  "workspace.tasks.services.title": "Related services",
+  "web.gate.denied": "The server explicitly denies the opsweave.ops application for this session.",
+  "web.gate.description": "This session is signed in, but Ops data needs the workspace surface, the workspace:access capability and a granted opsweave.ops application.",
+  "web.gate.missingDeclaration": "The session carried no usable application declaration. Re-verify before opening Ops data.",
+  "web.gate.noGrant": "No opsweave.ops application grant is declared for this session.",
+  "web.gate.rechecking": "Checking access…",
+  "web.gate.reverify": "Re-verify access",
+  "web.gate.title": "Ops Web is not available to this account",
+  "web.history.truncated": "The history returned the 500-sample limit; older samples in this window may be truncated.",
+  "web.error.forbidden": "This account may not read this resource.",
+  "web.error.invalid": "The response did not carry the shape this surface can read.",
+  "web.error.timeout": "The read timed out before the Kernel answered.",
+  "web.error.tryLater": "The read queue is full. Try again shortly.",
+  "web.notFound.back": "Back to observability",
+  "web.notFound.description": "This path is not part of the Ops Web under /app.",
+  "web.session.logoutUnconfirmed": "This browser is signed out, but the server session could not be confirmed as ended. Reload before signing in again.",
+  "web.session.reverifyFailed": "Re-verification did not answer. The view keeps the last successful read.",
+  "web.shell.signedInAs": "Signed in as {name}"
 }
