@@ -17,8 +17,9 @@ import { fileURLToPath } from 'node:url';
  *
  * The node routes are answered from fixtures (`OBS_DATA=fixtures`, the default): the geometry
  * under test is per-row, and a checkout's kernel holds one node, so a live fleet cannot exercise
- * the column-degradation rule or the 390 card. Auth still goes to the real kernel. Point it at a
- * populated kernel with `OBS_DATA=live` to measure real rows instead.
+ * the column-degradation rule or the 390 card. For a real session and unmocked APIs,
+ * run the matrix with OBS_DATA=live and OBS_NODE_ID set to a test node with
+ * recent measurements. Keep OBS_OUT outside the tracked evidence directory.
  */
 test.use({ channel: process.env.OBS_CHANNEL || 'chromium' });
 
@@ -130,10 +131,16 @@ function nodePayload(spec: typeof NODES[number]) {
  * generation change. Both must appear as BREAKS in the plotted line — that is the assertion the
  * chart exists for, and a fixture without a hole cannot make it.
  */
-function historyPayload() {
+function historyPayload(url: string) {
+  const query = new URL(url).searchParams;
+  const to = Date.parse(query.get('to') ?? new Date().toISOString());
+  const from = Date.parse(query.get('from') ?? new Date(to - 90 * 60_000).toISOString());
   const out: unknown[] = [];
   for (let minute = 90; minute >= 0; minute -= 1) {
-    if (minute < 70 && minute > 50) continue; // the silence
+    // Both discontinuities must occur within the default 60-minute window.
+    const at = to - minute * 60_000;
+    if (at < from || (minute < 55 && minute > 35)) continue;
+    const observedAt = new Date(at).toISOString();
     const generation = minute > 30 ? 4 : 5; // the restart
     // One stretch where the collector answered without a memory reading.
     const noMemory = minute <= 20 && minute >= 16;
@@ -156,8 +163,8 @@ function historyPayload() {
       sampleId: 10_000 - minute,
       nodeId: NODES[0].id,
       generation,
-      observedAt: ago(minute),
-      sampledAt: ago(minute),
+      observedAt,
+      sampledAt: new Date(at - 1000).toISOString(),
       cpuUtilization: Math.round(cpu * 1000) / 1000,
       memoryUsedBytes: noMemory ? null : Math.round((3 + Math.sin(minute / 11)) * GiB),
       memoryTotalBytes: noMemory ? null : 8 * GiB,
@@ -261,7 +268,7 @@ async function installFixtures(page: Page) {
       doesNotCover: ['distributed traces'],
     })));
   await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*/history**', (route) =>
-    route.fulfill(json(historyPayload())));
+    route.fulfill(json(historyPayload(route.request().url()))));
   await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*/instances', (route) =>
     route.fulfill(json(INSTANCES)));
   await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*', (route) => {
@@ -269,7 +276,7 @@ async function installFixtures(page: Page) {
     return route.fulfill(json(fleetNode(NODES.find((entry) => entry.id === id) || NODES[0])));
   });
   await page.route('**/api/v1/nodes', (route) => route.fulfill(json(NODES.map(nodePayload))));
-  await page.route('**/api/v1/nodes/*/resource-history*', (route) => route.fulfill(json(historyPayload())));
+  await page.route('**/api/v1/nodes/*/resource-history*', (route) => route.fulfill(json(historyPayload(route.request().url()))));
   await page.route('**/api/v1/nodes/*/instances', (route) => route.fulfill(json(INSTANCES)));
   await page.route('**/api/v1/audit*', (route) => route.fulfill(json(eventsPayload())));
   // The single-node route must come last: `**/api/v1/nodes/*` would otherwise swallow the two
@@ -282,6 +289,13 @@ async function installFixtures(page: Page) {
 }
 
 async function login(page: Page) {
+  if (LIVE) {
+    const response = await page.request.post('/api/v1/auth/login', {
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    });
+    expect(response.status()).toBe(200);
+    return;
+  }
   await page.goto('/login');
   // The fixture answers GET /api/v1/auth/me with a session, so the app is already signed in and
   // /login redirects straight into the shell. Accepting that is the difference between a spec
@@ -436,8 +450,23 @@ for (const theme of THEMES) {
         await installFixtures(page);
         await login(page);
 
-        for (const route of ['/app/observability', `/app/observability/nodes/${NODES[0].id}`] as const) {
+        const nodeId = (LIVE && process.env.OBS_NODE_ID) || NODES[0].id;
+        for (const route of ['/app/observability', `/app/observability/nodes/${nodeId}`] as const) {
+          const detail = route.includes('/nodes/');
+          const endpoint = detail ? `nodes/${nodeId}/history` : 'fleet';
+          const response = LIVE && page.waitForResponse((reply) =>
+            new URL(reply.url()).pathname === `/api/v1/apps/opsweave.ops/observability/${endpoint}`);
           await page.goto(route);
+          if (response) {
+            const reply = await response;
+            expect(reply.status()).toBe(200);
+            if (detail) {
+              const samples = await reply.json();
+              expect(samples.length).toBeGreaterThan(0);
+              expect(samples[0]).toMatchObject({ generation: expect.any(Number), observedAt: expect.any(String) });
+              await expect(page.locator('[data-series-state=plotted]').first()).toBeVisible();
+            }
+          }
           // The surface is real data over a poll: wait for the body to leave its loading state
           // rather than for a fixed delay, so a slow first paint cannot be screenshotted as empty.
           await page.waitForSelector('[data-async-state]:not([data-async-state=loading])', { timeout: 20_000 });
@@ -622,7 +651,7 @@ test('breaks the series at a silence instead of drawing through it', async ({ br
   // The fixture carries a 20-minute silence AND a generation change, so the CPU plot must be in
   // at least three pieces. One polyline would mean the hole was interpolated away.
   const cpuLines = page.locator('[data-series=cpu] .ow-series-line');
-  expect(await cpuLines.count()).toBeGreaterThanOrEqual(3);
+  await expect(cpuLines).toHaveCount(3);
 
   // No plotted point may sit on the floor of the box: that is what "missing as zero" looks like
   // once it has been drawn. Read every y coordinate out of the path data and require it above the

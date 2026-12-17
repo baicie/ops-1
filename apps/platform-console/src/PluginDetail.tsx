@@ -226,7 +226,6 @@ export function PluginDetailPage() {
       write: () => api.post(`/api/v1/plugins/${encodeURIComponent(id)}/rollback`, {
         targetVersion: rollbackVersion,
         expectedRevision: data?.activeRevision?.generation ?? 0,
-        desiredReplicas: 2,
       }),
       expect: (detail) => detail.activeVersion === rollbackVersion,
       success: t('pluginDetail.toast.rollbackRequested', { version: rollbackVersion }),
