@@ -9,7 +9,7 @@
 // Zabbix response shapes, and the harness says so in its output.
 //
 // Run: node tests/ci/g13a_evidence_roundtrip.mjs
-// Requires: target/debug/opsweave-kernel, local PostgreSQL on 127.0.0.1:5432,
+// Requires: target/debug/opsweave-kernel, local PostgreSQL (set G13A_DATABASE_URL to override the postgres role and host),
 //           node_modules in plugins/zabbix-source/backend (pg).
 
 import crypto from 'node:crypto';

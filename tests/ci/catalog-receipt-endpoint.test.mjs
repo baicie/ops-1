@@ -54,12 +54,8 @@ before(async () => {
   server = spawn(process.execPath, [path.join(ROOT, 'plugins/data-catalog/backend/server.mjs')], {
     env: {
       ...process.env,
-      // The server reads DATABASE_URL; the suite reads the test variable. Passing
-      // only one of them was why the first run died with 'database "Demo Operator"
-      // does not exist' - the server fell back to the default database name.
-      // The server reads OPSWEAVE_PLUGIN_DATABASE_URL, not DATABASE_URL. Passing
-      // DATABASE_URL was ignored and the server fell back to its default, which
-      // is why the run died on 'database "Demo Operator" does not exist'.
+      // The server needs its plugin-specific URL. Without it, libpq defaults
+      // can silently select a database named after the local OS account.
       OPSWEAVE_PLUGIN_DATABASE_URL: DATABASE_URL,
       // A fixed port: the server logs the PORT env var, not the port it actually
       // bound, so '0' (meaning any free port) logs 'listening 0' and there is no
