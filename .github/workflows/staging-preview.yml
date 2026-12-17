@@ -1023,9 +1023,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/staging-release-evidence
-          [ -f artifacts/staging-candidate/registry-readback.json ] && cp artifacts/staging-candidate/registry-readback.json artifacts/staging-release-evidence/artifact-evidence.json || true
-          [ -f artifacts/staging-preview/bundle-evidence.json ] && cp artifacts/staging-preview/bundle-evidence.json artifacts/staging-release-evidence/bundle-evidence.json || true
-          [ -f artifacts/staging-preview/host-status.json ] && cp artifacts/staging-preview/host-status.json artifacts/staging-release-evidence/host-status.json || true
+          if [ -f artifacts/staging-candidate/registry-readback.json ]; then
+            cp artifacts/staging-candidate/registry-readback.json artifacts/staging-release-evidence/artifact-evidence.json
+          fi
+          if [ -f artifacts/staging-preview/bundle-evidence.json ]; then
+            cp artifacts/staging-preview/bundle-evidence.json artifacts/staging-release-evidence/bundle-evidence.json
+          fi
+          if [ -f artifacts/staging-preview/host-status.json ]; then
+            cp artifacts/staging-preview/host-status.json artifacts/staging-release-evidence/host-status.json
+          fi
           if [ -f artifacts/staging-candidate/registry-readback.json ] && [ -f artifacts/staging-preview/bundle-evidence.json ]; then
             TREE_SHA="$(git rev-parse "${TARGET_SHA}^{tree}")"
             node scripts/ci/build-candidate-manifest.mjs \
