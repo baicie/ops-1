@@ -1,4 +1,5 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
+import type { StatusState } from './display-types';
 
 /**
  * The one mapping from a wire status code to what the shell paints.
@@ -16,17 +17,9 @@ export type StatusTone = 'ok' | 'info' | 'neutral' | 'warn' | 'danger' | 'unknow
  * Observational state a code resolves to (docs/09 §9.1). Only states a **code** can mean are
  * listed: `stale`/`loading`/`error`/`forbidden`/`conflict`/`noData`/`partial` are component
  * states that never arrive as a wire code and live next to the renderer instead.
+ * The union itself is defined once in `./display-types` (pure, framework-free).
  */
-export type StatusState =
-  | 'ready'
-  | 'running'
-  | 'attention'
-  | 'degraded'
-  | 'stopped'
-  | 'unreachable'
-  | 'error'
-  | 'unknown'
-  | 'notConfigured';
+export type { StatusState };
 
 export type StatusEntry = {
   tone: StatusTone;

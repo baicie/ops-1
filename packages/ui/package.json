@@ -21,6 +21,7 @@
     "./confirm-action": "./src/confirm-action.tsx",
     "./dialog-frame": "./src/dialog-frame.tsx",
     "./dialog": "./src/dialog.tsx",
+    "./display-types": "./src/display-types.ts",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./extensions": "./src/extensions.tsx",
     "./filter-scroller": "./src/filter-scroller.tsx",
@@ -58,6 +59,7 @@
   "devDependencies": {
     "@types/react": "^19.1.0",
     "typescript": "^5.9.0",
+    "vite": "^7.1.0",
     "vitest": "^5.0.5",
     "jsdom": "^26.1.0"
   },

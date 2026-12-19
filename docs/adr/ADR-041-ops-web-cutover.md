@@ -1,6 +1,6 @@
 # ADR-041 · Ops Web 按完整制品切换并验证回退
 
-**Proposed · 2026-12-17 · OPS-WEB-ZEUS · 维护人 dsh，ds 验收**
+**Accepted · 批准日期 2026-12-17 · OPS-WEB-ZEUS · 维护人 dsh，ds 验收**
 
 依据 [022](ADR-022-platform-core-and-applications.md)、[032](ADR-032-immutable-release-artifact-identity.md)、[038](ADR-038-ops-web-zeus-candidate.md)、[040](ADR-040-ops-extension-compatibility.md) 与 [发布规则](../standards/07-testing-release.md)。
 

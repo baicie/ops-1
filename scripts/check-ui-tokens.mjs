@@ -44,7 +44,17 @@ const SRC_ROOTS = [
   UI_SRC,
   join(ROOT, 'apps', 'platform-console', 'src'),
   join(ROOT, 'apps', 'ops-web', 'src'),
-].filter((dir) => existsSync(dir));
+  join(ROOT, 'apps', 'ops-web', 'zeus', 'src'),
+];
+// Fail closed: a renamed or moved root must break the gate, not shrink its
+// coverage. The old `.filter(existsSync)` silently stopped scanning a package.
+const missingRoots = SRC_ROOTS.filter((dir) => !statSync(dir, { throwIfNoEntry: false })?.isDirectory());
+if (missingRoots.length > 0) {
+  console.error('check-ui-tokens: these source roots are missing, so they were NOT scanned:');
+  for (const dir of missingRoots) console.error('  ' + relative(ROOT, dir));
+  console.error('A new workspace package must be added to SRC_ROOTS; a removed one removed from it.');
+  process.exit(2);
+}
 const cssPath = join(UI_SRC, 'styles.css');
 if (!existsSync(cssPath)) {
   console.error('check-ui-tokens: ' + relative(ROOT, cssPath) + ' not found (wrong --root?)');
@@ -95,16 +105,26 @@ for (let i = 0; i < body.length; i += 1) {
     if (parts.some((p) => !RADIUS_OK.test(p))) add('radius-tier', 'styles.css', i + 1, decl);
   }
 }
-const tsxFiles = [];
-for (const root of SRC_ROOTS) {
+const rootFiles = SRC_ROOTS.map((root) => {
+  const files = [];
   (function walk(dir) {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
       if (statSync(p).isDirectory()) walk(p);
-      else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) tsxFiles.push(p);
+      else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) files.push(p);
     }
   })(root);
+  return { root, files };
+});
+// Zero files under an existing root means the walk or the extension filter
+// stopped matching - not that the package has no source to check.
+const emptyRoots = rootFiles.filter(({ files }) => files.length === 0);
+if (emptyRoots.length > 0) {
+  console.error('check-ui-tokens: these source roots expanded to zero TS/TSX files:');
+  for (const { root } of emptyRoots) console.error('  ' + relative(ROOT, root));
+  process.exit(2);
 }
+const tsxFiles = rootFiles.flatMap(({ files }) => files);
 const repoRelative = (file) => {
   for (const root of SRC_ROOTS) {
     if (file.startsWith(root + sep)) return relative(root, file);
@@ -234,6 +254,40 @@ for (const file of tsxFiles) {
     }
   });
 }
+
+// R8 colour values must come from the semantic tokens -----------------------
+// An arbitrary colour utility or an inline colour literal bypasses the
+// `--ow-*` palette, so two themes (or two later restyles) drift apart. The
+// shared stylesheet's technical literals (terminal/log surfaces, overlays and
+// mask gradients) are governed by its own token-contract tests; every OTHER
+// stylesheet under the scanned roots, and every TSX source, must use a token.
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
+const ARBITRARY_COLOUR_UTILITY = /\b[a-z][a-z0-9-]*-\[(?:#|rgba?\(|hsla?\()[^\]\s]*\]/g;
+const INLINE_COLOUR_LITERAL = /\b(?:color|background|background-color|border-color|fill|stroke)\s*:\s*['"](?:#|rgba?\(|hsla?\()/g;
+for (const file of tsxFiles) {
+  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(ARBITRARY_COLOUR_UTILITY)) add('colour-token', repoRelative(file), i + 1, m[0]);
+    for (const m of line.matchAll(INLINE_COLOUR_LITERAL)) add('colour-token', repoRelative(file), i + 1, m[0]);
+  });
+}
+const extraCssFiles = [];
+for (const root of SRC_ROOTS) {
+  // The walk above only collects TS/TSX; collect each root's stylesheets too.
+  (function walkCss(dir) {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walkCss(p);
+      else if (name.endsWith('.css') && p !== cssPath) extraCssFiles.push(p);
+    }
+  })(root);
+}
+for (const file of extraCssFiles) {
+  // Block comments may mention measured hex values; blank them but keep lines.
+  const cssText = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  cssText.split('\n').forEach((line, i) => {
+    if (COLOUR_LITERAL.test(line)) add('colour-token', repoRelative(file), i + 1, line.trim());
+  });
+}
 if (spacingDeclarations === 0) {
   // docs/standards/11-refactor-retirement-and-cleanup.md: a gate must report its scan volume and fail when that volume is zero. Zero here
   // means the selector above stopped matching, not that the stylesheet has no spacing.
@@ -243,7 +297,7 @@ if (spacingDeclarations === 0) {
 
 // report ---------------------------------------------------------------------
 const RULES = ['radius-tier', 'control-tier', 'type-tier', 'one-header', 'uppercase-guard', 'format-locale',
-  'spacing-off-scale'];
+  'spacing-off-scale', 'colour-token'];
 const counts = Object.fromEntries(RULES.map((r) => [r, 0]));
 for (const f of findings) counts[f.rule] += 1;
 const budget = RATCHET ? JSON.parse(readFileSync(RATCHET, 'utf8')) : null;
@@ -266,6 +320,7 @@ for (const rule of RULES) {
 }
 console.log('');
 console.log('scanned: ' + tsxFiles.length + ' TSX files, ' + spacingDeclarations + ' spacing declarations in styles.css');
+console.log('roots: ' + rootFiles.map(({ root, files }) => relative(ROOT, root) + '=' + files.length).join(', '));
 for (const f of findings) {
   if (budget && counts[f.rule] <= (budget[f.rule] || 0)) continue;
   console.log('  ' + f.rule + '  ' + f.file + (f.line ? ':' + f.line : '') + '  ' + f.text);

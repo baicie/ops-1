@@ -1,6 +1,6 @@
 # ADR-038 · 在 Ops Web 内隔离 Zeus Native 候选构建
 
-**Proposed · 2026-12-17 · OPS-WEB-ZEUS · 维护人 ds，dsh 复核构建**
+**Accepted · 批准日期 2026-12-17 · OPS-WEB-ZEUS · 维护人 ds，dsh 复核构建**
 
 依据 [ADR-022](ADR-022-platform-core-and-applications.md)、[U-06](../standards/06-ui-ux.md)、[R-11](../standards/11-refactor-retirement-and-cleanup.md)。[设计入口](../design/ops-web-zeus/README.md)
 

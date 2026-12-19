@@ -1,0 +1,4 @@
+/* Candidate style entry. `packages/ui/src/styles.css` stays the single origin of
+   the --ow-* semantic tokens, the data-theme blocks and the preflight: false
+   Tailwind base; this file only enters it as CSS, so no React module is loaded. */
+@import '../../../../packages/ui/src/styles.css';

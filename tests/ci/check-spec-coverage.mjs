@@ -71,6 +71,16 @@ const KNOWN_UNRUN = new Map([
   ['v10-declutter.spec.ts', 'V10 before/after instrument for the declutter round; evidence only.'],
   ['visual-v3-flagship.spec.ts', 'V3 flagship audit, MODE=before|after capture; needs the V3 seed + branded Chrome.'],
   ['visual-v4-audit.spec.ts', 'V4 audit, V4_TAG-selected capture; same seed requirement.'],
+  // Z16 live tier: deliberately NOT in a standard workflow because it needs an
+  // explicitly authorized Kernel harness, a dedicated account and a temp output
+  // directory. Run by hand:
+  //   OPSWEAVE_URL=... OPSWEAVE_TEST_EMAIL=... OPSWEAVE_TEST_PASSWORD=... \
+  //   OPSWEAVE_ZEUS_OUT=$(mktemp -d) pnpm --filter @opsweave/ui-tests exec \
+  //     playwright test --config=playwright.ops-live.config.ts ops-zeus-session.spec.ts
+  // (benchmark: OPSWEAVE_BENCH_A_URL + OPSWEAVE_BENCH_B_URL with both Kernels up).
+  ['ops-zeus-session.spec.ts', 'Z16 live session/invalidation tier; requires an explicit authorized Kernel harness + dedicated account (playwright.ops-live.config.ts), never auto-run in CI. Owner dsh; re-review 2027-01-31.'],
+  ['ops-zeus-benchmark.spec.ts', 'Z16 live A/B benchmark tier; requires two running Kernels (A and B), dedicated account and temp OPSWEAVE_ZEUS_OUT; never auto-run in CI. Owner dsh; re-review 2027-01-31.'],
+  ['ops-zeus-fixtures.spec.ts', 'Z16 candidate browser fixture tier (24-shot visual matrix + races, permissions, failures); run with a built ops-web-zeus and temp OPS_ZEUS_VISUAL_OUT via playwright.ops-zeus-fixtures.config.ts. Owner ds; re-review 2027-01-31.'],
 ]);
 
 /** Read a file, or '' when it is missing (a workflow may reference a path this checkout lacks). */

@@ -1,7 +1,19 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, setCsrfToken } from '@opsweave/platform-client';
 import { authGeneration } from '@opsweave/platform-client/auth-generation';
-import { adoptSurfaceOwner, clearSurfaceMemory, DENY_ACCESS, readAccess, type AccessInfo, type AccessSource } from './surface';
+import {
+  DENY_ACCESS,
+  EMPTY_APPLICATIONS,
+  adoptSurfaceOwner,
+  clearSurfaceMemory,
+  createApplicationRecheck,
+  needsApplicationsRecheck,
+  readAccess,
+  readApplications,
+  type AccessInfo,
+  type AccessSource,
+  type ApplicationsInfo,
+} from './core/access';
 import type { User } from '@opsweave/platform-client/contracts';
 
 /**
@@ -13,6 +25,8 @@ interface SessionResponse {
   user: User;
   csrfToken: string;
   access?: unknown;
+  /** `{ applications: [...], denied: [...] }` from the kernel; absent on old kernels. */
+  applications?: unknown;
 }
 
 interface AuthState {
@@ -21,6 +35,8 @@ interface AuthState {
   access: AccessInfo;
   /** Whether the server declared that grant at all; UX diagnostics only, never authority. */
   accessSource: AccessSource;
+  /** Normalized application grant. `source: 'missing'` closes data entry until rechecked. */
+  applications: ApplicationsInfo;
   loading: boolean;
   /**
    * Sign in, and hand back the grant this session was just issued.
@@ -47,7 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [access, setAccess] = useState<AccessInfo>(DENY_ACCESS);
   const [accessSource, setAccessSource] = useState<AccessSource>('missing');
+  const [applications, setApplications] = useState<ApplicationsInfo>(EMPTY_APPLICATIONS);
   const [loading, setLoading] = useState(true);
+  // Single-flight for the login recheck; keyed by the session ticket it was issued under.
+  const recheck = useRef(createApplicationRecheck());
 
   /** Applies one session body; the single place where `access` reaches React state. */
   const applySession = useCallback((result: SessionResponse) => {
@@ -55,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(result.user);
     setAccess(grant.access);
     setAccessSource(grant.source);
+    setApplications(readApplications(result.applications));
     adoptSurfaceOwner(result.user.id);
   }, []);
 
@@ -62,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setAccess(DENY_ACCESS);
     setAccessSource('missing');
+    setApplications(EMPTY_APPLICATIONS);
   }, []);
 
   /**
@@ -76,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     const ticket = authGeneration.ticket();
     try {
-      const result = await api.get<SessionResponse>('/api/v1/auth/me');
+      const result = await recheck.current(ticket, () => api.get<SessionResponse>('/api/v1/auth/me'));
       if (!authGeneration.accepts(ticket)) return;
       setCsrfToken(result.csrfToken);
       applySession(result);
@@ -122,23 +143,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.post<SessionResponse>('/api/v1/auth/login', { email, password });
-    // The login body IS the session: it carries the user, the CSRF token and - since this round -
-    // the surface grant, the same value `/auth/me` reports. There is no second read.
-    //
-    // There used to be one: the body omitted `access`, so every sign-in posted, then serially
-    // read `/auth/me`, then resolved, and the form's `await login(); navigate()` waited for two
-    // round trips. On the staging link (~250 ms TCP, ~500-830 ms TTFB per request) that was most
-    // of a 20 s budget. A bounded fallback was tried first and was worse than the bug: giving up
-    // on the grant left the session on the DENY shape, an admin landed on /app/home, and the
-    // remembered surface kept it there across reloads. Sending the grant with the session removes
-    // the round trip instead of racing it.
-    //
     // A committed login *is* the new session intent: advancing here - with no await between the
     // advance and the writes - makes every response issued before this point stale, so the
     // pre-login probe can no longer clear the session it never knew about.
     authGeneration.advance();
+    const ticket = authGeneration.ticket();
     setCsrfToken(result.csrfToken);
     applySession(result);
+
+    // The login body establishes the session and is sufficient to release the
+    // caller (the console's one-round-trip sign-in depends on this). When the
+    // body omits the application grant block, fill it in with one single-flight
+    // `/auth/me` in the background; a body that already declares `applications`
+    // (even an empty or denying one) needs no second read. The missing state
+    // itself closes application-gated consumers until the recheck lands.
+    if (needsApplicationsRecheck(result.applications)) {
+      void recheck.current(ticket, () => api.get<SessionResponse>('/api/v1/auth/me'))
+        .then((checked) => {
+          if (!authGeneration.accepts(ticket)) return;
+          setCsrfToken(checked.csrfToken);
+          applySession(checked);
+        })
+        .catch(() => {
+          // A failed recheck does not undo a session the kernel already established.
+          // The applications declaration stays missing (data entry closed) and the
+          // shell can recheck again; only a 401 on the recheck ends the session,
+          // through the unauthorized signal at the current generation.
+        });
+    }
     setLoading(false);
     // The grant, not `void`: the caller decides where this session lands, in the
     // same tick it was issued. See the interface comment.
@@ -156,8 +188,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   const value = useMemo(
-    () => ({ user, access, accessSource, loading, login, logout, refresh }),
-    [user, access, accessSource, loading, login, logout, refresh],
+    () => ({ user, access, accessSource, applications, loading, login, logout, refresh }),
+    [user, access, accessSource, applications, loading, login, logout, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

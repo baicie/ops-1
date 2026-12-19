@@ -72,6 +72,12 @@
 - 任何 AI、采集、网络、存储成本要有预算、上限和失败语义。
 - 所有依赖与容器制品通过锁文件/摘要/可重复构建管理，升级单独审查。
 
+## 2026-12-17 Ops Web Zeus 候选限定例外（与 ADR-038 同期限）
+
+- 仅 `apps/ops-web/zeus`（私有包 `@opsweave/ops-web-zeus`）这一个受控候选工具链目录可使用 Zeus 编译器与已列名的 Zeus UI 包（`@zeus-js/zeus`、`@zeus-js/router`、`@zeus-js/vite-plugin`、`@zeus-web/button`，逐包变更须附锁、依赖树、许可证与体积）。上节「前端技术栈（MUST）」的 React 统一规则对其余全部目标继续生效：`apps/platform-console`、`apps/ops-web` 的 React 入口与插件不因本例外获得豁免，也不得引入 Zeus 或第二套 UI 运行时包。
+- 例外不降低 TypeScript、Tailwind、`--ow-*` 语义令牌、i18n 消息目录、无障碍、双应用独立构建与 1440/1024/390 × Light/Dark 截图门槛；候选仍经根 pnpm 锁文件与现有共享包的显式子路径接入，禁止 `latest`、canary、`link:`、`file:` 或兄弟仓库引用。
+- 到期动作：双构建截止 **2027-03-31T00:00:00Z**。到期前完成切换并退役 React 页面入口，或保留 React 并撤销候选构建、本例外及全部活引用；不得把到期实现为线上时间开关，延期须另记 ADR。依据 [ADR-038](docs/adr/ADR-038-ops-web-zeus-candidate.md)。
+
 ## 规则索引
 - `docs/standards/01-architecture.md`；`02-plugin-runtime.md`；`03-security.md`；`04-distributed.md`；`05-data.md`；`06-ui-ux.md`；`07-testing-release.md`；`08-docs-and-workflow.md`；`11-refactor-retirement-and-cleanup.md`、`12-repository-privacy.md`。
 - 任务专用流程位于 `docs/blueprint/skills/*/SKILL.md`，任何团队成员均可手工遵循。

@@ -27,8 +27,14 @@ import { test } from 'node:test';
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, 'scripts', 'check-ui-tokens.mjs');
 const BUDGET = join(ROOT, 'docs', 'design', 'ui-visual-v3', 'spec', 'ui-debt.json');
-// The gate reads these four roots and nothing else.
-const COPIED = ['packages/ui/src', 'packages/platform-client/src', 'apps/platform-console/src', 'apps/ops-web/src'];
+// The gate reads these five roots and nothing else.
+const COPIED = [
+  'packages/ui/src',
+  'packages/platform-client/src',
+  'apps/platform-console/src',
+  'apps/ops-web/src',
+  'apps/ops-web/zeus/src',
+];
 
 /** A throwaway tree with the scanned sources and the script itself. */
 function fixture() {

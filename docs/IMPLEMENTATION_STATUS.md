@@ -4,6 +4,48 @@ Updated: 2026-10-22 (Asia/Shanghai)
 
 This file separates three things that must never be conflated: **implemented code**, **tests actually run**, and **design claims**. Entries not executed on real hardware are `NOT_RUN`, even when local simulations pass.
 
+## 2026-12-19 · OPS-WEB-ZEUS · G0/G1 local implementation (draft PR #326)
+
+**Implemented in this branch.** The React Ops Web remains the default `/app`
+artifact. A separately built Zeus candidate lives only under `apps/ops-web/zeus`
+([ADR-038](adr/ADR-038-ops-web-zeus-candidate.md), with the dated exception in
+[`AGENTS.md`](../AGENTS.md) and U-06). The shared client was split into pure
+`core/{transport,access,messages}` entries while keeping React exports; the
+candidate implements `/app/login`, `/app/403`, `/app/observability` and
+`/app/observability/nodes/:nodeId` with the Z11–Z15 session, H1/H3 read ports,
+matrix/bilingual/dark rendering and no React runtime import. Z10 gates and the
+C1 cluster-observation checker are wired into CI. No Kernel DTO, database
+migration, permission model or plugin protocol changed.
+
+**Local verification.** Five package test suites passed: platform-client 160,
+ui 58, ops-web 255, ops-web-zeus 74, platform-console 62; five typechecks and
+three builds passed. Z04 isolated-PostgreSQL regressions passed (default
+`ops_routes_…` and `ops_views_…`, slim `ops_routes_…`); C1 checker and Node
+cross-check passed; i18n, status-vocabulary, UI-token, retired-path,
+spec-coverage, candidate-gate and contract checks passed. Browser evidence:
+[`ops-zeus-visual-review.md`](ui/ops-zeus-visual-review.md) records 24 B
+fixture matrix screenshots plus 8 non-default state captures, 24 A baseline
+screenshots, 10/10 fixture browser cases (T02–T05 plus state snapshots), A/B
+live session suites 8/8 each on an isolated Kernel + PostgreSQL
+database, and an A/B n=20 benchmark (B 0.52–0.61× A across cold-start,
+response-to-commit and JS transfer; node route n=20). Screenshots and raw
+benchmark JSON stay in temporary run output; the tracked PNG budget remains
+420/420.
+
+**Not done / product status.** Real preview environment login and deployment
+digest, external cluster C0, remote TLS handshake, full/candidate image builds
+and A→B→A image switch, production-image old-tab recovery and G2–G4 (Z17–Z36)
+are `NOT_RUN` / `BLOCKED`. No release decision; product remains `NO_GO` and the
+candidate does not receive production traffic. No data migration is needed;
+rollback is pointing `OPSWEAVE_OPS_WEB_DIST` back to `apps/ops-web/dist` and
+restarting the controlled instance without deleting data or business tables.
+CI on `529e56d1` saw `acceptance`, `golden-path`, `web`, `rust`, `contracts`,
+`scope`, `lint` and `spec-coverage` pass; `legacy-regression` failed in its
+unrelated Maven dependency-manifest step after a 600s resolve timeout, which
+propagated to `ci-gate` and was queued for re-run rather than reported as a
+pass. Full command list and remaining risks are in the
+[phase-1 implementation report](roadmap/opsweave-phase-1-implementation-report.md).
+
 ## 2026-12-17 · Repository privacy and staging login
 
 **Implementation.** Repository maintainers added [P-12](standards/12-repository-privacy.md)

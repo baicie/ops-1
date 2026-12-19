@@ -35,6 +35,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_ROOTS = [
   join(ROOT, 'apps', 'platform-console', 'src'),
   join(ROOT, 'apps', 'ops-web', 'src'),
+  // The isolated Zeus candidate (ADR-038) is a second Ops Web entry. Its copy
+  // must obey the same catalog, so leaving it out would exempt the candidate
+  // surface by omission rather than by review.
+  join(ROOT, 'apps', 'ops-web', 'zeus', 'src'),
   join(ROOT, 'packages', 'ui', 'src'),
   join(ROOT, 'packages', 'platform-client', 'src'),
 ];
@@ -146,8 +150,18 @@ for (const locale of otherLocales) {
 }
 
 // --- 3/4. usage scan ---------------------------------------------------------
-const sourceFiles = SOURCE_ROOTS.flatMap((root) =>
-  listSourceFiles(root).map((file) => ({ file, root })),
+const scannedRoots = SOURCE_ROOTS.map((root) => ({ root, files: listSourceFiles(root) }));
+// A root that exists but expands to zero source files is the same silent
+// exemption as a missing root: fail closed instead of reporting a clean scan.
+const emptyRoots = scannedRoots.filter(({ files }) => files.length === 0);
+if (emptyRoots.length > 0) {
+  console.error('[i18n] these source roots contain no scanned .ts/.tsx files:');
+  for (const { root } of emptyRoots) console.error('[i18n]   ' + relative(ROOT, root));
+  console.error('[i18n] an empty root is a broken scan path, not a clean package');
+  process.exit(1);
+}
+const sourceFiles = scannedRoots.flatMap(({ root, files }) =>
+  files.map((file) => ({ file, root })),
 );
 const usedLiterals = new Set();
 for (const { file } of sourceFiles) {
@@ -165,7 +179,7 @@ const unusedKeys = [...knownKeys].filter((key) => !usedLiterals.has(key)).sort()
 const summary = [
   `[i18n] default locale: ${DEFAULT_LOCALE}`,
   ...[...catalogs.entries()].map(([locale, catalog]) => `[i18n] catalog ${locale}.json: ${Object.keys(catalog).length} keys`),
-  `[i18n] scanned ${sourceFiles.length} source files under ${SOURCE_ROOTS.map((root) => relative(ROOT, root)).join(', ')}`,
+  `[i18n] scanned ${sourceFiles.length} source files under ${scannedRoots.map(({ root, files }) => `${relative(ROOT, root)} (${files.length})`).join(', ')}`,
 ];
 
 if (unusedKeys.length > 0) {

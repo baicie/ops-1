@@ -1,5 +1,5 @@
-import type { IndicatorState } from '@opsweave/ui/status-indicator';
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { IndicatorState } from '@opsweave/ui/display-types';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 import type { AuditEvent } from '@opsweave/platform-client/contracts';
 
 /**
