@@ -27,7 +27,7 @@
 | Z13 | ds | `pages/fleet.tsx` | 5s 单飞、URL 状态筛选、空 vs 无节点、覆盖/失鲜语义；6 tests |
 | Z14 | ds | `pages/node.tsx` | 节点/实例 10s、审计单次读取且独立失败、主对象 404 清整页、实例只计期望运行；11 tests（含实例/历史 403/404 错误态不再是无限加载） |
 | Z15 | ds | `pages/node.tsx`、`ui/series.tsx` | 1h/6h `raw`、24h `hour`、固定 from/to、limit 500、代次/缺口断线、截断提示、可访问文字摘要 |
-| Z16 | dsh | `tests/ui/playwright.ops-live.config.ts`、`ops-zeus-session.spec.ts`、`ops-zeus-benchmark.spec.ts`、`playwright.ops-zeus-fixtures.config.ts`、`ops-zeus-fixtures.spec.ts` | 配置缺 env exit 2；A 8/8、B 8/8、B→A 8/8；fixture 浏览器套件 9/9（4 个视觉矩阵 + T02×2、T03、T04、T05）；基准 n=20 交替、node 路由 n=20（数字见 §3） |
+| Z16 | dsh | `tests/ui/playwright.ops-live.config.ts`、`ops-zeus-session.spec.ts`、`ops-zeus-benchmark.spec.ts`、`playwright.ops-zeus-fixtures.config.ts`、`ops-zeus-fixtures.spec.ts` | 配置缺 env exit 2；A 8/8、B 8/8、B→A 8/8；fixture 浏览器套件 10/10（4 个视觉矩阵 + T02×2、T03、T04、T05、8 个状态截图）；基准 n=20 交替、node 路由 n=20（数字见 §3） |
 | C1 | dsh | `tests/contract/check_cluster_observation.{py,mjs}` + 变异测试 + CI | 5 operationId、11 正例、12 负例、Manifest、Ed25519 及 Node 交叉校验；缺样例/篡改/放行负例均非零退出 |
 
 **复核后回炉并已修复的三处偏差**（均已复验）：
@@ -50,7 +50,7 @@
 | Kernel V4（隔离库 `opsweave_phase1_ui`） | `ops_routes_enforce_session_before_grant_and_cookie_csrf` 1 passed；`ops_views_agree_on_start_rows_and_bound_history_by_observation` 1 passed（前轮另跑 `applications::` 6、`static_site::` 14、slim 构建 1+1+1） |
 | Z16 live 会话 | `ops-zeus-session.spec.ts`：B **8/8**、A **8/8**（2026-12-19 在隔离 Kernel + 隔离 PostgreSQL 上复跑，B→A 恢复路径）。覆盖：直接登录（单一最终导航）、已登录深链+刷新、退出后浏览器后退、403/无 grant 不请求 Ops API、撤权→恢复、静态资源缺失 404 + 重载恢复、账号切换清记忆路径 |
 | Z16 基准（n=20，3 次预热，交替顺序） | coldStart p95 A 330 / B 189 ms（0.573×，median 307.5 / 183）；responseToCommit p95 52 / 31.6 ms（0.608×）；jsBytesFleet 293,107 / 153,355（0.523×）；node 路由 n=20（p95 304 / 194 ms）。60s 前台窗口 fleet=12（≤13）；node/instances=6（≤7）、history=1、audit=1；隐藏标签页 B 新增轮询 **0**（A 为 2） |
-| Z16 fixture 浏览器 | `ops-zeus-fixtures.spec.ts` **9/9**：4 个视觉矩阵（24 张截图）+ T02 窗口/节点竞态 + T03 撤权/恢复 + T04 503 保留旧行、隐藏暂停与恢复复验 + T05 缺口/缺测/500 行截断/仅期望运行实例/不可达节点；所有 24 组 `scrollWidth - innerWidth = -15`（无横向溢出） |
+| Z16 fixture 浏览器 | `ops-zeus-fixtures.spec.ts` **10/10**：4 个视觉矩阵（24 张截图）+ T02 窗口/节点竞态 + T03 撤权/恢复 + T04 503 保留旧行、隐藏暂停与恢复复验 + T05 缺口/缺测/500 行截断/仅期望运行实例/不可达节点 + 8 个状态截图（loading/empty/filtered/stale/forbidden/unreachable/history 403/instances 403）；所有矩阵组 `scrollWidth - innerWidth = -15`（无横向溢出） |
 | 仓库合规 | `check-change-scope --staged`：74 paths — nothing needs a human decision；`check-repository-privacy`：0 findings；提交作者为仓库历史一致的 noreply 身份 |
 
 ## 4. 没做什么（NOT_RUN / BLOCKED / 不在本轮范围）
@@ -61,9 +61,9 @@
 | 外部集群 C0（3 个受控目标、2 个工作空间、专用账号、可恢复环境） | `BLOCKED` | 需维护者准备并批准；不阻塞其它任务 |
 | C1 的实机部分（真实签发/授权/网络） | `NOT_RUN` | 本轮只做离线契约、样例、Manifest 与 Ed25519 向量校验 |
 | 远端 TLS 实机握手 | `NOT_RUN` | 无获批远端目标；`playwright.ops-live.config.ts` 的拒绝逻辑已验（缺 env / 非回环 http / 未授权 origin / 输出目录在仓库内 → exit 2） |
-| fixture 竞态浏览器用例 | **部分通过** | T02/T03/T04/T05 的浏览器级 fixture 用例已过（9/9）；旧账号 401/正文返回（F03）、错误时钟（F06）、扩展装卸（F08）与旧页签生产镜像恢复（F09）仍 `NOT_RUN`，由单元测试的对应变体覆盖 |
+| fixture 竞态浏览器用例 | **部分通过** | T02/T03/T04/T05 的浏览器级 fixture 用例已过（10/10）；旧账号 401/正文返回（F03）、错误时钟（F06）、扩展装卸（F08）与旧页签生产镜像恢复（F09）仍 `NOT_RUN`，由单元测试的对应变体覆盖 |
 | 完整镜像构建（V9）与实机 A→B→A 切换演练 | `NOT_RUN` | 需要 Docker 构建与实机环境；本轮只在本地临时目录做目录切换级验证 |
-| A/B 视觉 12 组合成对审查（1440/1024/390 × en/zh-CN × light/dark） | **fixture 已审，真实预览 `NOT_RUN`** | A 与 B 各 24 张（临时目录），人工审阅记录见 [ops-zeus-visual-review.md](../ui/ops-zeus-visual-review.md)；PNG 预算 420/420，不加入 tracked 基线；真实后端视觉矩阵仍未跑 |
+| A/B 视觉 12 组合成对审查（1440/1024/390 × en/zh-CN × light/dark） | **fixture 已审，真实预览 `NOT_RUN`** | A 与 B 各 24 张矩阵截图 + B 8 张非默认状态截图（临时目录），人工审阅记录见 [ops-zeus-visual-review.md](../ui/ops-zeus-visual-review.md)；PNG 预算 420/420，不加入 tracked 基线；真实后端视觉矩阵仍未跑 |
 | Z17–Z36（事件/调查/来源页面迁移、扩展兼容桥、候选构建与正式切换） | 不在本轮范围 | 属 G2–G4，设计规定 G1 通过且获准后才排期 |
 | `ops-zeus-session` / `ops-zeus-benchmark` 接入 CI | 未接入 | 需要显式 Kernel harness 与专用账号；已登记为 `tests/ci/check-spec-coverage.mjs` 的显式手工 live 层（owner dsh，复核 2027-01-31） |
 | 真实预览环境下的 A/B 基准 | `NOT_RUN` | 本轮 n=20 基准在本地隔离 Kernel 上完成，不代表真实预览环境 |
@@ -84,6 +84,7 @@
 | 旧 React `AuthProvider.login` 曾同步等待被挂起的 `/auth/me`，令控制台登录超时 | 修复为登录体立即放行、后台单飞补查 applications（`529e56d1`）；`auth.test.tsx` 断言不再等待，CI `acceptance` 复跑通过 |
 | 节点实例/历史 403/404 曾显示为无限 loading | `pages-node.tsx` 按 `denied`/`missing` 显示独立失败面板；新增 2 个单测；候选 fixture T03/T05 复验 |
 | 候选 390 宽度表格把“就绪/观测陈旧”挤成竖排 | 复用共享表布局的断点类（不引入 React）改为标签/值卡片；B 24 张截图复跑，无横向溢出 |
+| 候选 390 宽度禁止访问页被 flex 挤压成单字竖排 | `AccessDeniedPage` 包入共享 `.page-stack`；状态截图 + 标题宽度断言（>200px）复验 |
 | 视觉证据覆盖 | A/B fixture 各 24 张并人工审阅；真实预览视觉与完整镜像切换仍 `NOT_RUN` |
 | CI `legacy-regression` 在 `529e56d1` 上失败 | 日志为 `verify-dependency-manifest.sh` 解析 Maven 依赖 600s 超时，与本次 POM/依赖无关；待 CI 重跑；不把基础设施超时写成通过 |
 
@@ -125,7 +126,7 @@ pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test \
 
 ## 7. 2026-12-19 补验、修正与迁移说明
 
-- **补验**：B 候选 24 张 fixture 截图矩阵与 9 项 fixture 浏览器用例通过；A React 同条件 24 张/11 项通过；同一隔离 Kernel + PostgreSQL 上 B 与 A 的真实会话各 8/8 通过（B→A 恢复）；A/B 交替基准与 node 路由各 20 轮完成（B 各项 0.52–0.61× A，均低于 1.10× 门槛）；`cargo test --locked` 的 Z04 两个隔离库回归各 1 passed，精简构建 1 passed；5 个包 609 项单测、5 个 typecheck、3 个构建、门禁与 C1 检查通过。人工审阅记录：[ops-zeus-visual-review.md](../ui/ops-zeus-visual-review.md)。
-- **本轮修复**：`AuthProvider.login` 改为立即使用登录体放行、后台单飞补查 applications（修复旧控制台登录等待被挂起 `/auth/me` 的回归）；节点实例/历史 403/404 显示失败面板而非无限加载；候选 390 表格改为标签/值卡片布局，无 React 运行时进入候选。
+- **补验**：B 候选 24 张 fixture 截图矩阵、8 张非默认状态截图与 10 项 fixture 浏览器用例通过；A React 同条件 24 张/11 项通过；同一隔离 Kernel + PostgreSQL 上 B 与 A 的真实会话各 8/8 通过（B→A 恢复）；A/B 交替基准与 node 路由各 20 轮完成（B 各项 0.52–0.61× A，均低于 1.10× 门槛）；`cargo test --locked` 的 Z04 两个隔离库回归各 1 passed，精简构建 1 passed；5 个包 609 项单测、5 个 typecheck、3 个构建、门禁与 C1 检查通过。人工审阅记录：[ops-zeus-visual-review.md](../ui/ops-zeus-visual-review.md)。
+- **本轮修复**：`AuthProvider.login` 改为立即使用登录体放行、后台单飞补查 applications（修复旧控制台登录等待被挂起 `/auth/me` 的回归）；节点实例/历史 403/404 显示失败面板而非无限加载；候选 390 表格改为标签/值卡片布局；候选 390 禁止访问页补 `.page-stack` 容器，不再被 flex 压成单字竖排；无 React 运行时进入候选。
 - **迁移说明**：无数据库结构/数据迁移，无契约字段或权限模型变更；候选仅在 `OPSWEAVE_OPS_WEB_DIST` 指向 `apps/ops-web/zeus/dist` 时由同源 `/app` 提供，默认构建仍为 React A。回退时把 `OPSWEAVE_OPS_WEB_DIST` 指回 `apps/ops-web/dist` 并重启受控实例，无需修改数据或删除业务表；完整镜像与生产切换仍按 G4 另行审批。
 - **状态**：实现与本地证据为 `IMPLEMENTED / VERIFIED(local)`；真实预览、外部集群 C0、远端 TLS、完整镜像与实机 A→B→A 仍 `NOT_RUN`/`BLOCKED`，对外发布仍 `NO_GO`，PR #326 保持草稿。

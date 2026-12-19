@@ -24,8 +24,9 @@ three builds passed. Z04 isolated-PostgreSQL regressions passed (default
 cross-check passed; i18n, status-vocabulary, UI-token, retired-path,
 spec-coverage, candidate-gate and contract checks passed. Browser evidence:
 [`ops-zeus-visual-review.md`](ui/ops-zeus-visual-review.md) records 24 B
-fixture screenshots, 24 A baseline screenshots, 9/9 fixture browser cases
-(T02–T05), A/B live session suites 8/8 each on an isolated Kernel + PostgreSQL
+fixture matrix screenshots plus 8 non-default state captures, 24 A baseline
+screenshots, 10/10 fixture browser cases (T02–T05 plus state snapshots), A/B
+live session suites 8/8 each on an isolated Kernel + PostgreSQL
 database, and an A/B n=20 benchmark (B 0.52–0.61× A across cold-start,
 response-to-commit and JS transfer; node route n=20). Screenshots and raw
 benchmark JSON stay in temporary run output; the tracked PNG budget remains

@@ -131,24 +131,26 @@ export function AccessDeniedPage(): JSXValue {
 
   return (
     <section class="forbidden-page" role="alert" data-testid="access-denied-page">
-      <p class="eyebrow">{t('forbidden.eyebrow')}</p>
-      <h1>{t('web.gate.title')}</h1>
-      <p>{t('web.gate.description')}</p>
-      <p data-testid="access-denied-reason">{reason()}</p>
-      <p class="flex items-center gap-2">
-        <Button
-          label={session.state().rechecking ? t('web.gate.rechecking') : t('web.gate.reverify')}
-          variant="primary"
-          testId="gate-reverify"
-          onPress={() => void reverify()}
-        />
-        <Button
-          label={t('forbidden.action.signOut')}
-          variant="secondary"
-          testId="gate-sign-out"
-          onPress={() => void signOut()}
-        />
-      </p>
+      <div class="page-stack">
+        <p class="eyebrow">{t('forbidden.eyebrow')}</p>
+        <h1>{t('web.gate.title')}</h1>
+        <p>{t('web.gate.description')}</p>
+        <p data-testid="access-denied-reason">{reason()}</p>
+        <p class="flex items-center gap-2">
+          <Button
+            label={session.state().rechecking ? t('web.gate.rechecking') : t('web.gate.reverify')}
+            variant="primary"
+            testId="gate-reverify"
+            onPress={() => void reverify()}
+          />
+          <Button
+            label={t('forbidden.action.signOut')}
+            variant="secondary"
+            testId="gate-sign-out"
+            onPress={() => void signOut()}
+          />
+        </p>
+      </div>
     </section>
   );
 }

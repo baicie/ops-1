@@ -59,10 +59,14 @@ OPSWEAVE_URL="$A_KERNEL_URL" OBS_OUT="$(mktemp -d)" OBS_DATA=fixtures \
 | Node `/app/observability/nodes/node-a` | en/zh × light/dark | en/zh × light/dark | en/zh × light/dark | Pass; no horizontal overflow; series show breaks at the fixture gap and generation change |
 
 Measured on 2026-12-19: both B fixture capture sets and the A baseline captured
-24/24 images; every recorded viewport had `scrollWidth - innerWidth = -15`
+24/24 matrix images; every recorded viewport had `scrollWidth - innerWidth = -15`
 (the scrollbar gutter, i.e. **no horizontal overflow**) in all four
-theme/locale labels. The B fixture suite passed **9/9** tests (four visual
-matrices plus T02 ×2, T03, T04, T05); the A baseline passed **11/11**.
+theme/locale labels. The B fixture suite passed **10/10** tests (four visual
+matrices plus T02 ×2, T03, T04, T05 and `state snapshots`); the A baseline
+passed **11/11**. The state test additionally writes 8 temporary captures:
+loading, empty fleet, filtered-empty (390 dark zh), stale (390 dark zh),
+forbidden (390 dark zh), unreachable node (390 dark zh), and history/instances
+403 at 1440 light en.
 
 ### Manual review findings
 
@@ -73,6 +77,12 @@ matrices plus T02 ×2, T03, T04, T05); the A baseline passed **11/11**.
   cards, table headers hide, and values stay right aligned. Re-captured all 24
   B images; the 390 zh-CN light/dark and en light/dark views now read
   “Node / Status / Instances” without squeezed words.
+- **Also fixed during this round:** the 390 forbidden-gate state originally put
+  every child of `.forbidden-page` in one horizontal flex row (one-character-
+  per-line stack). `AccessDeniedPage` now wraps its content in the shared
+  `.page-stack`, and the 390 dark zh-CN capture plus a bounding-box assertion
+  (heading wider than 200 px) pass. History and instances 403/404 states also
+  render their own failure panels rather than an endless loading line.
 - **A/B pairing:** A (React baseline) keeps its full workspace shell
   (sidebar at desktop, top bar with menu/theme at 390); B's G1 shell is the
   compact header + nav + sign-out, with the same content, state words, token

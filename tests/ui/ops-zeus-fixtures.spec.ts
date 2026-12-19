@@ -229,6 +229,7 @@ interface Control {
   fleetStatus?: number;
   fleetAbort?: boolean;
   historyTruncated?: boolean;
+  nodes?: NodeSpec[];
   calls: ApiCall[];
   /** Per-test injection; return true when the route was handled. */
   handler?: (route: Route, url: URL, callIndex: number) => Promise<boolean> | boolean;
@@ -276,7 +277,7 @@ async function installRoutes(page: Page, control: Control): Promise<void> {
           control.fleetStatus === 429 ? { 'retry-after': '1' } : {},
         );
       }
-      return json(200, fleetFixture(NODES));
+      return json(200, fleetFixture(control.nodes ?? NODES));
     }
 
     const historyMatch = pathname.match(
@@ -560,5 +561,129 @@ test.describe('Zeus candidate fixtures: races, permissions and failures', () => 
     await expect(page.getByTestId('node-state')).toHaveAttribute('data-entity-state', 'unreachable');
     await expect(page.getByTestId('reading-cpu')).toHaveAttribute('data-reading', 'unknown');
     await expect(page.getByTestId('reading-cpu')).toContainText('UNKNOWN');
+  });
+});
+
+test('state snapshots: loading, empty, filtered, stale, forbidden, unreachable and section errors', async ({ browser }) => {
+  const dir = path.join(OUT, 'states');
+  fs.mkdirSync(dir, { recursive: true });
+
+  async function snap(
+    name: string,
+    viewport: { width: number; height: number },
+    theme: 'light' | 'dark',
+    locale: 'en' | 'zh-CN',
+    scenario: (page: Page, control: Control) => Promise<void>,
+  ) {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+    await context.addInitScript(([t, l]) => {
+      localStorage.setItem('opsweave-theme', t as string);
+      localStorage.setItem('opsweave-locale', l as string);
+    }, [theme, locale]);
+    const page = await context.newPage();
+    const control = makeControl();
+    await installRoutes(page, control);
+    await scenario(page, control);
+    const geometry = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(geometry.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(geometry.innerWidth + 1);
+    await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+    await context.close();
+  }
+
+  const desktop = { width: 1440, height: 900 };
+  const phone = { width: 390, height: 844 };
+
+  await snap('loading-1440-light-en', desktop, 'light', 'en', async (page, control) => {
+    control.handler = async (route, url) => {
+      if (url.pathname.endsWith('/observability/fleet')) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        try {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(fleetFixture(NODES)),
+          });
+        } catch {
+          // The context may close after the screenshot while the held fixture resolves.
+        }
+        return true;
+      }
+      return false;
+    };
+    await page.goto('/app/observability');
+    await expect(page.getByTestId('observability-loading')).toBeVisible();
+  });
+
+  await snap('empty-fleet-1440-light-en', desktop, 'light', 'en', async (page, control) => {
+    control.nodes = [];
+    await page.goto('/app/observability');
+    await expect(page.getByTestId('observability-empty-fleet')).toBeVisible();
+  });
+
+  await snap('filtered-empty-390-dark-zh-CN', phone, 'dark', 'zh-CN', async (page) => {
+    await openFleet(page);
+    await page.getByTestId('observability-search').fill('no-such-node');
+    await expect(page.getByTestId('observability-empty-filtered')).toBeVisible();
+  });
+
+  await snap('stale-390-dark-zh-CN', phone, 'dark', 'zh-CN', async (page, control) => {
+    await openFleet(page);
+    control.fleetStatus = 503;
+    await page.getByTestId('observability-refresh').click();
+    await expect(page.getByTestId('observability-refresh-error')).toBeVisible();
+    await expect(page.locator('[data-testid^="fleet-row-"]').first()).toBeVisible();
+  });
+
+  await snap('forbidden-390-dark-zh-CN', phone, 'dark', 'zh-CN', async (page, control) => {
+    control.authorized = false;
+    await page.goto('/app/observability');
+    await expect(page.getByTestId('access-denied-page')).toBeVisible();
+    const heading = page.locator('[data-testid="access-denied-page"] h1');
+    await expect(heading).toBeVisible();
+    expect((await heading.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+  });
+
+  await snap('unreachable-node-390-dark-zh-CN', phone, 'dark', 'zh-CN', async (page) => {
+    await page.goto('/app/observability/nodes/node-f');
+    await expect(page.getByTestId('node-state')).toHaveAttribute('data-entity-state', 'unreachable');
+    await expect(page.getByTestId('reading-cpu')).toHaveAttribute('data-reading', 'unknown');
+  });
+
+  await snap('history-denied-1440-light-en', desktop, 'light', 'en', async (page, control) => {
+    control.handler = async (route, url) => {
+      if (url.pathname.endsWith('/nodes/node-a/history')) {
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'FORBIDDEN', message: 'fixture' }),
+        });
+        return true;
+      }
+      return false;
+    };
+    await page.goto('/app/observability/nodes/node-a');
+    await expect(page.getByTestId('observability-entity')).toBeVisible();
+    await expect(page.getByTestId('history-failed')).toBeVisible();
+    await expect(page.getByTestId('history-loading')).toHaveCount(0);
+  });
+
+  await snap('instances-denied-1440-light-en', desktop, 'light', 'en', async (page, control) => {
+    control.handler = async (route, url) => {
+      if (url.pathname.endsWith('/nodes/node-a/instances')) {
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'FORBIDDEN', message: 'fixture' }),
+        });
+        return true;
+      }
+      return false;
+    };
+    await page.goto('/app/observability/nodes/node-a');
+    await expect(page.getByTestId('observability-instances-unavailable')).toBeVisible();
+    await expect(page.getByTestId('observability-instances-loading')).toHaveCount(0);
   });
 });
