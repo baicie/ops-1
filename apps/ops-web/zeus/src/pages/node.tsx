@@ -132,6 +132,7 @@ export function NodePage(): JSXValue {
         && hours() === windowHours,
       read: (signal) => source.history(id, windowHours, signal),
       onUnauthorized: (failed) => session.onUnauthorized({ sessionEpoch: failed.sessionEpoch }),
+      onDenied: () => { void session.reverify(true); },
     });
   }
 
@@ -531,16 +532,20 @@ export function NodePage(): JSXValue {
               <p class="stat-note" role="status" data-testid="history-truncated">{t('web.history.truncated')}</p>
             ) : null}
 
-            {!historySummary() && historyState().phase === 'error' ? (
+            {!historySummary() && (
+              historyState().phase === 'error'
+              || historyState().phase === 'denied'
+              || historyState().phase === 'missing'
+            ) ? (
               <div role="alert" class="ow-series-failed" data-testid="history-failed">
                 <StatusChip state="error" />
                 <p>{t('observabilityEntity.history.failed')}</p>
-                <p>{historyState().phase === 'error' ? failureText((historyState() as { error: ReadFailure }).error) : ''}</p>
+                <p>{failureText((historyState() as { error: ReadFailure }).error)}</p>
                 <Button label={t('action.retry')} variant="secondary" size="sm" testId="history-retry" onPress={() => void historyPort?.refresh()} />
               </div>
             ) : null}
 
-            {!historySummary() && historyState().phase !== 'error' ? (
+            {!historySummary() && (historyState().phase === 'idle' || historyState().phase === 'loading') ? (
               <p class="stat-note ow-series-pending" role="status" data-testid="history-loading">{t('observabilityEntity.history.loading')}</p>
             ) : null}
 
@@ -567,14 +572,18 @@ export function NodePage(): JSXValue {
                 <p><strong>{t('observabilityEntity.instances.unavailable')}</strong></p>
                 <p class="muted small">{t('observabilityEntity.instances.unavailable.description')}</p>
               </div>
-            ) : !instancesValue() && instancesState().phase === 'error' ? (
+            ) : !instancesValue() && (
+              instancesState().phase === 'error'
+              || instancesState().phase === 'denied'
+              || instancesState().phase === 'missing'
+            ) ? (
               <div class="pad" role="alert" data-testid="observability-instances-unavailable">
                 <p><strong>{t('observabilityEntity.instances.unavailable.title')}</strong></p>
                 <p class="muted small">{t('observabilityEntity.instances.unavailable.description')}</p>
                 <p class="muted small">{failureText((instancesState() as { error: ReadFailure }).error)}</p>
                 <Button label={t('action.retry')} variant="secondary" size="sm" testId="instances-retry" onPress={() => void instancesPort?.refresh()} />
               </div>
-            ) : !instancesValue() ? (
+            ) : !instancesValue() && (instancesState().phase === 'idle' || instancesState().phase === 'loading') ? (
               <p class="muted small pad" aria-busy="true" data-testid="observability-instances-loading">{t('aria.loading')}</p>
             ) : expectedInstances()!.length === 0 ? (
               <div class="empty-state" data-testid="observability-instances-empty">

@@ -7,9 +7,9 @@ import {
   adoptSurfaceOwner,
   clearSurfaceMemory,
   createApplicationRecheck,
+  needsApplicationsRecheck,
   readAccess,
   readApplications,
-  releaseLoginSession,
   type AccessInfo,
   type AccessSource,
   type ApplicationsInfo,
@@ -151,34 +151,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCsrfToken(result.csrfToken);
     applySession(result);
 
-    // The login body establishes the session; when it omits the application grant
-    // block, one single-flight `GET /api/v1/auth/me` fills it in before the caller
-    // is released. A body that already declares `applications` (even an empty or
-    // denying one) needs no second read.
-    let resolved = result;
-    try {
-      const released = await releaseLoginSession(
-        result,
-        ticket,
-        authGeneration.accepts,
-        recheck.current,
-        () => api.get<SessionResponse>('/api/v1/auth/me'),
-      );
-      resolved = released.body;
-      if (released.rechecked && authGeneration.accepts(ticket)) {
-        setCsrfToken(resolved.csrfToken);
-        applySession(resolved);
-      }
-    } catch {
-      // A failed recheck does not undo a session the kernel already established.
-      // The applications declaration stays missing (data entry closed) and the
-      // shell can recheck again; only a 401 on the recheck ends the session,
-      // through the unauthorized signal at the current generation.
+    // The login body establishes the session and is sufficient to release the
+    // caller (the console's one-round-trip sign-in depends on this). When the
+    // body omits the application grant block, fill it in with one single-flight
+    // `/auth/me` in the background; a body that already declares `applications`
+    // (even an empty or denying one) needs no second read. The missing state
+    // itself closes application-gated consumers until the recheck lands.
+    if (needsApplicationsRecheck(result.applications)) {
+      void recheck.current(ticket, () => api.get<SessionResponse>('/api/v1/auth/me'))
+        .then((checked) => {
+          if (!authGeneration.accepts(ticket)) return;
+          setCsrfToken(checked.csrfToken);
+          applySession(checked);
+        })
+        .catch(() => {
+          // A failed recheck does not undo a session the kernel already established.
+          // The applications declaration stays missing (data entry closed) and the
+          // shell can recheck again; only a 401 on the recheck ends the session,
+          // through the unauthorized signal at the current generation.
+        });
     }
     setLoading(false);
     // The grant, not `void`: the caller decides where this session lands, in the
     // same tick it was issued. See the interface comment.
-    return readAccess(resolved.access).access;
+    return readAccess(result.access).access;
   }, [applySession]);
 
   const logout = useCallback(async () => {

@@ -8,7 +8,7 @@ import { canOpenApplication, surfaceEntryPath, type AccessInfo } from '@opsweave
 /**
  * Z07 provider flow: the login body establishes the session; when it omits the
  * application grant block, one recheck through `GET /api/v1/auth/me` fills it in
- * before `login()` releases the caller. A body that already declares
+ * without blocking the caller. A body that already declares
  * `applications` (even a denial) does not trigger a second read.
  */
 
@@ -40,7 +40,9 @@ type Call = { path: string; method: string };
 
 function installFetch(routes: {
   login: () => unknown;
-  me: (callIndex: number) => { status: number; body: unknown };
+  me: (callIndex: number) =>
+    | { status: number; body: unknown }
+    | Promise<{ status: number; body: unknown }>;
 }) {
   const calls: Call[] = [];
   let meCalls = 0;
@@ -49,7 +51,7 @@ function installFetch(routes: {
     if (path === '/api/v1/auth/login') return jsonResponse(200, routes.login());
     if (path === '/api/v1/auth/me') {
       meCalls += 1;
-      const reply = routes.me(meCalls);
+      const reply = await routes.me(meCalls);
       return jsonResponse(reply.status, reply.body);
     }
     return jsonResponse(404, { code: 'NOT_FOUND', message: 'not found' });
@@ -81,14 +83,18 @@ async function renderProvider() {
 }
 
 describe('Z07 AuthProvider login recheck', () => {
-  it('rechecks /auth/me when the login body omits applications, then releases the session', async () => {
+  it('releases login first, then fills missing applications through one single-flight /auth/me', async () => {
     window.localStorage.setItem('opsweave-surface-owner', 'user-previous');
     window.localStorage.setItem('opsweave-surface-path:workspace', '/app/observability/nodes/old');
+    let releaseMe!: (value: { status: number; body: unknown }) => void;
+    const pendingMe = new Promise<{ status: number; body: unknown }>((resolve) => {
+      releaseMe = resolve;
+    });
     const { calls, meCalls } = installFetch({
       login: () => ({ user: USER_A, csrfToken: 'csrf-login', access: ACCESS }),
       me: (index) => index === 1
         ? { status: 401, body: { code: 'UNAUTHORIZED', message: 'no session' } }
-        : { status: 200, body: { user: USER_A, csrfToken: 'csrf-me', access: ACCESS, applications: APPLICATIONS } },
+        : pendingMe,
     });
 
     await renderProvider();
@@ -101,13 +107,25 @@ describe('Z07 AuthProvider login recheck', () => {
     });
 
     expect(access).toEqual(ACCESS);
+    // Sign-in lands immediately from the login body; the held /auth/me does not gate it.
+    expect(auth.user?.id).toBe('user-a');
+    expect(auth.applications.source).toBe('missing');
+    expect(canOpenApplication(auth.applications)).toBe(false);
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'GET /api/v1/auth/me',
       'POST /api/v1/auth/login',
       'GET /api/v1/auth/me',
     ]);
     expect(meCalls()).toBe(2);
-    expect(auth.user?.id).toBe('user-a');
+
+    await act(async () => {
+      releaseMe({
+        status: 200,
+        body: { user: USER_A, csrfToken: 'csrf-me', access: ACCESS, applications: APPLICATIONS },
+      });
+      await pendingMe;
+    });
+
     expect(auth.applications.source).toBe('declared');
     expect(canOpenApplication(auth.applications)).toBe(true);
     // The new user id on the same browser clears the previous owner's remembered path.

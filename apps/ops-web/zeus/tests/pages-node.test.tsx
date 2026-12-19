@@ -170,6 +170,35 @@ describe('node detail page (Z14) and history (Z15)', () => {
     dispose();
   });
 
+  it('a denied instances read shows the failure in its own panel and stops polling it', async () => {
+    const { container, calls, reverify, dispose } = await mountNode('/app/observability/nodes/node-1', {
+      instances: () => jsonResponse({ code: 'FORBIDDEN' }, 403),
+    });
+    const unavailable = container.querySelector('[data-testid=observability-instances-unavailable]');
+    expect(unavailable).not.toBeNull();
+    expect(unavailable?.textContent).toContain('无权');
+    expect(container.querySelector('[data-testid=observability-instances-loading]')).toBeNull();
+    expect(container.querySelector('[data-testid=node-state]')).not.toBeNull();
+    expect(reverify).toHaveBeenCalledWith(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(count(calls, '/instances')).toBe(1);
+    expect(count(calls, '/nodes/node-1')).toBe(2);
+    dispose();
+  });
+
+  it('a missing history response shows a failure instead of an endless loading state', async () => {
+    const { container, dispose } = await mountNode('/app/observability/nodes/node-1', {
+      history: () => jsonResponse({ code: 'NOT_FOUND' }, 404),
+    });
+    const failed = container.querySelector('[data-testid=history-failed]');
+    expect(failed).not.toBeNull();
+    expect(failed?.textContent).toContain('不存在');
+    expect(container.querySelector('[data-testid=history-loading]')).toBeNull();
+    expect(container.querySelector('[data-testid=series-cpu]')).toBeNull();
+    dispose();
+  });
+
   it('a 404 of the main object invalidates the whole detail scope, cancels the other reads and ignores a late history response', async () => {
     let releaseHistory!: (value: Response) => void;
     const { container, calls, dispose } = await mountNode('/app/observability/nodes/node-1', {
