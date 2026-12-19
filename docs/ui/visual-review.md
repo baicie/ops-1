@@ -44,3 +44,15 @@ Additional captures: `plugin-detail.png`, `plugin-deployments.png`, `install-wiz
 The [observation matrix](observability-state-matrix.md) was reviewed in Chromium at 1440, 1024 and 390 CSS pixels in English and Simplified Chinese, light and dark. Before the fix a real authorized session returned to login. The repaired session showed the fleet and three series, with separate segments for a collection gap and a restart. A stopped instance was excluded. The remaining unreachable instance was not marked ready. Mobile stacked fields retained the status, time controls and graph labels.
 
 The first live run had no instance rows, leaving eight desktop row-height measurements unavailable. Repeating with one START and one STOP record produced all 24 measurements. The isolated database holds synthetic observations. Session, API and rendering are real. Per-run screenshots and metrics stay in the run output, outside the curated PNG set. This is manual review and DOM measurement, without a pixel-diff claim.
+
+## 2026-12-19 · OPS-WEB-ZEUS G1 candidate review
+
+The isolated Zeus candidate (`apps/ops-web/zeus`) was reviewed on the same
+1440/1024/390 × en/zh-CN × light/dark matrix, alongside the React baseline.
+All 24 fixture captures in each version recorded no horizontal overflow; the
+390-width table column squeeze found in the first pass was fixed by using the
+shared record-table breakpoint classes without importing React. State coverage,
+the A/B differences, live-session results and exact rerun commands are in
+[`ops-zeus-visual-review.md`](ops-zeus-visual-review.md). The new screenshots
+remain in temporary run output because the tracked PNG budget is at 420/420;
+no existing baseline was replaced and no pixel-diff claim is made.

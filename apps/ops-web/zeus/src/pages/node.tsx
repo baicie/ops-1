@@ -7,6 +7,15 @@ import { t } from '../i18n';
 import { visible } from '../shell/visibility';
 import { Button } from '../ui/button';
 import { StatusChip, ValueToken, indicatorForCode } from '../ui/status-chip';
+import {
+  STACK_BODY,
+  STACK_CELL,
+  STACK_HEAD,
+  STACK_LABEL,
+  STACK_ROW,
+  STACK_TABLE,
+  STACK_VALUE,
+} from '../ui/table';
 import { age, failureText, formatBytes, percent, utcTime } from '../ui/format';
 import { HistorySeries } from '../ui/series';
 import { createReadPort, createRequestLimiter } from '../resources/read-port';
@@ -597,28 +606,43 @@ export function NodePage(): JSXValue {
                     {failureText((instancesState() as { error: ReadFailure }).error)}
                   </p>
                 ) : null}
-                <table class="ow-table">
-                  <thead>
-                    <tr>
+                <table class={`ow-table ${STACK_TABLE}`}>
+                  <thead class={STACK_HEAD}>
+                    <tr class="text-left">
                       <th>{t('table.instance')}</th>
                       <th>{t('table.status')}</th>
                       <th>{t('observabilityEntity.table.restarts')}</th>
                       <th>{t('table.lastObserved')}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody class={STACK_BODY}>
                     {expectedInstances()!.map((instance) => (
-                      <tr data-testid={'instance-' + instance.id}>
-                        <td>
-                          <strong>{instance.nodeName || t('observabilityEntity.table.slot', { slot: instance.slot })}</strong>
-                          <span class="ow-key"> {t('observabilityEntity.table.slot', { slot: instance.slot })}</span>
+                      <tr class={STACK_ROW} data-testid={'instance-' + instance.id}>
+                        <td data-label={t('table.instance')} class={`${STACK_CELL} min-[769px]:w-full`}>
+                          <span class={STACK_LABEL}>{t('table.instance')}</span>
+                          <span class={STACK_VALUE}>
+                            <strong>{instance.nodeName || t('observabilityEntity.table.slot', { slot: instance.slot })}</strong>
+                            <span class="ow-key">{t('observabilityEntity.table.slot', { slot: instance.slot })}</span>
+                          </span>
                         </td>
-                        <td><StatusChip state={indicatorForCode(instance.state)} /></td>
-                        <td class="ow-tnum">{instance.restartCount}</td>
-                        <td>
-                          {instance.observedAt
-                            ? <span class="ow-tnum">{age(instance.observedAt)}</span>
-                            : <ValueToken token="UNKNOWN" detail={t('observabilityEntity.table.neverObserved')} />}
+                        <td data-label={t('table.status')} class={STACK_CELL}>
+                          <span class={STACK_LABEL}>{t('table.status')}</span>
+                          <span class={STACK_VALUE}><StatusChip state={indicatorForCode(instance.state)} /></span>
+                        </td>
+                        <td
+                          data-label={t('observabilityEntity.table.restarts')}
+                          class={`${STACK_CELL} min-[769px]:whitespace-nowrap`}
+                        >
+                          <span class={STACK_LABEL}>{t('observabilityEntity.table.restarts')}</span>
+                          <span class={`${STACK_VALUE} ow-tnum`}>{instance.restartCount}</span>
+                        </td>
+                        <td data-label={t('table.lastObserved')} class={`${STACK_CELL} min-[769px]:whitespace-nowrap`}>
+                          <span class={STACK_LABEL}>{t('table.lastObserved')}</span>
+                          <span class={STACK_VALUE}>
+                            {instance.observedAt
+                              ? <span class="ow-tnum">{age(instance.observedAt)}</span>
+                              : <ValueToken token="UNKNOWN" detail={t('observabilityEntity.table.neverObserved')} />}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -662,28 +686,37 @@ export function NodePage(): JSXValue {
                     {failureText((auditState() as { error: ReadFailure }).error)}
                   </p>
                 ) : null}
-                <table class="ow-table">
-                  <thead>
-                    <tr>
+                <table class={`ow-table ${STACK_TABLE}`}>
+                  <thead class={STACK_HEAD}>
+                    <tr class="text-left">
                       <th>{t('table.event')}</th>
                       <th>{t('table.result')}</th>
                       <th>{t('table.occurred')}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody class={STACK_BODY}>
                     {auditRuns().map((run) => (
-                      <tr data-testid={'event-' + run.event.id}>
-                        <td>
-                          <strong>{run.event.eventType}</strong>
-                          <span class="ow-key"> {run.event.action}</span>
-                          {run.count > 1 ? <span class="ow-run-count"> {t('observabilityEntity.events.run', { count: run.count })}</span> : null}
+                      <tr class={STACK_ROW} data-testid={'event-' + run.event.id}>
+                        <td data-label={t('table.event')} class={`${STACK_CELL} min-[769px]:w-full`}>
+                          <span class={STACK_LABEL}>{t('table.event')}</span>
+                          <span class={STACK_VALUE}>
+                            <strong>{run.event.eventType}</strong>
+                            <span class="ow-key">{run.event.action}</span>
+                            {run.count > 1 ? <span class="ow-run-count">{t('observabilityEntity.events.run', { count: run.count })}</span> : null}
+                          </span>
                         </td>
-                        <td><StatusChip state={indicatorForCode(run.event.result)} label={run.event.result} /></td>
-                        <td>
-                          <span class="ow-tnum">{age(run.firstAt)}</span>
-                          {run.count > 1 && run.lastAt !== run.firstAt ? (
-                            <span class="ow-cell-meta"> {t('observabilityEntity.events.span', { at: age(run.lastAt) })}</span>
-                          ) : null}
+                        <td data-label={t('table.result')} class={STACK_CELL}>
+                          <span class={STACK_LABEL}>{t('table.result')}</span>
+                          <span class={STACK_VALUE}><StatusChip state={indicatorForCode(run.event.result)} label={run.event.result} /></span>
+                        </td>
+                        <td data-label={t('table.occurred')} class={`${STACK_CELL} min-[769px]:whitespace-nowrap`}>
+                          <span class={STACK_LABEL}>{t('table.occurred')}</span>
+                          <span class={STACK_VALUE}>
+                            <span class="ow-tnum">{age(run.firstAt)}</span>
+                            {run.count > 1 && run.lastAt !== run.firstAt ? (
+                              <span class="ow-cell-meta">{t('observabilityEntity.events.span', { at: age(run.lastAt) })}</span>
+                            ) : null}
+                          </span>
                         </td>
                       </tr>
                     ))}

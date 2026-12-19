@@ -80,6 +80,7 @@ const KNOWN_UNRUN = new Map([
   // (benchmark: OPSWEAVE_BENCH_A_URL + OPSWEAVE_BENCH_B_URL with both Kernels up).
   ['ops-zeus-session.spec.ts', 'Z16 live session/invalidation tier; requires an explicit authorized Kernel harness + dedicated account (playwright.ops-live.config.ts), never auto-run in CI. Owner dsh; re-review 2027-01-31.'],
   ['ops-zeus-benchmark.spec.ts', 'Z16 live A/B benchmark tier; requires two running Kernels (A and B), dedicated account and temp OPSWEAVE_ZEUS_OUT; never auto-run in CI. Owner dsh; re-review 2027-01-31.'],
+  ['ops-zeus-fixtures.spec.ts', 'Z16 candidate browser fixture tier (24-shot visual matrix + races, permissions, failures); run with a built ops-web-zeus and temp OPS_ZEUS_VISUAL_OUT via playwright.ops-zeus-fixtures.config.ts. Owner ds; re-review 2027-01-31.'],
 ]);
 
 /** Read a file, or '' when it is missing (a workflow may reference a path this checkout lacks). */

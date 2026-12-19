@@ -7,6 +7,15 @@ import { visible } from '../shell/visibility';
 import { Button } from '../ui/button';
 import { ValueToken } from '../ui/status-chip';
 import { StatusChip } from '../ui/status-chip';
+import {
+  STACK_BODY,
+  STACK_CELL,
+  STACK_HEAD,
+  STACK_LABEL,
+  STACK_ROW,
+  STACK_TABLE,
+  STACK_VALUE,
+} from '../ui/table';
 import { age, failureText, formatBytes, percent, utcTime } from '../ui/format';
 import { createReadPort, createRequestLimiter, scopeKey } from '../resources/read-port';
 import type { ReadPortHandle, ReadState, RequestScope } from '../resources/read-port';
@@ -410,52 +419,65 @@ export function FleetPage(): JSXValue {
               <> {t('observability.table.stale', { count: summary().staleSamples })}</>
             ) : null}
           </p>
-          <table class="ow-table">
-            <thead>
-              <tr>
+          <table class={`ow-table ${STACK_TABLE}`}>
+            <thead class={STACK_HEAD}>
+              <tr class="text-left">
                 <th>{t('table.node')}</th>
                 <th>{t('table.status')}</th>
                 {loadIsColumn() ? <th>{t('observability.table.load')}</th> : null}
                 <th>{t('table.instances')}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class={STACK_BODY}>
               {visibleRows().map((row) => (
                 <tr
+                  class={STACK_ROW}
                   data-entity-state={row.state}
                   data-observed-at={row.observedAt ?? ''}
                   data-testid={'fleet-row-' + row.node.id}
                 >
-                  <td>
-                    <Link
-                      to={'/observability/nodes/' + row.node.id}
-                      data-identity-key={rowIdentityKey(row, namesUnique())}
-                      data-testid={'node-link-' + row.node.id}
-                    >
-                      {row.node.name}
-                    </Link>
-                    <span class="ow-cell-meta"> {row.node.os}/{row.node.arch}</span>
+                  <td data-label={t('table.node')} class={`${STACK_CELL} min-[769px]:w-full`}>
+                    <span class={STACK_LABEL}>{t('table.node')}</span>
+                    <span class={STACK_VALUE}>
+                      <Link
+                        to={'/observability/nodes/' + row.node.id}
+                        data-identity-key={rowIdentityKey(row, namesUnique())}
+                        data-testid={'node-link-' + row.node.id}
+                      >
+                        {row.node.name}
+                      </Link>
+                      <span class="ow-cell-meta">{row.node.os}/{row.node.arch}</span>
+                    </span>
                   </td>
-                  <td>
-                    <StatusChip state={indicatorForEntityState(row.state)} />
-                    {row.stale && row.state !== 'unreachable' && row.state !== 'revoked' ? (
-                      <span class="ow-cell-meta"> {t('observability.cell.staleSample')}</span>
-                    ) : stateCanReport(row.state) && !METRIC_KEYS.some((key) => row.readings[key].kind === 'reading') ? (
-                      <span class="ow-cell-meta" data-reading="noSample"> {t('observability.cell.noSample')}</span>
-                    ) : null}
+                  <td data-label={t('table.status')} class={STACK_CELL}>
+                    <span class={STACK_LABEL}>{t('table.status')}</span>
+                    <span class={STACK_VALUE}>
+                      <StatusChip state={indicatorForEntityState(row.state)} />
+                      {row.stale && row.state !== 'unreachable' && row.state !== 'revoked' ? (
+                        <span class="ow-cell-meta">{t('observability.cell.staleSample')}</span>
+                      ) : stateCanReport(row.state) && !METRIC_KEYS.some((key) => row.readings[key].kind === 'reading') ? (
+                        <span class="ow-cell-meta" data-reading="noSample">{t('observability.cell.noSample')}</span>
+                      ) : null}
+                    </span>
                   </td>
                   {loadIsColumn() ? (
-                    <td data-reading-cell="load"><LoadCell row={row} /></td>
+                    <td data-label={t('observability.table.load')} data-reading-cell="load" class={STACK_CELL}>
+                      <span class={STACK_LABEL}>{t('observability.table.load')}</span>
+                      <span class={STACK_VALUE}><LoadCell row={row} /></span>
+                    </td>
                   ) : null}
-                  <td>
-                    {row.instances ? (
-                      <>
-                        <strong class="ow-tnum">{row.instances.ready}/{row.instances.total}</strong>
-                        <span class="ow-cell-meta"> {t('status.ready')}</span>
-                      </>
-                    ) : (
-                      <span class="ow-obs-absent" data-reading="unknown">{t('observability.reading.unreachable')}</span>
-                    )}
+                  <td data-label={t('table.instances')} class={`${STACK_CELL} min-[769px]:whitespace-nowrap`}>
+                    <span class={STACK_LABEL}>{t('table.instances')}</span>
+                    <span class={STACK_VALUE}>
+                      {row.instances ? (
+                        <>
+                          <strong class="ow-tnum">{row.instances.ready}/{row.instances.total}</strong>
+                          <span class="ow-cell-meta">{t('status.ready')}</span>
+                        </>
+                      ) : (
+                        <span class="ow-obs-absent" data-reading="unknown">{t('observability.reading.unreachable')}</span>
+                      )}
+                    </span>
                   </td>
                 </tr>
               ))}
