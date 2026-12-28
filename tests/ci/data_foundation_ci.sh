@@ -163,7 +163,17 @@ for _ in $(seq 1 60); do curl -fsS "$OPSWEAVE_URL/livez" >/dev/null 2>&1 && brea
 curl -fsS "$OPSWEAVE_URL/livez" >/dev/null
 
 echo "== terminalization service PostgreSQL tests"
-OPSWEAVE_TEST_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave'   cargo test -q -p opsweave-kernel terminalization -- --nocapture
+# These tests insert synthetic test.terminalize.* rows directly. They migrate
+# their own database and must never share fixtures with the public Studio API.
+(
+  export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres
+  terminal_db="ow_terminal_$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
+  createdb --maintenance-db=postgres "$terminal_db"
+  # Install the trap only after this run successfully created the database.
+  trap 'dropdb --maintenance-db=postgres "$terminal_db"' EXIT
+  OPSWEAVE_TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/$terminal_db" \
+    cargo test -q -p opsweave-kernel terminalization -- --nocapture
+)
 
 echo "== authenticate and enroll two real Node runtimes"
 ./target/debug/opsctl login --email admin@opsweave.local --password 'OpsWeave!2026' >/dev/null
@@ -330,7 +340,9 @@ if [ "${RUN_BROWSER_SMOKE:-0}" = "1" ]; then
   env     OPSWEAVE_WORKER_KERNEL_URL="$OPSWEAVE_URL"     OPSWEAVE_WORKER_NODE_IDENTITY="$ROOT/data-ci/node-b/node-identity.json"     OPSWEAVE_WORKER_INSTANCE_ID="$W_INSTANCE_ID"     OPSWEAVE_WORKER_NODE_GENERATION="$W_NODE_GEN"     OPSWEAVE_WORKER_SOURCE_ALLOWLIST="172.17.0.1,127.0.0.1"     OPSWEAVE_WORKER_BATCH_DELAY_MS=800     ./target/debug/opsweave-pipeline-worker >/tmp/ui-worker.log 2>&1 &
   UI_WORKER_PID=$!
   sleep 1
-  OPSWEAVE_URL="$OPSWEAVE_URL" OPSWEAVE_UI_FIXTURE=http://172.17.0.1:18090/data-hosts.json pnpm --filter @opsweave/ui-tests exec playwright test data-foundation.spec.ts data-foundation-flows.spec.ts studio.spec.ts visual-layout.spec.ts
+  # Match the real Studio spec at a path boundary. console-zeus-studio.spec.ts
+  # uses a dedicated fixture server in the g13b14-claim job.
+  OPSWEAVE_URL="$OPSWEAVE_URL" OPSWEAVE_UI_FIXTURE=http://172.17.0.1:18090/data-hosts.json pnpm --filter @opsweave/ui-tests exec playwright test data-foundation.spec.ts data-foundation-flows.spec.ts /studio.spec.ts visual-layout.spec.ts
   kill "$UI_WORKER_PID" 2>/dev/null || true
   # P001-C4 / D4 IS NOT RUN HERE, AND THAT IS THE PR'S OWN STANCE.
   #

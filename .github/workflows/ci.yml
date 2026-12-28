@@ -295,6 +295,8 @@ jobs:
       - run: pnpm --fail-if-no-match --filter @opsweave/hello-web typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/data-catalog-web typecheck
       - run: pnpm --fail-if-no-match --filter @opsweave/data-integration-web typecheck
+      - run: pnpm --workspace-concurrency=1 --fail-if-no-match --filter './plugins/*/web' run check:repro
+      - run: pnpm --workspace-concurrency=1 --fail-if-no-match --filter './plugins/*/web' run test
       # Fails on a missing message key or a key built from a template literal.
       - run: node scripts/check-i18n.mjs
       # One status vocabulary: a wire code rendered as copy fails the build. It sits beside the
@@ -305,6 +307,22 @@ jobs:
       # on-scale one stays legal (code-rules B6), a budget key no rule emits is an error, and a
       # stylesheet that matches zero spacing declarations fails rather than passing.
       - run: node --test scripts/check-ui-tokens.test.mjs
+      # Z10/V1: the candidate scan root is present and non-empty, and the gates
+      # fail closed on a bad key, a non-token colour, a missing root and an
+      # invalid package name. Every mutation runs on a temp copy.
+      - run: node --test tests/ci/candidate-gates.test.mjs tests/ci/zeus-targets.test.mjs tests/ci/zeus-routes.test.mjs tests/ci/zeus-bundle.test.mjs tests/ci/zeus-image.test.mjs tests/ci/zeus-extracted.test.mjs
+      - run: node tests/ci/check-zeus-routes.mjs
+      - run: node --test tests/ci/zeus-development.test.mjs
+      - run: node --test tests/ci/zeus-p012.test.mjs tests/ci/zeus-p012-perf.test.mjs
+      - run: node --test tests/ci/zeus-p345.test.mjs tests/ci/p3-site.test.mjs
+      - run: node --test tests/ci/p6-signed-set.test.mjs tests/ci/p8-upgrade.test.mjs tests/ci/p678-site.test.mjs
+      - run: node --test tests/ci/zeus-p678.test.mjs tests/acceptance/zeus-p678-performance.test.mjs
+      - run: node --check tests/acceptance/p3-single-browser.mjs
+      - run: node --test --test-concurrency=1 tests/acceptance/p3-single-target.test.mjs
+      - run: python3 -B tests/acceptance/single-oci-service.test.py
+      - run: python3 -B tests/acceptance/http-incident-replay.test.py
+      - run: python3 -B tests/acceptance/zeus-rollback.test.py
+      - run: python3 -B tests/acceptance/zeus-baseline-benchmark.test.py
       # No live file may name a retired path (docs/standards/11-refactor-retirement-and-cleanup.md). The pre-G14.2 web package was deleted in
       # 461d4da and eight executables kept building or serving it; pnpm exits 0 on a filter that
       # matches nothing, so four harnesses were green while building zero bundles. This check
@@ -600,6 +618,7 @@ jobs:
       - run: node scripts/check-ui-metrics.mjs --matrix docs/design/ui-visual-v3/spec/matrix-manifest.json artifacts/ui/observability/metrics
       - run: pnpm --fail-if-no-match --filter @opsweave/platform-console build
       - run: pnpm --fail-if-no-match --filter @opsweave/ops-web build
+      - run: node tests/ci/zeus-bundle.mjs
       - run: pnpm --fail-if-no-match --filter @opsweave/hello-web build
       - run: pnpm --fail-if-no-match --filter @opsweave/data-catalog-web build
       - run: pnpm --fail-if-no-match --filter @opsweave/data-integration-web build
@@ -634,6 +653,8 @@ jobs:
       - run: pnpm --fail-if-no-match --filter @opsweave/ui test
       - run: pnpm --fail-if-no-match --filter @opsweave/platform-console test
       - run: pnpm --fail-if-no-match --filter @opsweave/ops-web test
+      - name: signed HTTP probe tickets, local sockets and offline OCI context
+        run: node --test plugins/http-probe/backend/*.test.mjs
   # The Zabbix plugin had no CI at all: package.json pointed at a server.test.mjs that did not
   # exist, and node --check does not resolve imports, so the server could not be proven to start.
   # This job binds a real socket and runs a real PostgreSQL, which is the only evidence that the
@@ -958,6 +979,14 @@ jobs:
       - run: pnpm --fail-if-no-match --filter @opsweave/platform-console build
       - run: pnpm --fail-if-no-match --filter @opsweave/ops-web build
       - run: cargo build --locked -p opsweave-kernel
+      # M1 starts a private Unix-socket cluster. It never uses the job's DB.
+      # The two historical binaries are checked separately in pilot acceptance.
+      - name: Cluster observation migrations and recovery (candidate Kernel)
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          test -x "$(pg_config --bindir)/initdb"
+          bash tests/acceptance/cluster-observation-migration.sh ./target/debug/opsweave-kernel
       - name: start the kernel on the throw-away database
         run: |
           set -euo pipefail
@@ -987,6 +1016,22 @@ jobs:
         env:
           OPSWEAVE_G13B14_OUT: ${{ github.workspace }}/artifacts/g13b14
         run: pnpm --filter @opsweave/ui-tests exec playwright test g13b14-claim.spec.ts
+      - name: cluster UI fixtures on the same local shell (no pilot credentials)
+        run: |
+          set -euo pipefail
+          pnpm --fail-if-no-match --filter @opsweave/ops-web build
+          OPS_ZEUS_VISUAL_OUT="$(mktemp -d)"
+          export OPS_ZEUS_VISUAL_OUT
+          export OPS_CLUSTER_VISUAL_OUT="$OPS_ZEUS_VISUAL_OUT"
+          pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test ops-zeus-fixtures.spec.ts ops-zeus-incidents.spec.ts ops-zeus-extensions.spec.ts cluster-observation.spec.ts cluster-history-preview.spec.ts sources-audit.spec.ts --config=playwright.ops-zeus-fixtures.config.ts
+          pnpm --fail-if-no-match --filter @opsweave/platform-console build
+          node tests/ci/zeus-bundle.mjs
+          pnpm --workspace-concurrency=1 --fail-if-no-match --filter './plugins/*/web' run build
+          pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test console-zeus-nodes.spec.ts console-zeus-management.spec.ts console-zeus-studio.spec.ts console-zeus-plugins.spec.ts --config=playwright.console-zeus-fixtures.config.ts
+          node --test tests/ci/cluster-first-results.test.mjs
+          OPS_CLUSTER_VISUAL_OUT="$(mktemp -d)"
+          export OPS_CLUSTER_VISUAL_OUT
+          pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test cluster-observation.spec.ts --workers=1 --output "$OPS_CLUSTER_VISUAL_OUT/results"
   # G13-B1.6: a committed Evidence effect survives the crash window between
   # "evidence committed" and "job success confirmed". The fixture row is the
   # exact state a crash leaves behind; the real Kernel worker must recover it
@@ -1385,7 +1430,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace
-      - run: pip install jsonschema pyyaml
+      - run: pip install jsonschema pyyaml cryptography==49.0.0
       # Build one real signed bundle BEFORE validating. Without this the validator
       # takes its `else` branch and prints "(no dist/plugins yet; bundle checks
       # skipped)", which is what it has done for the life of this job: the digest
@@ -1404,6 +1449,11 @@ jobs:
       # has never been observed to fail is not known to be a check.
       - name: The bundle checks can fail
         run: python3 tests/contract/test_bundle_validation.py
+      - name: Validate the cluster and private probe contracts
+        run: |
+          python3 tests/contract/check_cluster_observation.py
+          node tests/contract/check_cluster_observation.mjs
+          python3 tests/contract/test_cluster_observation_check.py
 
   # P001-A: the platform-only boundary is a claim until something boots it.
   #
@@ -1821,7 +1871,7 @@ jobs:
           # The counterfactual for the dependency inversion. If the platform target
           # still waited on ops-web or the pipeline worker, one of these builds
           # would fail here - which is exactly how the split was verified.
-          echo "export const BROKEN = ;" >> apps/ops-web/src/main.tsx
+          echo "export const BROKEN = ;" >> apps/ops-web/zeus/src/main.tsx
           echo "fn broken( {" >> apps/pipeline-worker/src/main.rs
           docker build -f deployments/staging/Dockerfile --target platform \
             -t opsweave-platform:ci-sabotage . \

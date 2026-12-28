@@ -1,0 +1,58 @@
+.z-studio :is(.z-stage-heading, .z-stage-summary, .z-stage-actions, .z-draft-actions, .z-view) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.z-stage-heading { justify-content: space-between; }
+.z-stage-summary { min-width: 0; font-size: var(--ow-type-meta); }
+.z-stage-summary > :is(span, code) { color: var(--ow-text-muted); }
+.z-stage-summary > [data-dirty="true"] { color: var(--ow-warn-ink); }
+.z-picker { display: grid; gap: 4px; min-width: 0; max-width: 100%; font-size: var(--ow-type-meta); }
+.z-picker select { min-width: 0; max-width: 100%; }
+.z-stage-actions { row-gap: 8px; }
+.z-draft-actions { margin-inline-start: auto; }
+.z-studio .z-studio-notice { color: var(--ow-accent); }
+.z-conflict { display: grid; gap: 12px; }
+/* Let the canvas use the extra width without widening ordinary console pages. */
+.console-content:has(.z-studio) { width: min(100%, 1440px); }
+.z-graph-grid {
+  display: grid;
+  grid-template-columns: clamp(168px, 16%, 220px) minmax(370px, 1fr) clamp(280px, 26%, 328px);
+  align-items: start;
+  gap: 16px;
+}
+.z-graph-grid > * { min-width: 0; }
+.z-graph { overflow: hidden; }
+.z-graph > :is(p, .z-view) { padding: 12px 16px; margin: 0; }
+.z-graph .zeus-canvas { height: clamp(480px, 65dvh, 800px); min-height: 0; width: 100%; }
+.z-palette { display: grid; gap: 8px; }
+.z-palette button {
+  text-align: start;
+  display: grid;
+  padding: 10px;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+  color: var(--ow-text);
+  background: var(--ow-surface-2);
+  border: 1px solid var(--ow-border);
+  border-radius: var(--ow-radius-control);
+  overflow-wrap: anywhere;
+}
+.z-palette button[aria-pressed="true"] { border-color: var(--ow-accent); }
+.z-palette button:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
+.z-palette small { color: var(--ow-text-muted); }
+.z-inspector :is(h2, h3) { margin-block-end: 12px; }
+.z-inspector h3 { margin-block-start: 16px; }
+.z-inspector p { overflow-wrap: anywhere; }
+@media (max-width: 1160px) {
+  .z-graph-grid { grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); }
+  .z-graph-grid > .z-palette { display: none; }
+}
+@media (max-width: 780px) {
+  .z-graph-grid { grid-template-columns: minmax(0, 1fr); }
+  .z-draft-actions { margin-inline-start: 0; }
+  .z-graph .zeus-canvas { height: 52dvh; min-height: 330px; }
+  .z-stage-heading .z-picker { width: 100%; }
+}

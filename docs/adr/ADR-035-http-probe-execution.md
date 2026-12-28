@@ -1,6 +1,12 @@
 # ADR-035 · 定时检查的授权与单次 HTTP 执行
 
-状态 **Proposed** · 2026-12-16 · OPS-CLUSTER-P1 · 安全、插件与运行时评审。关联 [ADR-011](ADR-011-node-lease-and-data-endpoint-policy.md)、[ADR-017](ADR-017-credential-endpoint-binding.md)、[ADR-018](ADR-018-automation-principal.md)、[ADR-020](ADR-020-plugin-identity-hardening.md)、[ADR-021](ADR-021-bounded-reads-and-concurrent-dispatch.md)。
+状态 **试点实施中 · 正式准入待评审** · 2026-12-16 · OPS-CLUSTER-P1 · 安全、插件与运行时评审。关联 [ADR-011](ADR-011-node-lease-and-data-endpoint-policy.md)、[ADR-017](ADR-017-credential-endpoint-binding.md)、[ADR-018](ADR-018-automation-principal.md)、[ADR-020](ADR-020-plugin-identity-hardening.md)、[ADR-021](ADR-021-bounded-reads-and-concurrent-dispatch.md)。
+
+## 2026-12-26 · 隔离试点决策
+
+一个受控采集点经内部路由访问本次试点的独立健康检查端点。使用逐次验签、确切地址、证书验证、请求限额和外部网络限制。业务端不收取平台凭据，测试专用 CA 不得扩大平台全局信任。故障演练限于试点专有资源。未确认端点和隔离前保持停采。 运行证据按[试点验收表](../design/cluster-observation-p1/05-acceptance.md)记录。
+
+试点只允许单副本。创建、升级和回退使用非空的节点选择条件。即使旧实例仍报告 Ready，实际节点不匹配、槽位越界、部署代次不符或包失去验证时，内部路由也必须立即拒绝。恢复后从新样本重新判定。普通插件的公共路由不受此收紧影响。
 
 ## 背景与选择
 

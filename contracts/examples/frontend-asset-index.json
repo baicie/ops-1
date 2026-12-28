@@ -2,7 +2,7 @@
   "version": "1",
   "assets": [
     {
-      "path": "frontend/remoteEntry.js",
+      "path": "frontend/remoteEntry.zeus-v1.js",
       "size": 4096,
       "sha256": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
     },

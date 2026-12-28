@@ -1,5 +1,5 @@
 import { api, ApiError } from '@opsweave/platform-client';
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 
 /**
  * TASK-79: the Ops-domain view of an investigation entity.

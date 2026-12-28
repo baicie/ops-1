@@ -1,0 +1,35 @@
+.console-head nav.admin-breadcrumb { display: flex; flex: 0 1 auto; }
+.console-head nav.admin-breadcrumb a { min-height: var(--ow-control-sm); width: auto; padding-inline: 2px; }
+.console-head nav.admin-breadcrumb [aria-current="page"] { background: none; box-shadow: none; }
+.console-head .topbar-command { min-height: var(--ow-control-md); }
+
+html:has(dialog.console-command[open]) { overflow: hidden; }
+dialog.console-command {
+  margin: 0;
+  border: 1px solid var(--ow-border);
+  border-radius: var(--ow-radius-card);
+  background: var(--ow-surface);
+  color: var(--ow-text);
+  box-shadow: var(--ow-shadow);
+  overflow: hidden;
+}
+dialog.console-command::backdrop { background: color-mix(in srgb, var(--ow-text) 60%, transparent); }
+html[data-theme="dark"] dialog.console-command::backdrop { background: color-mix(in srgb, var(--ow-bg) 80%, transparent); }
+dialog.console-command.ow-command-dialog { inset: 20vh auto auto 50%; width: min(560px, 100% - 32px); }
+dialog.console-command.ow-command-sheet { inset: 0 auto auto 0; max-height: 100dvh; border-radius: 0; }
+.console-command .ow-command { max-height: inherit; }
+.console-command .ow-dialog-head { padding: 8px 12px 4px; border-bottom: 0; }
+.console-command .ow-command-input:focus-visible { outline-offset: -2px; }
+.console-command .ow-command-item { flex-shrink: 0; }
+.console-command .ow-command-path { color: var(--ow-text-muted); }
+.console-command .ow-command-item.is-active .ow-command-path { opacity: 1; }
+.console-command .ow-command-list { overscroll-behavior: contain; }
+@media (min-width: 769px) {
+  dialog.console-command.ow-command-sheet { height: 100dvh; }
+  .console-command.ow-command-sheet .ow-command-list { max-height: none; }
+}
+@media (max-width: 768px) {
+  .console-head .topbar-command, .console-command .icon-btn { min-height: var(--ow-control-touch); min-width: var(--ow-control-touch); }
+  dialog.console-command.ow-command-sheet { width: 100%; max-width: none; border-radius: 0 0 var(--ow-radius-card) var(--ow-radius-card); }
+  .console-command .ow-command-item { min-height: var(--ow-control-touch); }
+}

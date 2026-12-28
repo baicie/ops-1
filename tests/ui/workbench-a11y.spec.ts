@@ -52,7 +52,8 @@ async function axe(page: Page, label: string) {
 /** Assert which regions are actually laid out, not merely present in the DOM. */
 async function visibleRegions(page: Page, label: string, regions: string[]) {
   for (const region of regions) {
-    await expect(page.locator(`[data-region="${region}"]`), `${label}: region ${region} must be visible`).toBeVisible();
+    await expect(page.locator(region === 'lifecycle'
+      ? '[data-testid=incident-lifecycle][data-lifecycle-state]' : `[data-region="${region}"]`), `${label}: region ${region} must be visible`).toBeVisible();
   }
 }
 
@@ -84,7 +85,7 @@ async function focusRing(page: Page, label: string) {
   // page control so the assertion is about the surface under test, not the shell's first stop.
   for (let i = 0; i < 6; i += 1) {
     await page.keyboard.press('Tab');
-    const skip = await page.evaluate(() => Boolean((document.activeElement as HTMLElement | null)?.closest('.skip-link')));
+    const skip = await page.evaluate(() => Boolean((document.activeElement as HTMLElement | null)?.closest('.ops-skip, .skip-link')));
     if (!skip) break;
   }
   const ring = await page.evaluate(() => {
@@ -110,14 +111,14 @@ test('workbench accessibility at 1440 light en', async ({ browser }) => {
   await login(page);
 
   await page.goto('/app/observability');
-  await page.waitForSelector('[data-async-state]:not([data-async-state=loading])');
+  await page.waitForSelector('[data-testid=observability-page] [data-region=fleet] tbody tr');
   await visibleRegions(page, 'observability 1440 light en', ['kpi', 'fleet', 'scope']);
   await axe(page, 'observability 1440 light en');
   await targets(page, 'observability 1440 light en');
   await focusRing(page, 'observability 1440 light en');
 
   await page.goto(`/app/observability/nodes/${NODES[0].id}`);
-  await page.waitForSelector('[data-testid=observability-entity] [data-async-state]:not([data-async-state=loading])');
+  await page.waitForSelector('[data-testid=observability-entity] [data-testid=reading-cpu][data-reading=reading]');
   await page.waitForTimeout(400);
   await expect(page.locator('.ow-window-switch button')).toHaveCount(3);
   await visibleRegions(page, 'observability entity 1440 light en', ['current', 'history', 'instances', 'events']);
@@ -151,13 +152,13 @@ test('workbench accessibility at 390 dark zh-CN', async ({ browser }) => {
   await login(page);
 
   await page.goto('/app/observability');
-  await page.waitForSelector('[data-async-state]:not([data-async-state=loading])');
+  await page.waitForSelector('[data-testid=observability-page] [data-region=fleet] tbody tr');
   await visibleRegions(page, 'observability 390 dark zh-CN', ['kpi', 'fleet', 'scope']);
   await axe(page, 'observability 390 dark zh-CN');
   await targets(page, 'observability 390 dark zh-CN');
 
   await page.goto(`/app/observability/nodes/${NODES[0].id}`);
-  await page.waitForSelector('[data-testid=observability-entity] [data-async-state]:not([data-async-state=loading])');
+  await page.waitForSelector('[data-testid=observability-entity] [data-testid=reading-cpu][data-reading=reading]');
   await page.waitForTimeout(400);
   await expect(page.locator('.ow-window-switch button')).toHaveCount(3);
   await visibleRegions(page, 'observability entity 390 dark zh-CN', ['current', 'history', 'instances', 'events']);
@@ -203,7 +204,7 @@ test('workbench accessibility at the tablet widths', async ({ browser }) => {
     const label = 'width ' + viewport.width;
 
     await page.goto('/app/observability');
-    await page.waitForSelector('[data-async-state]:not([data-async-state=loading])');
+    await page.waitForSelector('[data-testid=observability-page] [data-region=fleet] tbody tr');
     await visibleRegions(page, 'observability ' + label, ['kpi', 'fleet', 'scope']);
     await axe(page, 'observability ' + label);
     await targets(page, 'observability ' + label);

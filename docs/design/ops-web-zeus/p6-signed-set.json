@@ -1,0 +1,649 @@
+{
+  "builder": "sha256:bbc98f21d386372b3115d445365941fbb75d84b3b36de5a4f8fe838e3c2c245a",
+  "bundles": {
+    "data-catalog": {
+      "assetIndex": "{\"version\":\"1\",\"assets\":[{\"path\":\"frontend/remoteEntry.zeus-v1.js\",\"size\":92126,\"sha256\":\"sha256:173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163\"}]}\n",
+      "manifest": {
+        "artifactDigest": "sha256:1cd27b90684befa60675998cd208bbe5e26b708999f6a652ed0196b219d375f1",
+        "backend": {
+          "apiPrefix": "/api/data-catalog",
+          "health": {
+            "livenessPath": "/_opsweave/health/live",
+            "readinessPath": "/_opsweave/health/ready",
+            "startupPath": "/_opsweave/health/startup"
+          },
+          "imageRef": "localhost:51479/opsweave/data-catalog@sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651",
+          "protocol": {
+            "containerPort": 8080,
+            "name": "http-json",
+            "version": "1"
+          },
+          "runtime": "oci"
+        },
+        "compatibility": {
+          "kernelApiMajor": 1,
+          "webSdkMajor": 1
+        },
+        "frontend": {
+          "assetIndex": "frontend/asset-index.json",
+          "assetIndexDigest": "sha256:6a62c6e56d5b265e1572d9b7d7cfded84e679351970aafb1af5283c213fd42bf",
+          "contributions": [
+            {
+              "id": "catalog-page",
+              "kind": "route.page.v1",
+              "path": "/ext/trusted-team/data-catalog"
+            },
+            {
+              "id": "data-catalog-nav",
+              "kind": "navigation.item.v1",
+              "path": "/ext/trusted-team/data-catalog"
+            }
+          ],
+          "remoteEntry": "frontend/remoteEntry.zeus-v1.js",
+          "remoteEntryDigest": "sha256:173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163"
+        },
+        "id": "opsweave.data-catalog",
+        "permissions": [
+          "data.catalog.dataset.read",
+          "data.catalog.dataset.write"
+        ],
+        "provides": [
+          {
+            "major": 1,
+            "name": "data.catalog.v1"
+          }
+        ],
+        "publisher": "trusted-team",
+        "requires": [],
+        "resources": {
+          "cpuMillis": 500,
+          "memoryMiB": 128
+        },
+        "schemaVersion": "1.1",
+        "version": "0.0.1"
+      },
+      "payloadIndex": {
+        "files": [
+          {
+            "path": "frontend/asset-index.json",
+            "sha256": "sha256:6a62c6e56d5b265e1572d9b7d7cfded84e679351970aafb1af5283c213fd42bf",
+            "size": 166
+          },
+          {
+            "path": "frontend/remoteEntry.zeus-v1.js",
+            "sha256": "sha256:173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163",
+            "size": 92126
+          }
+        ],
+        "version": "1"
+      },
+      "signature": "ef21877aa80b46b0a1c6c067ee52fe6d2eb5ecc65a6b7df78670e9a7916029e5b8938d3fb50eef77ecb30fe18802e270552005971eb273a73883e0a1a27aec0c"
+    },
+    "data-integration": {
+      "assetIndex": "{\"version\":\"1\",\"assets\":[{\"path\":\"frontend/remoteEntry.zeus-v1.js\",\"size\":73283,\"sha256\":\"sha256:a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62\"}]}\n",
+      "manifest": {
+        "artifactDigest": "sha256:7b9866f4c0b4a6023c3445602be7f6f6203faf21f6dbabf7d8b2e5ed5b8ee466",
+        "backend": {
+          "apiPrefix": "/api/data-integration",
+          "health": {
+            "livenessPath": "/_opsweave/health/live",
+            "readinessPath": "/_opsweave/health/ready",
+            "startupPath": "/_opsweave/health/startup"
+          },
+          "imageRef": "localhost:51479/opsweave/data-integration@sha256:61e162b4fa2dd3143901ca278e28c3bfe2ed66d3e1f0295e591c48550cbdef34",
+          "protocol": {
+            "containerPort": 8080,
+            "name": "http-json",
+            "version": "1"
+          },
+          "runtime": "oci"
+        },
+        "compatibility": {
+          "kernelApiMajor": 1,
+          "webSdkMajor": 1
+        },
+        "frontend": {
+          "assetIndex": "frontend/asset-index.json",
+          "assetIndexDigest": "sha256:127ade83c2d5b8f5df43b93f9409d2ee921745535862193303a408a007b1f685",
+          "contributions": [
+            {
+              "id": "integration-page",
+              "kind": "route.page.v1",
+              "path": "/ext/trusted-team/data-integration"
+            },
+            {
+              "id": "data-integration-nav",
+              "kind": "navigation.item.v1",
+              "path": "/ext/trusted-team/data-integration"
+            }
+          ],
+          "remoteEntry": "frontend/remoteEntry.zeus-v1.js",
+          "remoteEntryDigest": "sha256:a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62"
+        },
+        "id": "opsweave.data-integration",
+        "permissions": [
+          "data.source.read",
+          "data.source.write",
+          "data.catalog.dataset.write"
+        ],
+        "provides": [
+          {
+            "major": 1,
+            "name": "data.source.v1"
+          }
+        ],
+        "publisher": "trusted-team",
+        "requires": [
+          {
+            "major": 1,
+            "name": "data.catalog.v1"
+          }
+        ],
+        "resources": {
+          "cpuMillis": 500,
+          "memoryMiB": 128
+        },
+        "schemaVersion": "1.1",
+        "version": "0.0.1"
+      },
+      "payloadIndex": {
+        "files": [
+          {
+            "path": "frontend/asset-index.json",
+            "sha256": "sha256:127ade83c2d5b8f5df43b93f9409d2ee921745535862193303a408a007b1f685",
+            "size": 166
+          },
+          {
+            "path": "frontend/remoteEntry.zeus-v1.js",
+            "sha256": "sha256:a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62",
+            "size": 73283
+          }
+        ],
+        "version": "1"
+      },
+      "signature": "636a93a3538cc3dedad2988be1beb52a4aadeeb00ef13f3e43b487c489a19e2083876a4c03ba9ac419205812153e7405abc2c1a1d6f09d6c09ebc432e5e90b01"
+    },
+    "hello-ops": {
+      "assetIndex": "{\"version\":\"1\",\"assets\":[{\"path\":\"frontend/remoteEntry.zeus-v1.js\",\"size\":47461,\"sha256\":\"sha256:5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31\"}]}\n",
+      "manifest": {
+        "artifactDigest": "sha256:b73535e49e063875ba410afbc5adecdf5e2c1c4ad6b36ddae0c07d34879e5d6f",
+        "backend": {
+          "apiPrefix": "/api/hello",
+          "health": {
+            "livenessPath": "/_opsweave/health/live",
+            "readinessPath": "/_opsweave/health/ready",
+            "startupPath": "/_opsweave/health/startup"
+          },
+          "imageRef": "localhost:51479/opsweave/hello-ts@sha256:ff4f6b49a2125520430550f4130a47aba2d5b8c25219c34623f855fd578bc227",
+          "protocol": {
+            "containerPort": 8080,
+            "name": "http-json",
+            "version": "1"
+          },
+          "runtime": "oci"
+        },
+        "compatibility": {
+          "kernelApiMajor": 1,
+          "webSdkMajor": 1
+        },
+        "frontend": {
+          "assetIndex": "frontend/asset-index.json",
+          "assetIndexDigest": "sha256:c5ba18717d3735f1623f4882b6d5ce3c1a745c506a9681e14c30b6d9e39ccf08",
+          "contributions": [
+            {
+              "id": "hello-page",
+              "kind": "route.page.v1",
+              "path": "/ext/trusted-team/hello"
+            },
+            {
+              "id": "hello-nav",
+              "kind": "navigation.item.v1",
+              "path": "/ext/trusted-team/hello"
+            },
+            {
+              "id": "hello-settings",
+              "kind": "settings.section.v1",
+              "path": "/ext/trusted-team/hello/settings"
+            }
+          ],
+          "remoteEntry": "frontend/remoteEntry.zeus-v1.js",
+          "remoteEntryDigest": "sha256:5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31"
+        },
+        "id": "dev.opsweave.hello",
+        "permissions": [
+          "sample.hello.read",
+          "sample.hello.echo"
+        ],
+        "provides": [
+          {
+            "major": 1,
+            "name": "sample.hello.v1"
+          }
+        ],
+        "publisher": "trusted-team",
+        "requires": [],
+        "resources": {
+          "cpuMillis": 500,
+          "memoryMiB": 128
+        },
+        "schemaVersion": "1.1",
+        "version": "0.0.1"
+      },
+      "payloadIndex": {
+        "files": [
+          {
+            "path": "frontend/asset-index.json",
+            "sha256": "sha256:c5ba18717d3735f1623f4882b6d5ce3c1a745c506a9681e14c30b6d9e39ccf08",
+            "size": 166
+          },
+          {
+            "path": "frontend/remoteEntry.zeus-v1.js",
+            "sha256": "sha256:5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31",
+            "size": 47461
+          }
+        ],
+        "version": "1"
+      },
+      "signature": "b6edd1e23069b7a1753b3f2c0b998b5ed286ac6e69f181f3b1c8707c74e2fc25942db652ab9b882991651404a4a80baac49c7e0eda601b5a1fd98d19e151f40e"
+    }
+  },
+  "notRun": [
+    "base-layer-regeneration",
+    "docker-load",
+    "native-signature-check",
+    "node-scheduling"
+  ],
+  "releasePin": "sha256:7bb72bfd4c9d0202a0321cd741950a2a8ab5b4d01ad56377b1b71bbbc3ee8ae8",
+  "scope": "offline-signature-verification",
+  "signed": {
+    "configs": {
+      "data-catalog": {
+        "architecture": "amd64",
+        "config": {
+          "Cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "Env": [
+            "PATH=/usr/local/bin:/usr/bin:/bin",
+            "NODE_ENV=production",
+            "PORT=8080",
+            "OPSWEAVE_PLUGIN_ID=opsweave.data-catalog",
+            "OPSWEAVE_PLUGIN_VERSION=0.0.1",
+            "OPSWEAVE_CAPABILITY_DIGEST=sha256:cf10cb3a7e053ba48d3aa5c6da510366983e995f13d8082ba043d83f09d182d3",
+            "OPSWEAVE_BUILD_DIGEST=sha256:21ad6fff1a3f3f259ac543e5cadae9037539767d5ed5c2d10adea65bd2d9a484"
+          ],
+          "ExposedPorts": {
+            "8080/tcp": {}
+          },
+          "User": "65532:65532",
+          "WorkingDir": "/app"
+        },
+        "history": [
+          {
+            "created_by": "OpsWeave isolated base"
+          },
+          {
+            "created_by": "OpsWeave isolated application"
+          }
+        ],
+        "os": "linux",
+        "rootfs": {
+          "diff_ids": [
+            "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "sha256:d3aaf8c7401bea3d65292dbea344794da2819df636d9003b139783462660304b"
+          ],
+          "type": "layers"
+        }
+      },
+      "data-integration": {
+        "architecture": "amd64",
+        "config": {
+          "Cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "Env": [
+            "PATH=/usr/local/bin:/usr/bin:/bin",
+            "NODE_ENV=production",
+            "PORT=8080",
+            "OPSWEAVE_PLUGIN_ID=opsweave.data-integration",
+            "OPSWEAVE_PLUGIN_VERSION=0.0.1",
+            "OPSWEAVE_CAPABILITY_DIGEST=sha256:532dcf7d5c933e9a6df245914f12dff7df2141e541fbbd317535b76379906d9f",
+            "OPSWEAVE_BUILD_DIGEST=sha256:bdf66dbca49603fc006e2f3ab48deacb883ad797cf696a852694facea9f0bab3"
+          ],
+          "ExposedPorts": {
+            "8080/tcp": {}
+          },
+          "User": "65532:65532",
+          "WorkingDir": "/app"
+        },
+        "history": [
+          {
+            "created_by": "OpsWeave isolated base"
+          },
+          {
+            "created_by": "OpsWeave isolated application"
+          }
+        ],
+        "os": "linux",
+        "rootfs": {
+          "diff_ids": [
+            "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "sha256:4e57f5d9ebb3625a8e1e462f8338c1a5c4aba415130cb857faefef2639e89506"
+          ],
+          "type": "layers"
+        }
+      },
+      "hello-ops": {
+        "architecture": "amd64",
+        "config": {
+          "Cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "Env": [
+            "PATH=/usr/local/bin:/usr/bin:/bin",
+            "NODE_ENV=production",
+            "PORT=8080",
+            "OPSWEAVE_PLUGIN_ID=dev.opsweave.hello",
+            "OPSWEAVE_PLUGIN_VERSION=0.0.1",
+            "OPSWEAVE_CAPABILITY_DIGEST=sha256:16720c5f7a1cac3268d2cd20b72be3f0b4306734a6a087088e30ce2d8e96cf17",
+            "OPSWEAVE_BUILD_DIGEST=sha256:167644effe2618b9d743238e0a33fed146a6bc287bc3ff830cc851c8f70a2a23"
+          ],
+          "ExposedPorts": {
+            "8080/tcp": {}
+          },
+          "User": "65532:65532",
+          "WorkingDir": "/app"
+        },
+        "history": [
+          {
+            "created_by": "OpsWeave isolated base"
+          },
+          {
+            "created_by": "OpsWeave isolated application"
+          }
+        ],
+        "os": "linux",
+        "rootfs": {
+          "diff_ids": [
+            "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "sha256:f29c7ecf32fc74f01bee926c458e37a356e9ddaf2a613dd16540bd7dddffc38a"
+          ],
+          "type": "layers"
+        }
+      }
+    },
+    "indices": {
+      "data-catalog": {
+        "manifests": [
+          {
+            "digest": "sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651",
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "platform": {
+              "architecture": "amd64",
+              "os": "linux"
+            },
+            "size": 554
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "schemaVersion": 2
+      },
+      "data-integration": {
+        "manifests": [
+          {
+            "digest": "sha256:61e162b4fa2dd3143901ca278e28c3bfe2ed66d3e1f0295e591c48550cbdef34",
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "platform": {
+              "architecture": "amd64",
+              "os": "linux"
+            },
+            "size": 554
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "schemaVersion": 2
+      },
+      "hello-ops": {
+        "manifests": [
+          {
+            "digest": "sha256:ff4f6b49a2125520430550f4130a47aba2d5b8c25219c34623f855fd578bc227",
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "platform": {
+              "architecture": "amd64",
+              "os": "linux"
+            },
+            "size": 553
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "schemaVersion": 2
+      }
+    },
+    "manifests": {
+      "data-catalog": {
+        "config": {
+          "digest": "sha256:c5bcb1db2cf4b9c3391f970d11143abd2a84db828038d8474de31bdadf5525d4",
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "size": 805
+        },
+        "layers": [
+          {
+            "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 131061760
+          },
+          {
+            "digest": "sha256:d3aaf8c7401bea3d65292dbea344794da2819df636d9003b139783462660304b",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 706560
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "schemaVersion": 2
+      },
+      "data-integration": {
+        "config": {
+          "digest": "sha256:76e05118cfa79f6e9c66668e047bbd16e72e87964571f9cef83b80cc78871178",
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "size": 809
+        },
+        "layers": [
+          {
+            "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 131061760
+          },
+          {
+            "digest": "sha256:4e57f5d9ebb3625a8e1e462f8338c1a5c4aba415130cb857faefef2639e89506",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 645120
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "schemaVersion": 2
+      },
+      "hello-ops": {
+        "config": {
+          "digest": "sha256:46275bee80b181b45141c80fb3c861e83496dd27b3355e66ae97bc7640a128a8",
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "size": 802
+        },
+        "layers": [
+          {
+            "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 131061760
+          },
+          {
+            "digest": "sha256:f29c7ecf32fc74f01bee926c458e37a356e9ddaf2a613dd16540bd7dddffc38a",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 10240
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "schemaVersion": 2
+      }
+    },
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA7ud65SjeZRyVbx9MCt7uIcCazfqwgZoaFk3Yf81FK4s=\n-----END PUBLIC KEY-----\n",
+    "publicPublisherKey": "024fba087d86dd43c1aad3b5a9f621fc95ef27cc2e21913919b04081397453ba",
+    "release": {
+      "base": {
+        "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+        "mediaType": "application/vnd.oci.image.layer.v1.tar",
+        "size": 131061760
+      },
+      "buildDigests": {
+        "data-catalog": "sha256:21ad6fff1a3f3f259ac543e5cadae9037539767d5ed5c2d10adea65bd2d9a484",
+        "data-integration": "sha256:bdf66dbca49603fc006e2f3ab48deacb883ad797cf696a852694facea9f0bab3",
+        "hello-ops": "sha256:167644effe2618b9d743238e0a33fed146a6bc287bc3ff830cc851c8f70a2a23"
+      },
+      "createdAt": "2026-12-27T14:15:08.734Z",
+      "files": {
+        "data-catalog-0.0.1.plugin.zip": "sha256:a0c5d37902a94246f7154359c73d4a91921620a280b1c340005d9368c5515f8d",
+        "data-catalog/config.json": "sha256:c5bcb1db2cf4b9c3391f970d11143abd2a84db828038d8474de31bdadf5525d4",
+        "data-catalog/index.json": "sha256:048e8e7169882aed0a25eb52df845a9bcf9587888885fc342214a06e81749222",
+        "data-catalog/index.sig": "sha256:dee4e127f7e2be9d64b0947089b34b3e6539ba2f4726425647ae45aba2e246ee",
+        "data-catalog/layer.tar": "sha256:d3aaf8c7401bea3d65292dbea344794da2819df636d9003b139783462660304b",
+        "data-catalog/manifest.json": "sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651",
+        "data-catalog/manifest.sig": "sha256:a54ff2ca3017748f0e098456d081d0197814a987c93922f0128df19a21ffbbb6",
+        "data-integration-0.0.1.plugin.zip": "sha256:02ee3602eb31f1274e77ada350c66829ff482a9cd51e79ca6c97f35bcb0a2e89",
+        "data-integration/config.json": "sha256:76e05118cfa79f6e9c66668e047bbd16e72e87964571f9cef83b80cc78871178",
+        "data-integration/index.json": "sha256:21d329e334a2bf40b92a44f742a1dab0e4e9fcc30c60ecbcba08c1d55767cd1a",
+        "data-integration/index.sig": "sha256:bd3adb7ac6d8d0a2f019d4669029dd4fc47f0d1351b0bf5b62de0ee1202e5069",
+        "data-integration/layer.tar": "sha256:4e57f5d9ebb3625a8e1e462f8338c1a5c4aba415130cb857faefef2639e89506",
+        "data-integration/manifest.json": "sha256:61e162b4fa2dd3143901ca278e28c3bfe2ed66d3e1f0295e591c48550cbdef34",
+        "data-integration/manifest.sig": "sha256:62f35786bde05c65fc39df60ff006db9d1ee42229d95766bd5fd810b85258d82",
+        "hello-ops-0.0.1.plugin.zip": "sha256:bc0f9238c8aec9a2f2c5f3fe8ecd4ed74b4be1cfb16fc17206c8f42ca5ff4c96",
+        "hello-ops/config.json": "sha256:46275bee80b181b45141c80fb3c861e83496dd27b3355e66ae97bc7640a128a8",
+        "hello-ops/index.json": "sha256:af688e630338a1a9274118cdf399e99a3f8af48f79dcf879b4c1b911a85b3591",
+        "hello-ops/index.sig": "sha256:b7c0bc7539fa6d95c13644c00b87f89b5a99a256f9eb907bea1721e794213397",
+        "hello-ops/layer.tar": "sha256:f29c7ecf32fc74f01bee926c458e37a356e9ddaf2a613dd16540bd7dddffc38a",
+        "hello-ops/manifest.json": "sha256:ff4f6b49a2125520430550f4130a47aba2d5b8c25219c34623f855fd578bc227",
+        "hello-ops/manifest.sig": "sha256:2c7f204f5612df674902891f32dcf39ca94f274e3e95a2d5445e281f8bcb14b1",
+        "oci.pub.pem": "sha256:f736a947173649f0f93cf07cf1c2484180bf8ba7c74478cd427ec3dd11bf7504",
+        "publisher.fingerprint": "sha256:298fe20a4430cece08246f1a1fbcf4e406952b70c3bf0d052cb5d8e87594f55d",
+        "publisher.pub": "sha256:37202bd7bf7eaf816e7da4aae74b1d8bcde6dc129e3005b4cf831f84ddaf25ed"
+      },
+      "images": {
+        "data-catalog": {
+          "cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "digest": "sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651",
+          "index": {
+            "digest": "sha256:048e8e7169882aed0a25eb52df845a9bcf9587888885fc342214a06e81749222",
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "ref": "localhost:51479/opsweave/data-catalog@sha256:048e8e7169882aed0a25eb52df845a9bcf9587888885fc342214a06e81749222",
+            "size": 289
+          },
+          "layer": {
+            "digest": "sha256:d3aaf8c7401bea3d65292dbea344794da2819df636d9003b139783462660304b",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 706560
+          },
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "ref": "localhost:51479/opsweave/data-catalog@sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651",
+          "size": 554
+        },
+        "data-integration": {
+          "cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "digest": "sha256:61e162b4fa2dd3143901ca278e28c3bfe2ed66d3e1f0295e591c48550cbdef34",
+          "index": {
+            "digest": "sha256:21d329e334a2bf40b92a44f742a1dab0e4e9fcc30c60ecbcba08c1d55767cd1a",
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "ref": "localhost:51479/opsweave/data-integration@sha256:21d329e334a2bf40b92a44f742a1dab0e4e9fcc30c60ecbcba08c1d55767cd1a",
+            "size": 289
+          },
+          "layer": {
+            "digest": "sha256:4e57f5d9ebb3625a8e1e462f8338c1a5c4aba415130cb857faefef2639e89506",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 645120
+          },
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "ref": "localhost:51479/opsweave/data-integration@sha256:61e162b4fa2dd3143901ca278e28c3bfe2ed66d3e1f0295e591c48550cbdef34",
+          "size": 554
+        },
+        "hello-ops": {
+          "cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "digest": "sha256:ff4f6b49a2125520430550f4130a47aba2d5b8c25219c34623f855fd578bc227",
+          "index": {
+            "digest": "sha256:af688e630338a1a9274118cdf399e99a3f8af48f79dcf879b4c1b911a85b3591",
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "ref": "localhost:51479/opsweave/hello-ts@sha256:af688e630338a1a9274118cdf399e99a3f8af48f79dcf879b4c1b911a85b3591",
+            "size": 289
+          },
+          "layer": {
+            "digest": "sha256:f29c7ecf32fc74f01bee926c458e37a356e9ddaf2a613dd16540bd7dddffc38a",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 10240
+          },
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "ref": "localhost:51479/opsweave/hello-ts@sha256:ff4f6b49a2125520430550f4130a47aba2d5b8c25219c34623f855fd578bc227",
+          "size": 553
+        }
+      },
+      "ociPublicKeyDigest": "sha256:f736a947173649f0f93cf07cf1c2484180bf8ba7c74478cd427ec3dd11bf7504",
+      "pluginZips": {
+        "data-catalog": "data-catalog-0.0.1.plugin.zip",
+        "data-integration": "data-integration-0.0.1.plugin.zip",
+        "hello-ops": "hello-ops-0.0.1.plugin.zip"
+      },
+      "productionAuthorized": false,
+      "publisher": "trusted-team",
+      "publisherFingerprint": "sha256:652f43bc0b0bd8adebd79e68b75b1c09cacd3ab872e99f7191627ff3d255af2c",
+      "registry": "localhost:51479",
+      "scope": "isolated-development-only",
+      "signatureAlgorithm": "Ed25519"
+    },
+    "signatures": {
+      "data-catalog": "wWJ93sPs8zP0UrAP0q5CiaUDBo3CcQQIWmuPQNaGKuFJhaCWFLYtKQXw/06UXkSx6ApuqXoAYp4Wfe4PxpkIBg==",
+      "data-catalog/index": "dwYpC1aS69WI2oY1NCvQ2aXMHoqpIM8vQKC9rAAX/WVU11D4INRk/IkYbcryzRcGGWhZHJFFt0ua1BIVEhG5AQ==",
+      "data-integration": "5p6Kqp+5gyVhkvHCyg+X0YNPLc3xVPOJXNhxeU8plPgFt+GwKTCgPop96zDvdzS1Y/H4aT6ijH83OxIxCQ1hCg==",
+      "data-integration/index": "DhMylet/1yNaKtDnh7XZzIr9FhW5VuIJNvJeOZt/UUr0ArKS7w/pVh1iKlw7i2XrDwwg5UTMTesWa06nzD6zAQ==",
+      "hello-ops": "XUOixlo7mIcvoD8WiEMDm160o1VSNy5BI/yDZJHJkAlld/XJ1ZtGLBoCGdr7PrBDiFXHPwFOLXr+Csa23THpCw==",
+      "hello-ops/index": "OjQGTc9RU4yNG7PvsBMInHe1dFPk+/PePmlGh73XyjY89qNr+0XxBC7R+m2zir+Jz2Xdqfb/O5Er15fZaeh3Dw==",
+      "release": "qahAB0ApHR0Ihs7b2JMPmvF3p1B7oEBDAx21xt6YPo/ivrOnh0SP1TPVKXaLd5i7xy9lfK9s5U9IvfVk2vg+Aw=="
+    }
+  },
+  "tests": {
+    "data-catalog/altered": "rejected",
+    "data-catalog/altered/frontend/asset-index.json": "rejected",
+    "data-catalog/altered/frontend/remoteEntry.zeus-v1.js": "rejected",
+    "data-catalog/altered/manifest.json": "rejected",
+    "data-catalog/altered/signatures/publisher.sig": "rejected",
+    "data-catalog/index/altered": "rejected",
+    "data-catalog/index/wrong-signer": "rejected",
+    "data-catalog/wrong-repository": "rejected",
+    "data-catalog/wrong-signer": "rejected",
+    "data-integration/altered": "rejected",
+    "data-integration/altered/frontend/asset-index.json": "rejected",
+    "data-integration/altered/frontend/remoteEntry.zeus-v1.js": "rejected",
+    "data-integration/altered/manifest.json": "rejected",
+    "data-integration/altered/signatures/publisher.sig": "rejected",
+    "data-integration/index/altered": "rejected",
+    "data-integration/index/wrong-signer": "rejected",
+    "data-integration/wrong-repository": "rejected",
+    "data-integration/wrong-signer": "rejected",
+    "hello-ops/altered": "rejected",
+    "hello-ops/altered/frontend/asset-index.json": "rejected",
+    "hello-ops/altered/frontend/remoteEntry.zeus-v1.js": "rejected",
+    "hello-ops/altered/manifest.json": "rejected",
+    "hello-ops/altered/signatures/publisher.sig": "rejected",
+    "hello-ops/index/altered": "rejected",
+    "hello-ops/index/wrong-signer": "rejected",
+    "hello-ops/wrong-repository": "rejected",
+    "hello-ops/wrong-signer": "rejected",
+    "release/altered": "rejected",
+    "release/wrong-signer": "rejected"
+  }
+}

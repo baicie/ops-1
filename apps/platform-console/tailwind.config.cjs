@@ -4,7 +4,7 @@ const token = (name) => `var(--${name})`;
 module.exports = {
   content: [
     './index.html',
-    './src/**/*.{ts,tsx}',
+    './zeus/src/**/*.{ts,tsx}',
     // The shared design system and client are separate packages. Tailwind
     // only emits a class it can SEE in a scanned file, so a content list that
     // names just this application drops every utility the shared components
@@ -42,13 +42,7 @@ module.exports = {
         ring: token('ow-focus'),
         surface: { DEFAULT: token('ow-surface'), 2: token('ow-surface-2'), 3: token('ow-surface-3') },
       },
-      // token-table R3: exactly two control heights, and the Tailwind scale names the TIER
-      // instead of a number. The copy-in primitives were written with shadcn's h-9 (36px),
-      // h-7 (28px) and h-11 (44px) — three heights that are none of the two tiers, which is
-      // how /admin/jobs put a 36px input, a 36px select and a 28px tab trigger on one line
-      // (an 8px baseline break inside a single row). `h-control-sm` and `h-control-md` read
-      // the same tokens as .btn and the global input rule, so a shadcn Button and a legacy
-      // .btn are now the same box.
+      // Keep native controls and utility classes on the same two height tiers.
       height: {
         "control-sm": token("ow-control-sm"),
         "control-md": token("ow-control-md"),
@@ -62,11 +56,7 @@ module.exports = {
         "control-md": token("ow-control-md"),
       },
       borderRadius: {
-        // token-table R1: three tiers, named by the JOB they dress, not by a t-shirt size.
-        // The shadcn copy-ins arrived with rounded-md / rounded-sm / rounded-lg, which is a
-        // fourth radius vocabulary sitting on top of the three tokens: "md" says nothing about
-        // whether the box is a control or a card, so the next primitive guesses. These three
-        // names cannot be guessed wrong, and the gate can read them.
+        // Use the shared control, card and pill radii.
         control: token("ow-radius-control"),
         card: token("ow-radius-card"),
         pill: "9999px",

@@ -1,6 +1,8 @@
 # ADR-040 · 工作空间扩展沿用现有注册协议，按需隔离 React 渲染
 
-**Proposed · 2026-12-17 · OPS-WEB-ZEUS · 维护人 ds，dsh 复核授权和资产**
+**Accepted · 2026-12-17 · OPS-WEB-ZEUS · 负责人 Codex**
+
+沿用候选分支 adf1fa98 已记录的决策。2026-12-26 起适用范围由 [ADR-050](ADR-050-ui-zeus.md) 扩展。切换与发布另行验收。
 
 依据 [插件规则](../standards/02-plugin-runtime.md)、[安全规则](../standards/03-security.md)、[038](ADR-038-ops-web-zeus-candidate.md)、[039](ADR-039-ops-session-and-observation.md)。
 

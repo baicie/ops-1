@@ -21,7 +21,7 @@
 | G10 | 独立审查与收口 | A11y、RBAC、Plugin/Legacy、性能/回滚 | G09 | Review/fixes |
 | G11 | 业务纵切启动 | Incident List → Evidence → Investigation 的第一条**真实** Slice | G07,G10 | 0.1.0 后续单独 PR |
 
-每一 Gate 的具体 DSH 提示词见 `prompts/01...12`；本包的 Prompt 文件编号 01 对应 G00，以此类推。
+各阶段的任务说明见 `prompts/01...12`。第 01 份对应 G00，以此类推。
 
 ## 8.3 PR 规划与依赖
 
@@ -56,4 +56,4 @@
 
 ## 8.6 资源与排期
 
-不对无法控制的 DSH 执行时间承诺具体时长；按 Gate 而非工时汇报。若某一 Gate 涉及后端权限/签名契约难度明显增加，应把功能级交付拆为 Contract PR 和 UI PR，而非借 UI 工单要求无限重构。
+按 Gate 汇报进度，并根据实测结果调整排期。若某一 Gate 涉及后端权限/签名契约难度明显增加，应把功能级交付拆为 Contract PR 和 UI PR，而非借 UI 工单要求无限重构。

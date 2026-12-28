@@ -1,23 +1,7 @@
-import * as React from 'react';
 import type { Overview } from '@opsweave/platform-client/contracts';
 import type { MessageKey } from '@opsweave/platform-client/i18n';
 
-/**
- * One verdict, three readers.
- *
- * V5 shipped three independent claims about the same platform: the topbar pill read
- * `health === 'READY'` from its own copy of `/api/v1/overview`, the sidebar printed the
- * `/readyz` HTTP status as `Status READY`, and the page body derived its own verdict
- * (`unconfigured` from `health === 'READY' && nodesTotal === 0 && pluginsInstalled === 0`).
- * On the state-empty page that produced "Not configured" in the body, "Platform ready" in the
- * pill and "Status READY" in the rail - three instruments disagreeing about one machine.
- *
- * This module is the single derivation. The body, the pill and the rail all read it, so a
- * state can only be described one way at a time. It is a tiny subscribe/store rather than a
- * React context because the writers (the shell's poll and the page body's AsyncBoundary) and
- * the readers (rail, topbar) sit in different subtrees of the same shell.
- */
-
+/** One verdict for the platform header, navigation and page body. */
 /** The verdicts the chrome is allowed to print. No member is a claim about one subsystem. */
 export type PlatformVerdict = 'unknown' | 'ready' | 'attention' | 'degraded' | 'not-configured' | 'unavailable' | 'forbidden';
 
@@ -146,18 +130,9 @@ export function readPlatformSnapshot(): PlatformSnapshot {
   return snapshot;
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribePlatformStatus(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
-}
-
-export function usePlatformVerdict(): PlatformVerdict {
-  const state = React.useSyncExternalStore(subscribe, readPlatformSnapshot, readPlatformSnapshot);
-  return deriveVerdict(state);
-}
-
-export function usePlatformSnapshot(): PlatformSnapshot {
-  return React.useSyncExternalStore(subscribe, readPlatformSnapshot, readPlatformSnapshot);
 }
 
 /**

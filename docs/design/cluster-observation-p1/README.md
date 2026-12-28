@@ -1,18 +1,22 @@
 # OpsWeave 第一阶段 · 接入已有集群，看到服务状态
 
-**交接基线**　Epic `OPS-CLUSTER-P1` · 2026-12-16 · `main@17b2297c0d3a3a89899d2fed84c7514e3f7a8b9a` · 设计待评审。开发任务按职责分组，由维护者指派。独立于仓库既有版本号、平台解耦 P001 与发布 Gate。
+**2026-12-27 单机复核**　[单机研发记录](../../ui/opsweave-p012.md)补充了一个临时服务的 503、超时、恢复与站内告警实测。节点心跳和主机资源另用真实 Linux Node 验证。原始三机计划仍单独保留，未操作另两台。
+
+**交接基线**　Epic `OPS-CLUSTER-P1` · 2026-12-16 · `main@17b2297c0d3a3a89899d2fed84c7514e3f7a8b9a` · Codex 负责试点实施和验收跟进。正式准入待评审。独立于仓库既有版本号、平台解耦 P001 与发布 Gate。
 
 > 值班同事打开「观测 → 业务集群 → 示例服务集群」，看见订单、查询、登录三行。订单返回了 503，应能回答“哪个检查失败、几点、从哪里测、另两个是否正常”。随后采集器失联，应能回答“从何时起看不见、最后一次有效结果是什么”。观察期间不接管任何被观测服务。
+
+**2026-12-26 实施更新。** [试点记录](07-pilot-evidence.md) 分列当前候选的真实登录、隔离数据库、浏览器、两台临时服务和未执行的完整现场验收。[本机复测](08-local-recheck.md) 补充故障、权限、回退与容量验证。开发、修复及进度跟踪由 Codex 负责。
 
 ## 先看影响范围
 
 | 变更域 | 复用的事实 | 本期增量和责任 |
 | --- | --- | --- |
-| 应用契约 | `/api/v1/apps/opsweave.ops`、标准错误体 | [集群 OpenAPI](../../../contracts/openapi/ops-clusters-v1.yaml) 的 3 个 GET 与 1 个 PUT，含配置读回。H 组 持有，S 组 消费 |
-| 采集契约 | Runtime HTTP/JSON v1、Node 数据代理、注册包 1.1 | [采集器内部接口](../../../contracts/openapi/http-probe-v1.yaml)、[字段定义](../../../contracts/schema/cluster-observation.v1.schema.json)、[语义和状态表](../../../contracts/cluster-observation-v1.md)。S 组 持有插件，H 组 持有签发与回写 |
+| 应用契约 | `/api/v1/apps/opsweave.ops`、标准错误体 | [集群 OpenAPI](../../../contracts/openapi/ops-clusters-v1.yaml) 的 3 个 GET 与 1 个 PUT，含配置读回。CLI 写入，Web 只读 |
+| 采集契约 | Runtime HTTP/JSON v1、Node 数据代理、注册包 1.1 | [采集器内部接口](../../../contracts/openapi/http-probe-v1.yaml)、[字段定义](../../../contracts/schema/cluster-observation.v1.schema.json)、[语义和状态表](../../../contracts/cluster-observation-v1.md)。应用签发票据并回写结果，插件执行一次探测 |
 | 模块 | `apps/kernel` 中的可选 `business-ops`、`apps/opsctl`、`apps/ops-web` | 新增 Ops 业务模块、只读 HTTP 采集插件和观测子路由。优先验证现有会话中间件挂载。保留 Fleet 和事件接口 |
 | 身份 | Session、应用授权、工作空间成员、Node 与实例身份 | 新增 `clusters.read`、`clusters.manage`。管理还要 admin。独立短时探测票据。无默认授权，无扫描、远程执行和凭据输入 |
-| 迁移 | PostgreSQL、SQLx、平台审计、备份 v2 | 新 `ops_observe` schema 与独立迁移账本，旧 0001–0037 不动。构建不带 Ops 或默认关闭时不建新表。无运行时切库 |
+| 迁移 | PostgreSQL、SQLx、平台审计、备份 v2 | 新 `ops_observe` schema 与独立迁移账本，已有 0001–0050 不动。构建不带 Ops 或默认关闭时不建新表。无运行时切库 |
 | 部署 | 已安装 Kernel、Node、Ops Web、可验证的 OCI 制品 | 一台已授权 Node 放一个采集器，受控文件定义可达目的地。三台被测服务无安装要求。业务站点不依赖采集器存活 |
 
 ## 一次故障中，值班人员实际会看见什么
@@ -29,9 +33,9 @@
 
 ## 怎么用这套设计
 
-1. **产品负责人和架构评审**先看下方验收口径，再决定 [ADR-034 业务边界](../../adr/ADR-034-cluster-resource-boundary.md)、[ADR-035 探测授权](../../adr/ADR-035-http-probe-execution.md)、[ADR-036 采样与存储](../../adr/ADR-036-observation-consistency.md)。三个都是 Proposed，不能把本文当成已批准的发布承诺。
-2. **H 组** 从 [系统设计](01-system-design.md) 与 [数据和恢复](02-storage-and-recovery.md) 开始，先证明从登录到读取的真实路径。**S 组** 同时看 [页面设计](03-ops-web.md)、[样例集](../../../contracts/examples/cluster-observation-v1.json) 与采集协议，先验证隔离环境下的单次 HTTP 探测。
-3. [派工单](04-work-packages.md) 按依赖拆成可交付的小任务，含可直接复制的两份任务说明、命令和合并顺序。[现场操作手册](06-pilot-runbook.md) 用于新环境准备、接入、停采与故障处置。[验收表](05-acceptance.md) 是双方交接的完成定义。所有未来命令均须等对应实现合入。
+1. **产品负责人和架构评审**先看下方验收口径，再决定 [ADR-034 业务边界](../../adr/ADR-034-cluster-resource-boundary.md)、[ADR-035 探测授权](../../adr/ADR-035-http-probe-execution.md)、[ADR-036 采样与存储](../../adr/ADR-036-observation-consistency.md)。三项决策仅适用于隔离试点。
+2. 从 [系统设计](01-system-design.md) 与 [数据和恢复](02-storage-and-recovery.md) 开始，先证明从登录到读取的真实路径。同时参考 [页面设计](03-ops-web.md)、[样例集](../../../contracts/examples/cluster-observation-v1.json) 与采集协议，先验证隔离环境下的单次 HTTP 探测。
+3. [实施清单](04-work-packages.md) 按依赖拆成可交付的小任务，列出命令和验证顺序。[现场操作手册](06-pilot-runbook.md) 用于新环境准备、接入、停采与故障处置。[验收表](05-acceptance.md) 是试点完成条件。所有未来命令均须等对应实现合入。
 4. 协议冲突先停在对应切片，先改 ADR 与 `contracts/`。以 [契约索引](../../../contracts/cluster-observation-v1.md) 为字段和行为依据，样例只供契约测试。本目录描述模块、约束和测试，无第二套源协议。
 
 ## 什么算做完

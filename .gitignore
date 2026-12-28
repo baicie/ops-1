@@ -15,6 +15,9 @@ data-restored/
 .blueprint/
 
 plugins/hello-java/jre/
+# scripts/build-http-probe-plugin.sh prepare generates this Docker COPY
+# input in its private context. Never check local trust material into the tree.
+/plugins/http-probe/backend/probe-ca.pem
 plugins/hello-go/hello-go-linux
 # A local `go build` in that directory writes the host-native binary here. The
 # linux one above is the name the Dockerfile copies, so it was covered; this one

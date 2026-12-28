@@ -43,6 +43,7 @@ const UI = join(ROOT, 'tests', 'ui');
  * stale excuse), and a new unreferenced spec without an entry fails the check.
  */
 const KNOWN_UNRUN = new Map([
+  ['cluster-observation-real.spec.ts', 'Codex, OPS-CLUSTER-P1 J1. Manual only with an approved pilot, disposable read account and controlled endpoint failures. CI runs the separate UI fixtures.'],
   ['b1-visual-review.spec.ts', 'G01 design-review capture only; its assertions are historical and were superseded by ui-table-audit + the V3 matrix.'],
   ['b2-job-detail-longid.spec.ts', 'G08 batch B long-id audit; the behaviour it measured is now asserted by ui-table-audit.spec.ts.'],
   ['b3-b4-audit.spec.ts', 'G08 batch B/C audit harness; kept as a measurement tool, run by hand against staging.'],
@@ -71,6 +72,17 @@ const KNOWN_UNRUN = new Map([
   ['v10-declutter.spec.ts', 'V10 before/after instrument for the declutter round; evidence only.'],
   ['visual-v3-flagship.spec.ts', 'V3 flagship audit, MODE=before|after capture; needs the V3 seed + branded Chrome.'],
   ['visual-v4-audit.spec.ts', 'V4 audit, V4_TAG-selected capture; same seed requirement.'],
+  // Z16 live tier: deliberately NOT in a standard workflow because it needs an
+  // explicitly authorized Kernel harness, a dedicated account and a temp output
+  // directory. Run by hand:
+  //   OPSWEAVE_URL=... OPSWEAVE_TEST_EMAIL=... OPSWEAVE_TEST_PASSWORD=... \
+  //   OPSWEAVE_ZEUS_OUT=$(mktemp -d) pnpm --filter @opsweave/ui-tests exec \
+  //     playwright test --config=playwright.ops-live.config.ts ops-zeus-session.spec.ts
+  // (benchmark: OPSWEAVE_BENCH_A_URL + OPSWEAVE_BENCH_B_URL with both Kernels up).
+  ['ops-zeus-session.spec.ts', 'Z16 live session/invalidation tier; requires an explicit authorized Kernel harness + dedicated account (playwright.ops-live.config.ts), never auto-run in CI. Owner Codex; re-review 2027-01-31.'],
+  ['ops-zeus-benchmark.spec.ts', 'Z16 live A/B benchmark tier; requires two running Kernels (A and B), dedicated account and temp OPSWEAVE_ZEUS_OUT; never auto-run in CI. Owner Codex; re-review 2027-01-31.'],
+  ['ops-zeus-history-benchmark.spec.ts', 'V8 manual history A/B comparison via zeus-local.py --history-benchmark. Requires two disposable Kernels, private PostgreSQL and external output. Owner Codex. Re-review 2027-01-31.'],
+  ['console-zeus-benchmark.spec.ts', 'V8 manual overview A/B comparison via zeus-local.py --console-benchmark. Requires two disposable Kernels, private PostgreSQL and external output. Owner Codex. Re-review 2027-01-31.'],
 ]);
 
 /** Read a file, or '' when it is missing (a workflow may reference a path this checkout lacks). */

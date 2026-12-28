@@ -21,8 +21,7 @@ ARG DOCKER_CLI_VERSION=29.6.1
 # image ships; `webbuild` adds the ops bundle on top of it for the full product.
 # The dependency direction is now the real one - the light target cannot fail
 # because the business application does not compile.
-#   webbuild-console -> /src/apps/platform-console/dist
-#   webbuild         -> the above, plus /src/apps/ops-web/dist
+# Both targets stage only files verified against this build's Vite manifest.
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS webbuild-console
 ENV CI=1 \
@@ -31,15 +30,30 @@ ENV CI=1 \
     PATH=/pnpm:$PATH
 RUN npm install --global pnpm@10.34.3
 WORKDIR /src
-COPY . .
-RUN pnpm install --frozen-lockfile \
- && pnpm --filter @opsweave/platform-console build
+# Materialize only this workspace subset, so even dependency installation
+# for the platform target has no Ops or plugin package manifests to read.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages ./packages
+COPY apps/platform-console ./apps/platform-console
+COPY tests/ci/check-zeus-image.mjs ./tests/ci/
+COPY tests/ci/zeus-bundle.mjs ./tests/ci/
+COPY tests/ci/lib/is-entry-point.mjs ./tests/ci/lib/
+RUN pnpm install --frozen-lockfile
+RUN set -eu; \
+    test ! -e apps/platform-console/dist; \
+    pnpm --fail-if-no-match --filter @opsweave/platform-console build --manifest; \
+    node tests/ci/check-zeus-image.mjs platform-console
 
-# The full product's web stage: the console, then the ops application. Kept as a
-# separate stage so `--target platform` never reaches the second build.
+# Only the full product needs these packages and the typed cluster fixture.
 FROM webbuild-console AS webbuild
 WORKDIR /src
-RUN pnpm --filter @opsweave/ops-web build
+COPY apps/ops-web ./apps/ops-web
+COPY contracts/examples/cluster-observation-v1.json ./contracts/examples/
+RUN pnpm install --frozen-lockfile
+RUN set -eu; \
+    test ! -e apps/ops-web/dist; \
+    pnpm --fail-if-no-match --filter @opsweave/ops-web build --manifest; \
+    node tests/ci/check-zeus-image.mjs ops-web
 
 # ---------------------------------------------------------------------------
 # Rust binaries. contracts/ is required: apps/kernel/src/pipeline.rs embeds
@@ -123,8 +137,9 @@ COPY --from=rustbuild /src/target/release/opsweave-node /usr/local/bin/opsweave-
 COPY --from=rustbuild /src/target/release/opsctl /usr/local/bin/opsctl
 COPY --from=rustbuild /src/target/release/opsweave-pipeline-worker /usr/local/bin/opsweave-pipeline-worker
 
-COPY --from=webbuild /src/apps/platform-console/dist /app/web
-COPY --from=webbuild /src/apps/ops-web/dist /app/ops-web
+# Read the parent stage directly: the Ops build cannot replace verified console files.
+COPY --from=webbuild-console /src/verified-platform-console /app/web
+COPY --from=webbuild /src/verified-ops-web /app/ops-web
 
 RUN groupadd --gid "${OPSWEAVE_GID}" opsweave \
  && useradd --uid "${OPSWEAVE_UID}" --gid "${OPSWEAVE_GID}" --create-home \
@@ -194,7 +209,7 @@ COPY --from=rustbuild-platform /src/target/release/opsweave-kernel /usr/local/bi
 COPY --from=rustbuild-platform /src/target/release/opsweave-node /usr/local/bin/opsweave-node
 COPY --from=rustbuild-platform /src/target/release/opsctl /usr/local/bin/opsctl
 
-COPY --from=webbuild-console /src/apps/platform-console/dist /app/web
+COPY --from=webbuild-console /src/verified-platform-console /app/web
 
 RUN groupadd --gid "${OPSWEAVE_GID}" opsweave \
  && useradd --uid "${OPSWEAVE_UID}" --gid "${OPSWEAVE_GID}" --create-home \

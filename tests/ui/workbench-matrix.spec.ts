@@ -32,18 +32,21 @@ async function measure(page: Page) {
   return page.evaluate(() => {
     const de = document.documentElement;
     const text = (selector: string) => (document.querySelector(selector) as HTMLElement | null)?.innerText.trim() ?? '';
-    const regions = Array.from(document.querySelectorAll('[data-region]')).map((el) => el.getAttribute('data-region'));
+    const regions = Array.from(document.querySelectorAll('[data-region], [data-testid=incident-lifecycle][data-lifecycle-state]'))
+      .map((el) => el.getAttribute('data-region') ?? el.getAttribute('data-testid')?.replace(/^incident-/, ''));
     const kpi = document.querySelector('.metric-grid, .summary-grid.incident-kpis') as HTMLElement | null;
     // A grid inside a hidden pane returns the unresolved `repeat(2, minmax(0px, 1fr))`, whose
     // three space-separated tokens are not a column count. Measure only what is laid out.
     const kpiVisible = Boolean(kpi && kpi.getClientRects().length > 0);
     const gridColumns = kpiVisible ? getComputedStyle(kpi!).gridTemplateColumns.split(' ').filter(Boolean).length : null;
     const cards = Array.from(document.querySelectorAll('.ow-metric')).map((card) => ({
-      metric: card.getAttribute('data-metric'),
+      // Preserve the historical semantic IDs, including order, from the actual Zeus tiles.
+      metric: card.getAttribute('data-metric') ?? card.getAttribute('data-testid')
+        ?.replace(/^kpi-/, 'obs-').replace(/^reading-/, 'obs-entity-'),
       state: card.querySelector('.ow-metric-value')?.getAttribute('data-metric-state') ?? null,
       value: (card.querySelector('.ow-metric-value')?.textContent || '').trim().replace(/\s+/g, ' '),
     }));
-    const header = document.querySelector('[data-testid=page-header]');
+    const header = document.querySelector('[data-testid=page-header], .page-header');
     const firstPanel = document.querySelector('.page-stack > .panel, .page-stack > .metric-grid, .page-stack > .investigation-workspace');
     return {
       overflow: de.scrollWidth - de.clientWidth,
@@ -81,13 +84,13 @@ test('workbench matrix 1440/1024/768/390 x light/dark x en/zh-CN', async ({ brow
         if (!incidentId) incidentId = FIXED_INCIDENT || await firstIncidentId(page);
 
         await page.goto('/app/observability');
-        await page.waitForSelector('[data-async-state]:not([data-async-state=loading])', { timeout: 20_000 });
+        await page.waitForSelector('[data-testid=observability-page] [data-region=fleet] tbody tr', { timeout: 20_000 });
         await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(OUT, `observability__${label}.png`), fullPage: true });
         const observability = await measure(page);
 
         await page.goto(`/app/observability/nodes/${NODES[0].id}`);
-        await page.waitForSelector('[data-testid=observability-entity] [data-async-state]:not([data-async-state=loading])', { timeout: 20_000 });
+        await page.waitForSelector('[data-testid=observability-entity] [data-testid=reading-cpu][data-reading=reading]', { timeout: 20_000 });
         await page.waitForTimeout(500);
         await page.screenshot({ path: path.join(OUT, `observability-entity__${label}.png`), fullPage: true });
         const entity = await measure(page);
@@ -102,12 +105,11 @@ test('workbench matrix 1440/1024/768/390 x light/dark x en/zh-CN', async ({ brow
           incident = await measure(page);
           if (viewport.w < 1024) {
             const detailTab = page.getByTestId('investigation-tab-detail');
-            if (await detailTab.count()) {
-              await detailTab.click();
-              await page.waitForTimeout(200);
-              await page.screenshot({ path: path.join(OUT, `incident-detail-tab__${label}.png`), fullPage: true });
-              incidentDetailTab = await measure(page);
-            }
+            await expect(detailTab).toBeVisible();
+            await detailTab.click();
+            await expect(page.getByTestId('incident-lifecycle')).toBeVisible();
+            await page.screenshot({ path: path.join(OUT, `incident-detail-tab__${label}.png`), fullPage: true });
+            incidentDetailTab = await measure(page);
           }
         }
 

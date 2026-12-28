@@ -1,4 +1,4 @@
-# DSH 总控目标提示词 — OpsWeave UI V2 & Dual Surface Delivery
+# OpsWeave UI V2 与双工作区交付目标
 
 ## 核心任务
 

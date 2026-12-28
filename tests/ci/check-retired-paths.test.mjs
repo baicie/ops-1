@@ -109,3 +109,12 @@ test('a vanished live root fails rather than silently scanning less', () => {
   assert.equal(code, 1, 'a missing root must fail closed');
   assert.match(output, /missing/);
 });
+
+test('a second renderer selection or a stale workspace package fails on its own', () => {
+  for (const name of ['OPSWEAVE_UI_VARIANT', '@opsweave/ops-web-zeus', 'apps/platform-console/zeus/dist',
+    'packages/ui/src/zeus/legacy-runtime.ts', 'plugins/data-catalog/web/zeus']) {
+    const { code, output } = scan(fixture({ 'scripts/web.mjs': `export const old = '${name}';` }));
+    assert.notEqual(code, 0);
+    assert.ok(output.includes(name), output);
+  }
+});

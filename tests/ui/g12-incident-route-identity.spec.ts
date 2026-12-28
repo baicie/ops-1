@@ -1,3 +1,4 @@
+import { signInOps } from './support/g12-zeus';
 import { expect, test, type Page } from '@playwright/test';
 import { adminSeed } from './support/accounts';
 
@@ -60,11 +61,7 @@ async function adminToken(page: Page): Promise<string> {
 }
 
 async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 }
 
 async function createIncident(page: Page, csrf: string, title: string): Promise<Incident> {
@@ -141,7 +138,7 @@ async function samples(page: Page): Promise<Sample[]> {
 }
 
 async function openIncident(page: Page, incident: Incident) {
-  await page.locator('[data-incident-row="' + incident.id + '"] a.ow-ident-link').click();
+  await page.locator('[data-incident-row="' + incident.id + '"] a[href="/app/incidents/' + incident.id + '"]').click();
   await expect(page.locator('[data-testid="incident-detail"]')).toHaveAttribute('data-incident-id', incident.id);
 }
 
@@ -193,7 +190,7 @@ test.describe('G12 A2 route identity', () => {
 
     await page.locator('[data-testid="incident-detail"] a[href="/app/incidents"]').first().click();
     await expect(page.locator('[data-testid="incidents-page"]')).toBeVisible();
-    await page.locator('[data-incident-row="' + b.id + '"] a.ow-ident-link').click();
+    await page.locator('[data-incident-row="' + b.id + '"] a[href="/app/incidents/' + b.id + '"]').click();
     await expect(page).toHaveURL(new RegExp('/app/incidents/' + b.id));
 
     await expect(page.locator('[data-testid="incident-detail"]')).toHaveAttribute('data-detail-state', 'loading');
@@ -219,7 +216,7 @@ test.describe('G12 A2 route identity', () => {
     });
 
     await page.goto('/app/incidents');
-    await page.locator('[data-incident-row="' + a.id + '"] a.ow-ident-link').click();
+    await page.locator('[data-incident-row="' + a.id + '"] a[href="/app/incidents/' + a.id + '"]').click();
     await expect(page).toHaveURL(new RegExp('/app/incidents/' + a.id));
     // Leave while A is still in flight.
     await page.locator('[data-testid="incident-detail"] a[href="/app/incidents"]').first().click();
@@ -231,7 +228,7 @@ test.describe('G12 A2 route identity', () => {
 
     await expect(page.locator('[data-testid="incident-detail"]')).toHaveAttribute('data-incident-id', b.id);
     await expect(page.locator('[data-testid="incident-detail"]')).toHaveAttribute('data-route-id', b.id);
-    await expect(page.locator('[data-testid="incident-detail"] [data-testid="page-header"]')).not.toContainText(a.title);
+    await expect(page.locator('[data-testid="incident-detail"] header.page-header')).not.toContainText(a.title);
     await expect(page).toHaveURL(new RegExp('/app/incidents/' + b.id));
   });
 
@@ -251,7 +248,7 @@ test.describe('G12 A2 route identity', () => {
     await expect(page.locator('[data-testid="incident-detail"]')).toHaveAttribute('data-detail-state', 'not-found');
     // The title that was on screen is gone: a 404 is an answer, and an answer takes data away.
     await expect(page.locator('[data-testid="incident-detail"]')).not.toHaveAttribute('data-incident-id', b.id);
-    await expect(page.locator('[data-testid="incident-detail"] [data-testid="page-header"]')).not.toContainText(b.title);
+    await expect(page.locator('[data-testid="incident-detail"] header.page-header')).not.toContainText(b.title);
   });
 
   test('a failed refresh on the same id keeps the record and dates it', async ({ page }) => {
@@ -266,7 +263,7 @@ test.describe('G12 A2 route identity', () => {
     await expect(page.locator('[data-testid="incident-freshness"]')).toHaveAttribute('data-stale', 'true');
     // The rows are still there: an absent answer is not a reason to erase a record.
     await expect(page.locator('[data-evidence-row]')).toHaveCount(1);
-    await expect(page.locator('[data-testid="incident-detail"] [data-testid="page-header"]')).toContainText(b.title);
+    await expect(page.locator('[data-testid="incident-detail"] header.page-header')).toContainText(b.title);
   });
 });
 
@@ -326,8 +323,8 @@ test.describe('G12 A1 and A3 through the page', () => {
     const considered = page.locator('[data-testid="incident-verdict-considered"]');
     await expect(considered).toHaveAttribute('data-snapshot-kind', 'RECORDED');
     await expect(considered).toHaveAttribute('data-considered-count', '2');
-    await expect(considered).toHaveAttribute('data-after-count', '1');
-    await expect(page.locator('[data-testid="incident-verdict-digest"] code')).toHaveText(/^[0-9a-f]{64}$/);
+    await expect(page.getByTestId('incident-verdict-after')).toHaveAttribute('data-after-count', '1');
+    await expect(page.locator('code[data-testid="incident-verdict-digest"]')).toHaveText(/^[0-9a-f]{64}$/);
     await expect(page.locator('[data-testid="incident-verdict-after"]')).toBeVisible();
 
     // The trust cell reports both facts, and the badge is the verified one.

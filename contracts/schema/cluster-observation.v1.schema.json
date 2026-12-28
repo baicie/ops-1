@@ -306,7 +306,33 @@
         "workspaceId": {"$ref":"#/$defs/Id"},
         "asOf": {"$ref":"#/$defs/Instant"},
         "cluster": {"$ref":"#/$defs/ClusterSummary"},
+        "historyEnabled": {"const":true},
         "targets": {"type":"array","items":{"$ref":"#/$defs/TargetView"},"minItems":1,"maxItems":20}
+      }
+    },
+    "HistoryCursor": {"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z0-9_-]+$"},
+    "HistoryItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observation","olderBoundary"],
+      "properties": {
+        "observation": {"$ref":"#/$defs/Observation"},
+        "olderBoundary": {"enum":["BINDING_CHANGED","ROUTE_CHANGED","GAP",null]}
+      }
+    },
+    "TargetHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceId","clusterId","targetId","hours","from","asOf","items","nextCursor"],
+      "properties": {
+        "workspaceId": {"$ref":"#/$defs/Id"},
+        "clusterId": {"$ref":"#/$defs/Id"},
+        "targetId": {"$ref":"#/$defs/Id"},
+        "hours": {"type":"integer","enum":[1,6,24]},
+        "from": {"$ref":"#/$defs/Instant"},
+        "asOf": {"$ref":"#/$defs/Instant"},
+        "items": {"type":"array","items":{"$ref":"#/$defs/HistoryItem"},"maxItems":100},
+        "nextCursor": {"anyOf":[{"$ref":"#/$defs/HistoryCursor"},{"type":"null"}]}
       }
     },
     "Claims": {

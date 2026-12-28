@@ -1,6 +1,10 @@
 # ADR-036 · 观测的一致性、最小存储与安全降级
 
-状态 **Proposed** · 2026-12-16 · OPS-CLUSTER-P1 · 数据与运维评审。关联 [ADR-022](ADR-022-platform-core-and-applications.md)、[ADR-031](ADR-031-backup-manifest-v2-and-isolated-restore.md)、[ADR-034](ADR-034-cluster-resource-boundary.md)。
+状态 **试点实施中 · 正式准入待评审** · 2026-12-16 · OPS-CLUSTER-P1 · 数据与运维评审。关联 [ADR-022](ADR-022-platform-core-and-applications.md)、[ADR-031](ADR-031-backup-manifest-v2-and-isolated-restore.md)、[ADR-034](ADR-034-cluster-resource-boundary.md)。
+
+## 2026-12-26 · 隔离试点决策
+
+账本独立于平台既有迁移，使用空库、0037 升级路径和 0050 或更新副本核对。停采、版本切换及失联使旧路由失效，保留最近一次 HTTP 事实。回退先停止领取，保留业务表，不兼容时拒绝降级。 运行证据按[试点验收表](../design/cluster-observation-p1/05-acceptance.md)记录。
 
 ## 背景
 

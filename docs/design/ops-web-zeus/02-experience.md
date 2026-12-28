@@ -2,7 +2,7 @@
 
 [设计入口](README.md) · [构建边界](01-architecture.md) · [验收](04-verification.md) · [H1–H5](../../../contracts/ops-web-host-v1.md)
 
-以 [当前 App.tsx](../../../apps/ops-web/src/App.tsx) 和 [workspace.tsx](../../../apps/ops-web/src/workspace.tsx) 为基线。下述线框均为 fixture，未实现。页面信息顺序、功能覆盖与权限语义优先保持一致，不把视觉改版和新增功能并入框架切换。
+以[运维路由](../../../apps/ops-web/zeus/src/app.tsx)和[工作区](../../../apps/ops-web/zeus/src/shell/shell.tsx)为基线。下述线框仅说明交互，实际完成状态以[迁移清单](migration-inventory.json)为准。
 
 ## 1. 路由对照和功能追平
 
@@ -16,10 +16,11 @@
 | `/incidents` | Incidents、incident-claim-queue → pages/incidents | 列表、筛选、待领取、创建、角色与成员判断。工作空间查询失败不显示为“没有工作空间”。用户目录拒绝不阻断普通列表 |
 | `/incidents/:incidentId` | IncidentDetail、incident-trust、evidence-viewer、incident-collect、investigation-* → pages/incident | 切换 ID、详情、时间线、证据、所有权、结论、关闭、采集、调查比较和审核。每个写动作单独验证权限、并发及结果未知。交接后失权立即清旧行 |
 | `/sources` | Sources、sources-config → pages/sources | 保留原有深链和导航隐藏语义。来源、可信状态、授权和配置引用预览可用，禁止新增提交写入、把预览当配置生效或扩大平台查询 |
-| `/investigations`、`/resources`、`/reports` | SurfaceNotYetPage | 保留未交付提示、路由和权限。不将事件详情中的调查误作独立调查中心 |
+| `/investigations`、`/investigations/:incidentId` | InvestigationsPage | 必测独立调查入口、切换事件、运行比较、引用、审核、取消和预算限制 |
+| `/resources`、`/reports` | SurfaceNotYetPage | 保留原有未交付提示、路由和权限 |
 | `/ext/*` | ExtensionsProvider、ExtensionRoute → extensions | 只接纳符合 H5 的工作空间贡献。授权、版本、失败信息与卸载可测，v1 管理贡献不改归属 |
 | `/*` 及未匹配路径 | NotFoundPage | 验证 /app 下业务 404、资源 404 和控制台独立路径。不存在的脚本不能得到 HTML 200 |
-| 可选 `/observability/clusters`、`/observability/clusters/:clusterId` | #320 规划，当前基线无此路由 | 只在相应契约、授权和后端可用后排期。若对照版已交付，自动加入必测路由 |
+| `/observability/clusters`、`/observability/clusters/:clusterId` | Clusters、clusters/model | 必测列表和详情。保留授权范围、失联、未知、过期、历史与新样本恢复的区别 |
 
 **导航与操作。** 首屏先应用 `opsweave-locale` 和 `opsweave-theme`、设置 html lang 及 data-theme，保持无偏好默认 zh-CN 和原主题规则。单一登录提交只触发一次最终导航，登录中不由通用守卫抢跳。保持当前 sidebar 顺序、移动端抽屉、标题、面包屑、当前路由高亮和主内容焦点。刷新不抢焦点，跨页定位主标题，Esc 关闭对话框后返回触发点。深链进控制台先检查服务端表面声明，再整页导航。禁用二级 Router 截获 `/admin`。
 
@@ -67,12 +68,12 @@
 | 身份与工作空间 | `/auth/login`、`/auth/me`、`/auth/logout`、`/business-workspaces`、`/version` | 按 H2，读取 app grant 与成员两个维度。版本读取失败单独提示，不伪造版本。角色不等价于应用许可 |
 | 事件基础操作 | `/incidents`、`/incidents/claimable`、`/incidents/{id}` 及 claim、release、evidence、verdict、close | 现有页面走旧路径。Kernel 另有一部分 `/apps/opsweave.ops/incidents` 对应路由。先锁原调用、原错误和原权限行为，禁止在框架 PR 内批量换前缀。若需统一应用授权，先独立评审并验证后端，再让 A/B 同时使用同一策略 |
 | 事件附属操作 | `/users`、timeline、owner、证据 content、investigations、cancel、review | 不能推定都有应用前缀等价路由。列出每个方法、权限、可见性、读回锚点。403/404 不探测另一条别名。对只允许管理员的目录请求保留原拒绝降级，不在前端自行扩大目录访问 |
-| 采集与信任 | `incident-collect.tsx` 中 Gateway 的 sources、hosts、items、collect、attestation，随后 append evidence | 每步校验当前事件与范围，前一步失败禁止进入下一步。采集成功但追加失败时保留已完成阶段和可核实结果，禁止整链重跑。正文只用文本节点展示，保留摘要、字节数、内容类型与不可读提示 |
+| 采集与信任 | `incident-collect.ts` 中 Gateway 的 sources、hosts、items、collect、attestation，随后 append evidence | 每步校验当前事件与范围，前一步失败禁止进入下一步。采集成功但追加失败时保留已完成阶段和可核实结果，禁止整链重跑。正文只用文本节点展示，保留摘要、字节数、内容类型与不可读提示 |
 | 调查 | `investigation-model.ts`、调查面板和比较视图 | 保持 start、cancel、review、引用、运行比较原有能力与预算。无自动新建、AI 重试或提升 token、步骤、工具调用、超时上限。拒绝与未完成分开显示 |
 | 来源 | `/plugins`、`/capabilities`、`/capability-grants`、`/publishers`、`/extensions` | 沿用现有读取和 30s 周期，合并同轮相同请求。主列表拒绝清页，辅助拒绝仅显示相应区域不可见，不能解释为未配置。凭据只允许通过既有校验的脱敏引用，预览表单禁提交 |
 | 扩展 | `/extensions`、获准资产、`/gateway/{pluginId}/…` | 贡献元数据与脚本执行分开。未获权时零脚本请求。按 H5 切换、销毁与恢复 |
 
-[现有路由](../../../apps/kernel/src/routes.rs) 并未把所有事件旧路径纳入应用中间件。**发布前 dsh 须给出逐路径授权对照**。至少直接验证无应用授权、无成员、只读、可操作、撤权五种情况，区分“原路径本就允许”和“新版本放宽”。不能把客户端过滤宣称为服务端修复。若产品要求应用撤权必须同时封闭旧路径，先独立完成服务端契约与迁移，未完成时对应推广受阻。
+[现有路由](../../../apps/kernel/src/routes.rs) 并未把所有事件旧路径纳入应用中间件。**发布前 Codex 须给出逐路径授权对照**。至少直接验证无应用授权、无成员、只读、可操作、撤权五种情况，区分“原路径本就允许”和“新版本放宽”。不能把客户端过滤宣称为服务端修复。若产品要求应用撤权必须同时封闭旧路径，先独立完成服务端契约与迁移，未完成时对应推广受阻。
 
 ## 4. 交互状态矩阵
 
@@ -90,4 +91,4 @@
 | 插件或异步模块加载失败 | 仅失败区提示，释放焦点，显示可安全重载入口 | 新文档重新核权。加载失败不得令其他业务页失效 |
 | 键盘、触屏、语言或主题切换 | 可见焦点、单一主要动作、无颜色独占含义、长 ID 可读 | 切语言、刷新和控制台切换保留选择，无新业务写入 |
 
-集群扩展按 [指派分流](03-delivery.md#cluster) 保留 #320 的独立状态矩阵。它与节点页共用展示模式，不能合并数据含义或请求范围。
+集群扩展按 [开发顺序](03-delivery.md#cluster) 保留 #320 的独立状态矩阵。它与节点页共用展示模式，不能合并数据含义或请求范围。

@@ -114,9 +114,9 @@ const PROBES = [
   ['apps/opsctl/src/main.rs', 'opsctl CLI'],
   ['crates/bundle/src/lib.rs', 'crate: bundle verify'],
   ['contracts/plugin-manifest.v1.schema.json', 'contract schema'],
-  ['apps/platform-console/src/main.tsx', 'platform console'],
-  ['apps/ops-web/src/main.tsx', 'ops web'],
-  ['packages/ui/src/button.tsx', 'shared package'],
+  ['apps/platform-console/zeus/src/main.tsx', 'platform console'],
+  ['apps/ops-web/zeus/src/main.tsx', 'ops web'],
+  ['packages/ui/src/zeus/button.tsx', 'shared package'],
   ['packages/platform-client/src/index.ts', 'shared package'],
   ['plugins/hello-go/main.go', 'plugin source'],
   ['tests/ci/data_foundation_ci.sh', 'the harness itself'],
@@ -413,19 +413,19 @@ for (const [suite, workflow] of Object.entries(SUITE_WORKFLOW)) {
 const GATED_COVERAGE = [
   // job id                          suite                   paths that must keep it on
   ['rust', 'rust', ['apps/kernel/src/gateway.rs', 'crates/bundle/src/lib.rs']],
-  ['web', 'web', ['apps/platform-console/src/main.tsx', 'apps/ops-web/src/main.tsx']],
-  ['web-unit', 'web-unit', ['packages/ui/src/button.tsx']],
+  ['web', 'web', ['apps/platform-console/zeus/src/main.tsx', 'apps/ops-web/zeus/src/main.tsx']],
+  ['web-unit', 'web-unit', ['packages/ui/src/zeus/button.tsx']],
   [
     'platform-image-build', 'platform-image-build',
     // Everything the Dockerfile compiles: apps/, crates/, contracts/, both web apps.
     ['apps/kernel/src/gateway.rs', 'apps/node/src/agent.rs', 'crates/bundle/src/lib.rs',
-      'contracts/x.json', 'apps/ops-web/src/main.tsx'],
+      'contracts/x.json', 'apps/ops-web/zeus/src/main.tsx'],
   ],
   [
     'runtime-image-build', 'platform-image-build',
     // The full image additionally ships the pipeline worker and both bundles.
-    ['apps/pipeline-worker/src/main.rs', 'apps/ops-web/src/main.tsx',
-      'apps/platform-console/src/main.tsx'],
+    ['apps/pipeline-worker/src/main.rs', 'apps/ops-web/zeus/src/main.tsx',
+      'apps/platform-console/zeus/src/main.tsx'],
   ],
   [
     'g13a1-gateway', 'g12-acceptance',
@@ -546,7 +546,7 @@ for (const workflow of Object.keys({ ...SUITE_WORKFLOW, 'ci.yml': null })) {
     'plugin-lifecycle': 'scripts/build-plugins.sh',
     'runtime-conformance': 'tests/contract/run_conformance.py',
     'g12-acceptance': 'apps/kernel/src/gateway.rs',
-    'browser-e2e': 'apps/platform-console/src/App.tsx',
+    'browser-e2e': 'apps/platform-console/zeus/src/router.tsx',
   };
   for (const suite of RULESET_CANDIDATES) {
     const sample = SAMPLE[suite];

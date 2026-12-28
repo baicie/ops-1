@@ -3,7 +3,12 @@
 .github
 target
 node_modules
+**/node_modules
 dist
+**/dist
+# Vite also reads application-local environment files.
+apps/**/.env
+apps/**/.env.*
 data
 data-restored
 data-test

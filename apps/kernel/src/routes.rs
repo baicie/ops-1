@@ -153,6 +153,14 @@ pub fn build(state: AppState) -> Router {
         public = public
             .route("/api/v1/telemetry/events", any(business_not_built))
             .route(
+                "/api/v1/apps/opsweave.ops/workspaces/{workspace}/clusters",
+                any(business_not_built),
+            )
+            .route(
+                "/api/v1/apps/opsweave.ops/workspaces/{workspace}/clusters/{*tail}",
+                any(business_not_built),
+            )
+            .route(
                 "/internal/v1/nodes/{node_id}/automation-principals",
                 any(business_not_built),
             );
@@ -495,6 +503,7 @@ pub fn build(state: AppState) -> Router {
     // breaks; retiring them needs its own ADR and a client inventory.
     #[cfg(feature = "business-ops")]
     let ops_application = Router::new()
+        .merge(crate::ops_clusters::routes())
         // G14.4: the Ops application's own fleet read. NOT /api/v1/nodes, which
         // is the platform console's view and carries every node's endpoint and
         // inventory. See ops_observability for why the projection is separate.
@@ -577,11 +586,16 @@ pub fn build(state: AppState) -> Router {
     // from this one stack rather than from a second copy of the header logic.
     app.fallback_service({
         // G14.2: two applications, two bundles, two shells. The Ops Web is
-        // mounted under /app only when its build is present; without it the
-        // console shell keeps answering the legacy paths, which is what an
-        // installation that has not adopted the split sees.
+        // mount must agree with the compiled application registry. An old
+        // directory can survive a switch to the platform-only binary. Mounts
+        // resolve before the primary site's /app refusal, so gate it here.
         let mut site = static_site::StaticSite::new(state.config.web_dist.clone());
-        if let Some(ops) = state.config.ops_web_dist.clone() {
+        if let Some(ops) = state
+            .config
+            .ops_web_dist
+            .as_ref()
+            .filter(|_| applications::servable_application(applications::OPS_APPLICATION))
+        {
             site = site.with_mount(static_site::Mount::new("/app", ops));
         }
         site.router()
@@ -677,8 +691,18 @@ async fn request_id(mut request: Request, next: Next) -> Response {
 }
 
 async fn security_headers(request: Request, next: Next) -> Response {
+    let private_snapshot = request
+        .uri()
+        .path()
+        .starts_with("/api/v1/apps/opsweave.ops/workspaces/");
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
+    if private_snapshot {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -792,8 +816,13 @@ mod tests {
         /// The production router. The pool is lazy: an anonymous GET for a file or
         /// the shell never issues a query, so no database is needed to read headers.
         fn app(&self) -> Router {
+            self.app_with_ops(None)
+        }
+
+        fn app_with_ops(&self, ops: Option<PathBuf>) -> Router {
             let mut config = crate::config::Config::from_env();
             config.web_dist = self.root.clone();
+            config.ops_web_dist = ops;
             let pool = sqlx::postgres::PgPoolOptions::new()
                 .max_connections(1)
                 .connect_lazy("postgres://127.0.0.1:1/opsweave?sslmode=disable")
@@ -1011,12 +1040,44 @@ mod tests {
         }
     }
 
-    #[cfg(not(feature = "business-ops"))]
     async fn body_text(response: Response) -> String {
         let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
             .await
             .expect("response body is bounded");
         String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    #[tokio::test]
+    async fn ops_mount_requires_the_compiled_application_even_with_a_legacy_directory() {
+        let console = WebBundle::new("console-with-legacy-ops");
+        let ops = WebBundle::new("legacy-ops");
+        std::fs::write(ops.root.join("index.html"), "ops-only").unwrap();
+        let app = console.app_with_ops(Some(ops.root.clone()));
+        let overview = get(&app, "/admin/overview", None).await;
+        assert_eq!(overview.status(), StatusCode::OK);
+        assert_eq!(body_text(overview).await, SHELL);
+        for path in [
+            "/app",
+            "/app/",
+            "/app/home",
+            "/app/observability",
+            "/app/assets/index-abc123.js",
+        ] {
+            let response = get(&app, path, None).await;
+            if cfg!(feature = "business-ops") {
+                assert_eq!(response.status(), StatusCode::OK, "{path}");
+                let expected = if path.ends_with(".js") {
+                    BUNDLE_LINE.repeat(120)
+                } else {
+                    "ops-only".to_owned()
+                };
+                assert_eq!(body_text(response).await, expected, "{path}");
+            } else {
+                assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+                let body = body_text(response).await;
+                assert!(!body.contains("ops-only") && !body.contains(BUNDLE_LINE));
+            }
+        }
     }
 
     // ---- P001-A: the platform-only build's route surface ----

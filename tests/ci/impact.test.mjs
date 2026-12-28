@@ -81,7 +81,7 @@ test('E a plugin change reaches lifecycle and conformance', () => {
 });
 
 test('F a web change reaches browser acceptance and the unit suites', () => {
-  for (const file of ['apps/platform-console/src/App.tsx', 'apps/ops-web/src/main.tsx', 'packages/ui/src/button.tsx']) {
+  for (const file of ['apps/platform-console/zeus/src/router.tsx', 'apps/ops-web/zeus/src/main.tsx', 'packages/ui/src/zeus/button.tsx']) {
     const suites = on([file]);
     assert.ok(suites.includes('web'), `${file} must run web`);
     assert.ok(suites.includes('web-unit'), `${file} must run web-unit`);
@@ -215,7 +215,7 @@ test('P every suite is reachable and every mapped job is a real ci.yml job', () 
     // Either some probe turns it on, or it is one ci-gate reads from ci.yml.
     const reachable = [
       'apps/kernel/src/gateway.rs', 'apps/node/src/runtime.rs',
-      'apps/platform-console/src/main.tsx', 'contracts/x.json',
+      'apps/platform-console/zeus/src/main.tsx', 'contracts/x.json',
       'plugins/hello-go/main.go', 'tests/ci/p001c13_lifecycle.sh',
       'tests/contract/x.py', 'tests/reliability/x.sh', 'deployments/Dockerfile',
       'crates/x/src/lib.rs',

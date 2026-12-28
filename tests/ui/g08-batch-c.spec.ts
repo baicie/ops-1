@@ -265,11 +265,11 @@ test('the studio editor renders the shared header and keeps the canvas its own l
   await page.goto('/admin/pipelines/' + PIPELINE_ID + '/editor');
   await expectSharedHeader(page, 'pipeline-editor');
   // Requirement 1 of the design pack: a canvas is not a card. The three dedicated columns and the
-  // React Flow nodes survive the header change.
+  // Zeus canvas nodes survive the header change.
   await expect(page.locator('.studio-shell .studio-palette')).toHaveCount(1);
   await expect(page.locator('.studio-shell .studio-canvas')).toHaveCount(1);
   await expect(page.locator('.studio-shell .studio-inspector')).toHaveCount(1);
-  await expect(page.locator('.studio-rf-node').first()).toBeVisible();
+  await expect(page.locator('.studio-graph-node').first()).toBeVisible();
   const canvas = page.getByLabel('Pipeline canvas');
   const box = await canvas.boundingBox();
   const palette = await page.locator('.studio-palette').boundingBox();
@@ -545,7 +545,7 @@ test('the studio overwrite dialog asks, blocks a second submit and leaves the re
   await startConfirmStateTrace(page);
   await page.screenshot({ path: path.join(OUT, 'g08-c-studio-overwrite-confirm-idle-1440-light.png'), fullPage: true });
 
-  // Two activations in one task: React has not re-rendered yet, so the second one lands on a
+  // Two activations in one task: the view has not re-rendered yet, so the second one lands on a
   // button the disabled attribute has not touched. The component's in-flight ref is all that can
   // drop it, which is what this case is for.
   const armed = await page.evaluate(() => {

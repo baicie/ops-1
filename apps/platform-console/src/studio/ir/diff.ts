@@ -1,4 +1,4 @@
-import { resolveInitialLocale, translate, type MessageKey, type TranslateParams } from '@opsweave/platform-client/i18n';
+import { resolveInitialLocale, translate, type Locale, type MessageKey, type TranslateParams } from '@opsweave/platform-client/core/messages';
 import type { PipelineDefinition, PipelineNode } from '@opsweave/platform-client/contracts';
 
 export interface ConfigChange { path: string; local: string; server: string }
@@ -55,8 +55,7 @@ function edgeId(edge: { fromNode: string; toNode: string; fromPort: string; toPo
 }
 
 /** Field-level Definition diff used only in the conflict UI. */
-export function definitionDiff(local: PipelineDefinition, server: PipelineDefinition): DefinitionDiff {
-  const locale = resolveInitialLocale();
+export function definitionDiff(local: PipelineDefinition, server: PipelineDefinition, locale: Locale = resolveInitialLocale()): DefinitionDiff {
   const t: Translate = (key, params) => translate(locale, key, params);
   const localNodes = new Map(local.nodes.map((node) => [node.nodeId, node]));
   const serverNodes = new Map(server.nodes.map((node) => [node.nodeId, node]));

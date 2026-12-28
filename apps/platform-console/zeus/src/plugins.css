@@ -1,0 +1,36 @@
+.pg-page .pg-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pg-page .pg-list { overflow: visible; }
+.pg-page .pg-name { width: 26%; }
+.pg-page .pg-check { width: 44px; }
+.pg-page .nd-actions { width: 60px; }
+.pg-page input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ow-accent); cursor: pointer; }
+.pg-page input[type="search"] { width: min(300px, 100%); }
+.pg-page .nd-table tr[data-plugin] { cursor: pointer; }
+.pg-page .nd-table tr[data-plugin]:hover { background: var(--ow-surface-2); }
+.pg-page :is(button[data-filter], button[role="tab"], button[data-action]) {
+  font: inherit;
+  color: var(--ow-text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ow-radius-control);
+  padding: 6px 10px;
+  min-height: var(--ow-control-md);
+  cursor: pointer;
+}
+.pg-page :is(button[aria-selected="true"], button[data-filter][aria-pressed="true"], button[data-action]:hover) {
+  color: var(--ow-text);
+  background: var(--ow-accent-soft);
+  border-color: var(--ow-border);
+}
+.pg-page .nd-popover :is(button[data-action="uninstall"],button[data-action="disable"]) { color: var(--ow-danger); }
+.pg-page .nd-popover button[data-action]:disabled { color: var(--ow-text-muted); cursor: not-allowed; }
+.pg-page .nd-grid { align-items: start; }
+.pg-page .nd-facts { margin-block: 0; }
+.pg-page progress { width: 100%; accent-color: var(--ow-accent); }
+@media (max-width: 768px) {
+  .pg-page .pg-cards { grid-template-columns: 1fr; }
+  .pg-page .pg-check:empty { display: none; }
+  .pg-page .nd-actions { width: auto; }
+  .pg-page input[type="search"] { width: 100%; }
+  .pg-page .nd-facts { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
+}

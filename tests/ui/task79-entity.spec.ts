@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
+import os from 'node:os';
+import { serveInvestigationSession } from './task69-session';
 import path from 'node:path';
 
 /**
@@ -9,8 +11,7 @@ import path from 'node:path';
  * states before taking a screenshot, then measures overflow after the theme
  * switch, so a committed image cannot stand in for an unvisited branch.
  */
-const ROOT = path.resolve(process.cwd());
-const OUT = process.env.OPSWEAVE_TASK79_OUT || path.join(ROOT, 'artifacts', 'task79');
+const OUT = process.env.OPSWEAVE_TASK79_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'ow-task79-'));
 const INCIDENT = '00000000-0000-4000-8000-000000000001';
 const HOST = '00000000-0000-4000-8000-000000000010';
 const SERVICE = '00000000-0000-4000-8000-000000000011';
@@ -125,6 +126,7 @@ const detail = {
 };
 
 async function serve(page: Page, mode: 'ready' | 'empty' | 'error') {
+  await serveInvestigationSession(page);
   await page.route((url) => url.pathname === '/api/v1/entities', async (route) => {
     if (mode === 'error') {
       await route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 'FORBIDDEN', message: 'server sentence', requestId: 'r', retryable: false }) });
@@ -176,7 +178,7 @@ test('empty and failed reads are distinct, and neither pretends a host was obser
   await serve(errorPage, 'error');
   await errorPage.goto('/task79-entity.html');
   await expect(errorPage.getByTestId('entity-context-error')).toContainText('You may read the incident');
-  await expect(errorPage.getByText('server sentence')).toHaveCount(0);
+  await expect(errorPage.getByTestId('entity-context-error')).not.toContainText('server sentence');
   await errorPage.close();
 });
 

@@ -24,11 +24,11 @@ def check(kind, data):
     return list(V(schema, format_checker=FormatChecker()).iter_errors(data))
 if not __debug__: raise RuntimeError("assertions required")
 assert e["fixtureOnly"]
-assert set(e["valid"]) == set("Policy ApplyCluster Configuration Receipt ClusterList ClusterDetail TargetView Claims ProbeRequest ProbeResult Error".split())
+assert set(e["valid"]) == set("Policy ApplyCluster Configuration Receipt ClusterList ClusterDetail TargetView TargetHistory Claims ProbeRequest ProbeResult Error".split())
 for k, v in e["valid"].items():
     errors = check(k, v)
     assert not errors, (k, errors[0].message if errors else "")
-assert len(e["invalid"]) == 12
+assert len(e["invalid"]) == 15
 for row in e["invalid"]:
     assert check(row["type"], row["input"]), row["type"]
 V(load("schema/plugin-manifest.v1.schema.json")).validate(e["manifest"])
@@ -52,7 +52,7 @@ for file in ("ops-clusters-v1.yaml", "http-probe-v1.yaml"):
             if method == "parameters": continue
             assert op["operationId"] not in ids and "200" in op["responses"]
             ids.add(op["operationId"])
-assert ids == set("listOpsClusters getOpsCluster getOpsClusterConfiguration applyOpsCluster runHttpProbeOnce".split())
+assert ids == set("listOpsClusters getOpsCluster getOpsClusterConfiguration applyOpsCluster runHttpProbeOnce getOpsTargetHistory".split())
 v = e["valid"]
 assert v["Configuration"]["targets"] == v["ApplyCluster"]["targets"]
 assert v["ClusterList"]["items"][0] == v["ClusterDetail"]["cluster"]
@@ -68,11 +68,11 @@ key.verify(decode(sig), msg)
 try: key.verify(decode(sig), msg + b"!")
 except InvalidSignature: pass
 else: raise RuntimeError("tampered ticket accepted")
-print("OK: 5 operations, 11 valid, 12 rejected, manifest, Ed25519 valid + tamper rejected")
+print("OK: 6 operations, 12 valid, 15 rejected, manifest, Ed25519 valid + tamper rejected")
 PY
 ```
 
-预期最后一行为 `OK: 5 operations, 11 valid, 12 rejected, manifest, Ed25519 valid + tamper rejected`。有意删除样例或让任一负例成为合法响应时，校验必须失败。
+预期最后一行为 `OK: 6 operations, 12 valid, 15 rejected, manifest, Ed25519 valid + tamper rejected`。有意删除样例或让任一负例成为合法响应时，校验必须失败。
 还可以用另一套实现独立检查测试向量，验证 Node.js 侧能识别 Python 产生的签名并拒绝错误域。下列只做密码学一致性检查，不含运行时授权、时间和地址判断。
 
 ```sh

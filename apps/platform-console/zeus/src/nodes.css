@@ -1,0 +1,87 @@
+.nd-page, .nd-page .page-stack, .nd-dialog { min-width: 0; overflow-wrap: anywhere; }
+.nd-page .nd-feedback:empty { display: none; }
+.nd-page .nd-grid, .nd-dialog .nd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 16px;
+}
+.nd-page .nd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.nd-page .nd-meta select { width: auto; max-width: 100%; }
+.nd-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ow-text-secondary); }
+.nd-status[data-indicator="ready"] { color: var(--ow-ok-ink); }
+.nd-status:is([data-indicator="stale"], [data-indicator="degraded"]) { color: var(--ow-warning-ink); }
+.nd-status:is([data-indicator="unreachable"], [data-indicator="revoked"]) { color: var(--ow-danger); }
+.nd-status .state-count-dot { background: currentColor; }
+.nd-status[data-indicator="unknown"] { border-bottom: 1px dashed currentColor; }
+.nd-page .nd-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.nd-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nd-table th, .nd-table td { padding: 12px 14px; white-space: normal; text-align: start; }
+.nd-table td { border-top: 1px solid var(--ow-border); }
+.nd-table code { overflow-wrap: anywhere; white-space: normal; }
+.nd-table .muted, .nd-table .nd-meta, .nd-feedback { font-size: var(--ow-type-meta); }
+.nd-table tr[data-node-state] { cursor: pointer; }
+.nd-table tr[data-node-state]:hover { background: var(--ow-surface-2); }
+.nd-list { overflow: visible; }
+.nd-list .nd-table th:first-child { width: 30%; }
+.nd-list .nd-actions { width: 64px; }
+.nd-actions details { position: relative; }
+.nd-actions summary {
+  display: grid;
+  place-items: center;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--ow-radius-control);
+  width: var(--ow-control-md);
+  min-height: var(--ow-control-md);
+}
+.nd-actions summary:hover { background: var(--ow-accent-soft); }
+.nd-actions summary::-webkit-details-marker { display: none; }
+.nd-popover {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 2;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-border);
+  border-radius: var(--ow-radius-card);
+  box-shadow: var(--ow-shadow);
+  display: grid;
+  padding: 12px;
+  gap: 8px;
+  width: min(240px, 76vw);
+}
+.nd-popover a, .nd-popover button { display: flex; align-items: center; min-height: var(--ow-control-sm); }
+.nd-popover [data-action="revoke"] { color: var(--ow-danger); background: transparent; border: none; padding: 0; }
+.nd-popover [data-action="revoke"]:disabled { cursor: not-allowed; color: var(--ow-text-muted); }
+.nd-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: var(--ow-radius-card);
+  border: 1px solid var(--ow-border);
+  background: var(--ow-surface);
+  color: var(--ow-text);
+}
+.nd-dialog::backdrop { background: color-mix(in srgb, var(--ow-text) 36%, transparent); }
+.nd-dialog pre { white-space: pre-wrap; }
+.nd-facts { display: grid; grid-template-columns: minmax(0, 125px) minmax(0, 1fr); gap: 10px; }
+.nd-facts dt { color: var(--ow-text-muted); }
+.nd-facts dd { margin: 0; }
+.nd-facts code { white-space: normal; overflow-wrap: anywhere; }
+.nd-chart { width: 100%; height: 120px; color: var(--ow-accent); }
+.nd-usage progress { width: 100%; accent-color: var(--ow-accent); height: 8px; }
+.nd-page ul { list-style: none; }
+@media (max-width: 768px) {
+  .nd-page .nd-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nd-page .nd-summary button:first-child { grid-column: span 2; }
+  .nd-table, .nd-table tbody, .nd-table tr, .nd-table td { display: block; }
+  .nd-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+  .nd-table tr { position: relative; padding: 10px 0; border-top: 1px solid var(--ow-border); }
+  .nd-table td { padding: 6px 14px; border: 0; }
+  .nd-list .nd-table tr td:first-child { padding-inline-end: 64px; }
+  .nd-list .nd-actions { position: absolute; inset: 8px 0 auto auto; padding: 0 8px; }
+  .nd-table td[data-label] { display: flex; align-items: flex-start; gap: 6px; }
+  .nd-table td[data-label]::before { content: attr(data-label); min-width: 30%; color: var(--ow-text-secondary); }
+  .nd-actions summary, .nd-popover a, .nd-popover button { min-height: var(--ow-control-touch); }
+  .nd-facts { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

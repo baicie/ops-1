@@ -37,12 +37,24 @@ async fn main() -> anyhow::Result<()> {
         anyhow::anyhow!("{error}")
             .context("the Node refuses to start because it cannot prove it is the only one using this state directory")
     })?;
+    let docker = DockerAdapter::new(args.docker_bin.clone(), args.docker_host.clone())
+        .with_image_policy(args.image_policy)?
+        .with_cache_network_id(args.cache_network_id.clone())?
+        .with_private_binding(&args)?;
     let http = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(3))
         .timeout(std::time::Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()?;
-    let docker = DockerAdapter::new(args.docker_bin.clone(), args.docker_host.clone());
+        .redirect(reqwest::redirect::Policy::none());
+    let http = if docker.direct_ip().is_some() {
+        // Never give a system proxy the ticket, or reuse a connection across
+        // successive probe containers assigned the same private address.
+        http.no_proxy()
+            .retry(reqwest::retry::never())
+            .pool_max_idle_per_host(0)
+    } else {
+        http
+    }
+    .build()?;
     let docker_version = docker
         .version()
         .await

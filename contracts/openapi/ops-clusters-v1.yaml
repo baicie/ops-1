@@ -28,6 +28,12 @@ paths:
       - $ref: '#/components/parameters/Cluster'
     get:
       operationId: getOpsCluster
+      parameters:
+        - name: x-opsweave-history-preview
+          in: header
+          required: false
+          description: Opt in to the optional historyEnabled capability in the isolated development preview
+          schema: {type: string, const: '1'}
       summary: Read one cluster with target observations at a common database time
       responses:
         '200':
@@ -70,6 +76,35 @@ paths:
           content:
             application/json:
               schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Configuration'}
+        default: {$ref: '#/components/responses/Error'}
+  /workspaces/{workspaceId}/clusters/{clusterId}/targets/{targetId}/history:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/Cluster'
+      - name: targetId
+        in: path
+        required: true
+        schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/Id'}
+    get:
+      operationId: getOpsTargetHistory
+      summary: Read a bounded page of settled observations in the isolated development preview
+      description: Requires clusters.read and workspace membership on every page. Never initiates a probe.
+      parameters:
+        - name: hours
+          in: query
+          schema: {type: integer, enum: [1, 6, 24], default: 1}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 100}
+        - name: cursor
+          in: query
+          schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/HistoryCursor'}
+      responses:
+        '200':
+          description: Descending sequence order within the first page's window
+          content:
+            application/json:
+              schema: {$ref: '../schema/cluster-observation.v1.schema.json#/$defs/TargetHistory'}
         default: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:

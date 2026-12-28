@@ -269,15 +269,19 @@ async function installFixtures(page: Page) {
     })));
   await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*/history**', (route) =>
     route.fulfill(json(historyPayload(route.request().url()))));
-  await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*/instances', (route) =>
-    route.fulfill(json(INSTANCES)));
+  await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*/instances', (route) => {
+    const nodeId = new URL(route.request().url()).pathname.split('/').at(-2);
+    const owner = NODES.find((node) => node.id === nodeId);
+    if (!owner) throw new Error('Missing node fixture for ' + nodeId);
+    return route.fulfill(json(INSTANCES.map((row) => ({ ...row, nodeId, nodeName: owner.name }))));
+  });
   await page.route('**/api/v1/apps/opsweave.ops/observability/nodes/*', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop();
     return route.fulfill(json(fleetNode(NODES.find((entry) => entry.id === id) || NODES[0])));
   });
   await page.route('**/api/v1/nodes', (route) => route.fulfill(json(NODES.map(nodePayload))));
   await page.route('**/api/v1/nodes/*/resource-history*', (route) => route.fulfill(json(historyPayload(route.request().url()))));
-  await page.route('**/api/v1/nodes/*/instances', (route) => route.fulfill(json(INSTANCES)));
+  await page.route('**/api/v1/nodes/*/instances', (route) => route.fulfill(json(INSTANCES.map((row) => ({ ...row, nodeId: new URL(route.request().url()).pathname.split('/').at(-2) })))));
   await page.route('**/api/v1/audit*', (route) => route.fulfill(json(eventsPayload())));
   // The single-node route must come last: `**/api/v1/nodes/*` would otherwise swallow the two
   // sub-resource routes above, and Playwright matches the most recently added handler first.
@@ -297,14 +301,7 @@ async function login(page: Page) {
     return;
   }
   await page.goto('/login');
-  // The fixture answers GET /api/v1/auth/me with a session, so the app is already signed in and
-  // /login redirects straight into the shell. Accepting that is the difference between a spec
-  // that hangs waiting for a form the app will never draw and one that measures the page.
   const email = page.locator('input[type=email]');
-  if (!(await email.count())) {
-    await page.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 20_000 });
-    return;
-  }
   await email.fill(ADMIN_EMAIL);
   await page.fill('input[type=password]', ADMIN_PASSWORD);
   await page.click('[data-testid=login-submit]');
@@ -417,6 +414,8 @@ async function measure(page: Page) {
       cards: visibleCards,
       template: {
         headerHeight: header ? Math.round(header.getBoundingClientRect().height) : null,
+        headerMinimum: header ? getComputedStyle(header).minHeight : null,
+        headerContent: header ? Math.round(Math.max(...Array.from(header.children).map((el) => el.getBoundingClientRect().height))) : null,
         headerTop: header ? Math.round(header.getBoundingClientRect().top) : null,
         firstBlockY: firstBlock ? Math.round(firstBlock.getBoundingClientRect().top) : null,
         stackGap: stack ? getComputedStyle(stack).rowGap : null,
@@ -469,7 +468,7 @@ for (const theme of THEMES) {
           }
           // The surface is real data over a poll: wait for the body to leave its loading state
           // rather than for a fixed delay, so a slow first paint cannot be screenshotted as empty.
-          await page.waitForSelector('[data-async-state]:not([data-async-state=loading])', { timeout: 20_000 });
+          await page.waitForSelector(detail ? '[data-testid=node-state][data-entity-state]' : '[data-region=fleet] tbody tr', { timeout: 20_000 });
           await page.waitForTimeout(500);
           const key = route.endsWith('observability') ? 'overview' : 'entity';
           await page.screenshot({
@@ -552,12 +551,14 @@ test('does not print 0/0 when there is no fleet to observe', async ({ browser })
   }));
   await login(page);
   await page.goto('/app/observability');
-  await page.waitForSelector('[data-async-state=empty]', { timeout: 20_000 });
+  await expect(page.getByTestId('observability-empty-fleet')).toBeVisible();
 
   // "0 of 0 reporting" claims a completeness the page never observed. A fleet of zero has
   // nothing to report on, so the card says UNKNOWN with the reason.
-  const card = page.locator('[data-metric="obs-reporting"]');
+  const card = page.getByTestId('kpi-reporting');
   await expect(card.locator('.ow-metric-value')).toHaveAttribute('data-metric-state', 'unknown');
+  await expect(card.locator('.ow-metric-value [data-value=UNKNOWN]')).toBeVisible();
+  await expect(card.locator('.ow-metric-den')).toHaveCount(0);
   await expect(card).not.toContainText('0/0');
   await expect(card).toContainText(copy('observability.kpi.reporting.none'));
 
@@ -579,9 +580,9 @@ test('a DEGRADED node is a health state, not an expired heartbeat', async ({ bro
 
   // The stored replica count is still a fact for a node that answers; only an unreachable node
   // loses it. The card must not fall back to UNKNOWN for DEGRADED.
-  const instancesCard = page.locator('[data-metric="obs-entity-instances"]');
-  await expect(instancesCard.locator('.ow-metric-value')).toHaveAttribute('data-metric-state', 'ready');
-  await expect(instancesCard).toContainText('1/2');
+  const instancesCard = page.getByTestId('reading-instances');
+  await expect(instancesCard.locator('.ow-metric-value')).toHaveText('1/2');
+  await expect(instancesCard.locator('.ow-metric-den')).toHaveText('/2');
 
   await context.close();
 });
@@ -596,8 +597,8 @@ test('an unreachable node does not print a stored instance count', async ({ brow
   await page.goto(`/app/observability/nodes/${unreachable.id}`);
   await page.waitForSelector('[data-entity-state=unreachable]', { timeout: 20_000 });
 
-  const instancesCard = page.locator('[data-metric="obs-entity-instances"]');
-  await expect(instancesCard.locator('.ow-metric-value')).toHaveAttribute('data-metric-state', 'unknown');
+  const instancesCard = page.getByTestId('reading-instances');
+  await expect(instancesCard.locator('.ow-metric-value [data-value=UNKNOWN]')).toBeVisible();
   await expect(instancesCard).not.toContainText('0/2');
 
   await context.close();
@@ -627,7 +628,7 @@ test('a failed refresh keeps the rows and names the failure', async ({ browser }
       }),
   }));
   fail = true;
-  await page.getByRole('button', { name: copy('action.refresh') }).click();
+  await page.getByTestId('observability-refresh').click();
 
   const notice = page.getByTestId('observability-refresh-error');
   await expect(notice).toBeVisible();
@@ -686,21 +687,18 @@ test('keeps the fixed page template at every width', async ({ browser }) => {
     await page.waitForSelector('[data-region=fleet]', { timeout: 20_000 });
 
     const shape = await measure(page);
-    // page-template §2.2: an 80px header at ≥769 (min-height; the phone header wraps its copy),
-    // and no horizontal overflow at any width.
-    if (viewport.w >= 769) expect(shape.template.headerHeight).toBe(80);
-    /**
-     * page-template §2.2 states the first block at y = 160 (topbar 56 + header 80 + gap 24) and
-     * that is what 1440 measures. Between 769 and 1024 it measures 184 on EVERY page, this one and
-     * the pre-existing /app/incidents alike: the shared `.main-content { padding-top: 0 }` in the
-     * `min-width: 769px` block is overridden by the later `@media (max-width: 1024px)` block's
-     * `padding: 24px 24px 48px`. That is a stylesheet deviation this change did not introduce and
-     * does not own, so it is reported rather than patched here; what this spec asserts is the
-     * part the page itself is responsible for, the 24px stack gap between header and first block.
-     */
+    // Zeus desktop has a 60px shell bar, 24px main padding and an 80px title floor.
+    // Extra title height must come from the copy or actions, never an unaccounted spacer.
+    if (viewport.w >= 769) {
+      expect(shape.template.headerMinimum).toBe('80px');
+      expect(shape.template.headerTop).toBe(60 + 24);
+      const height = Math.max(80, shape.template.headerContent!);
+      expect(shape.template.headerHeight).toBe(height);
+      expect(shape.template.firstBlockY).toBe(60 + 24 + height + 24);
+    }
+    expect(shape.template.stackGap).toBe('24px');
     const gap = shape.template.firstBlockY! - (shape.template.headerTop! + shape.template.headerHeight!);
     expect(gap).toBe(24);
-    if (viewport.w >= 1025) expect(shape.template.firstBlockY).toBe(160);
     expect(shape.overflow, JSON.stringify(shape.offenders)).toBeLessThanOrEqual(0);
     // §2.3 / §2.2: the row target and the column cap.
     if (viewport.w >= 768) {

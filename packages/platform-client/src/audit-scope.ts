@@ -72,3 +72,47 @@ export function auditEmptyKind(input: {
   if (!subjectType && spansSubjectTypes && !scope.seesAll) return 'restricted';
   return narrowed ? 'filtered' : 'none';
 }
+
+function record(input: unknown): input is Record<string, unknown> {
+  return input !== null && typeof input === 'object' && !Array.isArray(input);
+}
+
+function validEvent(value: unknown): value is AuditEvent {
+  return record(value) && ['id', 'eventType', 'actorType', 'actorId', 'subjectType', 'subjectId',
+    'action', 'result', 'occurredAt'].every(key => typeof value[key] === 'string')
+    && Boolean(value.id) && Number.isFinite(Date.parse(String(value.occurredAt)))
+    && (value.requestId == null || typeof value.requestId === 'string')
+    && record(value.details);
+}
+
+// Old responses can lack a scope. They cannot provide a reason for an empty ledger.
+// A response contradicting its declared scope must never become a retained snapshot.
+export function parseAuditList(body: unknown, subject: string, limit: number): AuditList | null {
+  if (!Array.isArray(body) && (!record(body) || !Array.isArray(body.events))) return null;
+  const list = readAuditList(body);
+  const { scope, events } = list;
+  if (!Number.isSafeInteger(limit) || limit <= 0 || events.length > limit || !events.every(validEvent)) return null;
+  if (new Set(events.map(event => event.id)).size !== events.length) return null;
+  if (subject && events.some(event => event.subjectType !== subject)) return null;
+  if (scope !== null) {
+    if (!record(scope) || typeof scope.seesAll !== 'boolean' || !Array.isArray(scope.readableSubjectTypes)
+      || !scope.readableSubjectTypes.every(type => typeof type === 'string')) return null;
+    const requested = scope.requested;
+    if (requested != null && (!record(requested) || requested.subjectType !== subject
+      || typeof requested.mayRead !== 'boolean' || (!requested.mayRead && events.length))) return null;
+    if (!scope.seesAll && events.some(event => !scope.readableSubjectTypes.includes(event.subjectType))) return null;
+  }
+  return list;
+}
+
+// A refused node scope is meaningful even when HTTP returned 200.
+// Bare arrays are supported solely for older Kernels, without inferring a scope.
+export function nodeAudit(body: unknown, id: string) {
+  const list = parseAuditList(body, 'node', 40);
+  if (!list || !id || list.events.some(event => event.subjectId !== id)) return { kind: 'invalid' } as const;
+  if (!Array.isArray(body) && !list.scope) return { kind: 'invalid' } as const;
+  if (list.scope?.requested?.mayRead === false || auditEmptyKind({ scope: list.scope, subjectType: 'node' }) === 'restricted') {
+    return { kind: 'denied' } as const;
+  }
+  return { kind: 'value', value: list.events } as const;
+}

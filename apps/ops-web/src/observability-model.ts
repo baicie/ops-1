@@ -1,5 +1,5 @@
-import type { IndicatorState } from '@opsweave/ui/status-indicator';
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { IndicatorState } from '@opsweave/ui/display-types';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 import type { AuditEvent } from '@opsweave/platform-client/contracts';
 
 /**
@@ -25,6 +25,8 @@ export interface NodeSnapshot {
   memoryTotalBytes?: number | null;
   filesystemUsedBytes?: number | null;
   filesystemTotalBytes?: number | null;
+  networkRxBytesPerSecond?: number | null;
+  networkTxBytesPerSecond?: number | null;
 }
 
 export interface FleetNode {
@@ -66,7 +68,7 @@ export interface FleetResponse {
  * accident - `reading.kind` has to be destructured before a number can be read out of it.
  */
 
-/** The telemetry this platform actually has. Zabbix is not connected; there is no fourth metric. */
+/** Only these ratio metrics have historical series. Network rates are snapshot-only. */
 export type MetricKey = 'cpu' | 'memory' | 'filesystem';
 
 export const METRIC_KEYS: readonly MetricKey[] = ['cpu', 'memory', 'filesystem'];
@@ -130,13 +132,14 @@ export function entityState(node: FleetNode): EntityState {
   // wrong however the node got there.
   if (status === 'REVOKED') return 'revoked';
   if (status === 'UNREACHABLE') return 'unreachable';
+  // A timestamp can also be stale on a node with no usable health answer.
+  // Never promote UNKNOWN (or an unrecognised status) to a reporting state.
+  if (status !== 'READY' && status !== 'DEGRADED') return 'unknown';
   if (node.stale) return 'stale';
   // DEGRADED is a health answer, not an absence of one. The kernel accepts it from the node
   // agent (apps/kernel/src/nodes.rs:424-427) and status-tone already knows the word; folding it
   // into `unknown` made a fresh node look like one that had stopped reporting.
-  if (status === 'DEGRADED') return 'degraded';
-  if (status === 'READY') return 'ready';
-  return 'unknown';
+  return status === 'DEGRADED' ? 'degraded' : 'ready';
 }
 
 /** Whether a state permits a load reading to be believed at all. */
@@ -200,6 +203,22 @@ export function nodeReadings(node: FleetNode): Record<MetricKey, Reading> {
  * A node the kernel itself already calls stale is stale regardless of this number.
  */
 export const SAMPLE_STALE_AFTER_MS = 120_000;
+
+type NetworkReading = { kind: 'reading'; rx: number; tx: number } | { kind: 'noData' } | { kind: 'unknown' };
+
+/** Both directions must describe the same current sampling interval. */
+export function networkReading(node: FleetNode, now = Date.now()): NetworkReading {
+  const state = entityState(node);
+  if (state !== 'ready' && state !== 'degraded') return { kind: 'unknown' };
+  const snapshot = node.resourceSnapshot;
+  if (!snapshot?.sampledAt) return { kind: 'noData' };
+  const at = Date.parse(snapshot.sampledAt);
+  if (!Number.isFinite(at) || at > now || sampleIsStale(snapshot.sampledAt, now)) return { kind: 'unknown' };
+  const { networkRxBytesPerSecond: rx, networkTxBytesPerSecond: tx } = snapshot;
+  const rate = (value: number | null | undefined): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  return rate(rx) && rate(tx) ? { kind: 'reading', rx, tx } : { kind: 'noData' };
+}
 
 export function sampleIsStale(observedAt: string | null | undefined, now = Date.now()): boolean {
   if (!observedAt) return false;
@@ -513,18 +532,35 @@ export interface Series {
   newest: SeriesPoint | null;
 }
 
+function orderedSamples(samples: readonly HistorySample[], window: SeriesWindow) {
+  return samples
+    .map((sample) => ({ sample, at: Date.parse(sample.observedAt) }))
+    .filter((entry) => entry.at >= window.fromMs && entry.at <= window.toMs)
+    .sort((left, right) => left.at - right.at);
+}
+
 export function buildSeries(
   samples: HistorySample[],
   metric: MetricKey,
   window: SeriesWindow,
   maxGapMs: number,
 ): Series {
-  const span = Math.max(1, window.toMs - window.fromMs);
-  const ordered = samples
-    .map((sample) => ({ sample, at: Date.parse(sample.observedAt) }))
-    .filter((entry) => entry.at >= window.fromMs && entry.at <= window.toMs)
-    .sort((left, right) => left.at - right.at);
+  return plotSeries(orderedSamples(samples, window), metric, window, maxGapMs);
+}
 
+/** Each metric has independent gaps, but all panels use the same ordering and window. */
+export function buildHistorySeries(samples: HistorySample[], window: SeriesWindow, maxGapMs: number): Series[] {
+  const ordered = orderedSamples(samples, window);
+  return METRIC_KEYS.map((metric) => plotSeries(ordered, metric, window, maxGapMs));
+}
+
+function plotSeries(
+  ordered: ReturnType<typeof orderedSamples>,
+  metric: MetricKey,
+  window: SeriesWindow,
+  maxGapMs: number,
+): Series {
+  const span = Math.max(1, window.toMs - window.fromMs);
   const series: Series = { metric, segments: [], plotted: 0, missing: 0, gaps: 0, peak: null, newest: null };
   let current: SeriesPoint[] = [];
   let previous: { at: number; generation: number } | null = null;

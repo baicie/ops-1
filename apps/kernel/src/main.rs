@@ -49,6 +49,8 @@ mod incidents;
 #[cfg(feature = "business-ops")]
 mod investigations;
 #[cfg(feature = "business-ops")]
+mod ops_clusters;
+#[cfg(feature = "business-ops")]
 mod ops_observability;
 #[cfg(feature = "business-ops")]
 mod telemetry_events;
@@ -120,11 +122,24 @@ async fn main() -> anyhow::Result<()> {
         web_dist = %config.web_dist.display(),
         "OpsWeave Kernel listening"
     );
+    #[cfg(feature = "business-ops")]
+    let cluster_mode = ops_clusters::Mode::start(&state).await;
+    #[cfg(feature = "business-ops")]
+    let worker = cluster_mode.worker(&state);
+    let app = routes::build(state);
+    #[cfg(feature = "business-ops")]
+    let app = app.layer(axum::Extension(cluster_mode));
     axum::serve(
         listener,
-        routes::build(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown_signal())
+    .with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        #[cfg(feature = "business-ops")]
+        if let Some(worker) = worker {
+            worker.shutdown().await;
+        }
+    })
     .await
     .context("serve kernel")?;
     Ok(())

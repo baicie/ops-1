@@ -12,16 +12,11 @@ import { authGeneration, createAuthGeneration, type AuthGeneration } from '@opsw
  * signal itself is exercised through the real `api.ts`.
  */
 
-/**
- * Replays the *call order* of `AuthProvider` (auth.tsx) over a plain state object, so the
- * assertions are about the guard those call sites use - not about a second implementation of
- * the provider. No await sits between `advance()` and the writes it authorizes, exactly as in
- * auth.tsx.
- */
+/** Replays the session lifecycle without yielding between advancing a ticket and committing state. */
 function provider(clock: AuthGeneration) {
   const state = { user: null as string | null };
 
-  /** auth.tsx `refresh()` - ticket before the request, writes gated on it. */
+  /** `refresh()` - ticket before the request, writes gated on it. */
   async function refresh(response: Promise<{ user: string }>) {
     const ticket = clock.ticket();
     try {
@@ -31,7 +26,7 @@ function provider(clock: AuthGeneration) {
       return 'applied';
     } catch (error) {
       if (!clock.accepts(ticket)) return 'discarded';
-      // auth.tsx: only a 401 ends the session. Anything else leaves it alone.
+      // only a 401 ends the session. Anything else leaves it alone.
       const status = (error as { status?: unknown }).status;
       if (status !== 401) return 'kept';
       state.user = null;
@@ -39,19 +34,19 @@ function provider(clock: AuthGeneration) {
     }
   }
 
-  /** auth.tsx:94-114 `login()` - the commit is the new session intent. */
+  /** `login()` - the commit is the new session intent. */
   function login(user: string) {
     clock.advance();
     state.user = user;
   }
 
-  /** auth.tsx:116-124 `logout()` - newer intent than anything already in flight. */
+  /** `logout()` - newer intent than anything already in flight. */
   function logout() {
     clock.advance();
     state.user = null;
   }
 
-  /** auth.tsx:85-89 the `opsweave:unauthorized` listener. */
+  /** the `opsweave:unauthorized` listener. */
   function unauthorized(event: Event) {
     if (!clock.acceptsEvent(event)) return 'ignored';
     clock.advance();
@@ -177,7 +172,7 @@ describe('the opsweave:unauthorized signal api.ts dispatches', () => {
     const issuedAt = authGeneration.ticket();
     const inFlight = api.get('/api/v1/auth/me').catch((error: unknown) => error);
 
-    // The login commits while the probe is still out (auth.tsx:110).
+    // The login commits while the probe is still out.
     const atLogin = authGeneration.advance();
     expect(atLogin).not.toBe(issuedAt);
 
@@ -187,7 +182,7 @@ describe('the opsweave:unauthorized signal api.ts dispatches', () => {
     expect(error.status).toBe(401);
     expect(events).toHaveLength(1);
     expect((events[0] as CustomEvent).detail).toEqual({ generation: issuedAt });
-    // The listener in auth.tsx drops it instead of clearing the session.
+    // The listener drops it instead of clearing the session.
     expect(authGeneration.acceptsEvent(events[0])).toBe(false);
   });
 

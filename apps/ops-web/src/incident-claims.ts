@@ -10,7 +10,7 @@
  * Nothing here decides authorization. A missing or refused role produces the same
  * sentence the kernel's 403 produces; the claim itself is still the handler's decision.
  */
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 
 /** One row of `GET /api/v1/incidents/claimable` - the minimal summary. */
 export interface ClaimableIncident {

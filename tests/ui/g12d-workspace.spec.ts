@@ -1,3 +1,4 @@
+import { signInOps } from './support/g12-zeus';
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,11 +41,7 @@ const DETAIL = '/app/incidents/' + SEED.incidentA;
 const CONCLUDED = '/app/incidents/' + SEED.incidentB;
 
 async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 }
 
 async function setPrefs(page: Page, locale: 'en' | 'zh-CN', theme: 'light' | 'dark') {
@@ -53,11 +50,13 @@ async function setPrefs(page: Page, locale: 'en' | 'zh-CN', theme: 'light' | 'da
     window.localStorage.setItem('opsweave-theme', nextTheme as string);
   }, [locale, theme]);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(400);
+  await expect(page.locator('header.page-header h1')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
 }
 
 const GEOMETRY = () => {
-  const header = document.querySelector('[data-testid=page-header]') as HTMLElement | null;
+  const header = document.querySelector('header.page-header') as HTMLElement | null;
   const title = header ? (header.querySelector('h1') as HTMLElement | null) : null;
   const description = header ? (header.querySelector('.page-description') as HTMLElement | null) : null;
   const controls = header ? (Array.from(header.querySelectorAll('.page-actions > *')) as HTMLElement[]) : [];
@@ -102,7 +101,16 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
   // The rail's rows are a public API read, not part of the incident document. A visible
   // rail can still be loading, and counting rows before `ready` measures the request's
   // latency rather than whether this account may read the queue.
-  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
+  await expect(page.getByTestId('investigation-rail-list')).toBeVisible();
+  await expect(page.locator('[data-evidence-row]').nth(2)).toBeVisible();
+  await expect(page.getByTestId('incident-timeline-list').locator('li').nth(1)).toBeVisible();
+  const firstFact = page.getByTestId('incident-timeline-list').locator('li').first();
+  const marker = firstFact.locator('.ow-fact-dot');
+  const content = firstFact.locator('div').filter({ has: page.getByTestId('fact-time') });
+  await expect(marker).toBeVisible();
+  await expect(content.locator('strong')).toBeVisible();
+  const [dot, body] = await Promise.all([marker.boundingBox(), content.boundingBox()]);
+  expect(dot && body && body.x > dot.x + dot.width && body.width > 12).toBe(true);
   const wide = await page.evaluate(GEOMETRY);
   expect(wide.tabs, 'a desktop has three columns, not a tab strip').toBe(0);
   expect(wide.panes.filter((p) => p.hidden), 'no pane is hidden on a desktop').toEqual([]);
@@ -144,7 +152,7 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
 
   await page.getByTestId('investigation-tab-rail').click();
   await expect(page.getByTestId('investigation-pane-rail')).toBeVisible();
-  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
+  await expect(page.getByTestId('investigation-rail-list')).toBeVisible();
   const railAt390 = await page.evaluate(GEOMETRY);
   expect(railAt390.railRows, 'the rail is operable at 390, not hidden').toBeGreaterThan(1);
   expect(railAt390.docOverflow, '390: the rail does not push the page sideways').toBeLessThanOrEqual(1);
@@ -162,7 +170,7 @@ test('D1: three panes on a desktop, three tabs on a phone - and the rail is usab
   // Tablet: 1024 keeps three columns (the sidebar is gone there, so the width is there for them).
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(DETAIL);
-  await expect(page.getByTestId('investigation-rail')).toHaveAttribute('data-rail-state', 'ready');
+  await expect(page.getByTestId('investigation-rail-list')).toBeVisible();
   const tablet = await page.evaluate(GEOMETRY);
   expect(tablet.tabs).toBe(0);
   expect(tablet.panes.filter((p) => p.hidden)).toEqual([]);
@@ -189,7 +197,7 @@ test('D2: a header grows, never clips - long title, long description, ten contro
       // The state the product cannot reach without a published bundle or a 17-character title:
       // additive DOM only, reverted by the next navigation.
       await page.evaluate(([longTitle, longDescription, labels]) => {
-        const header = document.querySelector('[data-testid=page-header]') as HTMLElement;
+        const header = document.querySelector('header.page-header') as HTMLElement;
         const h1 = header.querySelector('h1') as HTMLElement;
         h1.textContent = longTitle as string;
         const description = header.querySelector('.page-description') as HTMLElement | null;
@@ -228,7 +236,7 @@ test('D2: a header grows, never clips - long title, long description, ten contro
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(DETAIL);
   await setPrefs(page, 'en', 'light');
-  await page.waitForSelector('[data-testid=page-header] .page-description', { timeout: 15000 });
+  await page.waitForSelector('header.page-header .page-description', { timeout: 15000 });
   const before = await page.evaluate(GEOMETRY);
   await page.evaluate(() => {
     const chip = document.querySelector('[data-testid=incident-detail-status]');
@@ -303,7 +311,12 @@ test('D3: the visual matrix - 1440/1024/390 x light/dark x zh/en', async ({ page
           // The page renders its own header before the incident arrives (the loading branch has a
           // title and no description), so wait for the state that carries the description: a
           // measurement taken against a skeleton would report the skeleton's geometry.
-          await page.waitForSelector('[data-testid=page-header] .page-description', { timeout: 15000 });
+          await page.waitForSelector('header.page-header .page-description', { timeout: 15000 });
+          // Both seeded records have evidence and an audit trail. The detail header can
+          // be ready before either independent read has finished, even in compact mode.
+          await expect(page.getByTestId('incident-evidence')).toHaveAttribute('data-evidence-state', 'present');
+          await expect(page.getByTestId('incident-audit')).toHaveAttribute('data-audit-state', 'ready');
+          await expect(page.getByTestId('investigation-rail-list')).toBeAttached();
           const shot = await page.evaluate(GEOMETRY);
           const name = [width, theme, locale === 'en' ? 'en' : 'zh', route === DETAIL ? 'open' : 'concluded'].join('-');
           await page.screenshot({ path: path.join(OUT, 'matrix-' + name + '.png'), fullPage: false });

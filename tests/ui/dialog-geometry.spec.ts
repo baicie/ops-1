@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -15,7 +15,7 @@ import path from 'node:path';
  */
 const ADMIN_EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
 const ADMIN_PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
-const FIXTURE_USER = 'dialog-geometry-user';
+const FIXTURE_USER = 'c13ed0ab-dc73-4ee3-b7ec-92672222d67f';
 const OUT = process.env.DIALOG_GEOMETRY_OUT || path.resolve('../../artifacts/ui/visual-v1/dialogs');
 
 const VIEWPORTS = [
@@ -28,12 +28,6 @@ const THEMES = ['light', 'dark'] as const;
 const LOCALES = ['en', 'zh-CN'] as const;
 
 async function login(page: Page) {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
-    await route.fulfill({ response, json: body });
-  });
   await page.goto('/login');
   await page.fill('input[type=email]', ADMIN_EMAIL);
   await page.fill('input[type=password]', ADMIN_PASSWORD);
@@ -41,8 +35,9 @@ async function login(page: Page) {
   await page.waitForURL((url) => !/\/login$/.test(url.pathname));
 }
 
-async function expectInViewport(page: Page, selector: string, label: string) {
-  const box = await page.locator(selector).last().boundingBox();
+async function expectInViewport(page: Page, element: Locator, label: string) {
+  await expect(element).toBeVisible();
+  const box = await element.boundingBox();
   const viewport = page.viewportSize()!;
   expect(box, label + ': box').not.toBeNull();
   expect(box!.x, label + ': left').toBeGreaterThanOrEqual(-1);
@@ -57,28 +52,39 @@ async function expectNoPageOverflow(page: Page, label: string) {
 }
 
 async function expectScrollReleased(page: Page, label: string) {
-  // Radix releases the lock on the close tick; poll instead of reading once.
+  await expect(page.locator(':modal'), label).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-scroll-locked')), { timeout: 5_000 })
     .toBe(false);
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents), { timeout: 5_000 })
     .not.toBe('none');
 }
 
-async function assertFrame(page: Page, label: string) {
-  const dialog = page.locator('[role="dialog"][aria-modal="true"]').last();
+async function assertFrame(page: Page, label: string, kind: 'confirm' | 'incident') {
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.ow-dialog-head')).toBeVisible();
-  await expect(dialog.locator('.ow-dialog-title')).not.toBeEmpty();
-  await expect(dialog.locator('.ow-dialog-head button')).toHaveCount(1);
-  const body = dialog.locator('.ow-dialog-body');
-  if (await body.count()) {
-    await expect(body).toBeVisible();
-    const scrolls = await body.evaluate((el) => getComputedStyle(el).overflowY);
-    expect(['auto', 'scroll']).toContain(scrolls);
+  expect(await dialog.evaluate(el => el.matches(':modal'))).toBe(true);
+  const heading = dialog.getByRole('heading');
+  await expect(heading).toBeVisible();
+  await expect(heading).not.toBeEmpty();
+  await expect(dialog).toHaveAccessibleName((await heading.innerText()).trim());
+
+  // Native incident dialogs scroll as a whole and have one Cancel action beside Submit.
+  // Access keeps the close icon and footer fixed while its body scrolls.
+  const incident = kind === 'incident';
+  const body = incident ? dialog.getByTestId('incident-create-form') : dialog.locator('.ow-dialog-body');
+  const footer = incident ? body.getByTestId('incident-create-submit').locator('..') : dialog.locator('.ow-dialog-foot');
+  await expect(body).toBeVisible();
+  const scroller = incident ? dialog : body;
+  expect(['auto', 'scroll']).toContain(await scroller.evaluate(el => getComputedStyle(el).overflowY));
+  if (incident) {
+    await expect(footer.getByRole('button')).toHaveCount(2);
+    await expect(footer.getByRole('button').first()).toHaveAccessibleName(/\S/);
+  } else {
+    await expect(dialog.locator('.ow-dialog-head')).toBeVisible();
+    await expect(dialog.locator('.ow-dialog-head button')).toHaveCount(1);
   }
-  const footer = dialog.locator('.ow-dialog-foot');
-  if (await footer.count()) await expectInViewport(page, '[role="dialog"] .ow-dialog-foot', label + ' footer');
-  await expectInViewport(page, '[role="dialog"][aria-modal="true"]', label + ' frame');
+  await expectInViewport(page, footer, label + ' footer');
+  await expectInViewport(page, dialog, label + ' frame');
   await expectNoPageOverflow(page, label);
 }
 
@@ -95,33 +101,30 @@ async function openConfirm(page: Page) {
   await page.goto('/admin/access');
   const row = page.locator('[data-user="' + FIXTURE_USER + '"]');
   await expect(row).toBeVisible();
-  await row.locator('button').last().click();
+  await row.getByTestId('access-user-toggle').getByRole('button').click();
   await expect(page.getByTestId('confirm-dialog')).toBeVisible();
 }
 
-async function tryOpenModal(page: Page): Promise<boolean> {
+async function openModal(page: Page) {
   await page.goto('/app/incidents');
   await expect(page.getByTestId('incidents-page')).toBeVisible();
-  const gate = page.locator('[data-testid="incident-create-open"], [data-testid="incident-create-blocked"]').first();
-  await expect(gate).toBeVisible({ timeout: 15_000 });
-  const open = page.getByTestId('incident-create-open');
-  if (await open.count() === 0 || !(await open.isEnabled())) return false;
+  const open = page.getByTestId('incident-create-open').getByRole('button');
+  await expect(open).toBeEnabled({ timeout: 15_000 });
   await open.click();
-  await expect(page.locator('[role="dialog"][aria-modal="true"]')).toBeVisible();
-  return true;
+  await expect(page.getByRole('dialog')).toBeVisible();
 }
 
 async function openPalette(page: Page) {
   await page.goto('/admin/overview');
-  await expect(page.getByTestId('page-header')).toBeVisible();
+  await expect(page.locator('.page-header h1')).toBeVisible();
   await page.keyboard.press('Control+k');
-  await expect(page.locator('[role="dialog"]')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
 }
 
 test('dialog geometry 1440/1024/768/390 x light/dark x en/zh-CN', async ({ browser }) => {
   test.setTimeout(300_000);
   fs.mkdirSync(OUT, { recursive: true });
-  let skippedModal = 0;
+  let measured = 0;
   for (const viewport of VIEWPORTS) {
     for (const theme of THEMES) {
       for (const locale of LOCALES) {
@@ -138,31 +141,28 @@ test('dialog geometry 1440/1024/768/390 x light/dark x en/zh-CN', async ({ brows
         await login(page);
 
         await openConfirm(page);
-        await assertFrame(page, label + ' confirm');
+        await assertFrame(page, label + ' confirm', 'confirm');
         await page.screenshot({ path: path.join(OUT, `confirm__${label}.png`), fullPage: false });
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
         await expectScrollReleased(page, label + ' confirm');
 
-        if (await tryOpenModal(page)) {
-          await assertFrame(page, label + ' modal');
-          await page.screenshot({ path: path.join(OUT, `modal__${label}.png`), fullPage: false });
-          await page.keyboard.press('Escape');
-          await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
-          await expectScrollReleased(page, label + ' modal');
-        } else {
-          skippedModal += 1;
-        }
-
+        await openModal(page);
+        await assertFrame(page, label + ' modal', 'incident');
+        await page.screenshot({ path: path.join(OUT, `modal__${label}.png`), fullPage: false });
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expectScrollReleased(page, label + ' modal');
+        measured += 1;
         await openPalette(page);
-        const dialog = page.locator('[role="dialog"]').last();
+        const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
         await expect(dialog.getByTestId('command-input')).toBeFocused();
-        await expectInViewport(page, '[role="dialog"]', label + ' palette');
+        await expectInViewport(page, dialog, label + ' palette');
         await expectNoPageOverflow(page, label + ' palette');
         await page.screenshot({ path: path.join(OUT, `palette__${label}.png`), fullPage: false });
         await page.keyboard.press('Escape');
-        await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         await expectScrollReleased(page, label + ' palette');
 
         await context.close();
@@ -171,6 +171,6 @@ test('dialog geometry 1440/1024/768/390 x light/dark x en/zh-CN', async ({ brows
   }
   // A closed create gate is a data fact of the run, not a geometry pass: a run that could not
   // open the modal is red, not a green log line. Every combination is required.
-  console.log(`dialog-geometry: modal measured ${16 - skippedModal}/16 combinations`);
-  expect(skippedModal, 'the create-incident modal must open for every combination').toBe(0);
+  console.log(`dialog-geometry: modal measured ${measured}/16 combinations`);
+  expect(measured, 'the create-incident modal must open for every combination').toBe(16);
 });

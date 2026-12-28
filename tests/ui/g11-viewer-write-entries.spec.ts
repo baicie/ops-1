@@ -257,17 +257,15 @@ test('a viewer is told it cannot write, and the kernel still refuses the write i
  * sources as text, so it also fails on a machine where nothing is running.
  * --------------------------------------------------------------------------------------------*/
 
-/** The two pages section 4.5 names as the places a viewer meets a write it cannot make. */
-const WRITE_ENTRY_PAGES = ['Incidents.tsx', 'IncidentDetail.tsx'] as const;
-// G14.2: pages live in their application; a viewer-write rule must read both,
-// because a route that offers a write it cannot perform is a defect wherever it
-// ships.
-const PAGE_DIRS = [
+// The list, verdict and evidence entry points are separate native modules.
+const PAGE_DIR = fileURLToPath(new URL('../../apps/ops-web/zeus/src/pages/incidents/', import.meta.url));
+const WRITE_ENTRY_PAGES = ['list.tsx', 'detail.tsx', 'evidence.tsx'] as const;
+const SOURCE_DIRS = [
   fileURLToPath(new URL('../../apps/platform-console/src/', import.meta.url)),
+  fileURLToPath(new URL('../../apps/platform-console/zeus/src/', import.meta.url)),
   fileURLToPath(new URL('../../apps/ops-web/src/', import.meta.url)),
+  fileURLToPath(new URL('../../apps/ops-web/zeus/src/', import.meta.url)),
 ];
-const PAGE_DIR = PAGE_DIRS[0];
-const SRC_DIR = PAGE_DIRS[0];
 
 /**
  * The copy a component would have to paste in, taken from the catalog rather than retyped here.
@@ -293,7 +291,7 @@ const MIN_HARDCODED_RUN = 20;
 const flatten = (text: string): string => text.replace(/\s+/g, '');
 
 /** Every .ts/.tsx file under the app source. The .json message catalogs are not sources here. */
-function componentSources(directory: string = SRC_DIR): string[] {
+function componentSources(directory: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = join(directory, entry.name);
@@ -366,7 +364,7 @@ test('the sentences a viewer reads belong to the catalog, and no component sourc
     }
   }
 
-  // 1. The two pages the ADR names.
+  // 1. Require each write entry point, even if the recursive scan still finds other pages.
   for (const page of WRITE_ENTRY_PAGES) {
     const source = readFileSync(PAGE_DIR + page, 'utf8');
     expect(source.length, page + ': read as source text').toBeGreaterThan(2000);
@@ -375,7 +373,7 @@ test('the sentences a viewer reads belong to the catalog, and no component sourc
 
   // 2. Every other component source, so relocating a sentence to a third file does not escape
   //    the guard. Only the .json catalogs may hold it.
-  const others = componentSources().filter((file) => !WRITE_ENTRY_PAGES.some((page) => file === PAGE_DIR + page));
+  const others = SOURCE_DIRS.flatMap(componentSources).filter((file) => !WRITE_ENTRY_PAGES.some((page) => file === PAGE_DIR + page));
   expect(others.length, 'the sweep reached the application source tree').toBeGreaterThan(20);
-  for (const file of others) expectNoHardcodedCopy(readFileSync(file, 'utf8'), file.slice(SRC_DIR.length));
+  for (const file of others) expectNoHardcodedCopy(readFileSync(file, 'utf8'), file);
 });

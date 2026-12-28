@@ -1,4 +1,4 @@
-import { translate, type Locale } from '@opsweave/platform-client/i18n';
+import { translate, type Locale } from '@opsweave/platform-client/core/messages';
 
 /**
  * How long ago - one ladder for the whole shell.

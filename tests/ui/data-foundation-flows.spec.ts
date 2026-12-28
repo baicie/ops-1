@@ -37,7 +37,7 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   await expect(page.getByText('No datasets yet', { exact: false })).not.toBeVisible();
   const datasetName = `ui-hosts-${Date.now()}`;
   await page.getByTestId('catalog-dataset-name').fill(datasetName);
-  await page.getByTestId('catalog-create-dataset').click();
+  await page.getByTestId('catalog-create-dataset').getByRole('button').click();
   await expect(page.getByTestId('catalog-dataset-detail')).toBeVisible();
   await expect(page.getByTestId('catalog-dataset-detail').getByRole('heading', { name: datasetName })).toBeVisible();
   const idText = await page.getByTestId('catalog-dataset-id').innerText();
@@ -50,9 +50,17 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   const fields = JSON.parse(await draft.inputValue());
   fields.push({ name: 'region', type: 'string', nullable: true, ordinal: fields.length });
   await draft.fill(JSON.stringify(fields, null, 2));
-  await page.getByTestId('catalog-create-draft').click();
+  await page.getByTestId('catalog-create-draft').getByRole('button').click();
   await expect(page.getByTestId('catalog-schema-diff')).toContainText('"compatible": true');
-  await page.getByTestId('catalog-publish-draft').click();
+  await page.getByTestId('catalog-publish-draft').getByRole('button').click();
+  // Revision 2 already exists as a draft in the old panel. Wait for the
+  // refreshed dataset and its published schema before capturing the new one.
+  const updatedRow = page.locator(`tr[data-dataset-id="${datasetId}"]`);
+  await expect(updatedRow.getByText('r2', { exact: true })).toBeVisible();
+  await expect(draft).toHaveAttribute('data-draft-state', 'ready');
+  await expect(page.getByTestId('catalog-dataset-id')).toContainText(datasetId!);
+  const revisions = JSON.parse(await page.getByTestId('catalog-schema-revisions').innerText());
+  expect(revisions).toContainEqual(expect.objectContaining({ schemaRevision: 2, status: 'PUBLISHED' }));
   await expect(page.getByTestId('catalog-schema-revisions')).toContainText('"schemaRevision": 2');
   await expect(page.getByTestId('catalog-schema-revisions')).toContainText('"schemaRevision": 1');
   await page.getByTestId('catalog-dataset-detail').screenshot({ path: path.join(OUT, 'catalog-schema-flow.png') });
@@ -62,19 +70,19 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   const sourceName = `ui-source-${Date.now()}`;
   await page.getByTestId('integration-source-name').fill(sourceName);
   await page.getByTestId('integration-source-endpoint').fill(FIXTURE);
-  await page.getByTestId('integration-create-source').click();
+  await page.getByTestId('integration-create-source').getByRole('button').click();
   await expect(page.getByText(sourceName, { exact: true }).first()).toBeVisible();
   await page.getByText(sourceName, { exact: true }).first().click();
-  await page.getByTestId('integration-test').click();
+  await page.getByTestId('integration-test').getByRole('button').click();
   await expect(page.getByTestId('integration-preview-result')).toBeVisible();
-  await page.getByTestId('integration-discover').click();
+  await page.getByTestId('integration-discover').getByRole('button').click();
   await expect(page.getByTestId('integration-discovery')).toContainText('observed_at');
-  await page.getByTestId('integration-preview').click();
+  await page.getByTestId('integration-preview').getByRole('button').click();
   await expect(page.getByTestId('integration-preview-result')).toContainText('"readOnly": true');
   await page.getByTestId('integration-dataset-id').fill(datasetId!);
-  await page.getByTestId('integration-publish-spec').click();
+  await page.getByTestId('integration-publish-spec').getByRole('button').click();
   await expect(page.getByTestId('integration-run')).toBeVisible();
-  await page.getByTestId('integration-run').click();
+  await page.getByTestId('integration-run').getByRole('button').click();
   const runRow = page.getByTestId('integration-run-row').first();
   await expect(runRow).toContainText('SUCCEEDED');
   await runRow.getByRole('button', { name: 'Quality' }).click();
@@ -92,17 +100,19 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   await expect(page.getByTestId('catalog-dataset-detail')).toBeVisible();
   await page.getByLabel('Rule type').selectOption('RECORD_COUNT');
   await page.getByTestId('quality-rule-config').fill('{"min":100,"max":10000}');
-  await page.getByTestId('quality-create-rule').click();
+  await page.getByTestId('quality-create-rule').getByRole('button').click();
   await expect(page.getByRole('cell', { name: 'RECORD_COUNT' })).toBeVisible();
-  await page.getByTestId('quality-start-run').click();
+  await page.getByTestId('quality-start-run').getByRole('button').click();
   await expect(page.getByTestId('quality-run-detail')).toContainText('FAILED', { timeout: 15000 });
   await page.getByTestId('quality-run-detail').screenshot({ path: path.join(OUT, 'quality-run-failed.png') });
   await expect(page.getByText('Quality runs', { exact: true })).toBeVisible();
 
   await page.goto('/nodes');
-  await page.locator('.nodes-table tbody tr').first().click();
+  const node = page.locator('tbody tr[data-node-state] [data-identity-key] a').first();
+  await expect(node).toBeVisible();
+  await node.click();
   await expect(page.getByTestId('node-resource-history')).toBeVisible();
-  await expect(page.getByTestId('node-resource-history')).toContainText('sample');
+  await expect(page.getByTestId('node-resource-history').locator('tr[data-observation] time[datetime]').first()).toBeVisible();
   await page.getByTestId('node-resource-history').screenshot({ path: path.join(OUT, 'node-resource-history.png') });
 
   await page.goto('/governance');
@@ -113,7 +123,7 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   await page.goto('/ext/trusted-team/data-catalog');
   await expect(page.getByText(datasetName, { exact: true }).first()).toBeVisible();
   await page.getByText(datasetName, { exact: true }).first().click();
-  await page.getByTestId('catalog-load-records').click();
+  await page.getByTestId('catalog-load-records').getByRole('button').click();
   await expect(page.getByTestId('catalog-records')).toContainText('host-1');
   await expect(page.getByTestId('catalog-records')).toContainText('host-2');
   await page.reload();

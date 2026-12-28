@@ -819,6 +819,25 @@ code="$(op_api POST "/api/v1/incidents/${AUTO_INCIDENT}/claim" "{\"expectedRevis
 [ "$(json "d['owner']" < /tmp/g13a1-body.json)" = "$OP_ID" ] || { echo "claim did not move ownership"; exit 1; }
 ok "operator ${OP_ID} claimed automation incident ${AUTO_INCIDENT}"
 
+# An application grant opens Ops. It changes neither membership nor the
+# permissions used in the cross-workspace probe. Scope it to this fresh CI DB.
+grant_browser_entry() {
+  local subject="$1" role="$2" granted
+  granted="$(docker exec -i "$PG_CONTAINER" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" \
+    -v subject="$subject" -v role="$role" -v workspace="$WORKSPACE_A" <<'SQL'
+INSERT INTO kernel.application_grants (application_id, user_id)
+SELECT 'opsweave.ops', u.id FROM kernel.users u
+JOIN kernel.business_workspace_members m ON m.user_id=u.id
+WHERE u.id=:'subject'::uuid AND u.role=:'role' AND m.workspace_id=:'workspace'::uuid
+RETURNING user_id;
+SQL
+  )"
+  [ "$granted" = "$subject" ] || { echo "Ops browser grant failed for $role"; exit 1; }
+}
+if [ -n "$SCREENSHOT_DIR" ]; then
+  grant_browser_entry "$OP_ID" operator
+fi
+
 QUERY_RUN_ID=""
 QUERY_EVIDENCE_ID=""
 REAL_MODEL_RUN_ID=""
@@ -1054,6 +1073,7 @@ PY2
   if (
     cd tests/ui
     HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      G13A1_BROWSER_USER_ID="$OP_ID" G13A1_OPERATOR_EMAIL="$OP_EMAIL" G13A1_OPERATOR_PASSWORD="$OP_PASSWORD" \
       TASK90X_INCIDENT_ID="$AUTO_INCIDENT" TASK90X_RUN_ID="$X_RUN_ID" \
       TASK90X_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
       pnpm exec playwright test task90-cross-scope.spec.ts --workers=1 --reporter=line
@@ -1101,6 +1121,7 @@ if [ -n "$SCREENSHOT_DIR" ]; then
   if (
     cd tests/ui
     HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      G13A1_BROWSER_USER_ID="$OP_ID" G13A1_OPERATOR_EMAIL="$OP_EMAIL" G13A1_OPERATOR_PASSWORD="$OP_PASSWORD" \
       TASK70_INCIDENT_ID="$AUTO_INCIDENT" TASK70_RUN_ID="$RUN_ID" TASK70_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
       pnpm exec playwright test task70-real-zabbix.spec.ts --workers=1 --reporter=line
   ); then
@@ -1117,6 +1138,7 @@ if [ "$SCENARIO_A" = "1" ] && [ -n "$SCREENSHOT_DIR" ] && [ -n "$SCENARIO_A_RUN_
   if (
     cd tests/ui
     HOME="$REAL_HOME" OPSWEAVE_URL="$URL" \
+      G13A1_BROWSER_USER_ID="$OP_ID" G13A1_OPERATOR_EMAIL="$OP_EMAIL" G13A1_OPERATOR_PASSWORD="$OP_PASSWORD" \
       TASK90_INCIDENT_ID="$AUTO_INCIDENT" TASK90_RUN_ID="$SCENARIO_A_RUN_ID" \
       TASK90_SCREENSHOT_DIR="$SCREENSHOT_DIR" \
       pnpm exec playwright test task90-scenario-a.spec.ts --workers=1 --reporter=line
@@ -1159,26 +1181,15 @@ if [ "${G13A1_SKIP_UI:-0}" = "1" ]; then
   UI_RESULT="SKIPPED"
   echo "SKIP browser step (G13A1_SKIP_UI=1); the UI is certified by the #39 browser suite, not by a green shell line"
 else
-  # The A.1 branch does not carry the DS-V1-2 support file; the served dist is
-  # built from #39, so take the one test helper from that branch for this run and
-  # delete it afterwards. This is a harness dependency, not a product change.
-  SUPPORT=tests/ui/support/workbench-fixtures.ts
-  CREATED_SUPPORT=0
-  if [ ! -f "$SUPPORT" ]; then
-    mkdir -p tests/ui/support
-    git show "feat/g13-a-collect-ui:$SUPPORT" > "$SUPPORT" || { echo "cannot obtain the UI support file from feat/g13-a-collect-ui"; exit 1; }
-    CREATED_SUPPORT=1
-  fi
+  grant_browser_entry "$ADMIN_ID" admin
   if (
     cd tests/ui
-    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" G13A1_INCIDENT_ID="$INCIDENT_ID" G13A1_SOURCE_ID="$SOURCE_ID" \
+    HOME="$REAL_HOME" OPSWEAVE_URL="$URL" G13A1_BROWSER_USER_ID="$ADMIN_ID" G13A1_INCIDENT_ID="$INCIDENT_ID" G13A1_SOURCE_ID="$SOURCE_ID" \
       G13A1_ZABBIX_HOST_ID="$ZABBIX_HOST_ID" G13A1_ZABBIX_ITEM_ID="$ZABBIX_ITEM_ID" \
       pnpm exec playwright test g13a1-real-collect.spec.ts --workers=1 --reporter=line
   ); then
-    [ "$CREATED_SUPPORT" = "1" ] && rm -f "$SUPPORT"
     ok "browser collect + save passed"
   else
-    [ "$CREATED_SUPPORT" = "1" ] && rm -f "$SUPPORT"
     bad "browser collect + save failed"
     exit 1
   fi

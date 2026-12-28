@@ -1,6 +1,14 @@
 # ADR-034 · 外部集群的业务边界与接入权
 
-状态 **Proposed** · 2026-12-16 · OPS-CLUSTER-P1 · 提议由 Ops 应用与平台维护人联合评审。依据 [ADR-022](ADR-022-platform-core-and-applications.md)、[ADR-015](ADR-015-evidence-attestation-and-telemetry-sources.md)、[D5](../design/g12-scope/d5-business-workspace-adr.md)。
+状态 **试点实施中 · 正式准入待评审** · 2026-12-16 · OPS-CLUSTER-P1 · 提议由 Ops 应用与平台维护人联合评审。依据 [ADR-022](ADR-022-platform-core-and-applications.md)、[ADR-015](ADR-015-evidence-attestation-and-telemetry-sources.md)、[D5](../design/g12-scope/d5-business-workspace-adr.md)。
+
+## 2026-12-26 · 隔离试点决策
+
+本次仅启用现有业务应用内的可选能力。接入管理员负责引用预先批准的配置，值班账户只读。新动词需显式授权，撤回后下次读取重新判定。跨空间访问、精简构建以及配置写后读回作为放行条件。试点限用户指定的三台主机，未核验服务或地址不得访问。 运行证据按[试点验收表](../design/cluster-observation-p1/05-acceptance.md)记录。
+
+### A1 本机登记与计时
+
+接入方通过[本机模板](../../contracts/cluster-observation-v1.md)离线生成标识，不再手工抄写示例 ID。接入计时包含填写、提交、登录及三项状态同时出现。标准输出回执存入临时受控目录，重试保持同一组 ID 和起点。回执时间来自操作机，现场要独立确认时钟和发放记录。浏览器只用值班员权限，按当前 HTTP 结果与画面逐行核对。模板不具备授权效力，旧版客户端可复用填写完毕的原配置。无新路由、存储迁移、权限或部署变化。
 
 ## 要决定什么
 

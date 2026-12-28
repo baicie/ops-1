@@ -1,0 +1,25 @@
+.ow-di, .ow-di section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ow-space-3); color: var(--ow-text); overflow-wrap: anywhere; }
+.ow-di section { border-top: 1px solid var(--ow-border); padding-block: var(--ow-space-3); }
+.ow-di section > zw-button { justify-self: start; }
+.ow-di header, .ow-di-actions { display: flex; gap: var(--ow-space-2); align-items: center; flex-wrap: wrap; }
+.ow-di h1 { font-size: var(--ow-type-title); margin: 0 auto 0 0; }
+.ow-di h2, .ow-di h3, .ow-di dd { font-size: var(--ow-type-body); font-weight: 600; margin: 0; }
+.ow-di p, .ow-di dt, .ow-di header span { color: var(--ow-text-secondary); margin: 0; }
+.ow-di dl, .ow-di-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--ow-space-3); margin: 0; }
+.ow-di label { display: grid; gap: var(--ow-space-1); min-width: 0; }
+.ow-di input, .ow-di textarea { max-width: 100%; min-width: 0; padding: var(--ow-space-2); border-radius: var(--ow-radius-control); border: 1px solid var(--ow-border-strong); color: var(--ow-text); background: var(--ow-surface); }
+.ow-di textarea { font-family: ui-monospace, monospace; }
+.ow-di pre { padding: var(--ow-space-3); margin: 0; white-space: pre-wrap; max-height: 20rem; overflow: auto; background: var(--ow-surface-2); }
+.ow-di [role="alert"] { color: var(--ow-danger); }
+.ow-di table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ow-di th, .ow-di td { text-align: start; padding: var(--ow-space-2); border-bottom: 1px solid var(--ow-border); }
+.ow-di th { color: var(--ow-text-secondary); }
+.ow-di [data-testid="integration-source-row"] { cursor: pointer; }
+.ow-di :focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
+@media (max-width: 1024px) {
+  .ow-di table, .ow-di tbody, .ow-di tr { display: block; }
+  .ow-di thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .ow-di td { display: grid; grid-template-columns: 32% minmax(0, 1fr); align-items: center; border: 0; gap: var(--ow-space-1); }
+  .ow-di td::before { content: attr(data-label); color: var(--ow-text-secondary); }
+  .ow-di tr { border-bottom: 1px solid var(--ow-border); }
+}

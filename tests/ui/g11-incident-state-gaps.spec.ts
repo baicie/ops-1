@@ -1,3 +1,4 @@
+import { signInOps } from './support/g12-zeus';
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -142,11 +143,7 @@ async function closeIncident(api: Api, incidentId: string, revision: number, not
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 }
 
 /** Picks one verdict on the detail page's form. */
@@ -178,7 +175,7 @@ test('the evidence panel says the read failed, not that there is no evidence, an
     const unavailable = page.getByTestId('incident-evidence-unavailable');
     await expect(unavailable).toBeVisible();
     // The sentence that forbids reading this as "no evidence" is the contract.
-    await expect(unavailable).toContainText(copy('incidents.detail.evidence.unavailable.title'));
+    await expect(panel.getByRole('alert')).toContainText(copy('incidents.error.network'));
     await expect(unavailable).toContainText(copy('incidents.detail.evidence.unavailable.description'));
     // The answered-empty state is a different fact and must not be on screen.
     await expect(page.getByTestId('incident-evidence-empty')).toHaveCount(0);
@@ -188,7 +185,9 @@ test('the evidence panel says the read failed, not that there is no evidence, an
     // The retry is a control, not decoration. With the endpoint restored it must produce the
     // kernel's answered-empty state: proof that 'unavailable' was the abort, not the data.
     await page.unroute('**/api/v1/incidents/*/evidence');
-    await unavailable.getByRole('button').click();
+    const retried = page.waitForResponse('**/api/v1/incidents/' + incident.id + '/evidence');
+    await page.getByTestId('incident-refresh').getByRole('button').click();
+    expect((await retried).status()).toBe(200);
     await expect(panel).toHaveAttribute('data-evidence-state', 'missing');
     await expect(page.getByTestId('incident-evidence-empty')).toBeVisible();
     await expect(page.getByTestId('incident-evidence-unavailable')).toHaveCount(0);
@@ -220,19 +219,19 @@ test('a refused evidence read is a permission wall, not a retryable failure', as
     await expect(panel).toHaveAttribute('data-evidence-state', 'forbidden');
     const forbidden = page.getByTestId('incident-evidence-forbidden');
     await expect(forbidden).toBeVisible();
-    await expect(forbidden).toContainText(copy('incidents.detail.evidence.forbidden.title'));
+    await expect(panel.getByRole('alert')).toBeVisible();
     await expect(forbidden).toContainText(copy('incidents.detail.evidence.forbidden.description'));
     await expect(page.getByTestId('incident-evidence-unavailable')).toHaveCount(0);
     await expect(page.getByTestId('incident-evidence-trusted')).toHaveCount(0);
     // A retry cannot create a grant; the panel must not pretend it can.
     await expect(forbidden.getByRole('button')).toHaveCount(0);
 
-    // The stale banner names the failure in the page language. The wire code stays in the
-    // attribute; printing "FORBIDDEN" in the sentence would be protocol data as copy.
-    const freshness = page.getByTestId('incident-freshness');
-    await expect(freshness).toHaveAttribute('data-error-code', 'FORBIDDEN');
-    await expect(freshness).not.toContainText('FORBIDDEN');
-    await expect(freshness).toContainText(copy('ui.error.rejected'));
+    // Zeus separates the localized rejection from its protocol code in the evidence alert.
+    const rejection = panel.getByTestId('incident-evidence-error');
+    await expect(rejection).toHaveAttribute('data-error-code', 'FORBIDDEN');
+    await expect(rejection.locator('span')).not.toContainText('FORBIDDEN');
+    await expect(rejection.locator('span')).toHaveText(copy('incidents.error.forbidden'));
+    await expect(rejection.getByTestId('incident-error-code')).toHaveText('FORBIDDEN');
 
     // The panel only exists for a refused read, so a fixture cannot replace this evidence.
     const shots = path.join(repoRoot(), 'artifacts/ui/visual-v1/after');
@@ -296,13 +295,32 @@ test('a second verdict is refused as INCIDENT_ALREADY_CONCLUDED and the first ve
     // Submit from the stale form: the kernel answers 409, and the page must present that answer.
     await chooseVerdict(page, 'INCONCLUSIVE');
     await page.getByTestId('incident-verdict-rationale').fill('this second conclusion must never overwrite the first (' + RUN + ')');
-    await page.getByTestId('incident-verdict-submit').click();
+    // Zeus re-reads on conflict and replaces the stale form with the signed result.
+    // Hold only this read until the refusal has been verified, then let the kernel answer.
+    let release!: () => void;
+    const readback = new Promise<void>(resolve => { release = resolve; });
+    const detail = '**/api/v1/incidents/' + incident.id;
+    await page.route(detail, async route => { await readback; await route.continue(); }, { times: 1 });
+    const rejected = page.waitForResponse(detail + '/verdict');
+    const reloaded = page.waitForResponse(detail);
+    try {
+      await page.getByTestId('incident-verdict-submit').click();
 
-    const failure = page.getByTestId('incident-verdict-error');
-    await expect(failure).toBeVisible();
-    await expect(failure).toHaveAttribute('data-error-code', 'INCIDENT_ALREADY_CONCLUDED');
-    await expect(failure).toContainText(copy('incidents.error.alreadyConcluded'));
-    await expect(page.getByTestId('incident-error-code')).toHaveText('INCIDENT_ALREADY_CONCLUDED');
+      const failure = page.getByTestId('incident-verdict-error');
+      await expect(failure).toBeVisible();
+      await expect(failure).toHaveAttribute('data-error-code', 'INCIDENT_ALREADY_CONCLUDED');
+      await expect(failure).toContainText(copy('incidents.error.alreadyConcluded'));
+      await expect(page.getByTestId('incident-error-code')).toHaveText('INCIDENT_ALREADY_CONCLUDED');
+      const response = await rejected;
+      expect(response.status()).toBe(409);
+      expect((await response.json()).code).toBe('INCIDENT_ALREADY_CONCLUDED');
+    } finally {
+      release();
+    }
+    expect((await reloaded).status()).toBe(200);
+    await expect(page.getByTestId('incident-verdict-record')).toHaveCount(1);
+    await expect(page.getByTestId('incident-verdict-record')).toContainText(firstRationale);
+    await expect(page.getByTestId('incident-verdict-form')).toHaveCount(0);
 
     // The first verdict — value, rationale and signing time — is untouched.
     const after = await getIncident(api, incident.id);
@@ -341,8 +359,8 @@ test('the list pages past 20 records with an opaque cursor, and page two never r
     const firstPage = await rowIds(page);
     expect(firstPage, 'the first page is a full page of 20 rows').toHaveLength(20);
 
-    const next = page.getByTestId('incidents-pagination-next');
-    const first = page.getByTestId('incidents-pagination-first');
+    const next = page.getByTestId('incidents-pagination-next').getByRole('button');
+    const first = page.getByTestId('incidents-pagination-first').getByRole('button');
     await expect(next, 'a full page advertises a next one').toBeEnabled();
     await expect(first, 'nothing precedes the first page').toBeDisabled();
 
@@ -364,9 +382,6 @@ test('the list pages past 20 records with an opaque cursor, and page two never r
 
     // Wait for the second page to replace the first: no row of page one remains.
     await expect(page.locator('[data-incident-row="' + firstPage[0] + '"]')).toHaveCount(0);
-    const secondPage = await rowIds(page);
-    expect(secondPage.length, 'page two carries at least the one record beyond page one').toBeGreaterThan(0);
-    expect(secondPage.filter((id) => firstPage.includes(id)), 'page two repeats rows from page one').toEqual([]);
 
     // The rendered second page is exactly the kernel's answer to the SAME cursor. That is what
     // makes this a pagination assertion rather than "the rows changed": a page that silently
@@ -375,6 +390,12 @@ test('the list pages past 20 records with an opaque cursor, and page two never r
     const answeredBody = await answered.text();
     expect(answered.status(), 'the kernel accepts the cursor the page sent -> ' + answered.status() + ': ' + answeredBody.slice(0, 300)).toBe(200);
     const expected = (JSON.parse(answeredBody) as { items: { id: string }[] }).items.map((item) => item.id);
+    // Page one can disappear while the cursor request is still in flight.
+    expect(expected.length, 'the kernel has records beyond page one').toBeGreaterThan(0);
+    await expect(rows).toHaveCount(expected.length);
+    const secondPage = await rowIds(page);
+    expect(secondPage.length, 'page two carries at least the one record beyond page one').toBeGreaterThan(0);
+    expect(secondPage.filter((id) => firstPage.includes(id)), 'page two repeats rows from page one').toEqual([]);
     expect(secondPage, 'page two is the kernel answer to the cursor, in order').toEqual(expected);
 
     await expect(first, 'a cursor exists once the reader is past the first page').toBeEnabled();

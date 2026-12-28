@@ -7,5 +7,7 @@
 pub mod config;
 pub mod docker;
 pub mod logs;
+#[cfg(any(target_os = "linux", test))]
+mod network;
 pub mod runtime;
 pub mod state_lock;

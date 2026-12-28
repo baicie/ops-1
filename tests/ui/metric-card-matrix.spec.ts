@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * The fourteen cards DS-V1-1b moved to MetricCard, measured where they render.
+ * Measure each Zeus KPI group in its rendered layout.
  *
  * IncidentDetail uses a real seeded incident; Jobs, Pipelines and Governance answer from
  * response fixtures on the endpoints the pages already read (the same technique as admin-polish:
@@ -41,11 +41,17 @@ const PIPELINE_DETAIL = {
   createdAt: NOW,
   updatedAt: NOW,
   latest: {
+    pipelineId: PIPELINE_ID,
     revision: 2,
     digest: 'sha256:' + 'a'.repeat(64),
     status: 'PUBLISHED',
     publishedAt: NOW,
-    definition: { name: 'Metric card fixture', nodes: [{ nodeId: 'a' }, { nodeId: 'b' }], edges: [] },
+    definition: {
+      pipelineId: PIPELINE_ID, revision: 2, digest: 'sha256:' + 'a'.repeat(64), status: 'PUBLISHED',
+      name: 'Metric card fixture',
+      nodes: ['a', 'b'].map((nodeId) => ({ nodeId, type: 'fixture', typeVersion: 1 })),
+      edges: [],
+    },
   },
   revisions: [{ revision: 2, digest: 'sha256:' + 'a'.repeat(64), status: 'PUBLISHED', publishedAt: NOW }],
 };
@@ -68,12 +74,6 @@ const THEMES = ['light', 'dark'] as const;
 const LOCALES = ['en', 'zh-CN'] as const;
 
 async function login(page: Page) {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
-    await route.fulfill({ response, json: body });
-  });
   await page.goto('/login');
   await page.fill('input[type=email]', ADMIN_EMAIL);
   await page.fill('input[type=password]', ADMIN_PASSWORD);
@@ -85,23 +85,43 @@ async function columnsOf(page: Page, selector: string): Promise<number> {
   return page.locator(selector).evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
 }
 
-async function expectCards(page: Page, count: number, label: string) {
-  const cards = page.locator('.ow-metric');
-  await expect(cards, label + ': card count').toHaveCount(count);
-  const values = cards.locator('.ow-metric-value');
+async function expectCards(page: Page, surface: 'incident' | 'job' | 'pipeline' | 'governance', label: string) {
+  const consoleGrid = surface === 'pipeline' || surface === 'governance';
+  const cards = page.locator(consoleGrid ? '.console-metric' : '.ow-metric');
+  await expect(cards, label + ': card count').toHaveCount(4);
+  const values = cards.locator(consoleGrid ? 'dd:first-of-type' : '.ow-metric-value');
+  await expect(values).toHaveCount(4);
+  if (surface === 'incident') {
+    await expect(cards.locator('.ow-metric-value:is([data-metric-state=ready],[data-metric-state=noData],[data-metric-state=unknown])')).toHaveCount(4);
+  } else if (surface === 'job') {
+    await expect(page.locator('[data-async-state=ready] .job-stats')).toBeVisible();
+    await expect(values.nth(0).locator('[data-status=RUNNING]')).toBeVisible();
+    await expect(values.nth(1)).toHaveText(/\d/);
+    await expect(values.nth(2)).toHaveText('1 / 3');
+    await expect(values.nth(3)).toHaveText(/30/);
+  } else if (surface === 'pipeline') {
+    await expect(values.nth(0)).toHaveText('r2');
+    await expect(values.nth(1)).toHaveText('2');
+    await expect(page.getByTestId('pipeline-last-run').locator('[data-status=RUNNING]')).toBeVisible();
+    await expect(values.nth(3)).toHaveAttribute('title', /\d/);
+  } else {
+    for (const [i, measured] of ['true', 'false', 'true', 'true'].entries()) {
+      await expect(cards.nth(i)).toHaveAttribute('data-measured', measured);
+    }
+    await expect(values.nth(0)).toHaveText('0');
+    await expect(values.nth(2)).toHaveText('0');
+  }
   const texts = await values.allInnerTexts();
   for (const value of texts) {
     expect(value.trim(), label + ': empty value').not.toBe('');
     expect(value, label + ': invented value').not.toMatch(/NaN|undefined/);
   }
-  const states = await values.evaluateAll((els) => els.map((el) => el.getAttribute('data-metric-state')));
-  expect(states.every((state) => state === 'ready' || state === 'noData' || state === 'unknown'), label + ': value state').toBe(true);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, label + ': horizontal overflow').toBeLessThanOrEqual(1);
 }
 
-function stubJobs(page: Page) {
-  page.route('**/api/v1/jobs/' + JOB_ID + '**', (route) => {
+async function stubJobs(page: Page) {
+  await page.route('**/api/v1/jobs/' + JOB_ID + '**', (route) => {
     const url = route.request().url();
     if (url.endsWith('/diagnostics')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobId: JOB_ID, events: [], attempts: [], leases: [], checkpoints: [], truncated: false }) });
@@ -111,13 +131,13 @@ function stubJobs(page: Page) {
   });
 }
 
-function stubPipelines(page: Page) {
-  page.route('**/api/v1/pipelines/' + PIPELINE_ID, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PIPELINE_DETAIL) }));
-  page.route('**/api/v1/jobs?pipelineId=' + PIPELINE_ID + '**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [JOB_VIEW], nextCursor: null }) }));
+async function stubPipelines(page: Page) {
+  await page.route('**/api/v1/pipelines/' + PIPELINE_ID, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PIPELINE_DETAIL) }));
+  await page.route('**/api/v1/jobs?pipelineId=' + PIPELINE_ID + '**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [JOB_VIEW], nextCursor: null }) }));
 }
 
-function stubGovernance(page: Page) {
-  page.route('**/api/data-catalog/**', (route) => {
+async function stubGovernance(page: Page) {
+  await page.route('**/api/v1/gateway/opsweave.data-catalog/api/data-catalog/**', (route) => {
     const url = route.request().url();
     const body = url.includes('governance-summary') ? GOVERNANCE_SUMMARY : { items: [] };
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -148,34 +168,34 @@ test('metric cards 1440/1024/390 x light/dark x en/zh-CN', async ({ browser }) =
           if (incidentId) {
             await page.goto('/app/incidents/' + incidentId);
             await expect(page.getByTestId('incident-timeline')).toBeVisible();
-            await expectCards(page, 4, label + ' incident');
+            await expectCards(page, 'incident', label + ' incident');
             expect(await columnsOf(page, '.summary-grid'), label + ' incident columns').toBe(2);
             await page.screenshot({ path: path.join(OUT, `incident__${label}.png`), fullPage: true });
             incidentCombos += 1;
           }
         }
 
-        stubJobs(page);
+        await stubJobs(page);
         await page.goto('/admin/jobs/' + JOB_ID);
         await expect(page.getByTestId('page-header')).toBeVisible();
-        await expectCards(page, 4, label + ' job');
-        expect(await columnsOf(page, '.summary-grid'), label + ' job columns').toBe(viewport.w > 768 ? 4 : 2);
-        await expect(page.locator('.summary-grid')).toContainText('1 / 3');
+        await expectCards(page, 'job', label + ' job');
+        expect(await columnsOf(page, '.job-stats'), label + ' job columns').toBe(viewport.w > 768 ? 4 : 2);
+        await expect(page.locator('.job-stats')).toContainText('1 / 3');
         await page.screenshot({ path: path.join(OUT, `job__${label}.png`), fullPage: true });
 
-        stubPipelines(page);
+        await stubPipelines(page);
         await page.goto('/admin/pipelines/' + PIPELINE_ID);
-        await expect(page.getByTestId('page-header')).toBeVisible();
-        await expectCards(page, 4, label + ' pipeline');
-        expect(await columnsOf(page, '.summary-grid'), label + ' pipeline columns').toBe(viewport.w > 768 ? 4 : 2);
-        await expect(page.locator('.summary-grid')).toContainText('r2');
+        await expect(page.getByTestId('pipeline-detail-page').locator('.page-header')).toBeVisible();
+        await expectCards(page, 'pipeline', label + ' pipeline');
+        expect(await columnsOf(page, '.console-metrics'), label + ' pipeline columns').toBe(viewport.w > 768 ? 4 : 2);
+        await expect(page.getByTestId('pipeline-stats')).toContainText('r2');
         await page.screenshot({ path: path.join(OUT, `pipeline__${label}.png`), fullPage: true });
 
-        stubGovernance(page);
+        await stubGovernance(page);
         await page.goto('/admin/governance');
-        await expect(page.locator('.metric-grid')).toBeVisible();
-        await expectCards(page, 4, label + ' governance');
-        expect(await columnsOf(page, '.metric-grid'), label + ' governance columns').toBe(viewport.w > 1024 ? 4 : 2);
+        await expect(page.locator('.console-metrics')).toBeVisible();
+        await expectCards(page, 'governance', label + ' governance');
+        expect(await columnsOf(page, '.console-metrics'), label + ' governance columns').toBe(viewport.w > 768 ? 4 : viewport.w > 640 ? 2 : 1);
         await page.screenshot({ path: path.join(OUT, `governance__${label}.png`), fullPage: true });
 
         await context.close();
@@ -188,7 +208,7 @@ test('metric cards 1440/1024/390 x light/dark x en/zh-CN', async ({ browser }) =
 
 test('a missing governance count is UNKNOWN, never a zero', async ({ page }) => {
   await login(page);
-  await page.route('**/api/data-catalog/**', (route) => {
+  await page.route('**/api/v1/gateway/opsweave.data-catalog/api/data-catalog/**', (route) => {
     const url = route.request().url();
     if (url.includes('governance-summary')) {
       return route.fulfill({
@@ -200,10 +220,14 @@ test('a missing governance count is UNKNOWN, never a zero', async ({ page }) => 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) });
   });
   await page.goto('/admin/governance');
-  const cards = page.locator('.metric-grid .ow-metric');
-  await expect(cards).toHaveCount(4);
-  await expect(cards.nth(0).locator('.ow-metric-value')).toHaveAttribute('data-metric-state', 'unknown');
-  await expect(cards.nth(2).locator('.ow-metric-value')).toHaveAttribute('data-metric-state', 'unknown');
-  await expect(cards.nth(0).locator('.value-token')).toHaveAttribute('data-value', 'UNKNOWN');
-  await expect(cards.nth(2).locator('.value-token')).toHaveAttribute('data-value', 'UNKNOWN');
+  const locale = process.env.OPSWEAVE_TEST_LOCALE || 'en';
+  const catalog = JSON.parse(fs.readFileSync(path.resolve('../../packages/platform-client/src/i18n/catalogs', locale + '.json'), 'utf8'));
+  // Wait for the rejected response. A pending measurement also has data-measured=false.
+  await expect(page.getByTestId('governance-failures').getByRole('status')).toHaveText(catalog['web.error.invalid']);
+  await expect(page.locator('.console-metrics .console-metric')).toHaveCount(4);
+  for (const id of ['datasets', 'lineage']) {
+    const card = page.getByTestId('governance-' + id);
+    await expect(card).toHaveAttribute('data-measured', 'false');
+    await expect(card.locator('dd:first-of-type')).toHaveText(catalog['state.unknown']);
+  }
 });

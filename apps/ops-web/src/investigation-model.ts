@@ -1,5 +1,5 @@
 import { api } from '@opsweave/platform-client';
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 
 /**
  * G12 Phase E: the bounded read-only AI investigator, as the Web shell sees it.

@@ -36,7 +36,6 @@ use uuid::Uuid;
 /// this constant is the one value the Ops-owned middleware is wired with. Moving
 /// it to a business module would have had Core name the application from a
 /// distance instead of explicitly, which is worse for the boundary, not better.
-#[cfg_attr(not(feature = "business-ops"), allow(dead_code))]
 pub const OPS_APPLICATION: &str = "opsweave.ops";
 
 /// One application as the caller is allowed to see it.
@@ -75,7 +74,7 @@ const BUILT_APPLICATIONS: &[&str] = &[
     "opsweave.console",
     // The Ops application exists only where its module is compiled.
     #[cfg(feature = "business-ops")]
-    "opsweave.ops",
+    OPS_APPLICATION,
 ];
 
 /// Whether this build can actually serve `application_id`.

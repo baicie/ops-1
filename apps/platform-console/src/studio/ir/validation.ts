@@ -1,4 +1,4 @@
-import { resolveInitialLocale, translate, type MessageKey, type TranslateParams } from '@opsweave/platform-client/i18n';
+import { resolveInitialLocale, translate, type MessageKey, type TranslateParams } from '@opsweave/platform-client/core/messages';
 import type { PipelineDefinition, PipelineNode } from '@opsweave/platform-client/contracts';
 import { findPort } from './adapter';
 import type { StudioIssue, StudioValidation } from './types';
@@ -15,7 +15,7 @@ const KNOWN_NODE_TYPES = new Set([
 ]);
 
 export function validatePipeline(definition: PipelineDefinition): StudioValidation {
-  // The IR layer runs outside React: resolve the active locale once per validation pass.
+  // The IR layer is framework-independent. Resolve the active locale once per validation pass.
   const locale = resolveInitialLocale();
   const t = (key: MessageKey, params?: TranslateParams) => translate(locale, key, params);
   const errors: StudioIssue[] = [];

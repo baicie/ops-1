@@ -6,7 +6,7 @@
 
 1. 读取 `AGENTS.md`、`docs/standards/06-ui-ux.md`、`apps/platform-web/src/{App.tsx,auth.tsx,extensions.tsx,components/Layout.tsx,styles.css,tailwind.config.cjs}`、`package.json`、现有 E2E 和 `contracts/`。
 2. 提交一份**真实路由图**：现有路由、实际页面、API、角色、插件贡献、旧 URL/深链、迁移目标、是否已有测试。
-3. 提交“已有与缺失”组件表：shadcn primitives、Tailwind、i18n、Design Tokens、Status、Table、Dialog、Command、Sidebar、Theme、VersionBadge。不要让后续 DSH 重写已完成内容。
+3. 提交“已有与缺失”组件表：shadcn primitives、Tailwind、i18n、Design Tokens、Status、Table、Dialog、Command、Sidebar、Theme、VersionBadge。后续步骤复用已经核验的组件。
 4. 对照最初 0.1.0 Incident 设计辨别平台管理页与业务页；不能将 Pipeline Studio 误认成 AI Investigation UI。
 5. 记录当前 `/api/v1/auth/me` 角色实际字段，审计全部 require_admin/require_operator 的敏感 API 与 operator 兼容行为。
 6. 评估 PR #11 是否已包含后续 G01/G02 的一部分；提出合理 Stacked PR 方案，创建**独立 Draft PR**（允许 commit/push，但禁止 merge）。

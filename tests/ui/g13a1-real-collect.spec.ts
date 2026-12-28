@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from './support/workbench-fixtures';
+import { openIncident } from './support/g13a1-ops';
 
 /**
  * G13-A.1 golden path, real stack.
@@ -22,8 +22,7 @@ const SKIP = !INCIDENT_ID || !SOURCE_ID
   : false;
 
 async function collectAndSave(page: import('@playwright/test').Page): Promise<number> {
-  await login(page);
-  await page.goto(`/app/incidents/${INCIDENT_ID}`);
+  await openIncident(page, INCIDENT_ID, 'admin');
   await expect(page.getByTestId('incident-evidence')).toBeVisible();
   // The panel is visible while it is still loading. Counting rows then reads 0
   // and makes the assertion race the first fetch; wait for the settled panel.
@@ -53,7 +52,7 @@ async function collectAndSave(page: import('@playwright/test').Page): Promise<nu
   return before + 1;
 }
 
-test.skip(SKIP, SKIP as string);
+test.skip(Boolean(SKIP), SKIP || undefined);
 
 test('a real Gateway/Node/OCI plugin supplies a saveable collection', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

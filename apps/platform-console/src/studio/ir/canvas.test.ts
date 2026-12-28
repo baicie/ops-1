@@ -9,7 +9,7 @@ const base = fixture as unknown as PipelineDefinition;
 const nodes = (): GraphNode[] => toGraph(base).nodes;
 
 describe('canvas change folding', () => {
-  it('writes a reported measurement onto the node so React Flow can un-hide it', () => {
+  it('records a measured size without mutating the previous node', () => {
     const before = nodes();
     expect(before.every((node) => node.measured === undefined)).toBe(true);
     const target = before[0];

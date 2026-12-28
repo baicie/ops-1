@@ -1,5 +1,6 @@
+import { signInOps, createOpsAccount as createSeededAccount } from './support/g12-zeus';
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
-import { adminSeed, createAccount as createSeededAccount } from './support/accounts';
+import { adminSeed } from './support/accounts';
 
 /**
  * G11 D4 - the real golden path, in a real browser against a real kernel and a real database.
@@ -50,11 +51,7 @@ let openId = '';
 let operatorIncidentId = '';
 
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', email);
-  await page.fill('input[type=password]', password);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, email, password);
 }
 
 /** Drops the session cookie so the next sign-in is a different account. */
@@ -152,8 +149,9 @@ test('the admin creates an incident, it survives a reload, evidence is verifiabl
   concludedId = await createIncident(page, title);
   const detail = page.getByTestId('incident-detail');
   await expect(detail).toHaveAttribute('data-incident-id', concludedId);
-  await expect(page.getByRole('heading', { level: 1, name: 'Incidents', exact: true })).toBeVisible();
-  await expect(page.getByTestId('page-header')).toContainText(title);
+  await expect(detail.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(detail.getByRole('heading', { level: 1 })).toHaveText('Incidents');
+  await expect(page.getByTestId('incident-detail').locator('header.page-header')).toContainText(title);
   // The record says where it came from: a manual entry, because that is the only way this page writes.
   await expect(page.getByTestId('incident-detail-source')).toHaveAttribute('data-source', 'MANUAL');
   await expect(page.locator('[data-testid="incident-detail-status"] [data-status]')).toHaveAttribute('data-status', 'OPEN');
@@ -163,8 +161,9 @@ test('the admin creates an incident, it survives a reload, evidence is verifiabl
   // 2. Reload: the record is in the database, not in component state.
   await page.reload();
   await expect(detail).toHaveAttribute('data-incident-id', concludedId);
-  await expect(page.getByRole('heading', { level: 1, name: 'Incidents', exact: true })).toBeVisible();
-  await expect(page.getByTestId('page-header')).toContainText(title);
+  await expect(detail.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(detail.getByRole('heading', { level: 1 })).toHaveText('Incidents');
+  await expect(page.getByTestId('incident-detail').locator('header.page-header')).toContainText(title);
 
   // 3. Evidence whose source and content reference are read back as typed.
   const contentRef = 'sha256:g11-e2e-' + RUN + '-log-excerpt';
@@ -377,7 +376,7 @@ test('the loading state is a real pending read, and a real transport failure is 
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 1500, downloadThroughput: 250000, uploadThroughput: 250000 });
-  await page.locator('[data-incident-row="' + concludedId + '"] a.ow-ident-link').click();
+  await page.locator('[data-incident-row="' + concludedId + '"] a[href="/app/incidents/' + concludedId + '"]').click();
   const pending = page.getByTestId('incident-detail');
   await expect(pending).toHaveAttribute('data-detail-state', 'loading');
   await page.screenshot({ path: SHOTS + '/10-loading-state.png', fullPage: true });
@@ -409,8 +408,11 @@ test('the loading state is a real pending read, and a real transport failure is 
   await expect(page.locator('[data-evidence-row]').first()).toBeVisible();
   await page.screenshot({ path: SHOTS + '/11-offline-refresh-stale.png', fullPage: true });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  await page.getByTestId('incident-refresh').click();
-  await expect(page.getByTestId('incident-freshness')).toHaveCount(0);
+  const recovered = page.waitForResponse('**/api/v1/incidents/' + concludedId + '/evidence');
+  await page.getByTestId('incident-refresh').getByRole('button').click();
+  expect((await recovered).status()).toBe(200);
+  await expect(stale).toHaveAttribute('data-stale', 'false');
+  await expect(page.getByTestId('incident-evidence')).toHaveAttribute('data-evidence-state', 'present');
 });
 /**
  * AGENTS.md requires a UI change to be reviewed at 1440/1024/390 in both themes. This test takes
@@ -431,14 +433,21 @@ test('the list and the detail survive 1440/1024/390 in both themes, and the head
   for (const theme of ['light', 'dark'] as const) {
     const current = await page.evaluate(() => document.documentElement.dataset.theme);
     if (current !== theme) {
-      await page.getByTestId('theme-toggle').click();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByTestId('theme-switch').getByRole('button').click();
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
     }
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const [path, name] of [['/app/incidents', 'list'], ['/app/incidents/' + concludedId, 'detail']] as const) {
         await page.goto(path);
-        await expect(page.locator('[data-testid="incident-detail"], [data-testid="incidents-page"]').first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (name === 'detail') {
+          await expect(page.getByTestId('incident-detail')).toHaveAttribute('data-incident-id', concludedId);
+          await expect(page.getByTestId('incident-evidence')).toHaveAttribute('data-evidence-state', 'present');
+        } else {
+          await expect(page.locator('[data-incident-row="' + concludedId + '"]')).toBeVisible();
+        }
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow, path + ' at ' + width + '/' + theme).toBeLessThanOrEqual(1);
         // The document-level number is not enough. A long unbreakable run (the verdict's

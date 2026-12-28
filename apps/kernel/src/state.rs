@@ -16,11 +16,39 @@ pub struct AppState {
 #[derive(Default)]
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, VecDeque<Instant>>>,
+    #[cfg(feature = "business-ops")]
+    requests: Mutex<HashMap<String, VecDeque<Instant>>>,
 }
 
 const MAX_RATE_LIMIT_BUCKETS: usize = 10_000;
 
 impl RateLimiter {
+    /// Count accepted requests atomically. Exhausting the bounded set of
+    /// buckets must not let a new caller evict an existing limit.
+    #[cfg(feature = "business-ops")]
+    pub(crate) fn admit(&self, key: &str, limit: usize, window: Duration) -> bool {
+        let now = Instant::now();
+        let mut buckets = self.requests.lock().unwrap_or_else(|p| p.into_inner());
+        if buckets.len() >= MAX_RATE_LIMIT_BUCKETS {
+            prune_buckets(&mut buckets, now, window);
+        }
+        if buckets.len() >= MAX_RATE_LIMIT_BUCKETS && !buckets.contains_key(key) {
+            return false;
+        }
+        let bucket = buckets.entry(key.to_owned()).or_default();
+        while bucket
+            .front()
+            .is_some_and(|t| now.duration_since(*t) > window)
+        {
+            bucket.pop_front();
+        }
+        if bucket.len() >= limit {
+            return false;
+        }
+        bucket.push_back(now);
+        true
+    }
+
     pub fn is_limited(&self, key: &str, max: usize, window: Duration) -> bool {
         self.is_limited_at(key, max, window, Instant::now())
     }

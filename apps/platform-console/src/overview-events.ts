@@ -1,4 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 
 /**
  * The audit vocabulary the Overview ledger can read as sentences.

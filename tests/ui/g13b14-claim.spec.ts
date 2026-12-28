@@ -82,6 +82,11 @@ test.beforeAll(async ({ request, playwright }) => {
       data: { userId },
     });
     expect(granted.ok()).toBeTruthy();
+    // Application entry and workspace membership are independent. Only the
+    // three new fixture users may enter Ops, with their existing roles.
+    expect(userId).toMatch(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
+    psql(`INSERT INTO kernel.application_grants (application_id, user_id)
+          VALUES ('opsweave.ops', '${userId}') ON CONFLICT DO NOTHING`);
   }
 
   const incidents: string[] = [];
@@ -109,12 +114,13 @@ test.afterAll(async ({ request }) => {
 });
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', email);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid="login-submit"]');
+  await page.goto('/app/login');
+  await page.getByTestId('login-email').fill(email);
+  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-submit').getByRole('button').click();
   await expect(page).not.toHaveURL(/\/login/);
   await page.goto('/app/incidents');
+  await expect(page.getByTestId('incidents-page')).toBeVisible();
 }
 
 async function setTheme(page: Page, theme: 'light' | 'dark') {
@@ -178,7 +184,9 @@ test('a conflict is explained and the queue refreshes', async ({ browser, playwr
   await rival.dispose();
 
   await row.locator('[data-testid=incident-claim-button]').click();
-  await expect(page.locator('.toast-danger')).toContainText('Another operator claimed this incident first');
+  const error = page.getByTestId('incident-claim-error');
+  await expect(error).toHaveAttribute('data-error-code', 'INCIDENT_CLAIM_TAKEN');
+  await expect(error).toContainText('Another operator claimed this incident first');
   await expect(page.locator(`[data-testid=incident-claim-row][data-incident-id="${fixture.incidents[1]}"]`)).toHaveCount(0);
   await context.close();
 });
@@ -239,7 +247,7 @@ test('390px renders the queue as cards, and the loading and network states are d
   await expect(failedPage.locator('[data-testid=incident-claim-failed]')).toBeVisible();
   await failedPage.screenshot({ path: path.join(OUT, 'queue-failed-1024-light.png'), fullPage: true });
   await failedPage.unroute('**/api/v1/incidents/claimable');
-  await failedPage.getByRole('button', { name: /retry/i }).first().click();
+  await failedPage.getByTestId('incident-claim-refresh').getByRole('button').click();
   await expect(failedPage.locator(`[data-testid=incident-claim-row][data-incident-id="${fixture.incidents[3]}"]`)).toBeVisible();
   await failedContext.close();
 });

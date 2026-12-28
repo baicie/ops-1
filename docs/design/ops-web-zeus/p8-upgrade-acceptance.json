@@ -1,0 +1,326 @@
+{
+  "scope": "P8.1-local-dev-only",
+  "owner": "Codex",
+  "baseSha": "677ebfba4e490c5d103f874518268edcb3c0c25a",
+  "exitCode": 0,
+  "command": "python3 -B tests/acceptance/p8-local-upgrade.py --kernel \"$KERNEL\" --opsctl \"$OPSCTL\" --set \"$P6_SET\" --scratch-parent \"$PRIVATE_PARENT\"",
+  "scripts": {
+    "tests/acceptance/p8-local-upgrade.py": "bf4072268848c4d7119873216ca1a7b00a0b0d1743155bf03721168de9032b5a",
+    "tests/acceptance/p6-plugin-build.py": "bbc98f21d386372b3115d445365941fbb75d84b3b36de5a4f8fe838e3c2c245a",
+    "tests/acceptance/p6-plugin-build.test.py": "7f26f8f5f78540137657d4e920c544f6e4fee930381ce911c7cf4f6ad7d2a413",
+    "tests/acceptance/zeus-baseline-plugins-runtime.py": "a6f8b4ee52542f95d41674f30dd142e6ab3fa010fd8e35c94d33dbc9f7677d7d",
+    "tests/acceptance/cluster-observation-local.py": "72d6e8157d38b6dfe85e2d50bbae8bbede439667494adf4e2f6b5fa87dbfda3b",
+    "tests/acceptance/zeus-signed-plugins.py": "8b6791f122730bf52a1ba14c4eaab6e33e333138787779e3f4ba9ce671c9f896"
+  },
+  "rawSha256": "5b6d1bf10af4aed6c74f7d8aa38ccb38148b794abfe4960a04f1356634d8b20a",
+  "failedAttempts": [
+    {
+      "at": "2026-12-27T14:20:49.128Z",
+      "rawSha256": "69516a057ad201586795cd9aba97292b7f493e7621b18d98bca2419d72d824fc",
+      "exitCode": 1,
+      "failure": "2026-12-27T14:21:12.636Z",
+      "cleanup": {
+        "at": "2026-12-27T14:21:12.626Z",
+        "elapsedMs": 23728,
+        "event": "closed",
+        "privateDatabaseRemoved": true,
+        "kernelExited": true
+      },
+      "reason": "candidate retirement used camelCase instead of expected_generation (JSONDecodeError)"
+    },
+    {
+      "at": "2026-12-27T14:21:46.850Z",
+      "rawSha256": "9d9fddd253509c690fec406d2bb9f3713743e6e329941cd18b0729fc1ce02129",
+      "exitCode": 1,
+      "failure": "2026-12-27T14:24:13.921Z",
+      "cleanup": {
+        "at": "2026-12-27T14:24:13.899Z",
+        "elapsedMs": 148629,
+        "event": "closed",
+        "privateDatabaseRemoved": true,
+        "kernelExited": true
+      },
+      "reason": "readback returned HTTP 503 immediately after READY, before waiting for desired START"
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-27T14:26:12.393Z",
+      "elapsedMs": 381,
+      "event": "DEV_ONLY",
+      "adapter": "dev-only-protocol-fixture-no-oci",
+      "kernel": "504c8f3d8a380cf215229cfd896fb3fe61681f9328f840ce4c9569285286bf7d",
+      "opsctl": "71026369f7acdc73ac1630da58af36215a8227070a7f63c7d60caa2b5dbe9458",
+      "oci": false,
+      "releasePin": "sha256:7bb72bfd4c9d0202a0321cd741950a2a8ab5b4d01ad56377b1b71bbbc3ee8ae8"
+    },
+    {
+      "at": "2026-12-27T14:26:14.928Z",
+      "elapsedMs": 2912,
+      "event": "plugin-source",
+      "name": "data-catalog",
+      "sourceSha256": "08b2120c8d8286f63f25995944267107d0a1b454bad649de81044cc278fd2c82",
+      "loopbackSha256": "5b924ce84bfde21f1d7501723f13c3e79f022930872196209bca37a80b9bc010",
+      "lock": "b03ca74141b7d57de6cbca9359029b50d000fcf43ebf45ef1aef851f65fea8a2"
+    },
+    {
+      "at": "2026-12-27T14:26:18.037Z",
+      "elapsedMs": 6019,
+      "event": "database-ready",
+      "transport": "private-unix-socket",
+      "version": "170010"
+    },
+    {
+      "at": "2026-12-27T14:26:18.038Z",
+      "elapsedMs": 6020,
+      "event": "starting",
+      "mode": "off",
+      "invalidPolicy": false
+    },
+    {
+      "at": "2026-12-27T14:26:19.292Z",
+      "elapsedMs": 7273,
+      "event": "ready",
+      "mode": "off"
+    },
+    {
+      "at": "2026-12-27T14:26:20.157Z",
+      "elapsedMs": 8138,
+      "event": "private-bundles",
+      "publisherFingerprint": "sha256:d4541745ea6be0789eaf51732613c08733e22f23002e983683397f9d2f9ecfde",
+      "zips": {
+        "0.0.1": "sha256:776eea078278ef576b787aa0562b8eadcaa2608a0e49206cadfc436b3f35b5b2",
+        "0.0.2": "sha256:b18ae97b44e2712621b090b60dbbb27f06c1ae46e475b064e0b804c984c2089d",
+        "0.0.3": "sha256:d2e8e3063eae133a64c2898eb3b0d843fe2f227ac9d3829a543013596fb2a79d"
+      },
+      "imageReference": "localhost:51479/opsweave/data-catalog@sha256:635c6ae2f497642664ef5cdba3f9369e97007d8570321a1ee7989db6e5ade651"
+    },
+    {
+      "at": "2026-12-27T14:26:23.474Z",
+      "elapsedMs": 11453,
+      "event": "active",
+      "name": "data-catalog",
+      "version": "0.0.1",
+      "generation": 1,
+      "resumed": false
+    },
+    {
+      "at": "2026-12-27T14:26:23.911Z",
+      "elapsedMs": 11890,
+      "event": "retained",
+      "after": "baseline",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:26:23.942Z",
+      "elapsedMs": 11921,
+      "event": "signature-refused",
+      "status": 400,
+      "code": "SIGNATURE_OR_BUNDLE_INVALID",
+      "zip": "sha256:49959d1e5f8c3afbf363a5bee4f928d1038d173849893e156ceb54aef0930333"
+    },
+    {
+      "at": "2026-12-27T14:26:24.087Z",
+      "elapsedMs": 12066,
+      "event": "retained",
+      "after": "signature",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:26:24.121Z",
+      "elapsedMs": 12100,
+      "event": "schema-downgrade-refused",
+      "status": 409,
+      "code": "SCHEMA_INCOMPATIBLE",
+      "current": 2,
+      "requestedShape": 1
+    },
+    {
+      "at": "2026-12-27T14:26:24.232Z",
+      "elapsedMs": 12211,
+      "event": "retained",
+      "after": "schema-downgrade",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:26:26.751Z",
+      "elapsedMs": 14729,
+      "event": "runtime-mismatch",
+      "expected": "0.0.2",
+      "actual": "0.0.1",
+      "status": 200
+    },
+    {
+      "at": "2026-12-27T14:26:26.802Z",
+      "elapsedMs": 14780,
+      "event": "activation-refused",
+      "version": "0.0.2",
+      "reason": "RUNTIME_VERSION_MISMATCH",
+      "status": 409,
+      "code": "DEPLOYMENT_NOT_READY"
+    },
+    {
+      "at": "2026-12-27T14:26:26.913Z",
+      "elapsedMs": 14891,
+      "event": "retained",
+      "after": "RUNTIME_VERSION_MISMATCH",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:26:27.624Z",
+      "elapsedMs": 15602,
+      "event": "cleanup-unconfirmed",
+      "devProcessIdRetained": true,
+      "oci": false
+    },
+    {
+      "at": "2026-12-27T14:26:27.673Z",
+      "elapsedMs": 15651,
+      "event": "candidate-stopped",
+      "version": "0.0.2",
+      "processExited": true
+    },
+    {
+      "at": "2026-12-27T14:26:31.241Z",
+      "elapsedMs": 19218,
+      "event": "retained",
+      "after": "startup-pending",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:28:00.762Z",
+      "elapsedMs": 108732,
+      "event": "startup-timeout",
+      "probes": 90,
+      "status": 401,
+      "elapsedSeconds": 90
+    },
+    {
+      "at": "2026-12-27T14:28:00.974Z",
+      "elapsedMs": 108944,
+      "event": "activation-refused",
+      "version": "0.0.3",
+      "reason": "STARTUP_PROBE_TIMEOUT",
+      "status": 409,
+      "code": "DEPLOYMENT_NOT_READY"
+    },
+    {
+      "at": "2026-12-27T14:28:01.629Z",
+      "elapsedMs": 109599,
+      "event": "retained",
+      "after": "STARTUP_PROBE_TIMEOUT",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:28:02.260Z",
+      "elapsedMs": 110230,
+      "event": "candidate-stopped",
+      "version": "0.0.3",
+      "processExited": true
+    },
+    {
+      "at": "2026-12-27T14:28:12.070Z",
+      "elapsedMs": 120040,
+      "event": "heartbeat-lost",
+      "node": "UNREACHABLE",
+      "state": "UNREACHABLE",
+      "desiredAction": "STOP",
+      "gateway": 503,
+      "forwards": 0,
+      "devProcessIdRetained": true,
+      "processReady": true
+    },
+    {
+      "at": "2026-12-27T14:28:15.121Z",
+      "elapsedMs": 123094,
+      "event": "heartbeat-restored",
+      "nodeInstanceIntent": [
+        [
+          "READY",
+          "READY",
+          "STOP"
+        ],
+        [
+          "READY",
+          "READY",
+          "START"
+        ]
+      ]
+    },
+    {
+      "at": "2026-12-27T14:28:16.158Z",
+      "elapsedMs": 124127,
+      "event": "retained",
+      "after": "heartbeat-restored",
+      "generation": 1,
+      "version": "0.0.1",
+      "revisionDigest": "sha256:140fa57fb281b787650c9b14458c2dd66cb544e92f965bf60ba12ef60788e4de",
+      "instanceDigest": "sha256:4c2aa751f6b857f45b385ebe3d60e01d46ccb0b46f3e566134a0c3d71d3dd027",
+      "recordDigest": "sha256:3ea41c5911602e0599edd49f6402ecb022725a01de77bad050064b8dbb9633ff",
+      "sqlDigest": "sha256:9a8378c910b47109138dc58f8cbc22e397400de791b422d5908dbab5353ba676",
+      "gateway": 200,
+      "forwards": 1
+    },
+    {
+      "at": "2026-12-27T14:28:24.191Z",
+      "elapsedMs": 132161,
+      "event": "closed",
+      "privateDatabaseRemoved": true,
+      "kernelExited": true
+    },
+    {
+      "at": "2026-12-27T14:28:24.194Z",
+      "elapsedMs": 132163,
+      "event": "P8.1-local-passed",
+      "releaseApproval": false
+    }
+  ],
+  "limits": [
+    "Development Node protocol adapter reports actual child process identifiers. No Docker or OCI claim.",
+    "The declined downgrade is a dataset schema change from v2 to the v1 field set. No plugin storage rollback was requested.",
+    "The startup deadline covers a failing candidate startup path. The production Node monitor was not used."
+  ],
+  "releaseApproval": false
+}

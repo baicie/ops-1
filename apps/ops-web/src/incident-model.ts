@@ -1,4 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 import { claimActions } from './incident-claims';
 import type { StatusTone } from '@opsweave/ui/status-tone';
 import type { BusinessWorkspace, Role } from '@opsweave/platform-client/contracts';
@@ -1277,7 +1277,7 @@ export function incidentCountKnown(state: IncidentListState): boolean {
  * claim a span the data does not have.
  */
 export interface IncidentRun {
-  /** The newest row of the run; its id keys the React element and opens the detail page. */
+  /** The newest row of the run; its id keys the list row and opens the detail page. */
   head: IncidentView;
   /** Rows in the run, newest first. Length 1 is an ordinary row. */
   rows: IncidentView[];

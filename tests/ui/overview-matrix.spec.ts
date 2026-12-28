@@ -30,13 +30,9 @@ const LOCALES = ['en', 'zh-CN'] as const;
 async function login(page: Page): Promise<void> {
   await page.goto('/login');
   const email = page.locator('input[type=email]');
-  // A storage state from an earlier session can already be signed in; accept that rather than
-  // waiting for a form the app will not draw.
-  if (await email.count()) {
-    await email.fill(ADMIN_EMAIL);
-    await page.fill('input[type=password]', ADMIN_PASSWORD);
-    await page.click('[data-testid=login-submit]');
-  }
+  await email.fill(ADMIN_EMAIL);
+  await page.fill('input[type=password]', ADMIN_PASSWORD);
+  await page.click('[data-testid=login-submit]');
   await page.waitForURL((url) => !/\/login$/.test(url.pathname), { timeout: 20_000 });
 }
 
@@ -64,7 +60,7 @@ test('overview matrix 1440/1024/390 x light/dark x en/zh-CN', async ({ browser }
         // the page's own proof that the data path completed, not a skeleton.
         await page.waitForSelector('[data-testid="overview-modules"]', { timeout: 20_000 });
 
-        await expect(page.getByTestId('page-header'), label).toBeVisible();
+        await expect(page.getByTestId('overview-page').locator('.page-header'), label).toBeVisible();
         await expect(page.locator('[data-health]'), label).toHaveCount(1);
         await expect(page.getByTestId('overview-sources'), label).toBeVisible();
         await expect(page.getByTestId('overview-audit'), label).toBeVisible();
@@ -73,7 +69,7 @@ test('overview matrix 1440/1024/390 x light/dark x en/zh-CN', async ({ browser }
         expect(overflow, `${label} horizontal overflow`).toBeLessThanOrEqual(1);
 
         if (viewport.w >= 769) {
-          const headerHeight = await page.getByTestId('page-header').evaluate(
+          const headerHeight = await page.getByTestId('overview-page').locator('.page-header').evaluate(
             (element) => Math.round(element.getBoundingClientRect().height),
           );
           expect(headerHeight, `${label} header height`).toBe(80);

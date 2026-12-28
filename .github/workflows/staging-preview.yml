@@ -944,8 +944,8 @@ jobs:
           pnpm --filter @opsweave/data-catalog-web build
           pnpm --filter @opsweave/data-integration-web build
           for name in data-catalog data-integration; do
-            test -f "plugins/$name/web/dist/remoteEntry.js" \
-              || { echo "::error::the $name web build produced no remoteEntry.js; the bundle would ship without a UI"; exit 1; }
+            test -f "plugins/$name/web/dist/remoteEntry.zeus-v1.js" \
+              || { echo "::error::the $name web build produced no remoteEntry.zeus-v1.js; the bundle would ship without a UI"; exit 1; }
           done
           bash -n scripts/publish-data-plugins.sh
           tar czf /tmp/opsweave-data-plugins.tgz \
@@ -1943,7 +1943,7 @@ jobs:
   # Why parallel: the three used to be three steps of one job, run one after another, and they share
   # no mutable state. studio.spec.ts writes (draft create/save, one publish on host-metrics-pipeline,
   # one job submission); visual-layout.spec.ts only reads geometry of the same pages (card count and
-  # box heights, canvas box, .studio-rf-node presence, page overflow) and asserts no data value a
+  # box heights, canvas box, .studio-graph-node presence, page overflow) and asserts no data value a
   # publish would change; visual.spec.ts touches no pipeline at all (overview/plugins/nodes/activity/
   # access/settings matrices, the /ext/trusted-team/hello extension and an instance log stream). The
   # editor opens the published revision unless a draft is explicitly created ("Create draft",

@@ -1,8 +1,8 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 
 /**
  * Every admin destination now lives under the /admin prefix (G04); the pre-G04 paths are
- * answered by the compatibility table in src/surface.tsx.
+ * answered by the compatibility table in platform-client/core/access.
  */
 export const ADMIN_SURFACE_PREFIX = '/admin';
 

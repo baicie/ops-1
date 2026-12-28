@@ -6,3 +6,8 @@ packages:
   - "tests/ui"
   - "plugins/data-catalog/web"
   - "plugins/data-integration/web"
+
+# Only the custom element entry is used. Do not install framework adapters.
+overrides:
+  '@zeus-web/button@0.2.0-rc.8>@zeus-js/output-react-wrapper': '-'
+  '@zeus-web/button@0.2.0-rc.8>@zeus-js/output-vue-wrapper': '-'

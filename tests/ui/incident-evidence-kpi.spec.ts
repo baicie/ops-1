@@ -165,6 +165,6 @@ test('a successful read with rows shows the verified/total ratio', async ({ page
   await expectKpiState(page, 'incidentEvidence', 'ready', String(rows));
   // Assert the numerator as well as the denominator: an empty substring check would pass even
   // if the card printed the row count instead of the kernel-verified count.
-  await expectKpiState(page, 'incidentVerified', 'ready', `${verified}/${rows}`);
-  await expect(kpi(page, 'incidentVerified').locator('.ow-metric-den')).toHaveText(`/${rows}`);
+  await expectKpiState(page, 'incidentVerified', 'ready', `${verified} / ${rows}`);
+  await expect(kpi(page, 'incidentVerified').locator('.ow-metric-value > span')).toHaveText(`${verified} / ${rows}`);
 });
