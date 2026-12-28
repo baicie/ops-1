@@ -37,7 +37,7 @@ Codex 于 2026-12-26T04:26:38Z 逐张审阅 Chromium 的 28 张原始截图。�
 
 ## 复现与验收边界
 
-- 浏览器 fixture 使用已构建的本机 Ops Web，要求 `OPSWEAVE_URL` 指向回环站点，支持 `/app/*` 深链。将 `OPS_CLUSTER_VISUAL_OUT` 指向仓库外的私有临时目录。每次运行创建独立的 `cluster-fixture-*` 目录。文件名由 `list` 或 `detail`、宽度、主题、语言组成，另含 `unknown-*` 及 `revoked-1440.png`。原始证据在受控目录保留，未写入仓库的基线库。
+- 浏览器 fixture 使用已构建的本机 Ops Web，要求 `OPSWEAVE_URL` 指向回环站点，支持 `/app/*` 深链。将 `OPS_CLUSTER_VISUAL_OUT` 指向仓库外的私有临时目录。每次运行创建独立的 `cluster-fixture-*` 目录。[浏览器用例](../../tests/ui/cluster-observation.spec.ts)按视图、宽度、主题和语言命名列表与详情截图，另存未知状态和 1440 像素宽度下的撤权结果。这些截图仅保留在本轮受控目录，不属于仓库的基线库。
 - 实机套件为独立入口。需要 `OPSWEAVE_CLUSTER_REAL=1`、`OPSWEAVE_URL`、只读账号的 `OPSWEAVE_TEST_EMAIL`、`OPSWEAVE_TEST_PASSWORD` 和获准的 `OPS_CLUSTER_WORKSPACE_ID`、`OPS_CLUSTER_ID`。使用仓库外独立的 `OPS_CLUSTER_VISUAL_OUT`。远端仅接受 HTTPS 且必须列入显式允许的 `OPSWEAVE_AUTHORIZED_ORIGINS`，以逗号分隔。优先使用本地回环。不得将凭据或站点信息写入仓库。
 - 实机入口用一次登录会话读取真实应用，校验列表与详情均收到成功响应和私有、禁止缓存的响应头。默认 `OPS_CLUSTER_PHASE=measured` 检验三项当前 HTTP 结果并产生 24 张截图。另有 `http-failure`、`gap`、`recovered`、`revoked`，分别核对 503、未知和历史、全部 2xx、深链拒绝。准备状态由受控环境负责，浏览器不执行故障注入或配置写入。
 - `first-results` 在 1440 宽度核对首次接入。按[操作手册](../design/cluster-observation-p1/06-pilot-runbook.md)提供模板和创建回执。仅在同一画面中三条可见行与本次详情的目标、采集点、当前状态、时间及 HTTP 码一致时停表。过期、历史、重复行、错误空间和重放回执均不能通过。矩阵结束时间不能倒推首次可见时间。

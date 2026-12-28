@@ -315,6 +315,8 @@ jobs:
       - run: node --test tests/ci/zeus-development.test.mjs
       - run: node --test tests/ci/zeus-p012.test.mjs tests/ci/zeus-p012-perf.test.mjs
       - run: node --test tests/ci/zeus-p345.test.mjs tests/ci/p3-site.test.mjs
+      - run: node --test tests/ci/p6-signed-set.test.mjs tests/ci/p8-upgrade.test.mjs tests/ci/p678-site.test.mjs
+      - run: node --test tests/ci/zeus-p678.test.mjs tests/acceptance/zeus-p678-performance.test.mjs
       - run: node --check tests/acceptance/p3-single-browser.mjs
       - run: node --test --test-concurrency=1 tests/acceptance/p3-single-target.test.mjs
       - run: python3 -B tests/acceptance/single-oci-service.test.py
@@ -1018,7 +1020,8 @@ jobs:
         run: |
           set -euo pipefail
           pnpm --fail-if-no-match --filter @opsweave/ops-web build
-          export OPS_ZEUS_VISUAL_OUT="$(mktemp -d)"
+          OPS_ZEUS_VISUAL_OUT="$(mktemp -d)"
+          export OPS_ZEUS_VISUAL_OUT
           export OPS_CLUSTER_VISUAL_OUT="$OPS_ZEUS_VISUAL_OUT"
           pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test ops-zeus-fixtures.spec.ts ops-zeus-incidents.spec.ts ops-zeus-extensions.spec.ts cluster-observation.spec.ts cluster-history-preview.spec.ts sources-audit.spec.ts --config=playwright.ops-zeus-fixtures.config.ts
           pnpm --fail-if-no-match --filter @opsweave/platform-console build
@@ -1026,7 +1029,8 @@ jobs:
           pnpm --workspace-concurrency=1 --fail-if-no-match --filter './plugins/*/web' run build
           pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test console-zeus-nodes.spec.ts console-zeus-management.spec.ts console-zeus-studio.spec.ts console-zeus-plugins.spec.ts --config=playwright.console-zeus-fixtures.config.ts
           node --test tests/ci/cluster-first-results.test.mjs
-          export OPS_CLUSTER_VISUAL_OUT="$(mktemp -d)"
+          OPS_CLUSTER_VISUAL_OUT="$(mktemp -d)"
+          export OPS_CLUSTER_VISUAL_OUT
           pnpm --fail-if-no-match --filter @opsweave/ui-tests exec playwright test cluster-observation.spec.ts --workers=1 --output "$OPS_CLUSTER_VISUAL_OUT/results"
   # G13-B1.6: a committed Evidence effect survives the crash window between
   # "evidence committed" and "job success confirmed". The fixture row is the

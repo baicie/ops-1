@@ -4,7 +4,7 @@
 
 ## 研发验收结果
 
-**P6–P8 在指定单机和本机隔离环境完成研发验收。** [单机部署与回收](../ui/opsweave-p678-site.md)和[Zeus 研发报告](../ui/opsweave-p678-zeus.md)分别记录现场与本机的验证范围。[汇总回执](../design/ops-web-zeus/p678-acceptance.json)可用 `node tests/ci/check-zeus-p678.mjs` 复核。
+**P6–P8 在指定单机和本机隔离环境完成研发验收。** [单机部署与回收](../ui/opsweave-p678-site.md)和[Zeus 研发报告](../ui/opsweave-p678-zeus.md)分别记录现场与本机的验证范围。[汇总回执](../design/ops-web-zeus/p678-acceptance.json)可用 `node tests/ci/check-zeus-p678.mjs --historical-c9` 复核。
 
 | 范围 | 实现 | 实测与限制 |
 | --- | --- | --- |

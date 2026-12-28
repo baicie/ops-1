@@ -2813,7 +2813,11 @@ fn parse_cgroup_cpu_max(text: &str) -> Option<f64> {
     let mut fields = text.split_whitespace();
     let quota: f64 = fields.next()?.parse().ok()?;
     let period: f64 = fields.next()?.parse().ok()?;
-    (quota > 0.0 && period > 0.0).then(|| quota / period)
+    if quota > 0.0 && period > 0.0 {
+        Some(quota / period)
+    } else {
+        None
+    }
 }
 
 /// cgroup v2 reports "max" for an unlimited cgroup and cgroup v1 reports a
@@ -2861,7 +2865,16 @@ processor	: 3
         assert_eq!(parse_cgroup_cpu_max("100000 100000"), Some(1.0));
         assert_eq!(parse_cgroup_cpu_max("150000 100000"), Some(1.5));
         assert_eq!(parse_cgroup_cpu_max("max 100000"), None);
-        assert_eq!(parse_cgroup_cpu_max(""), None);
+        for invalid in [
+            "",
+            "0 100000",
+            "-1 100000",
+            "100000 0",
+            "100000 -1",
+            "NaN 1",
+        ] {
+            assert_eq!(parse_cgroup_cpu_max(invalid), None, "{invalid}");
+        }
     }
 
     #[test]

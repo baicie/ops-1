@@ -143,6 +143,8 @@ C6 抓取全页截图时触发 1×1 临时布局，3 个 1440 场景失败。修
 
 ## 如何复核
 
+合入检查修正了 Node 的 CPU 配额解析表达式，并新增非正配额、非正周期和无效值测试。Kernel 存储测试模块移至文件末尾。保留原始回执。下列 `--historical-c9` 模式单独标记历史证据，核验合入时的新输入摘要和当时的 C9 摘要。它不为变更后的 Node 签发现场验收，未指定该选项时仍要求所有摘要与原件完全一致。
+
 [复核程序](../../tests/ci/check-zeus-p678.mjs)读取 65 项研发覆盖关系，其中运维 17、平台 26、旧地址 19、插件 3。先核对原始 27 组，再加 3 组性能和 2 组稳定性。P3 与 C5 使用各自的历史入口复核。正式产品验收另走独立审批，`node tests/ci/check-zeus-routes.mjs --require-complete` 读取发布清单，仍为 0/65，退出 1。没有写入发布授权。
 
 以下路径变量分别指向隔离试验原件、签名集所在目录、C9 汇总目录和 C5 旧证据目录。公开回执可以单独复核。包含截图、内部路径和逐请求日志的原件不入库。下列检查不启动部署。
@@ -153,8 +155,8 @@ node tests/ci/check-zeus-p345.mjs --historical-c5 --evidence-dir "$C5_PRIVATE/ru
 node tests/ci/check-p6-signed-set.mjs --evidence-dir "$SIGNED/set"
 node tests/ci/check-p8-upgrade.mjs --evidence-dir "$SIGNED"
 node tests/ci/check-p678-site.mjs --evidence-dir "$SITE"
-node tests/ci/check-zeus-p678.mjs
-node tests/ci/check-zeus-p678.mjs --evidence-dir "$C9_PRIVATE"
+node tests/ci/check-zeus-p678.mjs --historical-c9
+node tests/ci/check-zeus-p678.mjs --historical-c9 --evidence-dir "$C9_PRIVATE"
 python3 -B tests/acceptance/p3-history-audit.py --history "$C9_PRIVATE/history.jsonl" \
   --offline "$C9_PRIVATE/offline.json" --plugin-ui "$C9_PRIVATE/plugin-ui.jsonl"
 node tests/acceptance/zeus-p678-performance.mjs "$C9_PRIVATE/performance" "$C9_SHA256"

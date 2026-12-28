@@ -447,148 +447,6 @@ async fn record_failed_migration(
     .await;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{has_transaction_control, safe_names, split_sql_statements};
-
-    /// The role gate on the storage read paths.
-    ///
-    /// `get_binding` and `list_migrations` took `_auth: AuthUser` - any session at
-    /// all, Viewer included - while the write endpoints beside them required
-    /// admin. The asymmetry pointed the wrong way: changing a binding was guarded
-    /// and LEARNING ABOUT EVERY binding was not, and the binding carries
-    /// `credential_ref`, the name of the secret the storage role uses.
-    ///
-    /// This asserts the rule the handlers now call, not a live HTTP response: the
-    /// handlers are thin wrappers whose only decision IS this call.
-    #[test]
-    fn the_storage_read_paths_require_more_than_a_session() {
-        use crate::auth::AuthUser;
-        use opsweave_contracts::Role;
-        use uuid::Uuid;
-
-        let user = |role: Role| AuthUser {
-            user_id: Uuid::new_v4(),
-            email: "u@example.invalid".into(),
-            display_name: "u".into(),
-            role,
-            session_id: Uuid::new_v4(),
-            csrf_token: "t".into(),
-            via_cookie: false,
-        };
-
-        // A viewer is signed in and still refused. This is the case that was
-        // accepted before the fix - and the one an auditor would test first.
-        let viewer = user(Role::Viewer);
-        assert!(
-            viewer.require_operator().is_err(),
-            "a viewer must not read storage bindings or migration history"
-        );
-        assert!(viewer.require_admin().is_err());
-
-        // The roles that diagnose storage problems may read; only admin may write.
-        for role in [Role::Operator, Role::Admin] {
-            let who = user(role);
-            assert!(
-                who.require_operator().is_ok(),
-                "{role:?} is who diagnoses a storage problem and must be able to read"
-            );
-        }
-        assert!(
-            user(Role::Operator).require_admin().is_err(),
-            "operators must not apply migrations"
-        );
-        assert!(user(Role::Admin).require_admin().is_ok());
-    }
-
-    /// The handlers actually CALL the gate.
-    ///
-    /// The test above proves `require_operator` behaves correctly; it would pass
-    /// with the call deleted from `get_binding`, because the rule it asserts lives
-    /// in `AuthUser`, not in the handler. That is the same mistake this repository
-    /// made with the forwarding rule and with the receipt SQL: a test of the rule
-    /// is not a test of the wiring.
-    ///
-    /// The source is checked rather than a live request because the handlers are
-    /// three lines each and the only thing that can regress is whether the call is
-    /// there.
-    #[test]
-    fn every_storage_http_handler_checks_a_role() {
-        let source = include_str!("storage.rs");
-        // Each handler's signature line, then the first line of its body.
-        for handler in [
-            "fn get_binding",
-            "fn ensure_binding",
-            "fn list_migrations",
-            "fn apply_migration",
-        ] {
-            let at = source
-                .find(handler)
-                .unwrap_or_else(|| panic!("{handler} not found"));
-            // The body starts after the signature's closing `) -> ... {`.
-            let body_start = source[at..]
-                .find("{\n")
-                .map(|i| at + i)
-                .unwrap_or_else(|| panic!("{handler} has no body"));
-            let body = &source[body_start..body_start + 1200.min(source.len() - body_start)];
-            assert!(
-                body.contains("require_operator()") || body.contains("require_admin()"),
-                "{handler} does not check a role in its first lines; a handler that \
-                 takes `_auth: AuthUser` and never reads it authorises every session"
-            );
-        }
-    }
-
-    #[test]
-    fn migration_sql_is_split_without_breaking_quoted_semicolons() {
-        let statements = split_sql_statements("CREATE TABLE t(id int); SELECT 'a;b'; SELECT 1;");
-        assert_eq!(statements.len(), 3);
-        assert!(statements[1].contains("'a;b'"));
-    }
-
-    #[test]
-    fn migration_sql_handles_comments_utf8_and_dollar_quotes() {
-        let sql = "-- semicolon ; in a comment\n                   CREATE TABLE t(id int); /* block ; comment */\n                   SELECT '中文;字符串';\n                   DO $$ BEGIN RAISE NOTICE '中文;内容'; END $$;";
-        let statements = split_sql_statements(sql);
-        assert_eq!(statements.len(), 3, "statements: {statements:?}");
-        assert!(statements[0].contains("-- semicolon ; in a comment"));
-        assert!(statements[1].contains("block ; comment"));
-        assert!(statements[1].contains("中文;字符串"));
-        assert!(statements[2].contains("$$ BEGIN RAISE NOTICE '中文;内容'; END $$"));
-        assert!(!has_transaction_control(sql));
-    }
-
-    #[test]
-    fn transaction_control_inside_strings_and_comments_is_not_control() {
-        assert!(!has_transaction_control(
-            "SELECT 'COMMIT; 中文' -- COMMIT ;\n; /* ROLLBACK; */"
-        ));
-        assert!(!has_transaction_control(
-            "DO $$ BEGIN RAISE NOTICE 'COMMIT;'; END $$;"
-        ));
-        assert!(has_transaction_control("CREATE TABLE t(id int); COMMIT;"));
-        assert!(has_transaction_control("ROLLBACK"));
-    }
-
-    #[test]
-    fn migration_sql_rejects_transaction_control() {
-        assert!(has_transaction_control("CREATE TABLE t(id int); COMMIT;"));
-        assert!(has_transaction_control("ROLLBACK"));
-        assert!(!has_transaction_control("CREATE TABLE t(id int)"));
-        assert!(!has_transaction_control(
-            "SELECT CASE WHEN true THEN 1 ELSE 0 END"
-        ));
-    }
-
-    #[test]
-    fn storage_names_are_bounded_and_safe() {
-        let (schema, role) = safe_names("opsweave.data-catalog").unwrap();
-        assert_eq!(schema, "plugin_opsweave_data_catalog");
-        assert_eq!(role, "plugin_opsweave_data_catalog_role");
-        assert!(safe_names("../bad").is_err());
-    }
-}
-
 #[derive(Debug, serde::Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct MigrationView {
@@ -814,4 +672,146 @@ pub async fn apply_migration(
         checksum: payload.checksum,
         replay: false,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{has_transaction_control, safe_names, split_sql_statements};
+
+    /// The role gate on the storage read paths.
+    ///
+    /// `get_binding` and `list_migrations` took `_auth: AuthUser` - any session at
+    /// all, Viewer included - while the write endpoints beside them required
+    /// admin. The asymmetry pointed the wrong way: changing a binding was guarded
+    /// and LEARNING ABOUT EVERY binding was not, and the binding carries
+    /// `credential_ref`, the name of the secret the storage role uses.
+    ///
+    /// This asserts the rule the handlers now call, not a live HTTP response: the
+    /// handlers are thin wrappers whose only decision IS this call.
+    #[test]
+    fn the_storage_read_paths_require_more_than_a_session() {
+        use crate::auth::AuthUser;
+        use opsweave_contracts::Role;
+        use uuid::Uuid;
+
+        let user = |role: Role| AuthUser {
+            user_id: Uuid::new_v4(),
+            email: "u@example.invalid".into(),
+            display_name: "u".into(),
+            role,
+            session_id: Uuid::new_v4(),
+            csrf_token: "t".into(),
+            via_cookie: false,
+        };
+
+        // A viewer is signed in and still refused. This is the case that was
+        // accepted before the fix - and the one an auditor would test first.
+        let viewer = user(Role::Viewer);
+        assert!(
+            viewer.require_operator().is_err(),
+            "a viewer must not read storage bindings or migration history"
+        );
+        assert!(viewer.require_admin().is_err());
+
+        // The roles that diagnose storage problems may read; only admin may write.
+        for role in [Role::Operator, Role::Admin] {
+            let who = user(role);
+            assert!(
+                who.require_operator().is_ok(),
+                "{role:?} is who diagnoses a storage problem and must be able to read"
+            );
+        }
+        assert!(
+            user(Role::Operator).require_admin().is_err(),
+            "operators must not apply migrations"
+        );
+        assert!(user(Role::Admin).require_admin().is_ok());
+    }
+
+    /// The handlers actually CALL the gate.
+    ///
+    /// The test above proves `require_operator` behaves correctly; it would pass
+    /// with the call deleted from `get_binding`, because the rule it asserts lives
+    /// in `AuthUser`, not in the handler. That is the same mistake this repository
+    /// made with the forwarding rule and with the receipt SQL: a test of the rule
+    /// is not a test of the wiring.
+    ///
+    /// The source is checked rather than a live request because the handlers are
+    /// three lines each and the only thing that can regress is whether the call is
+    /// there.
+    #[test]
+    fn every_storage_http_handler_checks_a_role() {
+        let source = include_str!("storage.rs");
+        // Each handler's signature line, then the first line of its body.
+        for handler in [
+            "fn get_binding",
+            "fn ensure_binding",
+            "fn list_migrations",
+            "fn apply_migration",
+        ] {
+            let at = source
+                .find(handler)
+                .unwrap_or_else(|| panic!("{handler} not found"));
+            // The body starts after the signature's closing `) -> ... {`.
+            let body_start = source[at..]
+                .find("{\n")
+                .map(|i| at + i)
+                .unwrap_or_else(|| panic!("{handler} has no body"));
+            let body = &source[body_start..body_start + 1200.min(source.len() - body_start)];
+            assert!(
+                body.contains("require_operator()") || body.contains("require_admin()"),
+                "{handler} does not check a role in its first lines; a handler that \
+                 takes `_auth: AuthUser` and never reads it authorises every session"
+            );
+        }
+    }
+
+    #[test]
+    fn migration_sql_is_split_without_breaking_quoted_semicolons() {
+        let statements = split_sql_statements("CREATE TABLE t(id int); SELECT 'a;b'; SELECT 1;");
+        assert_eq!(statements.len(), 3);
+        assert!(statements[1].contains("'a;b'"));
+    }
+
+    #[test]
+    fn migration_sql_handles_comments_utf8_and_dollar_quotes() {
+        let sql = "-- semicolon ; in a comment\n                   CREATE TABLE t(id int); /* block ; comment */\n                   SELECT '中文;字符串';\n                   DO $$ BEGIN RAISE NOTICE '中文;内容'; END $$;";
+        let statements = split_sql_statements(sql);
+        assert_eq!(statements.len(), 3, "statements: {statements:?}");
+        assert!(statements[0].contains("-- semicolon ; in a comment"));
+        assert!(statements[1].contains("block ; comment"));
+        assert!(statements[1].contains("中文;字符串"));
+        assert!(statements[2].contains("$$ BEGIN RAISE NOTICE '中文;内容'; END $$"));
+        assert!(!has_transaction_control(sql));
+    }
+
+    #[test]
+    fn transaction_control_inside_strings_and_comments_is_not_control() {
+        assert!(!has_transaction_control(
+            "SELECT 'COMMIT; 中文' -- COMMIT ;\n; /* ROLLBACK; */"
+        ));
+        assert!(!has_transaction_control(
+            "DO $$ BEGIN RAISE NOTICE 'COMMIT;'; END $$;"
+        ));
+        assert!(has_transaction_control("CREATE TABLE t(id int); COMMIT;"));
+        assert!(has_transaction_control("ROLLBACK"));
+    }
+
+    #[test]
+    fn migration_sql_rejects_transaction_control() {
+        assert!(has_transaction_control("CREATE TABLE t(id int); COMMIT;"));
+        assert!(has_transaction_control("ROLLBACK"));
+        assert!(!has_transaction_control("CREATE TABLE t(id int)"));
+        assert!(!has_transaction_control(
+            "SELECT CASE WHEN true THEN 1 ELSE 0 END"
+        ));
+    }
+
+    #[test]
+    fn storage_names_are_bounded_and_safe() {
+        let (schema, role) = safe_names("opsweave.data-catalog").unwrap();
+        assert_eq!(schema, "plugin_opsweave_data_catalog");
+        assert_eq!(role, "plugin_opsweave_data_catalog_role");
+        assert!(safe_names("../bad").is_err());
+    }
 }

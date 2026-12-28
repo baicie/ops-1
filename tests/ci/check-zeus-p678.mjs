@@ -162,7 +162,12 @@ export function verifyPerformanceReport(review) {
   assert.equal(runs.extended.sha256, digest(JSON.stringify(extended)));
 }
 
-export function verifyReview(review, inventory, sources) {
+// The integration branch changed only the cgroup CPU parser and its tests
+// among the covered inputs. Keep the C9 receipt pinned to the original Node.
+const c9Coverage = '3dcdecbd0d888722a62f0d11faf083c227f069556e80159077b49c1ba6c52f45';
+const integrationCoverage = '3cd05d98c95c76f59312e1e849be2bfab42ae7abe7605c87837fe10e9ad5c4e0';
+
+export function verifyReview(review, inventory, sources, { historical = false } = {}) {
   assert.equal(review.baseline, base);
   assert.equal(review.scope, 'isolated-development');
   assert.equal(review.releaseApproval, false);
@@ -172,7 +177,12 @@ export function verifyReview(review, inventory, sources) {
   assert.equal(review.platformKernel, '7274cf6f6291eaed49220e9bec220eebe3bb0add06c28c3767de2bc01dd1d454');
   assert.equal(review.siteSha256, siteSha256);
   assert.equal(review.upgradeSha256, upgradeSha256);
-  assert.deepEqual(review.sources, sources);
+  if (historical) {
+    assert.equal(sources.coverage, integrationCoverage, 'unreviewed change after C9');
+    assert.deepEqual(review.sources, { ...sources, coverage: c9Coverage });
+  } else {
+    assert.deepEqual(review.sources, sources, 'use --historical-c9 for the original isolated review');
+  }
   const { runs, artifacts, reviews } = review;
   assert.equal(artifacts.baseSha, base);
   assert.equal(artifacts.exactMatch, true);
@@ -752,9 +762,11 @@ function historyAudit(args) {
 
 if (isEntryPoint(import.meta.url)) {
   const args = process.argv.slice(2);
+  const historical = args[0] === '--historical-c9';
+  if (historical) args.shift();
   assert(!args.length || (args.length === 2 && args[0] === '--evidence-dir'));
   const review = readReview();
-  const reviewed = verifyReview(review, inspect(), sourcePins());
+  const reviewed = verifyReview(review, inspect(), sourcePins(), { historical });
   const site = verifySite(json(checked(siteFile, review.siteSha256)));
   const upgrade = verifyUpgrade(readUpgrade());
   if (args.length) auditReview(review, resolve(args[1]));
@@ -762,5 +774,5 @@ if (isEntryPoint(import.meta.url)) {
   const { regressionPassed, heapTargetMet, chartTargetMet } = review.performance;
   console.log(JSON.stringify({ candidate: review.candidate, reviewed, groups: Object.keys(review.runs).length,
     regressionPassed, heapTargetMet, chartTargetMet, site, upgrade,
-    privateZeusFilesChecked: !!args.length, releaseApproval: false }));
+    historical, currentSources: !historical, privateZeusFilesChecked: !!args.length, releaseApproval: false }));
 }

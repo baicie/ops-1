@@ -9,7 +9,15 @@ import { readReview, sourcePins, verifyReview } from './check-zeus-p678.mjs';
 const receipt = readReview();
 const inventory = inspect();
 const pins = sourcePins();
-const verify = r => verifyReview(r, inventory, pins);
+const verify = r => verifyReview(r, inventory, pins, { historical: true });
+
+test('a historical review cannot attest to the current Node or arbitrary new inputs', () => {
+  assert.throws(() => verifyReview(receipt, inventory, pins), /historical-c9/);
+  for (const key of ['coverage', 'product', 'acceptance']) {
+    const changed = { ...pins, [key]: '0'.repeat(64) };
+    assert.throws(() => verifyReview(receipt, inventory, changed, { historical: true }), { name: 'AssertionError' });
+  }
+});
 const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const event = (r, name) => r.localWrites.events.find(e => e.event === name);
 
