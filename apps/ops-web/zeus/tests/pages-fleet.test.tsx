@@ -305,6 +305,9 @@ describe('fleet page (Z13)', () => {
     const empty = await mountFleet('/app/observability', () => jsonResponse(fleetResponse([])));
     expect(empty.container.querySelector('[data-empty-state=fleet]')).not.toBeNull();
     expect(empty.container.querySelector('[data-region=fleet]')).toBeNull();
+    const reporting = empty.container.querySelector('[data-testid=kpi-reporting]');
+    expect(reporting?.querySelector('[data-metric-state=unknown] [data-value=UNKNOWN]')).not.toBeNull();
+    expect(reporting?.textContent).not.toContain('0/0');
     expect(empty.calls()).toBe(1);
     empty.dispose();
 

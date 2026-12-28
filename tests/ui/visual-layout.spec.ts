@@ -21,14 +21,14 @@ async function noPageOverflow(page: Page) {
 test('pipeline detail stats are separated and do not collide', async ({ page }) => {
   await login(page);
   await page.goto(`/pipelines/${PIPELINE}`);
-  const cards = page.locator('.pipeline-stats .ow-metric');
+  const cards = page.getByTestId('pipeline-stats').locator('.console-metric');
   // The Updated card was removed: the revision history already states when r7 was published.
   await expect(cards).toHaveCount(4);
   const boxes = await cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   boxes.forEach((box) => expect(box.height).toBeGreaterThan(70));
   for (const card of await cards.all()) {
-    const label = await card.locator('.ow-metric-label').boundingBox();
-    const value = await card.locator('.ow-metric-value').boundingBox();
+    const label = await card.locator('dt').boundingBox();
+    const value = await card.locator('dd').boundingBox();
     expect(label && value && label.y + label.height <= value.y + 1).toBeTruthy();
   }
   await noPageOverflow(page);
@@ -39,7 +39,8 @@ test('pipeline detail stats are separated and do not collide', async ({ page }) 
 test('job UUIDs stay single-line and the page has no horizontal overflow', async ({ page }) => {
   await login(page);
   await page.goto('/jobs');
-  const ids = page.locator('.job-id-cell .truncate');
+  await expect(page.getByTestId('jobs-search')).toBeVisible();
+  const ids = page.locator('.job-id-cell code[title]');
   const count = await ids.count();
   if (count > 0) {
     const box = await ids.first().boundingBox();
@@ -53,11 +54,11 @@ test('studio gives the canvas the primary workspace at 1440', async ({ page }) =
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await page.goto(`/pipelines/${PIPELINE}/editor`);
-  const canvas = page.getByLabel('Pipeline canvas');
+  const canvas = page.getByTestId('graph-canvas');
   const box = await canvas.boundingBox();
   expect(box && box.width).toBeGreaterThan(700);
   expect(box && box.height).toBeGreaterThan(480);
-  await expect(page.locator('.studio-graph-node').first()).toBeVisible();
+  await expect(page.getByTestId('graph-node-source')).toBeVisible();
   await noPageOverflow(page);
   await page.screenshot({ path: path.join(OUT, 'redesign-studio.png'), fullPage: true });
 });

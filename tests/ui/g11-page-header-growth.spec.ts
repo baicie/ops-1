@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { adminSeed } from './support/accounts';
+import { expect, test as base, type Page } from '@playwright/test';
+import { headerFixture } from './support/g11-header-fixture';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -28,14 +28,9 @@ import path from 'node:path';
  * caught without writing 80 anywhere. Every measured height is printed, so a difference between
  * the two classes is visible in the log instead of being remembered by a reviewer.
  *
- * The before/after pair in the second test is a counterfactual, not a rebuild: an undersized height
- * is injected into a live page, the three properties are shown to break, and the injection is
- * removed to show them return. It runs on the page with nine controls in its header, because that
- * is the page where a box smaller than its content still covers controls - measured: on the
- * incident list, one control escapes and the panel below starts past it, so the same injection
- * there proves nothing and would pass vacuously. The injected value is half of that page's measured
- * content height, so it is "smaller than the content" by construction rather than by a constant
- * that would one day cease to be too small.
+ * Studio has one link in the page heading and eight controls in a separate action group.
+ * Both regions must contain their controls. Shrinking the actual action group in the
+ * counterfactual must cause the same centre-point checks to fail, then recover.
  *
  * No product copy is changed and no response is stubbed: the long-content case is an additive DOM
  * injection (a longer description string plus extra buttons), which is the only way to exercise a
@@ -75,32 +70,33 @@ const WIDTHS = [1440, 1024, 390];
 /** The media query that declares the 80px floor; below it the header is content-high on purpose. */
 const FLOOR_QUERY_MIN_WIDTH = 769;
 
-/**
- * Signs the administrator in through the form, then performs the one business-workspace grant a
- * fresh database needs before this host can show a single incident.
- *
- * The grant is not a convenience. Since D5 (migration 0022) a business row is readable for exactly
- * one reason - the caller is a MEMBER of the workspace it lives in - and the kernel runs migrations
- * before it creates the bootstrap account, so on a fresh database the migration's one-time grant
- * does not cover it (ADR section 3.4: the administrator "can create workspaces and grant, but reads
- * no business row until it grants itself once, which is an audited platform action"). Without it
- * the list below is empty for a reason that has nothing to do with any header, and the detail-pages
- * test silently reports its incident row as skipped instead of measuring it.
- *
- * Done here, per spec, rather than in a shared pre-test hook: a hook would grant against whatever
- * OPSWEAVE_URL points at, and on a shared host that includes staging.
- *
- * The order is load-bearing. The form login must come FIRST: Login.tsx bounces a request that
- * already carries a session away from /login, so a grant performed before it would leave the form
- * fields unreachable and every test in this file would time out on the first fill.
- */
+// G12 provisions Ops entry and membership before Chromium starts. Keep these
+// detail fixtures scoped to their individual test, including on assertion failure.
+const test = base.extend<{ records: ReturnType<typeof headerFixture> }>({
+  records: async ({ page }, use) => {
+    await signIn(page);
+    const me = await page.request.get('/api/v1/auth/me');
+    expect(me.ok()).toBe(true);
+    const records = headerFixture((await me.json()).user.id);
+    try { await use(records); } finally { records.close(); }
+  },
+});
+
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.fill('input[type=email]', ADMIN_EMAIL);
   await page.fill('input[type=password]', ADMIN_PASSWORD);
   await page.click('[data-testid="login-submit"]');
   await expect(page).not.toHaveURL(new RegExp('/login'));
-  await adminSeed(page.request, ADMIN_EMAIL, ADMIN_PASSWORD);
+}
+
+const studioRail = '[data-testid="studio-ready"] > .z-stage-actions';
+async function openStudio(page: Page, id: string) {
+  await page.goto('/admin/pipelines/' + id + '/editor');
+  await expect(page.getByTestId('studio-ready')).toBeVisible();
+  await expect(page.locator(studioRail).getByRole('button')).toHaveCount(8);
+  await expect(page.locator('.zeus-canvas')).toBeVisible();
+  await expect(page.getByTestId('studio-detail')).toHaveAttribute('href', '/admin/pipelines/' + id);
 }
 
 /**
@@ -115,25 +111,18 @@ async function signIn(page: Page) {
  * when it declares an ellipsis / line clamp. Both are computed styles, so a page that stops
  * clipping and a page that never clipped are told apart by measurement rather than by a list.
  */
-async function measure(page: Page) {
-  return page.evaluate((floorQueryMinWidth) => {
-    const header = document.querySelector('[data-testid=page-header]') as HTMLElement | null;
+async function measure(page: Page, selector = '.page-header') {
+  return page.evaluate(({ floorQueryMinWidth, selector }) => {
+    const header = document.querySelector<HTMLElement>(selector);
     if (!header) return null;
     const box = header.getBoundingClientRect();
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       return r.width > 1 && r.height > 1;
     };
-    // The action rail is the set of controls; a page may also state them as a toolbar row that
-    // follows the header (the studio page did until G12 D removed .studio-toolbar), so both
-    // locations are read. Reading only .page-actions once made the page the defect was found on
-    // measure zero controls - a vacuous pass for the property this function exists to measure.
-    const row = header.nextElementSibling as HTMLElement | null;
-    const rail = header.querySelector('.page-actions');
-    const controls = [
-      ...(rail ? Array.from(rail.children) : []),
-      ...(row && row.classList.contains('studio-toolbar') ? Array.from(row.querySelectorAll('a, button')) : []),
-    ].filter(visible) as HTMLElement[];
+    // Identify the actual button inside each Zeus host, including disabled buttons.
+    const rail = header.matches('.page-header') ? header.querySelector('.page-actions, .console-actions') : header;
+    const controls = Array.from(header.querySelectorAll<HTMLElement>('a[href], button, select, input, summary')).filter(visible);
 
     const measured = controls.map((el) => {
       const r = el.getBoundingClientRect();
@@ -205,26 +194,48 @@ async function measure(page: Page) {
     const descriptionLineHeight = descriptionStyle
       ? (descriptionStyle.lineHeight === 'normal' ? parseFloat(descriptionStyle.fontSize) * 1.2 : parseFloat(descriptionStyle.lineHeight))
       : 0;
-    const railOnOwnLine = rail ? Math.round(rail.getBoundingClientRect().top) >= Math.round(box.bottom) - 1 : false;
-    const headerMeta = header.querySelector('.page-header-meta') as HTMLElement | null;
+    const railOnOwnLine = rail === header ? rows(rail) > 1 : !!rail && !!h1Box && rail.getBoundingClientRect().top >= h1Box.bottom;
+    const headerMeta = header.querySelector('.page-header-meta, .nd-meta, .log-meta, .pipeline-identity') as HTMLElement | null;
     const metaInline = Boolean(headerMeta && description && Math.round(headerMeta.getBoundingClientRect().top) <= Math.round(descriptionBox!.top) + 1);
     const copy = header.querySelector('.page-header-copy');
     const copyBox = copy ? copy.getBoundingClientRect() : null;
 
-    const next = header.nextElementSibling as HTMLElement | null;
+    // Feedback placeholders with display:none have an all-zero box. The first
+    // painted sibling is what might occlude a control.
+    let next = header.nextElementSibling;
+    while (next && !visible(next)) next = next.nextElementSibling;
     const nextTop = next ? Math.round(next.getBoundingClientRect().top) : null;
     const lowestControl = measured.reduce((max, c) => Math.max(max, c.bottom), 0);
 
+    const floor = parseFloat(getComputedStyle(header).minHeight) || 0;
+    // Read the natural block size at the same inline width. Restore the
+    // original inline style synchronously, before the browser can repaint.
+    const original = header.getAttribute('style');
+    let natural: number;
+    try {
+      header.style.setProperty('height', 'auto', 'important');
+      header.style.setProperty('min-height', '0', 'important');
+      header.style.setProperty('max-height', 'none', 'important');
+      natural = header.getBoundingClientRect().height;
+    } finally {
+      if (original === null) header.removeAttribute('style');
+      else header.setAttribute('style', original);
+    }
     return {
       headerH: Math.round(box.height),
+      floor,
+      natural,
       headerTop: Math.round(box.top),
       headerBottom: Math.round(box.bottom),
-      floorApplies: window.matchMedia('(min-width: ' + floorQueryMinWidth + 'px)').matches,
+      floorApplies: header.matches('.page-header') && window.matchMedia('(min-width: ' + floorQueryMinWidth + 'px)').matches,
       firstBlockY: nextTop,
       gapToNext: nextTop === null ? null : nextTop - Math.round(box.bottom),
       nextStartsBelowHeader: nextTop === null ? true : nextTop >= Math.round(box.bottom),
       lowestControl,
-      controlsInsideHeader: lowestControl <= Math.round(box.bottom) + 1,
+      controlsInsideHeader: controls.every(el => {
+        const r = el.getBoundingClientRect();
+        return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1;
+      }),
       controls: measured,
       allReached: measured.every((c) => c.reached),
       clipped,
@@ -241,19 +252,19 @@ async function measure(page: Page) {
         header.querySelector('.eyebrow') ? 'eyebrow' : '-',
         'title' + (h1Box ? Math.max(1, Math.round(h1Box.height / h1LineHeight)) : 0),
         description ? 'desc' + Math.max(1, Math.round(descriptionBox!.height / descriptionLineHeight)) : '-',
-        'meta' + rows(header.querySelector('.page-header-meta'))
+        'meta' + rows(headerMeta)
           + (metaInline ? 'inline' : 'block'),
         'rail' + rows(rail) + (railOnOwnLine ? 'wrapped' : 'inline'),
       ].join('/'),
       titleLines: h1Box ? Math.max(1, Math.round(h1Box.height / h1LineHeight)) : 0,
       descriptionLines: description ? Math.max(1, Math.round(descriptionBox!.height / descriptionLineHeight)) : 0,
-      metaRows: rows(header.querySelector('.page-header-meta')),
+      metaRows: rows(headerMeta),
       railRows: rows(rail),
       railOnOwnLine,
       copyHeight: copyBox ? Math.round(copyBox.height) : null,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
-  }, FLOOR_QUERY_MIN_WIDTH);
+  }, { floorQueryMinWidth: FLOOR_QUERY_MIN_WIDTH, selector });
 }
 
 type Measurement = NonNullable<Awaited<ReturnType<typeof measure>>>;
@@ -265,6 +276,13 @@ type Measurement = NonNullable<Awaited<ReturnType<typeof measure>>>;
  */
 function expectThreeInvariants(m: Measurement, where: string) {
   expect(m.allReached, where + ': a control is covered - elementFromPoint at its centre resolves to ' + JSON.stringify(m.controls.filter((c) => !c.reached))).toBe(true);
+  expect(m.controls.length, where + ': empty control set').toBeGreaterThan(0);
+  expect(m.controlsInsideHeader, where + ': controls must fit inside their container').toBe(true);
+  expect(m.firstBlockY, where + ': missing following block').not.toBeNull();
+  if (m.floorApplies) {
+    expect(m.floor, where + ': missing desktop floor').toBeGreaterThan(0);
+    expect(m.headerH, where + ': unaccounted growth above content or floor').toBe(Math.round(Math.max(m.floor, m.natural)));
+  }
   expect(m.clipped, where + ': a header text is clipped - ' + JSON.stringify(m.clipped)).toEqual([]);
   expect(m.nextStartsBelowHeader, where + ': the next block starts above the header bottom (' + m.firstBlockY + ' < ' + m.headerBottom + ')').toBe(true);
   expect(m.overflow, where + ': horizontal overflow').toBeLessThanOrEqual(1);
@@ -313,7 +331,7 @@ test('the three invariants are load-bearing: an undersized box breaks them, remo
   await signIn(page);
   await page.goto('/app/incidents');
   const create = page.getByTestId('incident-create-open');
-  await expect(create).toBeVisible();
+  await expect(create.getByRole('button')).toBeEnabled();
 
   // 1. The shipped page, before anything is injected.
   const natural = await measure(page);
@@ -324,7 +342,7 @@ test('the three invariants are load-bearing: an undersized box breaks them, remo
   //    and four extra actions. Additive DOM only - no product string is edited, and a reload is
   //    enough to put the page back.
   await page.evaluate(() => {
-    const header = document.querySelector('[data-testid=page-header]') as HTMLElement;
+    const header = document.querySelector('.page-header') as HTMLElement;
     const description = header.querySelector('.page-description');
     if (description) {
       description.textContent = 'Every incident opened from the last release window, with the sources that '
@@ -349,6 +367,8 @@ test('the three invariants are load-bearing: an undersized box breaks them, remo
   expectThreeInvariants(shipped!, '/app/incidents with copy that does not fit');
   expect(shipped!.headerH, 'a header whose content does not fit grows instead of holding its content outside').toBeGreaterThan(natural!.headerH);
   expect(shipped!.controlsInsideHeader, 'every injected action sits inside the header box').toBe(true);
+  expect(shipped!.controls.length).toBe(natural!.controls.length + 4);
+  expect(shipped!.descriptionLines).toBeGreaterThan(natural!.descriptionLines);
 
   fs.writeFileSync(
     path.join(OUT, 'header-growth.json'),
@@ -356,33 +376,17 @@ test('the three invariants are load-bearing: an undersized box breaks them, remo
   );
 });
 
-test('counterfactual: an undersized box covers the controller rail, and withdrawing it restores every control', async ({ page }) => {
+test('counterfactual: an undersized box covers the controller rail, and withdrawing it restores every control', async ({ page, records }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
-
-  // The page with the most controls in its header - nine of them - and the page the pre-D2
-  // .studio-toolbar existed for: "wrapped, the second row fell outside a declared 80px and the
-  // drafts panel painted over 7 of the 9". This is where an undersized box still reproduces the
-  // defect the whole spec is about, so this is where the counterfactual is measured. On
-  // /app/incidents it does not reproduce any more: that page carries one control, and the panel
-  // below it starts far below the escaped row, so injecting a small height there proves nothing
-  // and passes vacuously - measured, not assumed.
-  const res = await page.request.get('/api/v1/pipelines');
-  const body = await res.json().catch(() => null);
-  const items = (body && (body.items || body)) as unknown;
-  const pipelineId = (Array.isArray(items) ? items : [])
-    .map((item) => (item && ((item as Record<string, unknown>).pipelineId || (item as Record<string, unknown>).id)) as string | undefined)
-    .find((value) => typeof value === 'string' && value.length > 2);
-  test.skip(!pipelineId, 'no pipeline on this host: the page with nine header controls cannot be opened');
-
-  await page.goto('/admin/pipelines/' + pipelineId + '/editor');
-  await page.waitForSelector('[data-testid=page-header]', { timeout: 20000 });
-  await page.waitForTimeout(400);
-  const natural = await measure(page);
-  expect(natural, 'the studio page renders the shared header').not.toBeNull();
+  const pipelineId = records.pipeline;
+  await openStudio(page, pipelineId);
+  const heading = await measure(page);
+  expectThreeInvariants(heading!, 'studio heading');
+  const natural = await measure(page, studioRail);
+  expect(natural, 'the studio page renders the action group').not.toBeNull();
   expectThreeInvariants(natural!, 'studio before the counterfactual');
-  expect(natural!.controls.length, 'the counterfactual needs a header that carries a controller rail').toBeGreaterThanOrEqual(9);
+  expect(heading!.controls.length + natural!.controls.length, 'the page must expose all nine actions').toBeGreaterThanOrEqual(9);
 
   // The injected value is derived from THIS page's content: half of what the content needs. It is
   // smaller than the content by construction - a re-applied 80px was only "too small" until the
@@ -390,8 +394,9 @@ test('counterfactual: an undersized box covers the controller rail, and withdraw
   const contentNeed = natural!.lowestControl - natural!.headerTop;
   const undersized = Math.round(contentNeed / 2);
   expect(undersized, 'the injected height is smaller than what the header carries').toBeLessThan(natural!.headerH);
-  await page.addStyleTag({ content: '.page-header{height:' + undersized + 'px !important;min-height:0 !important}' });
-  const undersizedBox = await measure(page);
+  // Clip at the shrunken boundary to simulate the inaccessible portion of the toolbar.
+  const injection = await page.addStyleTag({ content: studioRail + '{height:' + undersized + 'px !important;min-height:0 !important;overflow:clip}' });
+  const undersizedBox = await measure(page, studioRail);
   await page.screenshot({ path: path.join(OUT, 'header-undersized-counterfactual.png'), fullPage: true });
 
   // The same assertions that pass on the shipped page, run against the injected box on purpose: the
@@ -408,19 +413,14 @@ test('counterfactual: an undersized box covers the controller rail, and withdraw
   const escaped = undersizedBox!.controls.filter((c) => c.bottom > undersizedBox!.headerBottom);
   const covered = undersizedBox!.controls.filter((c) => !c.reached);
   expect(escaped.length, 'more than one control escapes a box smaller than its content').toBeGreaterThan(1);
-  expect(covered.length, 'the escaped controls are covered by the block below, not merely misplaced').toBeGreaterThan(1);
+  expect(covered.length, 'the escaped controls must fail the centre hit test').toBeGreaterThan(1);
   expect(counterfactualMessage, 'the invariants report the broken state instead of passing').toContain('a control is covered');
   console.log('counterfactual: injected height ' + undersized + 'px of ' + natural!.headerH + 'px of content');
   console.log('counterfactual message: ' + counterfactualMessage.split('\n')[0]);
   console.log('counterfactual covered: ' + JSON.stringify(covered.map((c) => ({ label: c.label, bottom: c.bottom, coveredBy: c.coveredBy }))));
 
-  // Withdrawn: the invariants return and so does the shipped geometry.
-  await page.evaluate(() => {
-    for (const tag of Array.from(document.querySelectorAll('style'))) {
-      if (/height:\d+px !important;min-height:0 !important/.test(tag.textContent || '')) tag.remove();
-    }
-  });
-  const restored = await measure(page);
+  await injection.evaluate(tag => tag.parentNode!.removeChild(tag));
+  const restored = await measure(page, studioRail);
   expectThreeInvariants(restored!, 'studio after withdrawing the counterfactual');
   expect(restored!.headerH, 'removing the counterfactual restores the shipped geometry').toBe(natural!.headerH);
   expect(restored!.controls.every((c) => c.reached), 'every control answers a click again').toBe(true);
@@ -440,11 +440,10 @@ test('twelve list pages: no control covered, no text clipped, nothing overlappin
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(target.route);
-      await page.waitForSelector('[data-testid=page-header]', { timeout: 20000 });
+      await page.waitForSelector('.page-header', { timeout: 20000 });
       // The async panels settle on their own; the header is not one of them, but the first block
       // below it can be a loading placeholder that is replaced - measure after it has been replaced.
-      await page.waitForSelector('[data-async-state="ready"], [data-async-state="empty"]', { timeout: 15000 }).catch(() => undefined);
-      await page.waitForTimeout(250);
+      await page.waitForLoadState('networkidle');
       const shipped = await measure(page);
       if (!shipped) throw new Error(target.route + ': no shared page header');
       expectThreeInvariants(shipped, target.route + ' @' + width);
@@ -453,6 +452,8 @@ test('twelve list pages: no control covered, no text clipped, nothing overlappin
         slug: target.slug,
         route: target.route,
         width,
+        floor: shipped.floor,
+        natural: shipped.natural,
         headerH: shipped.headerH,
         firstBlockY: shipped.firstBlockY,
         gapToNext: shipped.gapToNext,
@@ -474,8 +475,9 @@ test('twelve list pages: no control covered, no text clipped, nothing overlappin
     const where = 'list @' + width;
     if (width >= FLOOR_QUERY_MIN_WIDTH) {
       expectPeerHeights(at, where);
-      const heights = [...new Set(at.map((r) => r.headerH))];
-      expect(heights.length, where + ': the twelve routes of one class disagree on the header height').toBe(1);
+      expect(at).toHaveLength(PAGES.length);
+      const floors = new Set(rows.filter(r => r.width === width).map(r => r.floor));
+      expect(floors, where + ': the twelve routes must share one header floor').toEqual(new Set([Math.min(...at.map(r => r.headerH))]));
     } else {
       console.log('    ' + where.padEnd(26) + ' content-high by design, heights=[' + [...new Set(at.map((r) => r.headerH))].sort((a, b) => a - b).join(', ') + ']');
     }
@@ -492,62 +494,35 @@ test('twelve list pages: no control covered, no text clipped, nothing overlappin
   }
 });
 
-test('detail pages: the peers agree, and the list/detail difference is printed rather than assumed', async ({ page }) => {
+test('detail pages: the peers agree, and the list/detail difference is printed rather than assumed', async ({ page, records }) => {
   test.setTimeout(240_000);
-  await signIn(page);
-
-  // The ids come from the API the page itself reads, so this list is whatever this host actually
-  // has - no fixture, no invented uuid. A route with no record behind it is reported as skipped
-  // rather than measured against an error panel and called a result.
-  const firstId = async (endpoint: string, keys: string[]) => {
-    const res = await page.request.get(endpoint);
-    if (!res.ok()) return null;
-    const body = await res.json().catch(() => null);
-    const items = (body && (body.items || body)) as unknown;
-    const list = Array.isArray(items) ? items : [];
-    for (const item of list as Array<Record<string, unknown>>) {
-      for (const key of keys) {
-        const value = item && item[key];
-        if (typeof value === 'string' && value.length > 2) return value;
-      }
-    }
-    return null;
-  };
-
-  const [nodeId, pluginId, jobId, pipelineId, incidentId] = await Promise.all([
-    firstId('/api/v1/nodes', ['nodeId', 'id']),
-    firstId('/api/v1/plugins', ['pluginId', 'id']),
-    firstId('/api/v1/jobs', ['jobId', 'id']),
-    firstId('/api/v1/pipelines', ['pipelineId', 'id']),
-    firstId('/api/v1/incidents', ['incidentId', 'id']),
-  ]);
-
   const targets = [
-    { slug: 'node-detail', route: nodeId ? '/admin/nodes/' + nodeId : null },
-    { slug: 'plugin-detail', route: pluginId ? '/admin/plugins/' + pluginId : null },
-    { slug: 'job-detail', route: jobId ? '/admin/jobs/' + jobId : null },
-    { slug: 'pipeline-detail', route: pipelineId ? '/admin/pipelines/' + pipelineId : null },
-    { slug: 'instance-logs', route: nodeId ? '/admin/instances/' + nodeId + '/logs' : null },
-    { slug: 'incident-detail', route: incidentId ? '/app/incidents/' + incidentId : null },
+    // A stopped instance has accessible metadata but no live endpoint. Its id is distinct from its node's.
+    { slug: 'instance-logs', route: '/admin/instances/' + records.instance + '/logs', marker: '[data-testid="instance-logs-meta"]' },
+    { slug: 'node-detail', route: '/admin/nodes/' + records.node, marker: '.page-header .nd-meta' },
+    { slug: 'plugin-detail', route: '/admin/plugins/dev.opsweave.ops-center', marker: '#pg-panel' },
+    { slug: 'job-detail', route: '/admin/jobs/' + records.job, marker: '.job-pipeline' },
+    { slug: 'pipeline-detail', route: '/admin/pipelines/' + records.pipeline, marker: '[data-testid="pipeline-stats"]' },
+    { slug: 'incident-detail', route: '/app/incidents/' + records.incident, marker: '[data-testid="incident-detail-status"]' },
   ];
 
   const rows: Array<Record<string, unknown>> = [];
   for (const target of targets) {
-    if (!target.route) { rows.push({ class: 'detail', slug: target.slug, skipped: 'no record of this kind on this host' }); continue; }
     for (const width of [1440, 1024]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(target.route);
-      const ok = await page.waitForSelector('[data-testid=page-header]', { timeout: 20000 }).then(() => true).catch(() => false);
-      if (!ok) { rows.push({ class: 'detail', slug: target.slug, width, skipped: 'no page header rendered at this route' }); continue; }
-      await page.waitForTimeout(300);
+      await expect(page.locator(target.marker)).toBeVisible();
+      await page.waitForLoadState('networkidle');
       const shipped = await measure(page);
-      if (!shipped) { rows.push({ class: 'detail', slug: target.slug, width, skipped: 'no page header rendered at this route' }); continue; }
+      if (!shipped) throw Error('Missing header ' + target.slug);
       expectThreeInvariants(shipped, target.route + ' @' + width);
       rows.push({
         class: 'detail',
         slug: target.slug,
         route: target.route,
         width,
+        floor: shipped.floor,
+        natural: shipped.natural,
         headerH: shipped.headerH,
         firstBlockY: shipped.firstBlockY,
         gapToNext: shipped.gapToNext,
@@ -563,11 +538,9 @@ test('detail pages: the peers agree, and the list/detail difference is printed r
 
   console.log('detail class, measured');
   for (const width of [1440, 1024]) {
-    const at = rows.filter((r) => r.width === width && !r.skipped) as Array<{ slug: string; headerH: number; shape: string }>;
-    const skipped = rows.filter((r) => r.width === width && r.skipped).map((r) => r.slug);
-    if (!at.length) { console.log('    detail @' + width + ': nothing measurable on this host (skipped: ' + skipped.join(', ') + ')'); continue; }
+    const at = rows.filter(r => r.width === width) as Array<{ slug: string; headerH: number; shape: string }>;
+    expect(at).toHaveLength(targets.length);
     expectPeerHeights(at, 'detail @' + width);
-    if (skipped.length) console.log('    detail @' + width + ' skipped (no record on this host): ' + skipped.join(', '));
   }
 
   // The difference between the two classes is allowed - and it is printed, not assumed, so a
@@ -578,29 +551,27 @@ test('detail pages: the peers agree, and the list/detail difference is printed r
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/admin/overview');
-    await page.waitForSelector('[data-testid=page-header]', { timeout: 20000 });
-    await page.waitForTimeout(250);
+    await page.waitForSelector('.page-header', { timeout: 20000 });
+    await page.waitForLoadState('networkidle');
     const listFloor = await measure(page);
     expect(listFloor, 'the list class is measurable for the comparison').not.toBeNull();
     expectThreeInvariants(listFloor!, '/admin/overview @' + width + ' (list class reference)');
+    expect(new Set(rows.filter(r => r.width === width).map(r => r.floor))).toEqual(new Set([listFloor!.floor]));
     listHeightsByWidth.set(width, [listFloor!.headerH]);
   }
   for (const width of [1440, 1024]) {
     const listHeights = listHeightsByWidth.get(width) || [];
-    const detailHeights = [...new Set((rows.filter((r) => r.width === width && !r.skipped) as Array<Record<string, any>>).map((r) => r.headerH as number))].sort((a, b) => a - b);
+    const detailHeights = [...new Set((rows.filter((r) => r.width === width) as Array<Record<string, any>>).map((r) => r.headerH as number))].sort((a, b) => a - b);
     console.log('    class values @' + width + ': list=[' + listHeights.join(', ') + ']  detail=[' + detailHeights.join(', ') + ']');
     // Both classes share one floor: the shortest page of each class is the same header. One number
     // is compared against the OTHER CLASS rather than against a constant.
-    if (detailHeights.length && listHeights.length) {
-      expect(detailHeights[0], 'the two classes share one header floor at ' + width + ', and only grow above it')
-        .toBe(listHeights[0]);
-    }
+    expect(detailHeights[0], 'the two classes share one header floor at ' + width + ', and only grow above it')
+      .toBe(listHeights[0]);
   }
 
   fs.writeFileSync(path.join(OUT, 'page-header-detail-baseline.json'), JSON.stringify(rows, null, 1));
   console.log('detail page      width  headerH  firstBlockY  gap  titleLines  descLines  metaRows  railWrapped  shape');
   for (const row of rows as Array<Record<string, any>>) {
-    if (row.skipped) { console.log(String(row.slug).padEnd(16) + ' skipped: ' + row.skipped); continue; }
     console.log(
       String(row.slug).padEnd(16) + ' ' + String(row.width).padStart(5) + '  ' + String(row.headerH).padStart(7) + '  '
       + String(row.firstBlockY).padStart(11) + '  ' + String(row.gapToNext).padStart(3) + '  '
@@ -610,39 +581,26 @@ test('detail pages: the peers agree, and the list/detail difference is printed r
   }
 });
 
-test('the studio workspace is usable at 1440 / 1024 / 390 after .studio-toolbar was removed', async ({ page }) => {
+test('the studio workspace is usable at 1440 / 1024 / 390 after .studio-toolbar was removed', async ({ page, records }) => {
   test.setTimeout(180_000);
-  await signIn(page);
-  const res = await page.request.get('/api/v1/pipelines');
-  const body = await res.json().catch(() => null);
-  const items = (body && (body.items || body)) as unknown;
-  const pipelineId = (Array.isArray(items) ? items : [])
-    .map((item) => (item && ((item as Record<string, unknown>).pipelineId || (item as Record<string, unknown>).id)) as string | undefined)
-    .find((value) => typeof value === 'string' && value.length > 2);
-  test.skip(!pipelineId, 'no pipeline on this host: the studio route cannot be opened');
-
   const rows: Array<Record<string, unknown>> = [];
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/admin/pipelines/' + pipelineId + '/editor');
-    await page.waitForSelector('[data-testid=page-header]', { timeout: 20000 });
-    await page.waitForTimeout(400);
-    const shipped = await measure(page);
-    expect(shipped, 'the studio page renders the shared header').not.toBeNull();
-    expectThreeInvariants(shipped!, 'studio @' + width);
-
-    // The nine controls the toolbar row used to hold are the header's actions now: they must all be
-    // inside the header box and each must be the element a click reaches. This is the check the
-    // toolbar removal is owed - the row existed because the header could not hold them.
-    expect(shipped!.controls.length, 'studio @' + width + ': the header carries the workspace controls').toBeGreaterThanOrEqual(9);
-    expect(shipped!.controlsInsideHeader, 'studio @' + width + ': a workspace control escaped the header box').toBe(true);
-    expect(shipped!.controls.every((c) => c.reached), 'studio @' + width + ': a workspace control is covered').toBe(true);
+    await openStudio(page, records.pipeline);
+    const heading = await measure(page);
+    const shipped = await measure(page, studioRail);
+    expectThreeInvariants(heading!, 'studio heading @' + width);
+    expectThreeInvariants(shipped!, 'studio actions @' + width);
+    expect(shipped!.headerTop).toBeGreaterThanOrEqual(heading!.headerBottom);
+    const controls = [...heading!.controls, ...shipped!.controls];
+    expect(controls.length, 'studio @' + width + ': all workspace controls').toBeGreaterThanOrEqual(9);
+    expect(controls.every(control => control.reached)).toBe(true);
 
     // The canvas gets whatever the header left: it must still exist, be visible, and start below
     // the header rather than under it.
-    const shell = await page.evaluate(() => {
-      const el = document.querySelector('.studio-shell') as HTMLElement | null;
-      const header = document.querySelector('[data-testid=page-header]') as HTMLElement;
+    const shell = await page.evaluate((selector) => {
+      const el = document.querySelector('.z-graph-grid') as HTMLElement | null;
+      const header = document.querySelector(selector) as HTMLElement;
       if (!el) return null;
       const box = el.getBoundingClientRect();
       return {
@@ -651,14 +609,14 @@ test('the studio workspace is usable at 1440 / 1024 / 390 after .studio-toolbar 
         width: Math.round(box.width),
         headerBottom: Math.round(header.getBoundingClientRect().bottom),
         canvas: (() => {
-          const c = document.querySelector('.studio-canvas') as HTMLElement | null;
+          const c = document.querySelector('.zeus-canvas') as HTMLElement | null;
           if (!c) return null;
           const r = c.getBoundingClientRect();
           return { height: Math.round(r.height), width: Math.round(r.width) };
         })(),
         toolbar: document.querySelectorAll('.studio-toolbar').length,
       };
-    });
+    }, studioRail);
     expect(shell, 'studio @' + width + ': the workspace shell is rendered').not.toBeNull();
     expect(shell!.top, 'studio @' + width + ': the shell starts below the header').toBeGreaterThanOrEqual(shell!.headerBottom);
     expect(shell!.height, 'studio @' + width + ': the shell has a usable height').toBeGreaterThan(300);
@@ -668,14 +626,16 @@ test('the studio workspace is usable at 1440 / 1024 / 390 after .studio-toolbar 
     await page.screenshot({ path: path.join(OUT, 'studio-' + width + '.png'), fullPage: false });
     rows.push({
       width,
-      headerH: shipped!.headerH,
-      headerBottom: shipped!.headerBottom,
-      controls: shipped!.controls.length,
+      headerH: heading!.headerH,
+      headerBottom: heading!.headerBottom,
+      actionH: shipped!.headerH,
+      actionBottom: shipped!.headerBottom,
+      controls: controls.length,
       railOnOwnLine: shipped!.railOnOwnLine,
       shellTop: shell!.top,
       shellHeight: shell!.height,
       canvasHeight: shell!.canvas!.height,
-      shape: shipped!.shape,
+      shape: heading!.shape + ' ' + shipped!.shape,
       overflow: shipped!.overflow,
     });
   }

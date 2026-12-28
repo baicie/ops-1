@@ -162,8 +162,11 @@ export function verifyPerformanceReport(review) {
   assert.equal(runs.extended.sha256, digest(JSON.stringify(extended)));
 }
 
-// The integration branch changed only the cgroup CPU parser and its tests
-// among the covered inputs. Keep the C9 receipt pinned to the original Node.
+// The integration branch changed the cgroup CPU parser, the fleet's empty
+// state, incident creation, timeline, node return link and Studio sizing. Measurements
+// belong to the original product and Node. Pin both ends of this transition.
+const c9Product = '3fa5e4ded7dc131cc79f8f3d02c4a74bb392c76b523a255164d54b905f31ab68';
+const integrationProduct = '732e83868f078024aca0dae443822c33b57585f8dab2605a6962c11f3125c2bf';
 const c9Coverage = '3dcdecbd0d888722a62f0d11faf083c227f069556e80159077b49c1ba6c52f45';
 const integrationCoverage = '3cd05d98c95c76f59312e1e849be2bfab42ae7abe7605c87837fe10e9ad5c4e0';
 
@@ -179,7 +182,8 @@ export function verifyReview(review, inventory, sources, { historical = false } 
   assert.equal(review.upgradeSha256, upgradeSha256);
   if (historical) {
     assert.equal(sources.coverage, integrationCoverage, 'unreviewed change after C9');
-    assert.deepEqual(review.sources, { ...sources, coverage: c9Coverage });
+    assert.equal(sources.product, integrationProduct, 'unreviewed UI change after C9');
+    assert.deepEqual(review.sources, { ...sources, product: c9Product, coverage: c9Coverage });
   } else {
     assert.deepEqual(review.sources, sources, 'use --historical-c9 for the original isolated review');
   }

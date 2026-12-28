@@ -14,9 +14,11 @@
 .z-draft-actions { margin-inline-start: auto; }
 .z-studio .z-studio-notice { color: var(--ow-accent); }
 .z-conflict { display: grid; gap: 12px; }
+/* Let the canvas use the extra width without widening ordinary console pages. */
+.console-content:has(.z-studio) { width: min(100%, 1440px); }
 .z-graph-grid {
   display: grid;
-  grid-template-columns: minmax(168px, .8fr) minmax(370px, 2.2fr) minmax(280px, 1.2fr);
+  grid-template-columns: clamp(168px, 16%, 220px) minmax(370px, 1fr) clamp(280px, 26%, 328px);
   align-items: start;
   gap: 16px;
 }

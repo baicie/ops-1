@@ -1,3 +1,4 @@
+import { signInOps } from './support/g12-zeus';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -38,11 +39,7 @@ const XSS_PAYLOAD = [
 ].join('\n');
 
 async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 }
 
 /**
@@ -165,7 +162,7 @@ test('the evidence content viewer shows stored bytes as inert text and labels le
   // Verbatim, as text.
   const content = viewer.locator('[data-testid="evidence-content-text"]');
   await expect(content).toHaveText(XSS_PAYLOAD);
-  await expect(viewer.locator('[data-testid="evidence-content-bytes"]')).toHaveText(String(Buffer.byteLength(XSS_PAYLOAD, 'utf8')));
+  await expect(viewer.locator('[data-testid="evidence-content-bytes"]')).toHaveText('Bytes · ' + Buffer.byteLength(XSS_PAYLOAD, 'utf8'));
 
   // ---------------------------------------------------------------------------------------
   // XSS: nothing was constructed and nothing executed.

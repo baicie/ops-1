@@ -1,7 +1,8 @@
+import { signInOps, createOpsAccount as createSeededAccount } from './support/g12-zeus';
 import { expect, request, test, type APIRequestContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { adminSeed, createAccount as createSeededAccount } from './support/accounts';
+import { adminSeed } from './support/accounts';
 
 /**
  * G12 Phase C - the incident lifecycle in a real browser against the real kernel.
@@ -94,11 +95,7 @@ async function makeUser(
 }
 
 async function signInPage(page: import('@playwright/test').Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', email);
-  await page.fill('input[type=password]', password);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, email, password);
 }
 
 test('G12 C: an operator closes a concluded incident, hands another one over, and a viewer is told why it is read-only', async ({ page, browser, baseURL }) => {
@@ -246,11 +243,16 @@ test('G12 C: an operator closes a concluded incident, hands another one over, an
   // says so instead of offering an empty picker.
   await page.getByTestId('incident-transfer-target').fill(opB.id);
   await page.getByTestId('incident-transfer-reason').fill('night shift takes over; the pager is with them');
+  const transferred = page.waitForResponse('**/api/v1/incidents/' + handoverIncident.id + '/owner');
   await page.getByTestId('incident-transfer-submit').click();
+  const receipt = await transferred;
+  expect(receipt.ok()).toBe(true);
+  expect(await receipt.json()).toMatchObject({ incidentId: handoverIncident.id, owner: opB.id });
 
   // The operator is told that access ended, instead of being reloaded into a 404.
   await expect(page.getByTestId('incident-handover-complete')).toBeVisible();
-  await expect(page.getByTestId('incident-handover-complete')).toHaveAttribute('data-new-owner', opB.id);
+  await expect(page.getByTestId('incident-handover-complete')).toContainText(opB.id.slice(0, 8));
+  await expect(page.getByTestId('incident-handover-reason')).toContainText('night shift takes over; the pager is with them');
   await expect(page.getByTestId('incident-handover-scope-lost')).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: SHOTS + '/operator-handover-complete-1440-light.png', fullPage: true });
@@ -265,7 +267,8 @@ test('G12 C: an operator closes a concluded incident, hands another one over, an
   await signInPage(opBPage, opB.email, opB.password);
   await opBPage.goto('/app/incidents/' + handoverIncident.id);
   await expect(opBPage.getByTestId('incident-detail')).toHaveAttribute('data-incident-id', handoverIncident.id);
-  await expect(opBPage.getByTestId('incident-detail-owner')).toHaveAttribute('title', opB.id);
+  await expect(opBPage.getByTestId('incident-header-owner')).toHaveAttribute('data-owner', opB.id);
+  await expect(opBPage.getByTestId('incident-detail-owner')).toBeVisible();
   const handoverAudit = opBPage.getByTestId('incident-audit-list');
   await expect(handoverAudit.locator('[data-audit-event="INCIDENT_OWNER_TRANSFERRED"]')).toHaveCount(1);
   await expect(handoverAudit.locator('[data-audit-event="INCIDENT_OWNER_TRANSFERRED"] [data-testid="audit-reason"]')).toContainText('night shift takes over; the pager is with them');
@@ -287,7 +290,8 @@ test('G12 C: an operator closes a concluded incident, hands another one over, an
   await expect(viewerPage.getByTestId('incident-evidence-form')).toHaveCount(0);
   await expect(viewerPage.getByTestId('incident-verdict-form')).toHaveCount(0);
   await expect(viewerPage.getByTestId('incident-transfer-form')).toHaveCount(0);
-  await expect(viewerPage.getByTestId('incident-evidence-readonly')).toBeVisible();
+  // A closed record is sealed for every role. Verify the role-specific notice on the open one too.
+  await expect(viewerPage.getByTestId('incident-evidence-sealed')).toBeVisible();
   // Reading still works: the record, the closure and the trail are all present.
   await expect(viewerPage.getByTestId('incident-closure-record')).toBeVisible();
   await expect(viewerPage.getByTestId('incident-audit-list')).toBeVisible();
@@ -312,6 +316,9 @@ test('G12 C: an operator closes a concluded incident, hands another one over, an
   }));
   expect(viewerNarrow.scrollWidth, 'no horizontal overflow at 390px: ' + JSON.stringify(viewerNarrow)).toBeLessThanOrEqual(viewerNarrow.clientWidth + 1);
   await viewerPage.screenshot({ path: SHOTS + '/viewer-readonly-390-light.png', fullPage: true });
+  await viewerPage.goto('/app/incidents/' + handoverIncident.id);
+  await expect(viewerPage.getByTestId('incident-evidence-readonly')).toBeVisible();
+  await expect(viewerPage.getByTestId('incident-evidence-form')).toHaveCount(0);
   await viewerContext.close();
   await adminCtx.dispose();
   await opA.ctx.dispose();

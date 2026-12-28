@@ -19,7 +19,7 @@ const SKIP = !INCIDENT_ID || !RUN_ID || !OUT
   ? 'TASK70_INCIDENT_ID, TASK70_RUN_ID and TASK70_SCREENSHOT_DIR are set by the real Zabbix harness'
   : false;
 
-test.skip(SKIP, SKIP as string);
+test.skip(Boolean(SKIP), SKIP || undefined);
 
 async function capture(page: import('@playwright/test').Page, width: number, height: number, name: string) {
   await page.setViewportSize({ width, height });

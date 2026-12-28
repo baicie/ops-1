@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { INCIDENT_ID, SOURCE_ID, CONTENT_BODY, CONTENT_REF, stubWorld } from './support/incident-collection';
-import { login } from './support/workbench-fixtures';
+import { INCIDENT_ID, WORKSPACE_ID, SOURCE_ID, CONTENT_BODY, CONTENT_REF, stubWorld } from './support/incident-collection';
+import { signInOps } from './support/g12-zeus';
+import { WORKBENCH_ADMIN_EMAIL, WORKBENCH_ADMIN_PASSWORD } from './support/workbench-fixtures';
 
 /**
  * G13-A: the Incident evidence panel can collect real telemetry and save it.
@@ -16,11 +17,19 @@ import { login } from './support/workbench-fixtures';
  */
 
 async function openDialog(page: Page) {
-  await login(page);
+  await signInOps(page, WORKBENCH_ADMIN_EMAIL, WORKBENCH_ADMIN_PASSWORD);
+  // The Zeus detail page loads the audit and investigation panels for this
+  // synthetic incident too. A real 404 on either read revokes the visible scope.
+  const api = `**/api/v1/incidents/${INCIDENT_ID}`;
+  await page.route(api + '/timeline', route => route.fulfill({ json: { items: [] } }));
+  await page.route(api + '/investigations', route => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/entities?*', route => route.fulfill({
+    json: { items: [], scope: { workspaceId: WORKSPACE_ID, incidentId: INCIDENT_ID } },
+  }));
   await page.goto(`/app/incidents/${INCIDENT_ID}`);
   await expect(page.getByTestId('incident-evidence')).toBeVisible();
   await page.evaluate(() => { (window as unknown as { __beforeDoc: number }).__beforeDoc = document.documentElement.scrollWidth; });
-  await page.getByTestId('incident-collect-open').click();
+  await page.getByTestId('incident-collect-open').getByRole('button').click();
   await expect(page.getByTestId('incident-collect')).toBeVisible();
 }
 
@@ -114,6 +123,8 @@ for (const combo of MATRIX) {
     }, [combo.theme, combo.locale]);
     await stubWorld(page);
     await openDialog(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', combo.theme);
+    await expect(page.locator('html')).toHaveAttribute('lang', combo.locale);
     await page.getByTestId('incident-collect-source').selectOption(SOURCE_ID);
     await page.getByTestId('incident-collect-host').selectOption('10084');
     await page.getByTestId('incident-collect-item-10401').check();

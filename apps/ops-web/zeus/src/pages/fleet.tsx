@@ -348,9 +348,10 @@ export function FleetPage(): JSXValue {
         </article>
         <article class="ow-metric" data-testid="kpi-reporting">
           <span class="ow-metric-label">{t('observability.kpi.reporting')}</span>
-          <span class="ow-metric-value ow-tnum">
-            {summary().reporting}
-            {summary().total === 0 ? null : <span class="ow-metric-den">/{summary().total}</span>}
+          <span class="ow-metric-value ow-tnum" data-metric-state={summary().total ? 'value' : 'unknown'}>
+            {summary().total
+              ? <>{summary().reporting}<span class="ow-metric-den">/{summary().total}</span></>
+              : <ValueToken token="UNKNOWN" detail={reportingDetail()} />}
           </span>
           <span class="ow-metric-detail">{reportingDetail()}</span>
         </article>

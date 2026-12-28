@@ -147,7 +147,9 @@ export function IncidentList(props: { host: IncidentHost }): JSXValue {
   const state = () => incidentListState({ rows: list.error() && !items().length ? null : list.data()?.items ?? null, error: list.error(), loading: list.busy(), filtering: filtering() });
   const empty = () => incidentsEmptyKind({ scope: list.data()?.scope ?? null, filtering: filtering() });
   const gate = createMemo(() => incidentCreateGate({
-    role: host.user.role, workspaces: spaces.data() ?? null,
+    // The first list response can still narrow the workspace scope. Opening
+    // the dialog before that response can discard the draft when it arrives.
+    role: host.user.role, workspaces: list.data() ? spaces.data() ?? null : null,
     workspaceReadFailed: !!spaces.error() || !!list.error(), scope: list.data()?.scope ?? null,
   }));
   const blocked = () => { const why = gate(); return why.kind === 'allowed' ? '' : t(why.reason); };

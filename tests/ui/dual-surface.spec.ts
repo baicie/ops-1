@@ -22,8 +22,7 @@ type Grant = 'admin' | 'workspace' | 'absent';
  * Replaces only `access` on the live payload; every other field stays the server's.
  *
  * It patches BOTH bodies that carry the grant: `/api/v1/auth/me` and the login response. Since
- * this round the kernel sends `access` on the login body too, precisely so a sign-in does not
- * need a second round trip - which means a stub that patches only `/auth/me` no longer controls
+ * the kernel sends `access` on the login body too, a stub that patches only `/auth/me` no longer controls
  * what the session is rendered with, and these cases would be asserting the real admin grant
  * instead of the one under test.
  */
@@ -90,16 +89,16 @@ async function signIn(page: Page) {
     .waitForResponse((response) => response.url().includes('/api/v1/auth/me'), { timeout: PROBE_BUDGET_MS })
     .catch((error) => { probeError = error; });
   try {
-    await page.goto('/login', { waitUntil: 'load', timeout: DOCUMENT_BUDGET_MS });
+    await page.goto('/admin/login', { waitUntil: 'load', timeout: DOCUMENT_BUDGET_MS });
   } catch (error) {
-    stage('document (/login, waitUntil load)', error);
+    stage('document (/admin/login, waitUntil load)', error);
   }
   await bootstrapProbe;
   if (probeError) stage('bootstrap-probe (/auth/me after load)', probeError);
   try {
     await page.fill('input[type=email]', EMAIL);
     await page.fill('input[type=password]', PASSWORD);
-    await page.click('[data-testid="login-submit"]');
+    await page.getByTestId('login-submit').getByRole('button').click();
   } catch (error) {
     stage('login-form (fill and submit)', error);
   }
@@ -340,61 +339,72 @@ test('the switcher is usable at 390px without horizontal overflow', async ({ pag
   await expect(page).toHaveURL(/\/admin\/overview$/);
 });
 
-/**
- * A sign-in costs ONE round trip, and the surface decision is made from it.
- *
- * `login()` used to post credentials and then serially read `/api/v1/auth/me` for the surface
- * grant - two round trips before the form could navigate. On the staging link (~250 ms TCP,
- * ~500-830 ms TTFB) that was most of a 20 s budget, and delaying only the second read made
- * `waitForURL` time out at 20.9 s while the POST had already returned.
- *
- * The first fix bounded that read and fell back to the login identity. That was worse: the login
- * body carried no `access`, so past the budget the session ran on the DENY grant, an admin landed
- * on /app/home, and `localStorage['opsweave-surface']` kept it there across reloads. The real fix
- * is on the server - the login response now carries `access` - so this case holds `/auth/me`
- * open for 8 s and asserts the admin STILL lands on the console, with no second read at all.
- */
-test('a sign-in needs one round trip, and a held grant read does not change where an admin lands', async ({ page }) => {
-  grantProbeCalls = 0;
-  await page.route('**/api/v1/auth/me', async (route) => {
-    grantProbeCalls += 1;
-    // Hold every /auth/me open: if the sign-in still depends on one, it cannot succeed while
-    // this is held, and the landing assertion below fails.
-    await new Promise((resolve) => setTimeout(resolve, 8_000));
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = ADMIN_GRANT;
-    await route.fulfill({ response, json: body });
-  });
-
-  // The bootstrap probe runs during page load and is deliberately held by the route above; it is
-  // not the sign-in. Time the sign-in itself: from the moment the form is on screen to the moment
-  // the console renders. (Timing from before `signIn()` measures the held probe instead, which is
-  // what the first version of this case did - 8.8 s, and it failed for the wrong reason.)
-  await page.goto('/login');
+// Measure the requests between a completed anonymous probe and the visible console.
+// The next document's bootstrap on reload has its own permission check.
+async function measureSignIn(page: Page, holdGrantRead: boolean) {
+  const bootstrap = page.waitForResponse('**/api/v1/auth/me');
+  await page.goto('/admin/login');
+  expect((await bootstrap).status()).toBe(401);
   await expect(page.getByTestId('login-submit')).toBeVisible();
-  const started = Date.now();
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid=login-submit]');
-  await expect(page).not.toHaveURL(/\/login/);
-  const elapsed = Date.now() - started;
-  // Signed in, and routed to the CONSOLE - the admin grant came from the login body, not from
-  // the read this route is holding.
-  await expect(page).toHaveURL(/\/admin\/overview$/);
-  expect(elapsed, 'sign-in waited for a held /auth/me instead of using the login body')
-    .toBeLessThan(8_000);
-  // The only /auth/me calls are the bootstrap probes; the sign-in itself makes none.
-  // No assertion on the call count: each page LOAD runs its own bootstrap probe, so the count
-  // mixes the two navigations in this case. The landing is the proof - the console came from the
-  // login body, because every /auth/me is still held for 8 s. (An earlier version asserted the
-  // count and failed on the second navigation's probe, which is not the claim.)
 
-  // And the remembered surface survives a reload: the console, not the workspace fallback.
+  let probes = 0;
+  let posts = 0;
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path === '/api/v1/auth/login') posts += 1;
+    if (request.method() === 'GET' && path === '/api/v1/auth/me') probes += 1;
+  });
+  if (holdGrantRead) {
+    await page.route('**/api/v1/auth/me', async route => {
+      await new Promise(resolve => setTimeout(resolve, 8_000));
+      await route.continue();
+    });
+  }
+  const login = page.waitForResponse('**/api/v1/auth/login');
+  const started = Date.now();
+  await page.getByTestId('login-email').fill(EMAIL);
+  await page.getByTestId('login-password').fill(PASSWORD);
+  await page.getByTestId('login-submit').getByRole('button').click();
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.getByTestId('admin-shell')).toBeVisible();
+  expect(Date.now() - started, 'sign-in exceeded the grant-read budget').toBeLessThan(8_000);
+  expect(posts).toBe(1);
+  const body = await (await login).json();
+  expect(body.access.allowedSurfaces).toContain('admin');
+  if (holdGrantRead) await page.unroute('**/api/v1/auth/me');
+  const measured = { probes, applications: body.applications };
+
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.getByTestId('admin-shell')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('opsweave-surface')), 'the admin surface is what was remembered').not.toBe('workspace');
+  return measured;
+}
+
+test('a real sign-in rechecks a missing application declaration exactly once', async ({ page }) => {
+  // LoginResponse carries surface access. Zeus must fetch the application declaration
+  // separately only while the Kernel supplies it exclusively through /auth/me.
+  const { probes, applications } = await measureSignIn(page, false);
+  if (applications !== undefined) expect(Array.isArray(applications.applications)).toBe(true);
+  expect(probes).toBe(applications === undefined ? 1 : 0);
 });
 
-/** Counts `/auth/me` calls for the test above; declared here so the route handler can close over it. */
-let grantProbeCalls = 0;
+test('a sign-in with both grants needs one round trip even with a held grant read', async ({ page, request }) => {
+  // This branch exercises a complete login body. Obtain the application's declaration
+  // from the same account in an independent cookie jar before timing browser sign-in.
+  const seeded = await request.post('/api/v1/auth/login', { data: { email: EMAIL, password: PASSWORD } });
+  expect(seeded.ok()).toBe(true);
+  const me = await request.get('/api/v1/auth/me');
+  expect(me.ok()).toBe(true);
+  const { user, applications } = await me.json();
+  expect(Array.isArray(applications.applications)).toBe(true);
+  await page.route('**/api/v1/auth/login', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (body.user?.id !== user.id) return route.abort();
+    await route.fulfill({ response, json: { ...body, applications } });
+  });
+  const measured = await measureSignIn(page, true);
+  expect(measured.applications).toEqual(applications);
+  expect(measured.probes, 'sign-in consumed both grants on the login response').toBe(0);
+});

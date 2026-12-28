@@ -107,6 +107,26 @@ function fixture() {
   return { state, mount, writes, session, calls: calls.calls };
 }
 
+it('waits for initial list scope even if workspace membership arrived first', async () => {
+  const { state, mount, calls } = fixture();
+  let resume!: () => void;
+  const pending = new Promise<void>(resolve => { resume = resolve; });
+  state.answer = async url => {
+    if (url.pathname === INCIDENTS) await pending;
+    return undefined;
+  };
+  await mount('/app/incidents');
+  expect(calls).toContain('/api/v1/business-workspaces');
+  expect(by('incident-create-open')).toBeNull();
+  expect(by('incident-create-blocked')?.dataset.createBlocked).toBe('unknown');
+  resume();
+  await flush();
+  expect(by('incident-create-open')).toBeTruthy();
+  await press('incident-create-open');
+  await fill('incident-create-title', 'Draft title');
+  expect(by('incident-create-title')).toHaveProperty('value', 'Draft title');
+});
+
 it('scopes list filters, renders a refused directory independently and creates only in a chosen membership', async () => {
   const { state, mount, writes, calls } = fixture();
   state.spaces.push({ workspaceId: 'space-b', key: 'b', name: 'B', member: true });
@@ -518,6 +538,10 @@ it('keeps a later submission out of the signed timeline even when collection pre
   expect(by('incident-verdict-digest')?.textContent).toBe('signed');
   expect(by('evidence-after-verdict')?.closest('tr')?.dataset.evidenceRow).toBe('later');
   expect(by('incident-evidence-assurance')?.dataset.weakest).toBe('SOURCE_ATTESTED');
+  const fact = by('incident-timeline-list')?.querySelector('[data-fact-kind=evidence]');
+  expect(fact?.firstElementChild?.matches('.ow-fact-dot--evidence[aria-hidden=true]')).toBe(true);
+  expect(fact?.querySelector(':scope > div > strong')?.textContent).toBeTruthy();
+  expect(fact?.querySelector(':scope > div > time[datetime]')?.getAttribute('datetime')).toBeTruthy();
   expect(by('incident-timeline-list')?.querySelectorAll('[data-fact-kind=evidence]')).toHaveLength(1);
   expect(by('incident-timeline-list')?.querySelector('[data-fact-at="' + earlier + '"]')).toBeNull();
   expect(document.querySelector('[data-metric=incidentTimeline] [data-metric-state]')?.textContent).toBe('3');

@@ -52,7 +52,7 @@ async function collectAndSave(page: import('@playwright/test').Page): Promise<nu
   return before + 1;
 }
 
-test.skip(SKIP, SKIP as string);
+test.skip(Boolean(SKIP), SKIP || undefined);
 
 test('a real Gateway/Node/OCI plugin supplies a saveable collection', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

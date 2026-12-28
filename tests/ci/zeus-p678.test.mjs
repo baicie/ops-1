@@ -11,7 +11,7 @@ const inventory = inspect();
 const pins = sourcePins();
 const verify = r => verifyReview(r, inventory, pins, { historical: true });
 
-test('a historical review cannot attest to the current Node or arbitrary new inputs', () => {
+test('a historical review cannot attest to the current product, Node or arbitrary new inputs', () => {
   assert.throws(() => verifyReview(receipt, inventory, pins), /historical-c9/);
   for (const key of ['coverage', 'product', 'acceptance']) {
     const changed = { ...pins, [key]: '0'.repeat(64) };

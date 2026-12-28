@@ -100,9 +100,11 @@ test('Catalog + Integration real UI business flow', async ({ page }) => {
   await expect(page.getByText('Quality runs', { exact: true })).toBeVisible();
 
   await page.goto('/nodes');
-  await page.locator('.nodes-table tbody tr').first().click();
+  const node = page.locator('tbody tr[data-node-state] [data-identity-key] a').first();
+  await expect(node).toBeVisible();
+  await node.click();
   await expect(page.getByTestId('node-resource-history')).toBeVisible();
-  await expect(page.getByTestId('node-resource-history')).toContainText('sample');
+  await expect(page.getByTestId('node-resource-history').locator('tr[data-observation] time[datetime]').first()).toBeVisible();
   await page.getByTestId('node-resource-history').screenshot({ path: path.join(OUT, 'node-resource-history.png') });
 
   await page.goto('/governance');

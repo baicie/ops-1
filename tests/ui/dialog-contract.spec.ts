@@ -12,15 +12,9 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const ADMIN_EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
 const ADMIN_PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
-const FIXTURE_USER = 'dialog-contract-user';
+const FIXTURE_USER = 'c13ed0ab-dc73-4ee3-b7ec-92672222d67f';
 
 async function login(page: Page) {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
-    await route.fulfill({ response, json: body });
-  });
   await page.addInitScript(() => {
     localStorage.setItem('opsweave-locale', 'en');
     localStorage.setItem('opsweave-theme', 'light');
@@ -45,7 +39,7 @@ async function openConfirm(page: Page) {
   await page.goto('/admin/access');
   const row = page.locator('[data-user="' + FIXTURE_USER + '"]');
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: 'Disable' }).click();
+  await row.getByTestId('access-user-toggle').getByRole('button').click();
   const dialog = page.getByTestId('confirm-dialog');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -69,6 +63,8 @@ test('a described dialog points at the description element and names itself', as
   const visible = (await dialog.locator('.ow-dialog-description').innerText()).trim();
   expect(name).toContain('Disable Dialog Fixture?');
   expect(description).toBe(visible);
+  await expect(dialog).toHaveAccessibleName(name!);
+  await expect(dialog).toHaveAccessibleDescription(visible);
   expect(visible.length).toBeGreaterThan(10);
   await expect(dialog.locator('.ow-dialog-head button')).toHaveCount(1);
 });
@@ -76,52 +72,100 @@ test('a described dialog points at the description element and names itself', as
 test('a dialog without a description carries no dangling describedby', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  await page.goto('/app/incidents');
-  await expect(page.getByTestId('incidents-page')).toBeVisible();
-  // The gate resolves after the workspace read; wait for either branch before deciding.
-  const gate = page.locator('[data-testid="incident-create-open"], [data-testid="incident-create-blocked"]').first();
-  await expect(gate).toBeVisible({ timeout: 15_000 });
-  const open = page.getByTestId('incident-create-open');
+  // Membership may arrive before the list's narrower scope. A premature trigger can
+  // be replaced mid-edit when that scope arrives, losing the draft and the return focus.
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let held = false;
+  await page.route(/\/api\/v1\/incidents\?/, async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    held = true;
+    await pending;
+    await route.continue();
+  }, { times: 1 });
+  const open = page.getByTestId('incident-create-open').getByRole('button');
+  const panel = page.getByTestId('incidents-table-panel');
+  try {
+    const [memberships] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/business-workspaces'),
+      page.goto('/app/incidents'),
+    ]);
+    expect(memberships.ok()).toBe(true);
+    expect((await memberships.json()).some((space: { member: boolean }) => space.member)).toBe(true);
+    await expect(page.getByTestId('incidents-page')).toBeVisible();
+    await expect.poll(() => held).toBe(true);
+    // Allow the membership response to render while the first list read is still pending.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(panel).toHaveAttribute('data-list-state', 'loading');
+    expect(await open.count(), 'membership alone must not expose a form before the list scope is known').toBe(0);
+    await expect(page.getByTestId('incident-create-blocked')).toHaveAttribute('data-create-blocked', 'unknown');
+  } finally {
+    release();
+  }
+  await expect(panel).toHaveAttribute('data-list-state', /^(empty|ready)$/);
   // This is a gate in the deterministic job: a closed create gate means the no-description
   // ARIA case was not measured, so fail instead of recording a skip as a pass.
   await expect(open, 'the create-incident entry must be available for this run').toBeVisible();
   await expect(open).toBeEnabled();
   await open.click();
-  const dialog = page.locator('[role="dialog"][aria-modal="true"]');
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const labelledby = await dialog.getAttribute('aria-labelledby');
   expect(labelledby, 'aria-labelledby').toBeTruthy();
   expect(await resolveOptionalId(page, labelledby), 'accessible name').toBeTruthy();
   expect(await dialog.getAttribute('aria-describedby'), 'no description means no reference').toBeNull();
-  await expect(dialog.locator('.ow-dialog-head button[aria-label="Close dialog"]')).toHaveCount(1);
+  await expect(dialog).toHaveAccessibleName((await dialog.getByRole('heading').innerText()).trim());
+  await expect(dialog).toHaveJSProperty('open', true);
+  expect(await dialog.evaluate(el => el.matches(':modal'))).toBe(true);
+  const title = dialog.getByTestId('incident-create-title');
+  await title.fill('Unsubmitted incident draft');
+  await expect(title).toHaveValue('Unsubmitted incident draft');
+  const footer = dialog.getByTestId('incident-create-submit').locator('..');
+  const cancel = footer.getByRole('button').first();
+  await expect(footer.getByRole('button')).toHaveCount(2);
+  await expect(cancel).toHaveAccessibleName(/\S/);
+  await cancel.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
 });
 
 test('pending blocks the close control, Escape, the overlay and a second write', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   let writes = 0;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/v1/users/*', async (route) => {
     if (route.request().method() !== 'PATCH') return route.fallback();
     writes += 1;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(new URL(route.request().url()).pathname).toBe('/api/v1/users/' + FIXTURE_USER);
+    expect(route.request().postDataJSON()).toEqual({ disabled: true });
+    await pending;
     await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'FIXTURE_REFUSED', message: 'the fixture refused this write' }) });
   });
   const dialog = await openConfirm(page);
   const close = dialog.locator('.ow-dialog-head .icon-btn');
   await expect(close).toBeEnabled();
-  await dialog.locator('[data-confirm-submit]').click();
-  await expect(dialog).toHaveAttribute('data-confirm-state', 'pending');
-  await expect(dialog).toHaveAttribute('data-dismissible', 'false');
-  await expect(dialog).toHaveAttribute('aria-busy', 'true');
-  await expect(close).toBeDisabled();
-  await expect(close).toHaveAttribute('aria-label', /Cannot close/);
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
-  await expect(dialog).toBeVisible();
-  await page.mouse.click(5, 5);
-  await page.waitForTimeout(400);
-  await expect(dialog).toBeVisible();
-  await dialog.locator('[data-confirm-submit]').click({ force: true }).catch(() => undefined);
+  const submit = dialog.locator('[data-confirm-submit]');
+  await submit.click();
+  try {
+    await expect.poll(() => writes).toBe(1);
+    await expect(dialog).toHaveAttribute('data-confirm-state', 'pending');
+    await expect(dialog).toHaveAttribute('data-dismissible', 'false');
+    await expect(dialog).toHaveAttribute('aria-busy', 'true');
+    await expect(close).toBeDisabled();
+    await expect(close).toHaveAttribute('aria-label', /Cannot close/);
+    await expect(submit).toBeDisabled();
+    await close.click({ force: true });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+    await submit.click({ force: true });
+    await expect(dialog).toHaveAttribute('data-confirm-state', 'pending');
+  } finally {
+    release();
+  }
   await expect(dialog).toHaveAttribute('data-confirm-state', 'error', { timeout: 10_000 });
   await expect(dialog).toHaveAttribute('data-dismissible', 'true');
   await expect(dialog).not.toHaveAttribute('aria-busy', 'true');
@@ -138,7 +182,7 @@ test('the command palette has an accessible name at both widths and a descriptio
     await page.goto('/admin/overview');
     await expect(page.getByTestId('command-trigger')).toBeVisible();
     await page.getByTestId('command-trigger').click();
-    const dialog = page.locator('[role="dialog"]');
+    const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const labelledby = await dialog.getAttribute('aria-labelledby');
     const describedby = await dialog.getAttribute('aria-describedby');
@@ -152,6 +196,6 @@ test('the command palette has an accessible name at both widths and a descriptio
       expect(describedby, 'palette describedby at 1024').toBeNull();
     }
     await page.keyboard.press('Escape');
-    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   }
 });

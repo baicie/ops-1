@@ -120,6 +120,19 @@ echo "######## fixtures: the D-workspace seed"
 export OPSWEAVE_SEED_OUT="${OPSWEAVE_SEED_OUT:-$ROOT/artifacts/g12d/seed.json}"
 mkdir -p "$(dirname "$OPSWEAVE_SEED_OUT")"
 rm -f "$OPSWEAVE_SEED_OUT"
+# Only the freshly created loopback G12 database gets this fixture. An Ops
+# application entry has no resource rights. The seed still grants the legacy
+# workspace membership separately and each request still passes the Gateway.
+granted="$(psql "$OPSWEAVE_DATABASE_URL" -XqAt -v ON_ERROR_STOP=1 -v email="$OPSWEAVE_ADMIN_EMAIL" <<'SQL'
+INSERT INTO kernel.application_grants (application_id, user_id)
+SELECT 'opsweave.ops', id FROM kernel.users WHERE email = :'email' AND role = 'admin'
+ON CONFLICT DO NOTHING;
+SELECT count(*) FROM kernel.application_grants g JOIN kernel.users u ON u.id = g.user_id
+ WHERE u.email = :'email' AND u.role = 'admin' AND g.application_id = 'opsweave.ops'
+ AND cardinality(g.permissions) = 0;
+SQL
+)"
+[ "$granted" = 1 ] || { echo "G12 requires the isolated admin's permission-free Ops entry"; exit 1; }
 if node tests/ui/g12d-seed.mjs > "$LOG_DIR/seed.log" 2>&1; then
   echo "######## fixtures: seed -> OK ($OPSWEAVE_SEED_OUT)"
 else

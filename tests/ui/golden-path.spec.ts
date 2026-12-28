@@ -79,7 +79,7 @@ async function recordsOf(request: APIRequestContext, datasetId: string): Promise
 }
 
 function pluginRow(page: Page, id: string) {
-  return page.locator('.plugins-table tbody tr').filter({
+  return page.getByTestId('plugins-page').locator('tr[data-plugin]').filter({
     has: page.locator(`a[href="/admin/plugins/${id}"]`),
   });
 }
@@ -106,9 +106,10 @@ test('the installed build, node and plugins are the identities under test', asyn
   await expect(page.getByRole('heading', { name: 'Overview', exact: true }).first()).toBeVisible();
 
   await page.goto('/admin/nodes');
-  await expect(page.locator('.nodes-table tbody tr').first()).toBeVisible();
-  const nodeText = await page.locator('.nodes-table tbody tr').first().innerText();
-  expect(nodeText.toLowerCase()).toContain('ready');
+  const firstNode = page.locator('tbody tr[data-node-state]').first();
+  await expect(firstNode).toBeVisible();
+  await expect(firstNode.locator('[data-status-entity] [data-status]')).toHaveAttribute('data-status', 'READY');
+  await expect(firstNode).toHaveAttribute('data-node-state', 'ready');
   await screenshot(page, 'nodes-1440.png');
 
   await page.goto('/admin/plugins');
@@ -146,17 +147,18 @@ test('a catalog upgrade through the browser preserves the business records', asy
   const priorGeneration = prior.activeRevision?.generation ?? 0;
 
   await page.goto('/admin/plugins/install');
-  await page.locator('input[type=file]').setInputFiles(
+  await page.getByTestId('install-file').setInputFiles(
     path.join(BUNDLE_DIR, `data-catalog-${UPGRADE_VERSION}.plugin.zip`),
   );
-  await expect(page.locator('.wizard-actions')).toBeVisible();
-  await expect(page.locator('.wizard-panel')).toContainText(UPGRADE_VERSION, { timeout: 30_000 });
-  await page.locator('.wizard-actions button').last().click();
-
-  const replicas = page.locator('.wizard-panel input[type=number]').first();
+  const review = page.getByTestId('install-review');
+  await expect(review).toContainText(UPGRADE_VERSION, { timeout: 30_000 });
+  await expect(review).toContainText(CATALOG);
+  await expect(review.locator('[data-status="VERIFIED"]')).toBeVisible();
+  await page.getByTestId('install-continue').getByRole('button').click();
+  const replicas = page.locator('input[name="replicas"]');
   await expect(replicas).toBeVisible();
   await replicas.fill('1');
-  await page.locator('.wizard-actions button').last().click();
+  await page.getByTestId('install-deploy').getByRole('button').click();
 
   await expect
     .poll(async () => {
@@ -168,8 +170,8 @@ test('a catalog upgrade through the browser preserves the business records', asy
     }, { timeout: 180_000 })
     .toBe('READY');
 
-  await expect(page.locator('.wizard-actions button').last()).toBeEnabled({ timeout: 30_000 });
-  await page.locator('.wizard-actions button').last().click();
+  await expect(page.getByTestId('install-activate').getByRole('button')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('install-activate').getByRole('button').click();
   await expect(page).toHaveURL(new RegExp(`/admin/plugins/${CATALOG.replace(/\./g, '\\.')}`), {
     timeout: 60_000,
   });

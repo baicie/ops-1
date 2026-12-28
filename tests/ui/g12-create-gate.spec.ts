@@ -1,5 +1,6 @@
+import { signInOps, createOpsAccount as createAccount } from './support/g12-zeus';
 import { expect, test, type Page } from '@playwright/test';
-import { adminSeed, createAccount, createWorkspace, type SeedAccount } from './support/accounts';
+import { adminSeed, createWorkspace, type SeedAccount } from './support/accounts';
 
 /**
  * G12 post-merge: the create affordance must follow the server's rules, on BOTH entries.
@@ -32,11 +33,7 @@ test.describe.configure({ mode: 'serial' });
 
 async function signIn(page: Page, email: string, password: string) {
   await page.context().clearCookies();
-  await page.goto('/login');
-  await page.fill('input[type=email]', email);
-  await page.fill('input[type=password]', password);
-  await page.click('[data-testid=login-submit]');
-  await expect(page).not.toHaveURL(/\/login/);
+  await signInOps(page, email, password);
 }
 
 /**
@@ -45,15 +42,16 @@ async function signIn(page: Page, email: string, password: string) {
  * `settle` waits for the create gate to resolve - either a live entry or a stated refusal. The
  * workspace read starts on mount, so without it every assertion below races that read and can
  * see the `unknown` state instead of the account's answer. The `unknown` cases pass false:
- * there, "nothing was drawn" IS the assertion, so waiting for a control would hang.
+ * there, we assert the explicit unknown reason while the create action remains unavailable.
  */
 async function openIncidents(page: Page, { settle = true }: { settle?: boolean } = {}) {
   await page.goto('/app/incidents');
   await expect(page.getByTestId('incidents-page')).toBeVisible();
-  await expect(page.locator('[data-testid=page-header]')).toBeVisible();
+  await expect(page.getByTestId('incidents-page').locator('header.page-header')).toBeVisible();
+  await expect(page.getByTestId('incidents-table-panel')).toHaveAttribute('data-list-state', /^(ready|empty)$/);
   if (settle) {
     await expect(
-      page.locator('[data-testid=incident-create-open], [data-testid=incident-create-blocked]').first(),
+      page.locator('[data-testid=incident-create-open], [data-testid=incident-create-blocked]:is([data-create-blocked=workspace], [data-create-blocked=role])').first(),
       'the create gate must settle on this account (a live entry, or a stated refusal)',
     ).toBeVisible({ timeout: 15_000 });
   }
@@ -95,7 +93,7 @@ async function readEntries(page: Page) {
     emptyOpen: (await openInEmpty.count()) > 0,
     emptyBlocked: (await blockedInEmpty.count()) > 0,
     emptyBlockedKind: (await blockedInEmpty.count()) > 0 ? await blockedInEmpty.getAttribute('data-create-blocked') : null,
-    headerText: (await page.locator('[data-testid=page-header]').innerText()).replace(/\s+/g, ' ').trim(),
+    headerText: (await page.getByTestId('incidents-page').locator('header.page-header').innerText()).replace(/\s+/g, ' ').trim(),
   };
 }
 
@@ -159,7 +157,7 @@ test('an admin with a workspace creates through the header, and the record is re
   await page.getByTestId('incident-create-submit').click();
   await expect(page).toHaveURL(/\/app\/incidents\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Incidents', exact: true })).toBeVisible();
-  await expect(page.getByTestId('page-header')).toContainText(title);
+  await expect(page.getByTestId('incident-detail').locator('header.page-header')).toContainText(title);
 });
 
 test('an operator with one workspace creates without being asked which', async ({ page }) => {
@@ -269,15 +267,16 @@ test('a workspace list that has not answered opens nothing', async ({ page }) =>
   // Hold the workspace read open for the whole test. The incident list is untouched, so the page
   // renders normally and only this one fact is missing.
   await page.route('**/api/v1/business-workspaces', async () => { /* never fulfils */ });
-  await page.goto('/app/incidents');
-  await expect(page.getByTestId('incidents-page')).toBeVisible();
+  await openIncidents(page, { settle: false });
   // The incident list answers (it is a different endpoint), so the page is fully rendered and
   // only the gate is unknown. Waiting for it is what makes the counts below an assertion.
   await expect(page.locator('[data-testid=incidents-table-panel]')).toBeVisible();
   // Neither entry is live while the answer is unknown, and neither claims a refusal either:
-  // `unknown` draws nothing, because it is not a permission decision.
+  // Zeus shows the unknown reason in the same slot as the two terminal refusals.
   expect(await page.getByTestId('incident-create-open').count(), 'no create while the answer is in flight').toBe(0);
-  expect(await page.getByTestId('incident-create-blocked').count(), 'and no invented refusal').toBe(0);
+  await expect(page.getByTestId('incident-create-blocked')).toHaveAttribute('data-create-blocked', 'unknown');
+  await expect(page.getByTestId('incident-create-open-empty')).toHaveCount(0);
+  await expect(page.locator('[data-create-blocked=role], [data-create-blocked=workspace]')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
@@ -288,11 +287,14 @@ test('a failed workspace read is unknown, or a refusal when the incident list al
   // Wait for the incident list itself to answer, so "no entry" is about the gate and not about
   // a page that has not rendered yet.
   await expect(page.locator('[data-testid=incidents-table-panel]')).toBeVisible();
+  await expect(page.getByTestId('incident-create-blocked')).toHaveAttribute('data-create-blocked', 'unknown');
   let entries = await readEntries(page);
   // The incident list answered with one workspace, so the failed read cannot be resolved either
   // way: no live entry, and no fabricated refusal.
   expect(entries.headerOpen).toBe(false);
-  expect(entries.headerBlocked, 'a read that failed is not a permission decision').toBe(false);
+  expect(entries.headerBlockedKind, 'a read that failed is not a permission decision').toBe('unknown');
+  expect(entries.emptyOpen).toBe(false);
+  await expect(page.locator('[data-create-blocked=role], [data-create-blocked=workspace]')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
   // The same failure against an account the incident list already reports as having zero

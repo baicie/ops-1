@@ -164,10 +164,13 @@ export function IncidentDetail(props: { host: IncidentHost; id: string }): JSXVa
         {!facts().length ? <p data-testid="incident-timeline-empty">{t('incidents.timeline.empty')}</p>
           : <ol class="timeline" data-testid="incident-timeline-list">{facts().map(fact => (
             <li data-fact-kind={fact.kind} data-fact-at={fact.at}>
-              <strong>{t(fact.kind === 'started' ? 'incidents.timeline.started' : fact.kind === 'verdict' ? 'incidents.timeline.verdict' : 'incidents.timeline.evidence')}</strong>
-              {fact.evidence ? <span>{t(evidenceKindKey(fact.evidence.kind))}</span> : null}
-              {fact.verdict ? <Code value={fact.verdict.verdict} /> : null}
-              <time data-testid="fact-time" datetime={fact.at}>{date(fact.at)}</time>
+              <span class={'timeline-dot ow-fact-dot ow-fact-dot--' + fact.kind} aria-hidden="true" />
+              <div>
+                <strong>{t(fact.kind === 'started' ? 'incidents.timeline.started' : fact.kind === 'verdict' ? 'incidents.timeline.verdict' : 'incidents.timeline.evidence')}</strong>
+                {fact.evidence ? <span>{t(evidenceKindKey(fact.evidence.kind))}</span> : null}
+                {fact.verdict ? <Code value={fact.verdict.verdict} /> : null}
+                <time data-testid="fact-time" datetime={fact.at}>{date(fact.at)}</time>
+              </div>
             </li>
           ))}</ol>}
       </section>

@@ -62,23 +62,7 @@ const RUNTIME_MODULE = '[data-module="runtime"]';
 // "Settled with a payload": the Kernel card has left LOADING/UNKNOWN behind.
 const KERNEL_ANSWERED = /^(ready|degraded)$/;
 
-// The kernel binary on this host predates the `access` declaration, so the console entry would
-// answer "no access declaration" and the admin routes would never mount. The declaration is
-// stubbed onto the real /auth/me reply (the same contract dual-surface.spec.ts pins) - session,
-// cookie, CSRF token and `user.role` stay the live ones.
-const ADMIN_GRANT = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
-
-async function stubAdminGrant(page: Page) {
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = ADMIN_GRANT;
-    await route.fulfill({ response, json: body });
-  });
-}
-
 async function login(page: Page) {
-  await stubAdminGrant(page);
   await page.goto('/login');
   await page.fill('input[type=email]', ADMIN_EMAIL);
   await page.fill('input[type=password]', ADMIN_PASSWORD);
@@ -94,7 +78,7 @@ test.beforeAll(() => { fs.mkdirSync(OUT, { recursive: true }); });
 test('overview: with both sources answering there is no PARTIAL notice', async ({ page }) => {
   await login(page);
   await page.goto('/admin/overview');
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
 
   // Absence must be asserted on a settled page, not on a skeleton. The kernel card only leaves
   // LOADING/UNKNOWN once the diagnostics source really answered (Overview.tsx:234-248), so its
@@ -103,7 +87,7 @@ test('overview: with both sources answering there is no PARTIAL notice', async (
   await expect(kernel).toHaveAttribute('data-indicator', KERNEL_ANSWERED);
   await expect(kernel.locator('.module-card-detail')).toContainText(/v\S+/);
   await expect(kernel.locator('.module-card-detail'), 'a missing source prints its own reason')
-    .not.toContainText(copy('overview.module.kernel.error'));
+    .not.toContainText(copy('error.loadTitle'));
 
   // The strip really rendered: the missing notice is not the absence of a page.
   await expect(page.locator('.module-card')).toHaveCount(4);
@@ -148,8 +132,7 @@ test('overview: a source that does not answer raises PARTIAL naming the half ans
   // The notice says which half is missing, in the locale the page renders. The count is the two
   // sources' real outcome: overview answered and painted the strip, diagnostics settled as an error.
   const counted = sourceCount({ overview: true, diagnostics: false });
-  await expect(notice.locator('.status-indicator-label')).toHaveText(copy('state.partial'));
-  await expect(notice.locator('.notice-detail')).toHaveText(copy('ui.partial.sources', counted));
+  await expect(notice).toHaveText(copy('state.partial') + ' · ' + copy('ui.partial.sources', counted));
   await expect(page.locator('[data-testid="overview-modules"] ' + PARTIAL_NOTICE)).toHaveCount(1);
   // The source line marks the half that settled without an answer; it does not inherit the
   // overview source's "answered" state.
@@ -160,10 +143,10 @@ test('overview: a source that does not answer raises PARTIAL naming the half ans
   // while the overview payload still paints the strip and the metrics.
   const kernel = page.locator(KERNEL_MODULE);
   await expect(kernel).toHaveAttribute('data-indicator', 'unknown');
-  await expect(kernel.locator('.module-card-detail')).toHaveText(copy('overview.module.kernel.error'));
+  await expect(kernel.locator('.module-card-detail')).toHaveText(copy('error.loadTitle'));
   await expect(page.locator('.module-card')).toHaveCount(4);
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
-  await expect(page.locator('[data-async-state="error"]')).toHaveCount(0);
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
+  await expect(page.getByTestId('overview-error')).toHaveCount(0);
 
   await page.screenshot({ path: path.join(OUT, 'state-overview-partial.png'), fullPage: true });
 });
@@ -183,7 +166,7 @@ test('overview: a healthy load never flashes PARTIAL while a source is still bei
   });
 
   await page.goto('/admin/overview');
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
 
   const kernel = page.locator(KERNEL_MODULE);
   // Proof that the second source is being asked rather than failing: an unanswered source keeps
@@ -233,15 +216,14 @@ test('overview: a source that answers 200 with an empty body is still MISSING', 
   expect(realStatus, 'the empty body replaced an answer the live kernel really gives').toBe(200);
 
   const counted = sourceCount({ overview: true, diagnostics: false });
-  await expect(notice.locator('.notice-detail')).toHaveText(copy('ui.partial.sources', counted));
+  await expect(notice).toHaveText(copy('state.partial') + ' · ' + copy('ui.partial.sources', counted));
   await expect(page.locator('[data-testid="overview-sources"] [data-source="diagnostics"]'))
     .toHaveAttribute('data-source-state', 'missing');
 
-  // And the module card agrees that the source settled without answering: UNKNOWN with no
-  // observation time, not a LOADING spinner the page would show forever.
+  // An empty response must settle as UNKNOWN with its own localized reason.
   const kernel = page.locator(KERNEL_MODULE);
   await expect(kernel).toHaveAttribute('data-indicator', 'unknown');
-  await expect(kernel.locator('.module-card-detail')).toHaveText(copy('ui.notObserved'));
+  await expect(kernel.locator('.module-card-detail')).toHaveText(copy('state.noData'));
 
   await page.screenshot({ path: path.join(OUT, 'state-overview-empty-body-partial.png'), fullPage: true });
 });
@@ -280,14 +262,14 @@ test('overview: DEGRADED renders when a module reports it - and it is not PARTIA
   });
 
   await page.goto('/admin/overview');
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
 
+  await expect(page.locator(KERNEL_MODULE)).toHaveAttribute('data-indicator', 'degraded');
   // Causality first: the live diagnostics answer really said something else before this rewrite.
   expect(realDatabase, 'the live answer was replaced by the kernel sentinel').not.toBe('unavailable');
   expect(realVersion.length, 'the live diagnostics answer carried the kernel version').toBeGreaterThan(0);
 
   const kernel = page.locator(KERNEL_MODULE);
-  await expect(kernel).toHaveAttribute('data-indicator', 'degraded');
   await expect(kernel.locator('.module-card-detail')).toHaveText(
     copy('overview.module.kernel.detail', { version: realVersion, database: copy('overview.module.kernel.dbUnavailable') }),
   );
@@ -301,10 +283,8 @@ test('overview: DEGRADED renders when a module reports it - and it is not PARTIA
   await expect(runtime.locator('.module-card-detail')).toHaveText(copy('overview.module.runtime.detail', forcedReplicas));
 
   // The strip and the KPI agree because both read the payload that really rendered.
-  // V4 prints a ratio the same way in every cell: 0/1, with the total muted rather than a
-  // differently formatted number in the next cell over.
-  await expect(page.locator('a[data-metric-card][data-metric-href="/admin/nodes"] .ow-metric-value'))
-    .toHaveText(forcedNodes.ready + '/' + forcedNodes.total);
+  await expect(page.locator('.console-metric:has(a[href="/admin/nodes"]) dd'))
+    .toHaveText(forcedNodes.ready + ' / ' + forcedNodes.total);
 
   // DEGRADED is an answer, not a missing source: no PARTIAL notice rides along with it.
   await expect(page.locator(PARTIAL_NOTICE)).toHaveCount(0);
@@ -334,33 +314,26 @@ test('overview: a warning attention item renders the ATTENTION indicator, not a 
   });
 
   await page.goto('/admin/overview');
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
 
   expect(realAttentionCount, 'the live overview answer carried a real attention array').toBeGreaterThanOrEqual(0);
 
   const row = page.locator('#attention .attention-item');
   await expect(row).toHaveCount(1);
   await expect(row).toHaveAttribute('data-severity', 'warning');
-  // Overview.tsx:22 maps warning -> the ATTENTION indicator, and :145 labels it with severity copy.
-  await expect(row.locator('.status-indicator').first()).toHaveAttribute('data-indicator', 'attention');
-  await expect(row.locator('.status-indicator-label').first()).toHaveText(copy('overview.severity.warning'));
-  // The kernel sends the stable title "Node node-1 heartbeat is stale"; Overview maps known
-  // kernel messages through the catalog, so the rendered title is the localized one.
+  await expect(row.locator('.status-indicator')).toHaveText(copy('overview.severity.warning'));
   await expect(row.locator('.attention-item-copy strong')).toHaveText(copy('kernel.attention.nodeStale.title', { node: 'node-1' }));
-  // This injected detail does not match a known kernel-message pattern, so the page keeps the
-  // kernel's sentence verbatim and appends the source marker. Assert both, rather than
-  // pretending an unrecognised sentence was localized.
-  await expect(row.locator('.attention-item-copy p')).toContainText(stale.detail);
-  await expect(row.locator('.attention-item-copy p .server-source')).toHaveText(copy('ui.textSource.kernel'));
+  // Unknown server prose is never presented as translated copy. Zeus gives a safe target instead.
+  await expect(row).not.toContainText(stale.detail);
+  await expect(row.locator('.attention-item-copy p code')).toHaveText('nodes');
+  await expect(row.locator('a')).toHaveAttribute('href', stale.link);
 
   // The panel count is the array length, and the list really replaced the empty state.
   await expect(page.locator('#attention .panel-count')).toHaveText(copy('overview.attention.count', { count: 1 }));
   await expect(page.locator('#attention')).not.toContainText(copy('overview.attention.empty.title'));
 
-  // health=ATTENTION drives Layer 1's verdict band - the same three facts the old .attention-banner
-  // carried (state, headline copy, link to the list), now framed by .health-band (Overview.tsx:118-138).
-  const band = page.locator('section.health-band[data-health="ATTENTION"]');
-  await expect(band).toHaveClass(/tone-warn/);
+  const band = page.locator('section[data-health="ATTENTION"]');
+  await expect(band.locator('h2')).toBeVisible();
   await expect(band.locator('h2')).toHaveText(copy('overview.health.attention'));
   await expect(band.locator('a[href="#attention"]')).toHaveCount(1);
 
@@ -396,16 +369,17 @@ test('overview: a READY attention verdict cannot contradict non-ready counts', a
   });
 
   await page.goto('/admin/overview');
-  await expect(page.locator('[data-async-state="ready"]').first()).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
 
   expect(realHealth, 'the live overview answer was replaced by the READY fixture').not.toBe('READY');
 
-  const band = page.locator('section.health-band');
+  const band = page.locator('section[data-health]');
   await expect(band).toHaveAttribute('data-kernel-health', 'READY');
   await expect(band).toHaveAttribute('data-health', 'DEGRADED');
-  await expect(band.locator('h2')).toHaveText(copy('overview.health.countsConflict'));
-  // The detail names the first mismatch from the same counts the module ledger uses.
-  await expect(band.locator('p')).toHaveText(copy('overview.module.nodes.detail', { ready: 0, total: 1 }));
+  await expect(band.locator('h2')).toHaveText(copy('overview.health.degraded'));
+  await expect(band.locator('.console-metric:has(a[href="/admin/nodes"]) dd')).toHaveText('0 / 1');
+  await expect(page.getByTestId('overview-attention-status')).toHaveText(copy('overview.health.countsConflict'));
+  await expect(page.locator(NODES_MODULE + ' .module-card-detail')).toHaveText(copy('overview.module.nodes.detail', { ready: 0, total: 1 }));
   await expect(band.locator('h2')).not.toHaveText(copy('overview.health.allClearDetail'));
 
   // The module ledger states the same fact, so the band and the rows cannot disagree.

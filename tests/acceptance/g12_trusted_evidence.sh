@@ -154,13 +154,13 @@ STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
 check 400 "$STATUS" "N2 claimedTrust=SOURCE_ATTESTED is refused"
 check "EVIDENCE_TRUST_NOT_SELF_ASSERTABLE" "$(last "['code']")" "N2 refusal code"
 
-SIG="$(attest "$ADAPTER_ID" "not-the-secret" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:forged-sig-$RUN" "$NOW_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "not-the-secret" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:forged-sig-$RUN" "$WORKSPACE_ID" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"prometheus\",\"collectedAt\":\"$NOW\",\"contentRef\":\"sha256:forged-sig-$RUN\",\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG\"}}")"
 check 401 "$STATUS" "N3 a signature made with the wrong secret is refused"
 check "EVIDENCE_ATTESTATION_INVALID" "$(last "['code']")" "N3 refusal code"
 
-SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:unknown-adapter-$RUN" "$NOW_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:unknown-adapter-$RUN" "$WORKSPACE_ID" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"prometheus\",\"collectedAt\":\"$NOW\",\"contentRef\":\"sha256:unknown-adapter-$RUN\",\"attestation\":{\"adapterId\":\"zabbix-impostor\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG\"}}")"
 check 401 "$STATUS" "N4 an adapter the kernel does not know is refused"
@@ -168,13 +168,13 @@ check "EVIDENCE_ADAPTER_UNKNOWN" "$(last "['code']")" "N4 refusal code"
 
 STALE_EPOCH="$((NOW_EPOCH - 1800))"
 STALE="$(python3 -c "import sys,datetime;print((datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=1800)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
-SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:stale-$RUN" "$STALE_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:stale-$RUN" "$WORKSPACE_ID" "$STALE_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"prometheus\",\"collectedAt\":\"$NOW\",\"contentRef\":\"sha256:stale-$RUN\",\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"issuedAt\":\"$STALE\",\"signature\":\"$SIG\"}}")"
 check 401 "$STATUS" "N5 a genuine signature replayed 30 minutes later is refused"
 check "EVIDENCE_ATTESTATION_STALE" "$(last "['code']")" "N5 refusal code"
 
-SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:original-$RUN" "$NOW_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT prometheus "$NOW" "sha256:original-$RUN" "$WORKSPACE_ID" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"prometheus\",\"collectedAt\":\"$NOW\",\"contentRef\":\"sha256:moved-$RUN\",\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG\"}}")"
 check 401 "$STATUS" "N6 a genuine signature moved onto a different contentRef is refused"
@@ -213,7 +213,7 @@ check 201 "$STATUS" "P2 an admin appends a row with an explicit claim"
 check "UNVERIFIED" "$(last "['verifiedTrust']")" "P2 the claim is not upgraded"
 check "NONE" "$(last "['verificationMethod']")" "P2 nothing was verified"
 
-SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT "zabbix:$ADAPTER_ID" "$NOW" "$ATTEST_REF" "$WORKSPACE_ID" "$NOW_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT "zabbix:$ADAPTER_ID" "$NOW" "$ATTEST_REF" "$WORKSPACE_ID" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"zabbix:$ADAPTER_ID\",\"collectedAt\":\"$NOW\",\"contentRef\":\"$ATTEST_REF\",\"content\":{\"contentType\":\"text/plain\",\"body\":\"$ATTEST_BODY\"},\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"workspaceId\":\"$WORKSPACE_ID\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG\"}}")"
 check 201 "$STATUS" "P3 a correctly signed attestation is accepted"
@@ -225,7 +225,7 @@ check "$ADAPTER_ID" "$(last "['verifierIdentity']")" "P3 the adapter identity is
 # this incident. The body carries the signed value, so the refusal is the named
 # mismatch, not a generic invalid signature.
 OTHER_WORKSPACE="00000000-0000-4000-8000-0000000000ff"
-SIG_OTHER="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT "zabbix:$ADAPTER_ID" "$NOW" "$ATTEST_REF" "$OTHER_WORKSPACE" "$NOW_EPOCH")"
+SIG_OTHER="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" METRIC_SNAPSHOT "zabbix:$ADAPTER_ID" "$NOW" "$ATTEST_REF" "$OTHER_WORKSPACE" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"METRIC_SNAPSHOT\",\"source\":\"zabbix:$ADAPTER_ID\",\"collectedAt\":\"$NOW\",\"contentRef\":\"$ATTEST_REF\",\"content\":{\"contentType\":\"text/plain\",\"body\":\"$ATTEST_BODY\"},\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"workspaceId\":\"$OTHER_WORKSPACE\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG_OTHER\"}}")"
 check 403 "$STATUS" "P3b a signature for another workspace is refused"
@@ -239,7 +239,7 @@ check "SOURCE_ADAPTER" "$(last "['verificationMethod']")" "P4 the replay answers
 # A *valid* attestation, correctly signed over the already-settled tuple. The
 # signature verifies (so this is not P3's refusal path) and the insert still
 # hits the natural key, so the stored row comes back untouched.
-SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" OPERATOR_NOTE "operator:g12" "$NOW" "$NOTE_REF" "$WORKSPACE_ID" "$NOW_EPOCH")"
+SIG="$(attest "$ADAPTER_ID" "$ADAPTER_SECRET" "$INC" OPERATOR_NOTE "operator:g12" "$NOW" "$NOTE_REF" "$WORKSPACE_ID" "$NOW_EPOCH")" || { echo "cannot construct the evidence fixture" >&2; exit 2; }
 STATUS="$(call "$OP_JAR" "$OP_CSRF" POST "/api/v1/incidents/$INC/evidence" \
   "{\"kind\":\"OPERATOR_NOTE\",\"source\":\"operator:g12\",\"collectedAt\":\"$NOW\",\"contentRef\":\"$NOTE_REF\",\"content\":{\"contentType\":\"text/plain\",\"body\":\"$NOTE_BODY\"},\"attestation\":{\"adapterId\":\"$ADAPTER_ID\",\"workspaceId\":\"$WORKSPACE_ID\",\"issuedAt\":\"$NOW\",\"signature\":\"$SIG\"}}")"
 check 200 "$STATUS" "P5 a valid attestation replayed onto a settled tuple is an idempotent 200"
