@@ -382,9 +382,6 @@ test('the list pages past 20 records with an opaque cursor, and page two never r
 
     // Wait for the second page to replace the first: no row of page one remains.
     await expect(page.locator('[data-incident-row="' + firstPage[0] + '"]')).toHaveCount(0);
-    const secondPage = await rowIds(page);
-    expect(secondPage.length, 'page two carries at least the one record beyond page one').toBeGreaterThan(0);
-    expect(secondPage.filter((id) => firstPage.includes(id)), 'page two repeats rows from page one').toEqual([]);
 
     // The rendered second page is exactly the kernel's answer to the SAME cursor. That is what
     // makes this a pagination assertion rather than "the rows changed": a page that silently
@@ -393,6 +390,12 @@ test('the list pages past 20 records with an opaque cursor, and page two never r
     const answeredBody = await answered.text();
     expect(answered.status(), 'the kernel accepts the cursor the page sent -> ' + answered.status() + ': ' + answeredBody.slice(0, 300)).toBe(200);
     const expected = (JSON.parse(answeredBody) as { items: { id: string }[] }).items.map((item) => item.id);
+    // Page one can disappear while the cursor request is still in flight.
+    expect(expected.length, 'the kernel has records beyond page one').toBeGreaterThan(0);
+    await expect(rows).toHaveCount(expected.length);
+    const secondPage = await rowIds(page);
+    expect(secondPage.length, 'page two carries at least the one record beyond page one').toBeGreaterThan(0);
+    expect(secondPage.filter((id) => firstPage.includes(id)), 'page two repeats rows from page one').toEqual([]);
     expect(secondPage, 'page two is the kernel answer to the cursor, in order').toEqual(expected);
 
     await expect(first, 'a cursor exists once the reader is past the first page').toBeEnabled();
