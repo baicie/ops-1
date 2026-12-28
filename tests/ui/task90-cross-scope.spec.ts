@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { login } from './support/workbench-fixtures';
+import { selectInvestigation } from './support/g13a1-ops';
 
 /**
  * TASK-89: the cross-workspace refusal is visible as a recorded, refused tool
@@ -21,21 +21,13 @@ test.skip(SKIP, SKIP_REASON);
 
 async function capture(page: import('@playwright/test').Page, width: number, height: number, name: string) {
   await page.setViewportSize({ width, height });
-  await page.goto(`/app/incidents/${INCIDENT_ID}`);
-  await expect(page.getByTestId('incident-detail')).toHaveAttribute('data-incident-id', INCIDENT_ID);
-  const panel = page.getByTestId('incident-investigations');
-  await expect(panel).not.toHaveAttribute('data-state', 'loading');
-  const run = page.locator(`[data-run-id="${RUN_ID}"]`).first();
-  await expect(run).toBeVisible();
-  await run.getByTestId('investigation-select').click();
-  await expect(run.getByTestId('investigation-select')).toHaveAttribute('data-selected', 'true');
-  // A refused cross-scope read must be a REFUSED trace row with the refusal
-  // status label, not a successful read and not a generic failure.
-  const refused = page
-    .getByTestId('investigation-trace-row')
+  const report = await selectInvestigation(page, INCIDENT_ID, RUN_ID);
+  await expect(report).toHaveAttribute('data-run-status', 'PARTIAL');
+  const refused = report.locator('[data-testid="investigation-trace-row"][data-trace-status="REFUSED"]')
     .filter({ has: page.locator('[data-trace-status-label="REFUSED"]') });
   await expect(refused.first()).toBeVisible();
   await expect(refused.first()).toHaveAttribute('data-trace-kind', 'TOOL_INVOCATION');
+  await expect(refused.first().locator('[data-trace-status-label="REFUSED"]')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow, `${name} must not scroll sideways`).toBe(false);
   fs.mkdirSync(OUT, { recursive: true });
@@ -43,11 +35,9 @@ async function capture(page: import('@playwright/test').Page, width: number, hei
 }
 
 test('the cross-workspace refusal is visible at 1440', async ({ page }) => {
-  await login(page);
   await capture(page, 1440, 900, 'task90-cross-scope-1440');
 });
 
 test('the cross-workspace refusal is visible at 390', async ({ page }) => {
-  await login(page);
   await capture(page, 390, 844, 'task90-cross-scope-390');
 });

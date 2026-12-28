@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { login } from './support/workbench-fixtures';
+import { selectInvestigation } from './support/g13a1-ops';
 
 /**
  * TASK-70: the operator's own view of the real Zabbix incident after the
@@ -23,15 +23,7 @@ test.skip(SKIP, SKIP as string);
 
 async function capture(page: import('@playwright/test').Page, width: number, height: number, name: string) {
   await page.setViewportSize({ width, height });
-  await page.goto(`/app/incidents/${INCIDENT_ID}`);
-  await expect(page.getByTestId('incident-detail')).toHaveAttribute('data-incident-id', INCIDENT_ID);
-  const panel = page.getByTestId('incident-investigations');
-  await expect(panel).not.toHaveAttribute('data-state', 'loading');
-  await expect(page.getByTestId('investigation-run').first()).toBeVisible();
-  const run = page.locator('[data-testid="investigation-run"]').filter({ has: page.locator(`[data-run-id="${RUN_ID}"]`) });
-  if (await run.count()) {
-    await expect(run.first()).toBeVisible();
-  }
+  await selectInvestigation(page, INCIDENT_ID, RUN_ID);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow, `${name} must not scroll sideways`).toBe(false);
   fs.mkdirSync(OUT, { recursive: true });
@@ -39,11 +31,9 @@ async function capture(page: import('@playwright/test').Page, width: number, hei
 }
 
 test('the real Zabbix investigation is readable at 1440', async ({ page }) => {
-  await login(page);
   await capture(page, 1440, 900, 'task70-real-zabbix-1440');
 });
 
 test('the real Zabbix investigation is readable at 390', async ({ page }) => {
-  await login(page);
   await capture(page, 390, 844, 'task70-real-zabbix-390');
 });
