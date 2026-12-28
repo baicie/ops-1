@@ -163,7 +163,17 @@ for _ in $(seq 1 60); do curl -fsS "$OPSWEAVE_URL/livez" >/dev/null 2>&1 && brea
 curl -fsS "$OPSWEAVE_URL/livez" >/dev/null
 
 echo "== terminalization service PostgreSQL tests"
-OPSWEAVE_TEST_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5432/opsweave'   cargo test -q -p opsweave-kernel terminalization -- --nocapture
+# These tests insert synthetic test.terminalize.* rows directly. They migrate
+# their own database and must never share fixtures with the public Studio API.
+(
+  export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres
+  terminal_db="ow_terminal_$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
+  createdb --maintenance-db=postgres "$terminal_db"
+  # Install the trap only after this run successfully created the database.
+  trap 'dropdb --maintenance-db=postgres "$terminal_db"' EXIT
+  OPSWEAVE_TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/$terminal_db" \
+    cargo test -q -p opsweave-kernel terminalization -- --nocapture
+)
 
 echo "== authenticate and enroll two real Node runtimes"
 ./target/debug/opsctl login --email admin@opsweave.local --password 'OpsWeave!2026' >/dev/null

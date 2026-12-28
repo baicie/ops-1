@@ -113,14 +113,16 @@ test('the installed build, node and plugins are the identities under test', asyn
   await screenshot(page, 'nodes-1440.png');
 
   await page.goto('/admin/plugins');
-  await expect(pluginRow(page, CATALOG)).toBeVisible();
-  await expect(pluginRow(page, INTEGRATION)).toBeVisible();
-  await expect(pluginRow(page, CATALOG)).toContainText(BASE_VERSION);
-  await expect(pluginRow(page, INTEGRATION)).toContainText(BASE_VERSION);
-  await expect(pluginRow(page, CATALOG)).toContainText(/installed/i);
-  await expect(pluginRow(page, INTEGRATION)).toContainText(/installed/i);
-  await expect(pluginRow(page, CATALOG)).toContainText(/ready/i);
-  await expect(pluginRow(page, INTEGRATION)).toContainText(/ready/i);
+  for (const id of [CATALOG, INTEGRATION]) {
+    const row = pluginRow(page, id);
+    await expect(row).toBeVisible();
+    await expect(row.locator('td strong').first()).toHaveText(BASE_VERSION);
+    await expect(row.locator('[data-identity-key] [data-status]')).toHaveAttribute('data-status', 'INSTALLED');
+    await expect(row.locator('a[href$="?tab=deployments"] [data-status]')).toHaveAttribute(
+      'data-status', /^(READY|ACTIVE)$/,
+    );
+    await expect(row.getByRole('cell', { name: '1/1', exact: true })).toBeVisible();
+  }
   await screenshot(page, 'plugins-1440.png');
 
   const catalog = await pluginDetail(page.request, CATALOG);
@@ -171,7 +173,15 @@ test('a catalog upgrade through the browser preserves the business records', asy
     .toBe('READY');
 
   await expect(page.getByTestId('install-activate').getByRole('button')).toBeEnabled({ timeout: 30_000 });
-  await page.getByTestId('install-activate').getByRole('button').click();
+  const [activation] = await Promise.all([
+    page.waitForResponse((res) =>
+      new URL(res.url()).pathname === `/api/v1/plugins/${CATALOG}/activations` && res.request().method() === 'POST'),
+    page.getByTestId('install-activate').getByRole('button').click(),
+  ]);
+  expect(activation.request().postDataJSON()).toMatchObject({
+    version: UPGRADE_VERSION, expectedRevision: priorGeneration,
+  });
+  expect(activation.ok()).toBeTruthy();
   await expect(page).toHaveURL(new RegExp(`/admin/plugins/${CATALOG.replace(/\./g, '\\.')}`), {
     timeout: 60_000,
   });
@@ -188,8 +198,8 @@ test('a catalog upgrade through the browser preserves the business records', asy
   expect(afterDigest, 'the upgrade must not rewrite the business records').toBe(beforeDigest);
 
   await page.goto('/ext/trusted-team/data-catalog');
-  await page.getByText('acceptance-hosts', { exact: true }).first().click();
-  await page.getByTestId('catalog-load-records').click();
+  await page.locator(`[data-dataset-id="${after.datasetId}"] button`).click();
+  await page.getByTestId('catalog-load-records').getByRole('button').click();
   await expect(page.getByTestId('catalog-records')).toContainText('host-1');
   await expect(page.getByTestId('catalog-records')).toContainText('host-2');
   await screenshot(page, 'catalog-records-after-upgrade-1440.png');
@@ -197,12 +207,14 @@ test('a catalog upgrade through the browser preserves the business records', asy
 
 test('rolling the catalog back through the browser restores the same business output', async ({ page }) => {
   await signIn(page);
+  test.setTimeout(540_000); // Placement and activation have separate 300s and 180s deadlines.
   // The Versions tab only offers Rollback for a READY, non-active deployment. After
   // an activation the previous revision is not in that state, so the button is
   // absent by design - not a missing product route. The rollback itself is the
   // same `/rollback` API the console calls; the browser then verifies the
   // restored output below.
   const before = await pluginDetail(page.request, CATALOG);
+  expect(before.activeVersion).toBe(UPGRADE_VERSION);
   const response = await page.request.post(`/api/v1/plugins/${CATALOG}/rollback`, {
     headers: { 'x-csrf-token': csrf },
     data: {
@@ -220,6 +232,7 @@ test('rolling the catalog back through the browser restores the same business ou
   // same, or the route stays on the version that was active before.
   const rollbackBody = await response.json();
   if (rollbackBody.rollbackCompleted !== true) {
+    expect(rollbackBody.pendingActivation).toBe(true);
     await expect
       .poll(async () => {
         const detail = await pluginDetail(page.request, CATALOG);
@@ -247,8 +260,10 @@ test('rolling the catalog back through the browser restores the same business ou
     .toBe(BASE_VERSION);
 
   await page.goto(`/admin/plugins/${CATALOG}`);
-  await expect(page.getByRole('heading', { name: 'Plugin detail', exact: true })).toBeVisible();
+  await expect(page.getByTestId('plugin-detail-page').getByText(BASE_VERSION, { exact: true }).first()).toBeVisible();
   const detail = await pluginDetail(page.request, CATALOG);
+  expect(detail.activeRevision?.version).toBe(BASE_VERSION);
+  expect(detail.activeRevision?.generation).toBeGreaterThan(before.activeRevision.generation);
   const deployment = (detail.deployments || []).find((item: Json) => item.version === BASE_VERSION);
   expect(['READY', 'ACTIVE']).toContain(deployment?.status);
   await screenshot(page, 'plugin-catalog-rolled-back-1440.png');
@@ -259,8 +274,8 @@ test('rolling the catalog back through the browser restores the same business ou
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/ext/trusted-team/data-catalog');
-  await page.getByText('acceptance-hosts', { exact: true }).first().click();
-  await page.getByTestId('catalog-load-records').click();
+  await page.locator(`[data-dataset-id="${dataset.datasetId}"] button`).click();
+  await page.getByTestId('catalog-load-records').getByRole('button').click();
   await expect(page.getByTestId('catalog-records')).toContainText('host-1');
   await screenshot(page, 'catalog-records-after-rollback-390.png');
   await page.setViewportSize({ width: 1440, height: 900 });
