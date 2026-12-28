@@ -67,7 +67,7 @@ describe('radius: exactly three tiers (token-table R1)', () => {
 
   it('keeps the TSX side on the named tiers too', () => {
     // The stylesheet is only half the surface: the copy-in primitives carry their radius as a
-    // utility class. shadcn's scale (rounded-sm/md/lg/xl) is a SECOND vocabulary whose names
+    // utility class. The preset scale (rounded-sm/md/lg/xl) is a SECOND vocabulary whose names
     // say nothing about the job - "md" on a button and "md" on a popover were the same word for
     // two different tiers. The utilities are rounded-control/card/pill, defined in
     // tailwind.config.cjs over the same three tokens, so one tier has one name everywhere.
@@ -85,10 +85,11 @@ describe('radius: exactly three tiers (token-table R1)', () => {
     // Same argument for height: h-9 is 36px, which is not a tier, and it is what put a 36px
     // input beside a 28px tab trigger in one toolbar. The utilities are h-control-sm/md.
     const GLYPH = ['h-2', 'h-3', 'h-3.5', 'h-4', 'h-5', 'h-6'];
-    const PRIMITIVES = ['button.tsx', 'input.tsx', 'select.tsx', 'checkbox.tsx', 'switch.tsx', 'tabs.tsx'];
+    const sources = sourceFiles();
+    expect(sources.has('zeus/button.tsx')).toBe(true);
     const offenders: string[] = [];
-    for (const [file, text] of sourceFiles()) {
-      if (!PRIMITIVES.includes(file.split('/').pop()!)) continue;
+    for (const [file, text] of sources) {
+      if (!file.endsWith('.tsx')) continue;
       text.split('\n').forEach((line, i) => {
         if (GLYPH.some((g) => line.includes(g + ' '))) return;
         const hits = line.match(/\bh-(6|7|8|9|10|11|12)\b/g);

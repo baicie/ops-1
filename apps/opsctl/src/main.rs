@@ -1,5 +1,5 @@
 use anyhow::{bail, Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use futures::StreamExt;
 use opsweave_bundle::{
     build_bundle_from_dir, generate_signing_key, key_fingerprint, read_signing_key, verify_bundle,
@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::Duration;
+
+mod clusters;
 
 #[derive(Parser)]
 #[command(
@@ -46,6 +48,9 @@ enum Command {
         #[arg(long, env = "OPSWEAVE_LOGIN_PASSWORD", hide_env_values = true)]
         password: String,
     },
+    /// Register approved service checks or read back the active configuration.
+    #[command(subcommand)]
+    Cluster(clusters::Command),
     /// Platform status from the authorized overview API.
     Status,
     /// Bootstrap diagnostics, including DB connectivity and failure events.
@@ -242,7 +247,8 @@ impl Api {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let matches = Cli::command().get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     match cli.command {
         Command::Keygen { out_dir } => {
             std::fs::create_dir_all(&out_dir)?;
@@ -327,6 +333,20 @@ async fn main() -> Result<()> {
                 csrf: csrf.to_string(),
             })?;
             println!("logged in to {}", cli.url);
+        }
+        Command::Cluster(command) => {
+            // A login saved with a non-default origin can be used without --url.
+            // An explicit --url (including OPSWEAVE_URL) must match that session.
+            let requested = (matches.value_source("url")
+                != Some(clap::parser::ValueSource::DefaultValue))
+            .then_some(cli.url.as_str());
+            match command.run(requested).await {
+                Ok(output) => println!("{output}"),
+                Err(error) => {
+                    eprintln!("{}", error.message);
+                    std::process::exit(error.exit);
+                }
+            }
         }
         Command::Status => {
             let api = Api::new()?;

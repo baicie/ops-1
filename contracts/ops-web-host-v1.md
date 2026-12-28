@@ -1,19 +1,21 @@
 # Ops Web 宿主行为 v1
 
-**Proposed · 内部前端契约 · 2026-12-17 · OPS-WEB-ZEUS**
+**候选基线 · 内部前端契约 · 2026-12-17 · OPS-WEB-ZEUS**
 
-由共享客户端、运维应用和扩展兼容模块共同实现。[ADR-039](../docs/adr/ADR-039-ops-session-and-observation.md) 和 [ADR-040](../docs/adr/ADR-040-ops-extension-compatibility.md) 说明选择理由。只约束进程内调用和可观察行为。本文不增加 HTTP 字段、权限、存储、公开插件 API 或生成的 SDK。网络 DTO、错误码和 Manifest 仍以各自源协议为准。下面的英文状态是内部判别值，不可直接显示给用户。
+由共享客户端、运维应用和原生扩展模块共同实现。[ADR-039](../docs/adr/ADR-039-ops-session-and-observation.md) 和 [ADR-051](../docs/adr/ADR-051-zeus-only.md) 说明选择理由。只约束进程内调用和可观察行为。本文不增加 HTTP 字段、权限、存储、公开插件 API 或生成的 SDK。网络 DTO、错误码和 Manifest 仍以各自源协议为准。下面的英文状态是内部判别值，不可直接显示给用户。
+
+跨表面行为还须满足 [Zeus 产品宿主 v1](ui-zeus-host-v1.md)。
 
 ## H1 · 依赖方向和生命周期
 
-| 所有者 | 输入 | 输出与责任 |
+| 模块 | 输入 | 输出与责任 |
 | --- | --- | --- |
-| dsh · `platform-client` 的无框架子路径 | 同源路径、现有请求参数、AbortSignal、当前会话票据 | 校验的响应或类型化错误，Cookie/CSRF、过期会话保护、纯语言和访问规则。不得导入 React、Zeus 或 UI 根入口 |
-| ds · Ops 宿主 | 认证结果、路由参数、权限、可见性和用户动作 | 唯一会话控制器、唯一主路由器，每个范围一个取消句柄。组件只取授权状态，不接收 CSRF 值 |
-| ds · 业务资源 | 已授权的路由身份、查询参数和允许的读取函数 | 一份只读快照、刷新动作、幂等的 dispose。不得把整个业务对象放入 URL、持久化介质或诊断日志 |
-| ds · 扩展桥 | 经宿主验证的贡献、资产定位、仅此插件的 host 和专属容器 | 当前展示或局部错误，可撤销的挂载。只允许经 Gateway 调用已绑定的插件 |
+| `platform-client` 的无框架子路径 | 同源路径、现有请求参数、AbortSignal、当前会话票据 | 校验的响应或类型化错误，Cookie/CSRF、过期会话保护、纯语言和访问规则。不得导入界面框架或 UI 根入口 |
+| Ops 宿主 | 认证结果、路由参数、权限、可见性和用户动作 | 唯一会话控制器、唯一主路由器，每个范围一个取消句柄。组件只取授权状态，不接收 CSRF 值 |
+| 业务资源 | 已授权的路由身份、查询参数和允许的读取函数 | 一份只读快照、刷新动作、幂等的 dispose。不得把整个业务对象放入 URL、持久化介质或诊断日志 |
+| 扩展桥 | 经宿主验证的贡献、资产定位、仅此插件的 host 和专属容器 | 当前展示或局部错误，可撤销的挂载。只允许经 Gateway 调用已绑定的插件 |
 
-`api` 等现有 React 导出保持源兼容。以下为调用双方应满足的最小形状，类型名允许按仓库命名对齐。实现前变更字段含义、生命周期或兼容性须先修订本契约。
+保持无框架调用契约。以下为调用双方应满足的最小形状，类型名允许按仓库命名对齐。实现前变更字段含义、生命周期或兼容性须先修订本契约。
 
 ```ts
 type RequestScope = Readonly<{
@@ -47,7 +49,7 @@ type ReadPort<T> = {
 
 ## H2 · 身份和导航
 
-1. 启动只探测一次 `GET /api/v1/auth/me`。登录沿用 `POST /api/v1/auth/login`。登录返回的 user、csrfToken、access 归入新会话，应用授权清单若缺失，单飞调用 me 后再放行业务读。旧启动探测不能覆盖登录。`access.allowedSurfaces`、`access.capabilities` 控制导航，`applications.applications[]` 按 `applicationId=opsweave.ops` 找到应用及 permissions，`applications.denied[]` 表示明确拒绝。缺失、格式错误、不可判定或不在授权清单时关闭数据入口，提供重验。既有 React 的 surface 缺失兼容值不能推导应用授权。
+1. 启动只探测一次 `GET /api/v1/auth/me`。登录沿用 `POST /api/v1/auth/login`。登录返回的 user、csrfToken、access 归入新会话，应用授权清单若缺失，单飞调用 me 后再放行业务读。旧启动探测不能覆盖登录。`access.allowedSurfaces`、`access.capabilities` 控制导航，`applications.applications[]` 按 `applicationId=opsweave.ops` 找到应用及 permissions，`applications.denied[]` 表示明确拒绝。缺失、格式错误、不可判定或不在授权清单时关闭数据入口，提供重验。旧版 surface 缺失兼容值不能推导应用授权。
 2. 开放工作空间需 workspace 表面与对应能力和真实应用 grant。需要额外动词的功能逐项检查。`GET /api/v1/business-workspaces` 的加载中、失败、空集和有成员分开处理。仅需应用授权的节点投影不杜撰 workspaceId。成员身份、业务对象权限、角色和应用授权不能互换。
 3. 会话建立、替换、退出或当前 401 先递增 sessionEpoch，再取消读、清除敏感缓存与旧 CSRF，销毁插件和旧订阅，按新会话设置内存凭据。账号变更时清空上个所有者的导航记录。退出使用当前有效 CSRF 发一次 `POST /api/v1/auth/logout`，本地立即封闭访问，失败提示服务端会话未确认结束，禁止直接重开旧页面。
 4. 进入受保护路由、重新可见、恢复旧页签以及收到授权拒绝时复验。权限集变化递增 grantEpoch，清除不再可见的内容，后续请求仍由服务端判定。用户未操作时对此前台驻留会话最多每 60s 单飞复验一次，未确认时暂停敏感操作。跨标签页通知仅触发失效与重验，消息不得携带或授予身份。禁止后台静默预取受保护内容。
@@ -89,4 +91,4 @@ type ReadPort<T> = {
 
 ## 兼容与验收
 
-React 客户端原路径和行为作为兼容测试输入。Zeus 候选需要具备完整应用授权和观测窗口语义的后端。缺少时拒绝推广，恢复已验证的 React 完整制品。不得以静默放宽权限兼容旧内核。对应 [验证矩阵](../docs/design/ops-web-zeus/04-verification.md)，版本或行为变更需先更新契约和 ADR。
+Zeus 运维端需要具备完整应用授权和观测窗口语义的后端。缺少时拒绝推广，仅允许恢复已验收的兼容 Zeus 完整制品，缺少时停止发布。不得以静默放宽权限兼容旧内核。对应 [验证矩阵](../docs/design/ops-web-zeus/04-verification.md)，版本或行为变更需先更新契约和 ADR。

@@ -32,6 +32,19 @@ const ROOT = process.cwd();
 const RETIRED = new Map([
   ['apps/platform-web', 'apps/platform-console + apps/ops-web (commit 461d4da / ADR-022)'],
   ['@opsweave/platform-web', '@opsweave/platform-console or @opsweave/ops-web'],
+  ['OPSWEAVE_UI_VARIANT', 'build each product with its fixed Zeus entry points'],
+  ['packages/ui/src/zeus/legacy-runtime.ts', 'packages/ui/src/zeus/remote-loader.ts'],
+  ['packages/ui/src/button.tsx', 'packages/ui/src/zeus/button.tsx'],
+  ...['ops-web', 'platform-console'].flatMap(app => [
+    [`apps/${app}/src/App.tsx`, `apps/${app}/zeus/src/router.tsx`],
+    [`apps/${app}/src/main.tsx`, `apps/${app}/zeus/src/main.tsx`],
+    [`apps/${app}/zeus/dist`, `apps/${app}/dist`],
+    [`apps/${app}/zeus/package.json`, `apps/${app}/package.json`],
+  ]),
+  ...['ops-web', 'platform-console', 'hello-web', 'data-catalog-web', 'data-integration-web']
+    .map(pkg => [`@opsweave/${pkg}-zeus`, `@opsweave/${pkg}`]),
+  ...['hello-ops', 'data-integration', 'data-catalog'].map(plugin =>
+    [`plugins/${plugin}/web/zeus`, `plugins/${plugin}/web`]),
 ]);
 
 /**

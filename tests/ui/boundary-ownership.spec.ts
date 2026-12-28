@@ -1,177 +1,178 @@
 import { expect, test, type Page } from '@playwright/test';
+import { adminMenu } from './support/admin-menu.mjs';
+import { checkPreview, reviewLogin } from './support/preview.mjs';
 
-/**
- * Which boundary owns the chrome verdict, and when it lets go.
- *
- * These are the DS-V1-1c regressions: a plugin that crashed once used to leave the topbar
- * saying "unavailable" after it had recovered, because every AsyncBoundary wrote one shared
- * body state and nothing withdrew it. The store now keeps one claim per boundary id; these
- * tests drive the real Kernel (or a stubbed response on its real route) and read the same
- * `data-verdict` the topbar prints.
- *
- * The plugin cases serve a real remote-entry script through route interception: the extension
- * loader, the contribution filter, the error boundary and the retry path all execute.
- */
-const ADMIN_EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
-const ADMIN_PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
-
+// The header reads the platform overview. Failed plugin views, uploads and
+// individual panels own their errors and cannot override the platform verdict.
+test.use({ serviceWorkers: 'block', trace: 'off', video: 'off' });
+const assetBase = '/assets/acme/acme.fixture/1.0.0';
+const remoteEntry = 'frontend/remoteEntry.zeus-v1.js';
+const asset = assetBase + '/' + remoteEntry;
+const path = '/admin/ext/acme.fixture/page';
 const EXTENSION = [{
-  pluginId: 'acme.fixture',
-  publisher: 'acme',
-  version: '1.0.0',
-  activationRevision: 1,
-  assetBase: '/plugin-fixture',
-  remoteEntry: 'remote.js',
-  contributions: [{ kind: 'route.page.v2', id: 'page', path: '/admin/ext/acme.fixture/page', surface: 'admin' }],
+  pluginId: 'acme.fixture', publisher: 'acme', version: '1.0.0', activationRevision: 1,
+  assetBase, remoteEntry, contributions: [{ kind: 'route.page.v2', id: 'page', path, surface: 'admin' }],
 }];
-
-const OVERVIEW = { health: 'READY', nodesTotal: 1, nodesReady: 1, pluginsInstalled: 1, pluginsAvailable: 0, instancesReady: 1, instancesTotal: 1, activeDeployments: 1, attention: [], recentEvents: [] };
+const OVERVIEW = {
+  health: 'READY', nodesTotal: 1, nodesReady: 1, pluginsInstalled: 1, pluginsAvailable: 0,
+  instancesReady: 1, instancesTotal: 1, activeDeployments: 1, attention: [], recentEvents: [],
+};
 
 async function login(page: Page) {
-  await page.route('**/api/v1/overview', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(OVERVIEW) }));
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.access = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
-    await route.fulfill({ response, json: body });
-  });
-  await page.addInitScript(() => localStorage.setItem('opsweave-locale', 'en'));
-  await page.goto('/login');
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await page.waitForURL((url) => !/\/login$/.test(url.pathname));
+  const state = { status: 200, health: 'READY' };
+  await page.route('**/api/v1/overview', route => route.fulfill({
+    status: state.status, json: state.status === 200 ? { ...OVERVIEW, health: state.health } : { code: 'FIXTURE_DOWN' },
+  }));
+  await page.route('**/api/v1/diagnostics', route => route.fulfill({
+    json: { kernel: { version: '0.0.1', database: 'connected', uptimeSeconds: 120 } },
+  }));
+  await reviewLogin(page, checkPreview());
+  return state;
 }
 
 const verdict = (page: Page) => page.getByTestId('health-pill').getAttribute('data-verdict');
+const nodeIssue = (page: Page, status: number) => page.route('**/api/v1/nodes*', route => route.fulfill({
+  status, json: { code: status === 403 ? 'FORBIDDEN' : 'FIXTURE_DOWN' },
+}));
+const rejected = async (page: Page) => {
+  await expect(page.getByTestId('extension-denied')).toBeVisible();
+  await expect(page.getByTestId('extension-root')).toBeEmpty();
+};
+async function visitExtension(page: Page, script?: string) {
+  let requests = 0;
+  await page.route('**/api/v1/extensions', route => route.fulfill({ json: EXTENSION }));
+  await page.route('**' + asset, route => {
+    requests++;
+    return script
+      ? route.fulfill({ contentType: 'application/javascript', body: script })
+      : route.fulfill({ status: 404, body: 'not found' });
+  });
+  await page.goto(path);
+  return () => requests;
+}
 
-test('a 503 body marks the chrome unavailable, and a route change releases it', async ({ page }) => {
-  await login(page);
-  await page.route('**/api/v1/nodes*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'FIXTURE_DOWN', message: 'fixture kernel down' }) }));
+async function openOverview(page: Page) {
+  await adminMenu(page);
+  await page.getByTestId('nav-overview').click();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
+}
+
+test('a 503 platform reading marks the chrome unavailable until a new route gets valid data', async ({ page }) => {
+  const state = await login(page);
+  state.status = 503;
+  await nodeIssue(page, 503);
   await page.goto('/admin/nodes');
   await expect(page.locator('[data-async-state="error"]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('unavailable');
-  await page.unroute('**/api/v1/nodes*');
-  await page.goto('/admin/overview');
-  await expect(page.getByTestId('page-header')).toBeVisible();
-  await expect.poll(() => verdict(page)).not.toBe('unavailable');
+  state.status = 200;
+  await openOverview(page);
+  await expect.poll(() => verdict(page)).toBe('ready');
 });
 
-test('a plugin load failure is attention, not a kernel outage', async ({ page }) => {
+test('a plugin load failure leaves the platform reading intact', async ({ page }) => {
   await login(page);
-  await page.route('**/api/v1/extensions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(EXTENSION) }));
-  await page.route('**/plugin-fixture/remote.js', (route) => route.fulfill({ status: 404, body: 'not found' }));
-  await page.goto('/admin/ext/acme.fixture/page');
-  await expect(page.locator('[data-async-state="error"]')).toBeVisible();
-  await expect(page.getByTestId('server-message')).toHaveAttribute('data-source', 'plugin');
-  await expect.poll(() => verdict(page)).toBe('attention');
+  const requests = await visitExtension(page);
+  await rejected(page);
+  expect(requests()).toBe(1);
+  await expect.poll(() => verdict(page)).toBe('ready');
 });
 
-test('a recovered plugin releases its chrome claim', async ({ page }) => {
-  await login(page);
-  await page.route('**/api/v1/extensions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(EXTENSION) }));
-  await page.route('**/plugin-fixture/remote.js', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/javascript',
-    body: `window.__OPSWEAVE_REMOTES__ = window.__OPSWEAVE_REMOTES__ || {};
-window.__OPSWEAVE_REMOTES__['acme.fixture'] = { register: function () {
-  return { components: { page: function Page() {
-    if (!window.__PLUGIN_RECOVER__) throw new Error('fixture render failure');
-    return window.React.createElement('div', { 'data-testid': 'plugin-recovered' }, 'Recovered');
-  } } };
-} };`,
-  }));
-  await page.goto('/admin/ext/acme.fixture/page');
-  await expect(page.locator('[data-async-state="error"]')).toBeVisible();
+test('a failed native mount recovers only after an explicit retry in a clean document', async ({ page }) => {
+  const state = await login(page);
+  state.health = 'ATTENTION';
+  const requests = await visitExtension(page, `window.__OPSWEAVE_REMOTES__['acme.fixture'] = {
+    register(host) {
+      if (host.renderer !== 'zeus-v1' || host.pluginId !== 'acme.fixture' || host.signal.aborted) throw Error('INVALID_HOST');
+      return { components: { page(container) {
+        if (!sessionStorage.getItem('fixture.recover')) throw Error('fixture render failure');
+        const view = document.createElement('div');
+        view.dataset.testid = 'plugin-recovered';
+        view.textContent = '✓';
+        container.appendChild(view);
+        return () => view.remove();
+      } } };
+    }
+  };`);
+  await rejected(page);
   await expect.poll(() => verdict(page)).toBe('attention');
-  await page.evaluate(() => { (window as any).__PLUGIN_RECOVER__ = true; });
-  await page.getByRole('button', { name: 'Retry' }).click();
+  expect(requests()).toBe(1);
+  await page.evaluate(() => sessionStorage.setItem('fixture.recover', 'yes'));
+  state.health = 'READY';
+  await page.getByTestId('extension-retry').click();
   await expect(page.getByTestId('plugin-recovered')).toBeVisible();
-  await expect.poll(() => verdict(page)).not.toBe('attention');
+  await expect(page.getByTestId('extension-denied')).toHaveCount(0);
+  await expect.poll(() => verdict(page)).toBe('ready');
+  expect(requests()).toBe(2);
 });
 
-test('a 403 body is a permission wall on page and chrome', async ({ page }) => {
-  await login(page);
-  await page.route('**/api/v1/nodes*', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 'FORBIDDEN', message: 'fixture refusal' }) }));
+test('a 403 platform reading and a 403 node response are both visible', async ({ page }) => {
+  const state = await login(page);
+  state.status = 403;
+  await nodeIssue(page, 403);
   await page.goto('/admin/nodes');
   await expect(page.locator('[data-async-state="forbidden"]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('forbidden');
 });
 
 test('signing out and back in does not inherit the previous body verdict', async ({ page }) => {
-  await login(page);
-  await page.route('**/api/v1/nodes*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'FIXTURE_DOWN', message: 'fixture kernel down' }) }));
+  const state = await login(page);
+  state.status = 503;
+  await nodeIssue(page, 503);
   await page.goto('/admin/nodes');
   await expect(page.locator('[data-async-state="error"]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('unavailable');
+  await adminMenu(page);
+  await page.getByTestId('sign-out').locator('button').click();
+  await expect(page.getByTestId('login-email')).toBeVisible();
+  state.status = 200;
   await page.unroute('**/api/v1/nodes*');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByRole('menuitem').last().click();
-  // G14.2: signing out lands on the login route of whichever application is
-  // mounted; both end in /login. Matching the suffix is stable across the
-  // /login -> /admin/login redirect the bare path performs.
-  await page.waitForURL((url) => /\/login$/.test(url.pathname));
-  await page.fill('input[type=email]', ADMIN_EMAIL);
-  await page.fill('input[type=password]', ADMIN_PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await page.waitForURL((url) => !/\/login$/.test(url.pathname));
+  await reviewLogin(page, checkPreview());
   await page.goto('/admin/overview');
-  await expect(page.getByTestId('page-header')).toBeVisible();
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('ready');
 });
 
 test('a failed upload inside the wizard does not mark the platform unavailable', async ({ page }) => {
   await login(page);
-  await page.route('**/api/v1/plugins/packages', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'FIXTURE_UPLOAD', message: 'fixture refused the upload' }) }));
+  await page.route('**/api/v1/plugins/packages', route => route.fulfill({ status: 500, json: { code: 'FIXTURE_UPLOAD' } }));
   await page.goto('/admin/plugins/install');
-  await expect(page.getByTestId('page-header')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('ready');
-  await page.locator('input[type=file]').setInputFiles({ name: 'fixture.zip', mimeType: 'application/zip', buffer: Buffer.from('PK fixture') });
-  await expect(page.locator('[data-async-state="error"]')).toBeVisible();
+  await page.getByTestId('install-file').setInputFiles({ name: 'fixture.zip', mimeType: 'application/zip', buffer: Buffer.from('PK fixture') });
+  await expect(page.locator('[data-install-error]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('ready');
 });
 
-test('client-side navigation keeps the destination boundary claim', async ({ page }) => {
-  await login(page);
-  await page.route('**/api/v1/nodes*', (route) => route.fulfill({
-    status: 503,
-    contentType: 'application/json',
-    body: JSON.stringify({ code: 'FIXTURE_DOWN', message: 'fixture kernel down' }),
-  }));
+test('client-side navigation gets the current verdict and the destination body error', async ({ page }) => {
+  const state = await login(page);
+  state.status = 503;
+  await nodeIssue(page, 503);
   await page.goto('/admin/nodes');
   await expect(page.locator('[data-async-state="error"]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('unavailable');
-  // Client-side link, not a document load: the shell's reset must not erase the report the
-  // destination boundary made after it.
-  await page.getByRole('link', { name: 'Overview' }).first().click();
-  await expect(page.getByTestId('page-header')).toBeVisible();
+  state.status = 200;
+  await openOverview(page);
+  await expect.poll(() => verdict(page)).toBe('ready');
   await page.goBack();
   await expect(page.locator('[data-async-state="error"]')).toBeVisible();
-  await expect.poll(() => verdict(page)).toBe('unavailable');
+  await expect.poll(() => verdict(page)).toBe('ready');
 });
 
-test('a cached plugin failure survives leaving and returning by history', async ({ page }) => {
+test('a missing plugin is still refused after visiting another page and returning by history', async ({ page }) => {
   await login(page);
-  await page.route('**/api/v1/extensions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(EXTENSION) }));
-  await page.route('**/plugin-fixture/remote.js', (route) => route.fulfill({ status: 404, body: 'not found' }));
-  await page.goto('/admin/ext/acme.fixture/page');
-  await expect(page.locator('[data-async-state="error"]')).toBeVisible();
-  await expect.poll(() => verdict(page)).toBe('attention');
-  await page.getByRole('link', { name: 'Overview' }).first().click();
-  await expect(page.getByTestId('page-header')).toBeVisible();
+  const requests = await visitExtension(page);
+  await rejected(page);
+  await expect.poll(() => verdict(page)).toBe('ready');
+  await openOverview(page);
   await page.goBack();
-  await expect(page.locator('[data-async-state="error"]')).toBeVisible();
-  await expect.poll(() => verdict(page)).toBe('attention');
+  await rejected(page);
+  expect(requests()).toBe(2);
+  await expect.poll(() => verdict(page)).toBe('ready');
 });
 
 test('a section refusal stays in its panel and leaves the chrome alone', async ({ page }) => {
   await login(page);
-  await page.route('**/api/v1/settings/runtime-policies', (route) => route.fulfill({
-    status: 403,
-    contentType: 'application/json',
-    body: JSON.stringify({ code: 'FORBIDDEN', message: 'fixture section refusal' }),
-  }));
+  await page.route('**/api/v1/settings/runtime-policies', route => route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } }));
   await page.goto('/admin/settings');
-  await expect(page.locator('[data-async-state="forbidden"]')).toBeVisible();
+  await expect(page.getByTestId('settings-policies').locator('[data-async-state="forbidden"]')).toBeVisible();
   await expect.poll(() => verdict(page)).toBe('ready');
 });

@@ -1,6 +1,6 @@
 # OpsWeave staging (single image, two roles)
 
-One image serves both roles: the Kernel (which also hosts the React Web Shell) and the
+One image serves both roles. It contains the Kernel (which also hosts the Zeus applications) and the
 Node Runtime. The Node role is selected at run time by overriding the container command
 with `command: ["/usr/local/bin/opsweave-node"]`.
 Background and accepted trade-offs: `docs/adr/ADR-014-staging-preview-deployment.md`.
@@ -8,7 +8,7 @@ Known exposure and the staging-only rule that forbids this shape in production: 
 Convergence plan for the shared-bridge exposure: ADR-014 §9.
 
 The target host has **no** rust/node/psql toolchain, so images are built in CI only.
-Image: `ghcr.io/baicie/opsweave:<40-char-sha>` - never `latest`. Rollback = the previous SHA.
+Image: `ghcr.io/baicie/opsweave:<40-char-sha>` - never `latest`. Only a verified compatible Zeus release is eligible for recovery.
 
 ## Before enabling staging-preview
 
@@ -134,9 +134,12 @@ With a wrong `DOCKER_BRIDGE_IP` plugins start but cannot reach the Kernel or the
 - **Kernel must stay a single instance.** It applies sqlx migrations at startup
   (`apps/kernel/src/main.rs:50`), so staging needs no separate migration step; but two
   Kernels booting at once would race the same schema. Never scale `kernel` horizontally.
-- **Rollback:** set `OPSWEAVE_IMAGE` back to the previous 40-char SHA and re-run `up -d`.
-  Data lives outside the image, so a code rollback needs no restore. Migrations are
-  forward-only: rolling back across a migration requires restoring the database.
+- **Recovery** requires an accepted, signed Zeus release of the same product.
+  Verify the image digest, matching native plugin versions and schema compatibility
+  before selecting its commit SHA in `OPSWEAVE_IMAGE` and re-running `up -d`.
+  Stop if any of these checks fail. Do not mix application assets, remove plugin data
+  or assume that forward-only migrations can be undone by changing an image.
+  See [ADR-051](../../docs/adr/ADR-051-zeus-only.md).
 - Logs: `docker compose -f deployments/staging/compose.yaml logs -f kernel node`
   (json-file, 10 MB x 3 per service).
 - Stop without data loss: `docker compose -f deployments/staging/compose.yaml down`.

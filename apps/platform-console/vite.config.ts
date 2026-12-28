@@ -1,22 +1,25 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+import zeus from '@zeus-js/vite-plugin';
 
-// The Platform Console is its own build and its own artifact. It has no import
-// path to the Ops application, so an Ops build failure cannot stop this one -
-// which is the property ADR-022 asks for and a shared bundle cannot give.
+// Assets belong to /admin/, while the Kernel also serves this document at / and legacy addresses.
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      '/api': 'http://127.0.0.1:18181',
-      '/assets': 'http://127.0.0.1:18181',
-      '/internal': 'http://127.0.0.1:18181',
+  plugins: [zeus()],
+  base: '/admin/',
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    rolldownOptions: {
+      output: {
+        // Keep both catalogs and the router available before the first render.
+        // Each app preloads its own hashed files without a shared runtime URL.
+        codeSplitting: {
+          groups: [
+            { name: 'catalogs', test: /\/platform-client\/src\/i18n\/catalogs\/(en|zh-CN)\.json$/ },
+            { name: 'zeus-core', test: /\/node_modules\/@zeus-js\/(?:zeus|router)\// },
+          ],
+        },
+      },
     },
   },
-  // Assets are emitted under this application's own base (G14.2). Both
-  // applications are served from one origin, so Vite's default `/assets` would be
-  // answered by whichever bundle root won - and the other application's hashed
-  // files would 404, leaving a page that loads and renders nothing.
-  base: '/admin/',
-  build: { outDir: 'dist', sourcemap: false },
+  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'zeus/tests/**/*.test.{ts,tsx}'] },
 });

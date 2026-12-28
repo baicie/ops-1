@@ -142,8 +142,9 @@ trap 'exit 143' TERM
 
 [ -d "$SRC/plugins" ] || die "no plugin source at $SRC"
 for name in "${PLUGINS[@]}"; do
-  [ -f "$SRC/plugins/$name/web/dist/remoteEntry.js" ] \
-    || die "plugins/$name/web/dist/remoteEntry.js is missing; the bundle would ship without a UI"
+  entry="$SRC/plugins/$name/web/dist/remoteEntry.zeus-v1.js"
+  [ -f "$entry" ] && [ -s "$entry" ] && [ ! -L "$entry" ] \
+    || die "plugins/$name/web/dist/remoteEntry.zeus-v1.js must be a nonempty regular file"
   [ -f "$SRC/plugins/$name/backend/server.mjs" ] \
     || die "plugins/$name/backend/server.mjs is missing"
 done

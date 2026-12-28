@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
+import os from 'node:os';
+import { serveInvestigationSession } from './task69-session';
 import path from 'node:path';
 
 /**
@@ -11,8 +13,7 @@ import path from 'node:path';
  * test. The API is routed here because this machine has no Docker daemon for the
  * kernel-seeded harness (g12r2).
  */
-const ROOT = path.resolve(process.cwd());
-const OUT = process.env.OPSWEAVE_TASK69_OUT || path.join(ROOT, 'artifacts', 'task69');
+const OUT = process.env.OPSWEAVE_TASK69_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'ow-task69-'));
 const INCIDENT = '00000000-0000-4000-8000-000000000002';
 const EVIDENCE = '00000000-0000-4000-8000-000000000010';
 
@@ -158,16 +159,7 @@ test.beforeEach(async ({ page }) => {
       }),
     });
   });
-  await page.route('**/api/v1/auth/me', (route) => {
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        user: { id: '00000000-0000-4000-8000-000000000003', email: 'a@b.invalid', role: 'admin' },
-        access: { allowedSurfaces: [] },
-      }),
-    });
-  });
+  await serveInvestigationSession(page);
 });
 
 for (const viewport of [
@@ -319,6 +311,7 @@ for (const theme of ['light', 'dark'] as const) {
         window.localStorage.setItem('opsweave-locale', locale);
         window.localStorage.setItem('opsweave-theme', theme);
       }, { theme, locale });
+      fs.mkdirSync(OUT, { recursive: true });
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto('/task69-panel.html');
       await expect(page.locator('html')).toHaveCSS('color-scheme', theme);

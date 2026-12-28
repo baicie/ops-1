@@ -1,0 +1,3072 @@
+{
+  "scope": "isolated-development",
+  "site": {
+    "status": "BLOCKED",
+    "collection": "NOT_RUN",
+    "faultInjection": "NOT_RUN"
+  },
+  "baseline": "243fe378b175ba7548dca0934ac22d756ddd56c4",
+  "previous": "39cda112d26b90f84596b0cc8c60d2331d0535a210b2345284ee950237482ed1",
+  "artifacts": {
+    "at": "2026-12-27T09:08:59.120Z",
+    "baseSha": "243fe378b175ba7548dca0934ac22d756ddd56c4",
+    "frozenLock": "d656239f0c88665c8cb0be866d7a8c2171291691a09612f36755d4210c76e574",
+    "runtime": "e567bcaff2ea31450713abac9fe1726e7759ce1b40895f8c466f1b74947da963",
+    "platform": "7737379bfd5def3c6902461c6ad153bbd224e6f21f1c88856b8426aed88c04e2",
+    "entries": {
+      "data-integration": "a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62",
+      "data-catalog": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163",
+      "hello-ops": "5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31"
+    },
+    "exactMatch": true
+  },
+  "kernel": "504c8f3d8a380cf215229cfd896fb3fe61681f9328f840ce4c9569285286bf7d",
+  "productSha256": "a64417d1fe151b80f7a544e1e87cffe453227246714d79698bfeef0922061800",
+  "sourceSha256": "c44cc38c5a9c490176bac68ddd5b1ccf1f7cbe82090dc1957e7405982853ed8d",
+  "runs": {
+    "rebuild": {
+      "at": "2026-12-27T09:08:59.120Z",
+      "status": "passed",
+      "observed": "锁未变，两次独立构建的两端静态文件一致，三个插件复建摘要一致。使用本地已有依赖，未全新安装。",
+      "sha256": "850c50b6c798c2a3bc744b8ffbfcfb06a20e2972c703725167ba76cc305c5588"
+    },
+    "unit": {
+      "at": "2026-12-27T09:14:17.990Z",
+      "status": "passed",
+      "observed": "七个包合计 1,157 项通过，无跳过。",
+      "sha256": "61030333b5ce7e9b8ec38403ed277e31750127b220779bf873c9e61c3271ce35"
+    },
+    "browser": {
+      "at": "2026-12-27T09:16:00.502Z",
+      "status": "passed",
+      "observed": "运维 110 项和平台 123 项在 Chromium 运行。新增 18 项历史场景独立计数。",
+      "sha256": "18584c4dbe480f1adc5e151610e6cc76d78452d261c7c0d62032ab54217b44ee"
+    },
+    "session": {
+      "at": "2026-12-27T09:18:34.731Z",
+      "status": "passed",
+      "observed": "本地真实登录、撤销、换号与恢复，8 个会话场景。",
+      "sha256": "94b1f3b185a784cdfcf539a0c2f34bdffd52dd6eaac77e1e53fa6b5d6ec97f61"
+    },
+    "bookmarks": {
+      "at": "2026-12-27T09:19:50.291Z",
+      "status": "passed",
+      "observed": "19 个书签的匿名、认证、刷新阶段均核对，业务写入为零，核对响应丢失后的恢复。",
+      "sha256": "333ac58137201943ec0eb6a89dc473271df88bde529352feb22d64c225ca4ba8"
+    },
+    "actions": {
+      "at": "2026-12-27T09:20:10.319Z",
+      "status": "passed",
+      "observed": "隔离用户创建、停用和恢复，核对审计与丢失响应后的去重。",
+      "sha256": "80636f8887c835749548ce0277f2537e98e0a8a7b09ab47197bb8bc843956902"
+    },
+    "cluster": {
+      "at": "2026-12-27T09:26:56.732Z",
+      "status": "passed",
+      "observed": "本地真实会话检查集群详情、工作区边界、撤销、恢复和迟到响应。未启动现场采集。",
+      "sha256": "9d06db3a7d911806b709f0ae9fa1c66e79d24cb94871a072fd12b6451ad7001c"
+    },
+    "incidents": {
+      "at": "2026-12-27T09:20:46.250Z",
+      "status": "passed",
+      "observed": "本地受控来源下检查调查、关闭、越权拒绝和恢复，无外部服务。",
+      "sha256": "f0456bf76e4231a7bd48616a393ca96efea1788a957d9dfa8247e2735d3818fd"
+    },
+    "handover": {
+      "at": "2026-12-27T09:21:01.798Z",
+      "status": "passed",
+      "observed": "移交后越权读写被拒，旧修订冲突，未重复启动调查。",
+      "sha256": "f3d1ae3aed2b49417b7c42dc06691fb086c3b2acde3c47ad24a4b3e44af4b965"
+    },
+    "studio": {
+      "at": "2026-12-27T09:21:27.800Z",
+      "status": "passed",
+      "observed": "编辑、保存、发布、回读修订与取消。仅使用本地测试目录。",
+      "sha256": "1cac3f9b90a60ae34aa50f8fc934a9f7bcc520af5b9d225aef68792691dfce5b"
+    },
+    "submit": {
+      "at": "2026-12-27T09:21:54.456Z",
+      "status": "passed",
+      "observed": "提交响应中断后核对单一作业，取消后读回终态。",
+      "sha256": "bc769918c01055d9789a3a7ae70581396f8ecc2656f76854369fc7a6f50550c7"
+    },
+    "cancel": {
+      "at": "2026-12-27T09:23:03.978Z",
+      "status": "passed",
+      "observed": "取消回包丢失后仍可读回已取消的终态。",
+      "sha256": "210510255c28452b4f8cee3b4043f093ca80087b91ce622e708e40f5f778e5a7"
+    },
+    "plugins": {
+      "at": "2026-12-27T09:27:25.101Z",
+      "status": "passed",
+      "observed": "本地三个开发签名包的暂存、拒绝与撤销，无激活。",
+      "sha256": "0b057836ad76b4086c9ee7472c29ba6362bdc10446859e3df70103737b7c4876"
+    },
+    "workspace": {
+      "at": "2026-12-27T09:24:41.692Z",
+      "status": "passed",
+      "observed": "核对工作区、语言、菜单、导航、双端登录和权限边界。",
+      "sha256": "c944522c92b3b22a66a51ffa5c4d2b4f8524929c9c98077b696a15129514c1c1"
+    },
+    "console": {
+      "at": "2026-12-27T09:25:49.862Z",
+      "status": "passed",
+      "observed": "平台会话、访问限制、概览、活动与退出。",
+      "sha256": "701ec00f78a69d013c01635fda11f0ce07abf7329af532d63e6141e030447ce3"
+    },
+    "runtime-recovery": {
+      "at": "2026-12-27T09:15:04.214Z",
+      "status": "passed",
+      "observed": "完整包不合格时拒绝服务，恢复经校验的同版本副本，复用原库且无写入重放。",
+      "sha256": "95744bcc568afe6b103145dd4303dda2ac6f7a5d66bb4e10c273a70ab335bd1d"
+    },
+    "platform-recovery": {
+      "at": "2026-12-27T09:16:10.091Z",
+      "status": "passed",
+      "observed": "仅平台副本的服务边界和恢复检查，复用原库且无写入重放。",
+      "sha256": "7f509b3e518498ccc10f29348c504b9e4ba52ce80b79c2667292f07fbcd6c1bd"
+    },
+    "plugin-ui": {
+      "at": "2026-12-27T09:15:50.270Z",
+      "status": "passed",
+      "observed": "本机网关与三插件后端完成授权、读写、撤权和恢复。40 项图像检查，无横向溢出。",
+      "sha256": "0330103802c244428803605289324b6991da6bf68c069f632272e9af10d63fc6"
+    },
+    "visual": {
+      "at": "2026-12-27T09:16:01.544Z",
+      "status": "passed",
+      "observed": "108 张真实浏览器截图，包含 72 张受控宿主页面和 36 张本地插件联调图。",
+      "sha256": "2a3b148f0fb64f8c3d3c24bc856e146e363002fd5359c564f5647a09ba78163a"
+    },
+    "node": {
+      "at": "2026-12-27T09:18:05.605Z",
+      "status": "passed",
+      "observed": "本机真实 Node 登记、拒绝、失联、同身份恢复和撤销。未部署 OCI 采集器。",
+      "sha256": "7ed0c90f620a94248f30f6d737137facfb5be8928e071e64eabb4707a874f0eb"
+    },
+    "worker": {
+      "at": "2026-12-27T09:18:05.605Z",
+      "status": "passed",
+      "observed": "本机真实 Worker 与受控插件协议，验证去重、超时、取消、恢复和重装后保留 4 条记录。",
+      "sha256": "3c05c3d13f411cde0e3308a617ae07c60d44704b8bafc4cefeac13336f57ee53"
+    },
+    "plugin-lifecycle": {
+      "at": "2026-12-27T08:14:24.630Z",
+      "status": "passed",
+      "observed": "本机 DEV_ONLY 协议替身，三插件验证签名拒绝、停用、恢复与数据保留。没有使用 OCI 容器。",
+      "sha256": "94322e2432a870cc8e1995509e9103ad45e4b9e72c3c0a5e7342c2bf8faef954"
+    },
+    "history-preview": {
+      "at": "2026-12-27T09:14:39.766Z",
+      "status": "passed",
+      "observed": "隔离回放上轮四个结果，7 次三窗口读回，60 项接口检查，禁用后保留原详情和数据。",
+      "sha256": "5930f4e6b0836e8eb9fff0188160323bacdea825616fd4f95abd76002c65c0ed"
+    },
+    "history-database": {
+      "at": "2026-12-27T08:07:54.360Z",
+      "status": "passed",
+      "observed": "私有 PostgreSQL 下两种配置各 8 项通过。跨页 100 加 19，另用 57,600 行检查查询计划。",
+      "sha256": "efcff3128d338ebf7baf8e06d369da5d2c22d38b766b07d1e3cce136f8329893"
+    },
+    "history-browser": {
+      "at": "2026-12-27T09:16:00.502Z",
+      "status": "passed",
+      "observed": "18 个浏览器场景，包含 12 个宽度、主题和语言组合，以及拒绝、缺测、切换和回收。",
+      "sha256": "5ea8280b8a6eb32f29467080b668a3dbc87519c56cd93dbd452d6a16f63f722f"
+    },
+    "local-faults": {
+      "at": "2026-12-27T09:10:17.817Z",
+      "status": "passed",
+      "observed": "回环故障、容量、独立恢复副本和关闭浏览器采样。四组均已清理，仅属本地诊断。",
+      "sha256": "2ae5fb2c99852a3c643bc2c8d17182054cf8d32ee058311c5ac50f3e7d560203"
+    },
+    "replay": {
+      "at": "2026-12-27T09:10:17.816Z",
+      "status": "passed",
+      "observed": "上轮脱敏记录与 12 组模拟 105 步核对一致。未写入实际事件，未外发。",
+      "sha256": "3c0826f48ca9650600c54bcb40f21536e51c648c9036a2fda9845076c31e14c8"
+    },
+    "ops-perf": {
+      "at": "2026-12-27T10:42:14.759Z",
+      "status": "failed",
+      "observed": "5 轮中 4 轮超限。前三轮未预热节点，后续两侧各预热 3 次。末轮总览冷启动 p95 248.5 → 246.0 ms，节点冷启动 273.9 → 341.1 ms。",
+      "sha256": "f74a234408703cfd1c844465ee2d69193b46ea4d8591235c3a4d11916e97840c",
+      "attempts": [
+        {
+          "at": "2026-12-27T09:30:40.649Z",
+          "sha256": "fd3e0f4bfbcd925fa7f7fca27a88c52c42b26f17a107e529e1073d7a4a427fbf",
+          "failedGates": [
+            "coldStartMs",
+            "responseToCommitMs",
+            "nodeColdStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              369.8999999985099,
+              490
+            ],
+            "responseToCommitMs": [
+              25.3,
+              35.1
+            ],
+            "jsBytesFleet": [
+              238821,
+              242058
+            ],
+            "nodeColdStartMs": [
+              273.09999999962747,
+              341.1000000014901
+            ],
+            "jsBytesNode": [
+              238820,
+              242058
+            ]
+          },
+          "nodeWarmupsPerSide": 0
+        },
+        {
+          "at": "2026-12-27T10:00:54.876Z",
+          "sha256": "b3225a0ddb5c618503d4813a04e63d913d5aba553c8d6b4668a98644c89073a3",
+          "failedGates": [],
+          "p95": {
+            "coldStartMs": [
+              591.7000000011176,
+              538.5
+            ],
+            "responseToCommitMs": [
+              35.7,
+              34.3
+            ],
+            "jsBytesFleet": [
+              238825,
+              242062
+            ],
+            "nodeColdStartMs": [
+              811.6000000014901,
+              816.5
+            ],
+            "jsBytesNode": [
+              238832,
+              242062
+            ]
+          },
+          "nodeWarmupsPerSide": 0
+        },
+        {
+          "at": "2026-12-27T10:25:04.470Z",
+          "sha256": "6436c4c3d5f99dba4c84761a0625fb691f5a62b31b762447fdbb32c3e416c913",
+          "failedGates": [
+            "nodeColdStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              306.3999999985099,
+              256.7999999988824
+            ],
+            "responseToCommitMs": [
+              30,
+              19.3
+            ],
+            "jsBytesFleet": [
+              238822,
+              242057
+            ],
+            "nodeColdStartMs": [
+              630.5,
+              1264.3999999985099
+            ],
+            "jsBytesNode": [
+              238816,
+              242087
+            ]
+          },
+          "nodeWarmupsPerSide": 0
+        },
+        {
+          "at": "2026-12-27T10:35:24.628Z",
+          "sha256": "500178e6c1f6fde3350f042d5f81ebef749a528933390f0fc270cd7fc25638d6",
+          "failedGates": [
+            "responseToCommitMs",
+            "nodeColdStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              216.5,
+              214.90000000037253
+            ],
+            "responseToCommitMs": [
+              16.5,
+              18.9
+            ],
+            "jsBytesFleet": [
+              238816,
+              242052
+            ],
+            "nodeColdStartMs": [
+              229,
+              268.90000000037253
+            ],
+            "jsBytesNode": [
+              238816,
+              242052
+            ]
+          },
+          "nodeWarmupsPerSide": 3
+        },
+        {
+          "at": "2026-12-27T10:42:14.759Z",
+          "sha256": "e1562a3e74cfb7e648024b8f8b8db0b2aa678df0377ac987a68669362bb50f92",
+          "failedGates": [
+            "nodeColdStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              248.5,
+              246
+            ],
+            "responseToCommitMs": [
+              22.3,
+              23.3
+            ],
+            "jsBytesFleet": [
+              238814,
+              242052
+            ],
+            "nodeColdStartMs": [
+              273.90000000037253,
+              341.09999999962747
+            ],
+            "jsBytesNode": [
+              238814,
+              242058
+            ]
+          },
+          "nodeWarmupsPerSide": 3
+        }
+      ]
+    },
+    "console-perf": {
+      "at": "2026-12-27T10:36:39.838Z",
+      "status": "failed",
+      "observed": "3 轮中 1 轮超限。末轮平台冷启动 p95 295.1 → 273.6 ms，响应到就绪 38.3 → 40.1 ms。",
+      "sha256": "6b4c28ceda7cd00ff7af89f1b2d37428b3bca026e4ebe04f5c8e84c042e374d9",
+      "attempts": [
+        {
+          "at": "2026-12-27T09:32:12.511Z",
+          "sha256": "061b29558dca180a69b39fbd12fbbc5279920f5bc3614dbb60bfcc02fc42c1cd",
+          "failedGates": [],
+          "p95": {
+            "coldStartMs": [
+              543,
+              407.80000000074506
+            ],
+            "jsBytesConsole": [
+              260563,
+              261138
+            ],
+            "gzipBodyBytes": [
+              258776,
+              259348
+            ],
+            "firstOverviewWaitMs": [
+              48.40000000037253,
+              29.399999998509884
+            ],
+            "firstOverviewToReadyMs": [
+              67.40000000037253,
+              41.70000000111759
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T10:26:51.170Z",
+          "sha256": "053d8443bc99260fb84dff2e97eaaa68ae389d68ce37512dbfd8a543e776c273",
+          "failedGates": [
+            "coldStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              669,
+              765.5
+            ],
+            "jsBytesConsole": [
+              260565,
+              261150
+            ],
+            "gzipBodyBytes": [
+              258776,
+              259348
+            ],
+            "firstOverviewWaitMs": [
+              45.59999999962747,
+              63.40000000037253
+            ],
+            "firstOverviewToReadyMs": [
+              137.59999999962747,
+              111.59999999962747
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T10:36:39.838Z",
+          "sha256": "dce0abcda591265af377c900099ad9c934193a4455bb4b7dab24748e3e6c8ed8",
+          "failedGates": [],
+          "p95": {
+            "coldStartMs": [
+              295.1000000014901,
+              273.59999999962747
+            ],
+            "jsBytesConsole": [
+              260559,
+              261138
+            ],
+            "gzipBodyBytes": [
+              258776,
+              259348
+            ],
+            "firstOverviewWaitMs": [
+              26.90000000037253,
+              42.79999999888241
+            ],
+            "firstOverviewToReadyMs": [
+              38.30000000074506,
+              40.09999999962747
+            ]
+          }
+        }
+      ]
+    },
+    "history-perf": {
+      "at": "2026-12-27T10:37:31.812Z",
+      "status": "passed",
+      "observed": "3 轮中 0 轮超限。末轮响应到图表提交 p95 109.6 → 87.8 ms。",
+      "sha256": "379026f75c331d6b8657d1bd6f5a71d95e56e356a5320e4adade9fc2453bf4f2",
+      "attempts": [
+        {
+          "at": "2026-12-27T09:33:41.834Z",
+          "sha256": "e774d731698f714a437aac17383e91b5d79033f9c3d5347ff7081b6aaa0a9928",
+          "failedGates": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              142.59999999962747,
+              91.20000000111759
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T10:28:00.475Z",
+          "sha256": "cc78350580eeba164157fc96536f6b0a72767acd4ad5872ceec69beda4c5be43",
+          "failedGates": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              139.59999999962747,
+              122.29999999888241
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T10:37:31.812Z",
+          "sha256": "fae4b6be2ee39759ad0cd20f55ee7e23d32b991febb91a88c90dc94f7e6fd731",
+          "failedGates": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              109.60000000149012,
+              87.80000000074506
+            ]
+          }
+        }
+      ]
+    },
+    "lifetime": {
+      "at": "2026-12-27T09:23:30.929Z",
+      "status": "passed",
+      "observed": "30 分钟，100 次切换与 20 次扩展进出。堆中位数变化 9.42%。",
+      "sha256": "d41d10491aa19f20ffa0b5999647cbe7d12a234dfa886cee93620982a6c69a1e"
+    },
+    "extended": {
+      "at": "2026-12-27T10:53:26.993Z",
+      "status": "passed",
+      "observed": "2 小时，400 次切换与 80 次扩展进出。四个半小时分段与累计值分别核对，累计 18.39%。",
+      "sha256": "6f3d6da0147a9416e4723472ed904b59efda94e30687e3a9cb75540796ce930a"
+    }
+  },
+  "reviews": [
+    {
+      "area": "ops",
+      "path": "/app/login",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "匿名进入登录页，授权前没有业务数据请求。登录后只跳转一次，退出再后退不显示受限数据。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/403",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "缺应用授权时显示拒绝页。撤权会中断后续读取，重新授权后可以重读。"
+    },
+    {
+      "area": "ops",
+      "path": "/app",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "应用入口按身份选择落点，切换账号后清除上一个账号记住的路径。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/home",
+      "checks": [
+        "workspace",
+        "runtime-recovery",
+        "browser"
+      ],
+      "observed": "首页与控制台可以双向整页跳转，旧页签恢复后读回原身份，菜单可折叠。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "创建、领取及释放使用临时事件。交接后原操作员不再看到已经移出范围的事件。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents/:incidentId",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "追加证据、审核、关闭记录已核对。交接后原账号写入返回 404，旧版本写入返回 409。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "选择事件并启动调查，查看记录。使用内置调查适配器，未调用外部模型。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations/:incidentId",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "直达调查详情后可核对引用。失去成员权限时旧数据清除，重新授权后恢复读取。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability",
+      "checks": [
+        "browser",
+        "session",
+        "ops-perf",
+        "runtime-recovery",
+        "visual",
+        "unit"
+      ],
+      "observed": "查看多种不可报告状态和过期信息。稀疏采样时隐藏负载列并引导去详情。检查排序、筛选、重新聚焦和隐藏轮询。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/clusters/:clusterId?",
+      "checks": [
+        "cluster",
+        "browser",
+        "unit",
+        "history-preview",
+        "history-browser",
+        "history-database",
+        "local-faults"
+      ],
+      "observed": "隔离 Kernel 真实会话核对集群列表、三个历史窗口、漏采与切代、撤权和迟到响应。四个历史结果从旧记录平移回放，本轮现场采集受阻。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/nodes/:nodeId",
+      "checks": [
+        "session",
+        "browser",
+        "history-perf",
+        "unit",
+        "node"
+      ],
+      "observed": "登录后深链和刷新保持地址，检查节点状态、缺口、历史切窗、旧响应丢弃与本机 Node 失联恢复。页面测试数据不充当现场资源样本。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/resources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "原有未交付提示与返回导航可用。资源管理业务仍未实现。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/sources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "本机登录后可达来源页。受控响应验证配置、权限、凭据拒绝与异常提示，不访问外部监控源。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/reports",
+      "checks": [
+        "workspace"
+      ],
+      "observed": "访问与刷新均保留原有未交付提示。没有将报表功能列为已交付。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/ext/*",
+      "checks": [
+        "browser",
+        "lifetime",
+        "extended"
+      ],
+      "observed": "受控扩展按权限挂载，旧入口在下载前被拒绝，资源缺失可显式重试。退出后请求和监听的持续观测独立核对。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "未知运维地址可以返回观测页，未产生写入。"
+    },
+    {
+      "area": "ops",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "错配运维文档显示外层兜底，未接管其他应用的地址。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/login",
+      "checks": [
+        "console",
+        "actions"
+      ],
+      "observed": "管理员和查看者均在隔离站点登录。禁用后登录返回 401，账号恢复不复活旧会话。"
+    },
+    {
+      "area": "console",
+      "path": "/",
+      "checks": [
+        "browser"
+      ],
+      "observed": "受控会话从根地址进入授权表面。无关的书签保留在应用壳外。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/403",
+      "checks": [
+        "console"
+      ],
+      "observed": "检查拒绝提示与键盘重试，拒绝时没有读取受限业务数据。"
+    },
+    {
+      "area": "console",
+      "path": "/admin",
+      "checks": [
+        "browser"
+      ],
+      "observed": "平台索引经权限守卫进入概览，未越过表面授权。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/overview",
+      "checks": [
+        "console",
+        "browser",
+        "console-perf",
+        "platform-recovery",
+        "visual"
+      ],
+      "observed": "读取概览与诊断。预发布环境可见版本信息，生产响应不展示提交号。精简版恢复后只提供平台能力。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins",
+      "checks": [
+        "bookmarks",
+        "plugins",
+        "browser"
+      ],
+      "observed": "核对插件列表、包暂存与撤销。模拟请求失败后保留重试路径。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/install",
+      "checks": [
+        "plugins",
+        "browser"
+      ],
+      "observed": "真实签名包上传、审阅和去重通过，未授权、签名错误与内容损坏时拒绝安装。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/:id",
+      "checks": [
+        "bookmarks",
+        "browser",
+        "plugin-lifecycle",
+        "worker"
+      ],
+      "observed": "复核版本和标签页，缺少插件时不冒充已激活。升级拒绝与恢复使用独立的签名插件验证记录。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "在临时站点创建流程并从列表进入详情，可返回列表。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "读取已发布修订并进入编辑，发布后读回修订 2。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/editor",
+      "checks": [
+        "studio",
+        "browser",
+        "visual"
+      ],
+      "observed": "节点连线、撤销、键盘与触屏操作和草稿冲突处理通过。流程设计用例的目录元数据来自受控输入。 紧凑画布将缩放操作置于绘图区外。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/run",
+      "checks": [
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "提交回执丢失时通过最近作业核对，无重复提交。独立执行器联调验证真实作业成功。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs",
+      "checks": [
+        "studio",
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "列表筛选与重新打开作业可用。排队取消和实际执行的终态分别核对。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs/:jobId",
+      "checks": [
+        "cancel",
+        "worker",
+        "browser",
+        "unit"
+      ],
+      "observed": "键盘取消后回包丢失仍读回单一终态，真实执行完成后浏览器读回成功状态。 运行中取消后旧写入被拒，来源超时显示失败，恢复后新任务成功。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "在控制台签发一次性登记信息，检查掩码及权限拒绝。真实节点注册并上报就绪状态。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes/:id",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "实际停止心跳后显示失联，重新注册代次递增，再经界面撤销。旧心跳返回 403。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/governance",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "书签按会话授权读取。合成成员与部分失败用例覆盖空间范围和目录准入。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/instances/:id/logs",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "缺失实例拒绝。受控日志流验证游标续读、中断、缺口和离页清理，未读取生产日志。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/activity",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "检查活动记录、筛选、空态和重置，退出后清除身份数据。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/access",
+      "checks": [
+        "actions",
+        "runtime-recovery",
+        "browser",
+        "visual"
+      ],
+      "observed": "临时用户创建、停用与恢复共确认 5 条审计。丢失回包后独立核对，未重复发送。 宽屏两张表的标题与数据按列对齐。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "登录后读取运行策略，按能力显示设置和导航。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings/diagnostics",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "检查诊断深链，响应丢失时标注旧数据并允许手动恢复。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ops-center",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "概览读取中断后显示过期状态，重试后恢复空节点视图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ext/*",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "plugin-lifecycle"
+      ],
+      "observed": "验证已授权原生入口加载、脚本内容、撤权和卸载。缺授权或入口冲突时拒绝执行。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/*",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "未知控制台地址显示业务兜底与安全返回。"
+    },
+    {
+      "area": "console",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "不匹配任何控制台页面时保留外层兜底，未将未知地址重写为平台业务页。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/install",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins/install，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins/:id，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/nodes，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/nodes/:id，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/editor",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId/editor，保留允许的查询参数 draft, node。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/run",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId/run，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/jobs，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs/:jobId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/jobs/:jobId，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/governance",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/governance，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/activity",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/activity，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/access",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/access，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/settings，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings/diagnostics",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/settings/diagnostics，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ops-center",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/ops-center，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/instances/:id/logs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/instances/:id/logs，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ext/*",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/ext/*，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-catalog",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "worker",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "从原生界面创建数据集并发布修订 2，实际执行器向隔离目录提交记录。 卸载后不再转发，重装后四条记录和两份回执均保留。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-integration",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "创建回环未验证来源，在撤销工作区成员后清空列表并恢复读回。使用开发协议替身核对重装保留记录。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/hello",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "临时受信发布者提供原生页面。完成身份上下文和回显检查，入口内容与签名包吻合。"
+    }
+  ],
+  "lifetime": {
+    "base": {
+      "utc": "2026-12-27T08:53:30.032Z",
+      "usedSize": 5082920,
+      "documents": 2,
+      "nodes": 2052,
+      "jsEventListeners": 34,
+      "pending": 0,
+      "timers": 0,
+      "intervals": 1,
+      "roots": 0,
+      "mounted": 3,
+      "blocked": 3,
+      "aborted": 3,
+      "late": 0,
+      "detached": 3,
+      "activeViews": 0,
+      "reads": 6,
+      "documentsLoaded": 1
+    },
+    "samples": [
+      {
+        "utc": "2026-12-27T08:55:00.735Z",
+        "usedSize": 5412624,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 4,
+        "blocked": 4,
+        "aborted": 4,
+        "late": 0,
+        "detached": 4,
+        "activeViews": 0,
+        "reads": 8,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:56:32.818Z",
+        "usedSize": 5542392,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 5,
+        "blocked": 5,
+        "aborted": 5,
+        "late": 0,
+        "detached": 5,
+        "activeViews": 0,
+        "reads": 10,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:58:00.492Z",
+        "usedSize": 5594452,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 6,
+        "blocked": 6,
+        "aborted": 6,
+        "late": 0,
+        "detached": 6,
+        "activeViews": 0,
+        "reads": 12,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:59:30.766Z",
+        "usedSize": 5552148,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 7,
+        "blocked": 7,
+        "aborted": 7,
+        "late": 0,
+        "detached": 7,
+        "activeViews": 0,
+        "reads": 14,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:01:00.741Z",
+        "usedSize": 5603288,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 8,
+        "blocked": 8,
+        "aborted": 8,
+        "late": 0,
+        "detached": 8,
+        "activeViews": 0,
+        "reads": 16,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:02:30.516Z",
+        "usedSize": 5683496,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 9,
+        "blocked": 9,
+        "aborted": 9,
+        "late": 0,
+        "detached": 9,
+        "activeViews": 0,
+        "reads": 18,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:04:00.444Z",
+        "usedSize": 5728632,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 10,
+        "blocked": 10,
+        "aborted": 10,
+        "late": 0,
+        "detached": 10,
+        "activeViews": 0,
+        "reads": 20,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:05:30.444Z",
+        "usedSize": 5773224,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 11,
+        "blocked": 11,
+        "aborted": 11,
+        "late": 0,
+        "detached": 11,
+        "activeViews": 0,
+        "reads": 22,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:07:00.577Z",
+        "usedSize": 5858568,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 12,
+        "blocked": 12,
+        "aborted": 12,
+        "late": 0,
+        "detached": 12,
+        "activeViews": 0,
+        "reads": 24,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:08:30.534Z",
+        "usedSize": 5890936,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 13,
+        "blocked": 13,
+        "aborted": 13,
+        "late": 0,
+        "detached": 13,
+        "activeViews": 0,
+        "reads": 26,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:10:00.556Z",
+        "usedSize": 5918032,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 14,
+        "blocked": 14,
+        "aborted": 14,
+        "late": 0,
+        "detached": 14,
+        "activeViews": 0,
+        "reads": 28,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:11:30.575Z",
+        "usedSize": 5929904,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 15,
+        "blocked": 15,
+        "aborted": 15,
+        "late": 0,
+        "detached": 15,
+        "activeViews": 0,
+        "reads": 30,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:13:00.581Z",
+        "usedSize": 5947788,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 16,
+        "blocked": 16,
+        "aborted": 16,
+        "late": 0,
+        "detached": 16,
+        "activeViews": 0,
+        "reads": 32,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:14:30.717Z",
+        "usedSize": 5974744,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 17,
+        "blocked": 17,
+        "aborted": 17,
+        "late": 0,
+        "detached": 17,
+        "activeViews": 0,
+        "reads": 34,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:16:00.675Z",
+        "usedSize": 5988264,
+        "documents": 2,
+        "nodes": 2056,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 18,
+        "blocked": 18,
+        "aborted": 18,
+        "late": 0,
+        "detached": 18,
+        "activeViews": 0,
+        "reads": 36,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:17:30.674Z",
+        "usedSize": 6025040,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 19,
+        "blocked": 19,
+        "aborted": 19,
+        "late": 0,
+        "detached": 19,
+        "activeViews": 0,
+        "reads": 38,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:19:00.740Z",
+        "usedSize": 6064752,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 20,
+        "blocked": 20,
+        "aborted": 20,
+        "late": 0,
+        "detached": 20,
+        "activeViews": 0,
+        "reads": 40,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:20:30.645Z",
+        "usedSize": 6075080,
+        "documents": 2,
+        "nodes": 2048,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 21,
+        "blocked": 21,
+        "aborted": 21,
+        "late": 0,
+        "detached": 21,
+        "activeViews": 0,
+        "reads": 42,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:22:01.311Z",
+        "usedSize": 6090960,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 22,
+        "blocked": 22,
+        "aborted": 22,
+        "late": 0,
+        "detached": 22,
+        "activeViews": 0,
+        "reads": 44,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:23:30.897Z",
+        "usedSize": 6103168,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 23,
+        "blocked": 23,
+        "aborted": 23,
+        "late": 0,
+        "detached": 23,
+        "activeViews": 0,
+        "reads": 46,
+        "documentsLoaded": 1
+      }
+    ],
+    "result": {
+      "utc": "2026-12-27T09:23:30.929Z",
+      "stage": "result",
+      "switches": 100,
+      "extensions": 20,
+      "elapsed": 1800711.726208,
+      "growth": 0.09418552963645777,
+      "full": true
+    }
+  },
+  "extended": {
+    "base": {
+      "utc": "2026-12-27T08:53:26.005Z",
+      "usedSize": 5100936,
+      "documents": 2,
+      "nodes": 2052,
+      "jsEventListeners": 34,
+      "pending": 0,
+      "timers": 0,
+      "intervals": 1,
+      "roots": 0,
+      "mounted": 3,
+      "blocked": 3,
+      "aborted": 3,
+      "late": 0,
+      "detached": 3,
+      "activeViews": 0,
+      "reads": 6,
+      "documentsLoaded": 1
+    },
+    "samples": [
+      {
+        "utc": "2026-12-27T08:54:56.503Z",
+        "usedSize": 5431792,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 4,
+        "blocked": 4,
+        "aborted": 4,
+        "late": 0,
+        "detached": 4,
+        "activeViews": 0,
+        "reads": 8,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:56:27.236Z",
+        "usedSize": 5537156,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 5,
+        "blocked": 5,
+        "aborted": 5,
+        "late": 0,
+        "detached": 5,
+        "activeViews": 0,
+        "reads": 10,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:57:56.462Z",
+        "usedSize": 5596808,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 6,
+        "blocked": 6,
+        "aborted": 6,
+        "late": 0,
+        "detached": 6,
+        "activeViews": 0,
+        "reads": 12,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T08:59:26.539Z",
+        "usedSize": 5554596,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 7,
+        "blocked": 7,
+        "aborted": 7,
+        "late": 0,
+        "detached": 7,
+        "activeViews": 0,
+        "reads": 14,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:00:56.594Z",
+        "usedSize": 5610576,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 8,
+        "blocked": 8,
+        "aborted": 8,
+        "late": 0,
+        "detached": 8,
+        "activeViews": 0,
+        "reads": 16,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:02:26.470Z",
+        "usedSize": 5682428,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 9,
+        "blocked": 9,
+        "aborted": 9,
+        "late": 0,
+        "detached": 9,
+        "activeViews": 0,
+        "reads": 18,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:03:56.428Z",
+        "usedSize": 5738548,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 10,
+        "blocked": 10,
+        "aborted": 10,
+        "late": 0,
+        "detached": 10,
+        "activeViews": 0,
+        "reads": 20,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:05:26.415Z",
+        "usedSize": 5794424,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 11,
+        "blocked": 11,
+        "aborted": 11,
+        "late": 0,
+        "detached": 11,
+        "activeViews": 0,
+        "reads": 22,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:06:56.542Z",
+        "usedSize": 5873956,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 12,
+        "blocked": 12,
+        "aborted": 12,
+        "late": 0,
+        "detached": 12,
+        "activeViews": 0,
+        "reads": 24,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:08:26.506Z",
+        "usedSize": 5905772,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 13,
+        "blocked": 13,
+        "aborted": 13,
+        "late": 0,
+        "detached": 13,
+        "activeViews": 0,
+        "reads": 26,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:09:56.528Z",
+        "usedSize": 5921340,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 14,
+        "blocked": 14,
+        "aborted": 14,
+        "late": 0,
+        "detached": 14,
+        "activeViews": 0,
+        "reads": 28,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:11:26.609Z",
+        "usedSize": 5939360,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 15,
+        "blocked": 15,
+        "aborted": 15,
+        "late": 0,
+        "detached": 15,
+        "activeViews": 0,
+        "reads": 30,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:12:56.559Z",
+        "usedSize": 5950420,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 16,
+        "blocked": 16,
+        "aborted": 16,
+        "late": 0,
+        "detached": 16,
+        "activeViews": 0,
+        "reads": 32,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:14:26.525Z",
+        "usedSize": 5996784,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 17,
+        "blocked": 17,
+        "aborted": 17,
+        "late": 0,
+        "detached": 17,
+        "activeViews": 0,
+        "reads": 34,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:15:56.562Z",
+        "usedSize": 6017432,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 18,
+        "blocked": 18,
+        "aborted": 18,
+        "late": 0,
+        "detached": 18,
+        "activeViews": 0,
+        "reads": 36,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:17:26.570Z",
+        "usedSize": 6045856,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 19,
+        "blocked": 19,
+        "aborted": 19,
+        "late": 0,
+        "detached": 19,
+        "activeViews": 0,
+        "reads": 38,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:18:57.027Z",
+        "usedSize": 6084200,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 20,
+        "blocked": 20,
+        "aborted": 20,
+        "late": 0,
+        "detached": 20,
+        "activeViews": 0,
+        "reads": 40,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:20:26.652Z",
+        "usedSize": 6096480,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 21,
+        "blocked": 21,
+        "aborted": 21,
+        "late": 0,
+        "detached": 21,
+        "activeViews": 0,
+        "reads": 42,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:21:56.661Z",
+        "usedSize": 6115224,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 22,
+        "blocked": 22,
+        "aborted": 22,
+        "late": 0,
+        "detached": 22,
+        "activeViews": 0,
+        "reads": 44,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:23:26.653Z",
+        "usedSize": 6123944,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 23,
+        "blocked": 23,
+        "aborted": 23,
+        "late": 0,
+        "detached": 23,
+        "activeViews": 0,
+        "reads": 46,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:24:56.756Z",
+        "usedSize": 6128636,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 24,
+        "blocked": 24,
+        "aborted": 24,
+        "late": 0,
+        "detached": 24,
+        "activeViews": 0,
+        "reads": 48,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:26:26.716Z",
+        "usedSize": 6137948,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 25,
+        "blocked": 25,
+        "aborted": 25,
+        "late": 0,
+        "detached": 25,
+        "activeViews": 0,
+        "reads": 50,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:27:56.659Z",
+        "usedSize": 6146688,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 26,
+        "blocked": 26,
+        "aborted": 26,
+        "late": 0,
+        "detached": 26,
+        "activeViews": 0,
+        "reads": 52,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:29:26.643Z",
+        "usedSize": 6149332,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 27,
+        "blocked": 27,
+        "aborted": 27,
+        "late": 0,
+        "detached": 27,
+        "activeViews": 0,
+        "reads": 54,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:30:56.669Z",
+        "usedSize": 6159508,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 28,
+        "blocked": 28,
+        "aborted": 28,
+        "late": 0,
+        "detached": 28,
+        "activeViews": 0,
+        "reads": 56,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:32:26.672Z",
+        "usedSize": 6158652,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 29,
+        "blocked": 29,
+        "aborted": 29,
+        "late": 0,
+        "detached": 29,
+        "activeViews": 0,
+        "reads": 58,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:33:56.642Z",
+        "usedSize": 6174316,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 30,
+        "blocked": 30,
+        "aborted": 30,
+        "late": 0,
+        "detached": 30,
+        "activeViews": 0,
+        "reads": 60,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:35:26.671Z",
+        "usedSize": 6172740,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 31,
+        "blocked": 31,
+        "aborted": 31,
+        "late": 0,
+        "detached": 31,
+        "activeViews": 0,
+        "reads": 62,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:36:56.749Z",
+        "usedSize": 6170488,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 32,
+        "blocked": 32,
+        "aborted": 32,
+        "late": 0,
+        "detached": 32,
+        "activeViews": 0,
+        "reads": 64,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:38:26.785Z",
+        "usedSize": 6198796,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 33,
+        "blocked": 33,
+        "aborted": 33,
+        "late": 0,
+        "detached": 33,
+        "activeViews": 0,
+        "reads": 66,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:39:56.719Z",
+        "usedSize": 6216940,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 34,
+        "blocked": 34,
+        "aborted": 34,
+        "late": 0,
+        "detached": 34,
+        "activeViews": 0,
+        "reads": 68,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:41:26.700Z",
+        "usedSize": 6224324,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 35,
+        "blocked": 35,
+        "aborted": 35,
+        "late": 0,
+        "detached": 35,
+        "activeViews": 0,
+        "reads": 70,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:42:57.167Z",
+        "usedSize": 6229584,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 36,
+        "blocked": 36,
+        "aborted": 36,
+        "late": 0,
+        "detached": 36,
+        "activeViews": 0,
+        "reads": 72,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:44:26.696Z",
+        "usedSize": 6242472,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 37,
+        "blocked": 37,
+        "aborted": 37,
+        "late": 0,
+        "detached": 37,
+        "activeViews": 0,
+        "reads": 74,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:45:56.815Z",
+        "usedSize": 6244192,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 38,
+        "blocked": 38,
+        "aborted": 38,
+        "late": 0,
+        "detached": 38,
+        "activeViews": 0,
+        "reads": 76,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:47:26.719Z",
+        "usedSize": 6279744,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 39,
+        "blocked": 39,
+        "aborted": 39,
+        "late": 0,
+        "detached": 39,
+        "activeViews": 0,
+        "reads": 78,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:48:56.719Z",
+        "usedSize": 6280696,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 40,
+        "blocked": 40,
+        "aborted": 40,
+        "late": 0,
+        "detached": 40,
+        "activeViews": 0,
+        "reads": 80,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:50:27.116Z",
+        "usedSize": 6357828,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 41,
+        "blocked": 41,
+        "aborted": 41,
+        "late": 0,
+        "detached": 41,
+        "activeViews": 0,
+        "reads": 82,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:51:57.972Z",
+        "usedSize": 6367096,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 42,
+        "blocked": 42,
+        "aborted": 42,
+        "late": 0,
+        "detached": 42,
+        "activeViews": 0,
+        "reads": 84,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:53:27.540Z",
+        "usedSize": 6368120,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 43,
+        "blocked": 43,
+        "aborted": 43,
+        "late": 0,
+        "detached": 43,
+        "activeViews": 0,
+        "reads": 86,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:54:57.238Z",
+        "usedSize": 6369584,
+        "documents": 2,
+        "nodes": 2056,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 44,
+        "blocked": 44,
+        "aborted": 44,
+        "late": 0,
+        "detached": 44,
+        "activeViews": 0,
+        "reads": 88,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:56:27.058Z",
+        "usedSize": 6374320,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 45,
+        "blocked": 45,
+        "aborted": 45,
+        "late": 0,
+        "detached": 45,
+        "activeViews": 0,
+        "reads": 90,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:57:56.792Z",
+        "usedSize": 6375856,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 46,
+        "blocked": 46,
+        "aborted": 46,
+        "late": 0,
+        "detached": 46,
+        "activeViews": 0,
+        "reads": 92,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T09:59:26.799Z",
+        "usedSize": 6402096,
+        "documents": 2,
+        "nodes": 2056,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 47,
+        "blocked": 47,
+        "aborted": 47,
+        "late": 0,
+        "detached": 47,
+        "activeViews": 0,
+        "reads": 94,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:00:56.902Z",
+        "usedSize": 6470920,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 48,
+        "blocked": 48,
+        "aborted": 48,
+        "late": 0,
+        "detached": 48,
+        "activeViews": 0,
+        "reads": 96,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:02:26.857Z",
+        "usedSize": 6476600,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 49,
+        "blocked": 49,
+        "aborted": 49,
+        "late": 0,
+        "detached": 49,
+        "activeViews": 0,
+        "reads": 98,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:03:57.242Z",
+        "usedSize": 6477280,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 50,
+        "blocked": 50,
+        "aborted": 50,
+        "late": 0,
+        "detached": 50,
+        "activeViews": 0,
+        "reads": 100,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:05:26.773Z",
+        "usedSize": 6476824,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 51,
+        "blocked": 51,
+        "aborted": 51,
+        "late": 0,
+        "detached": 51,
+        "activeViews": 0,
+        "reads": 102,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:06:56.858Z",
+        "usedSize": 6469784,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 52,
+        "blocked": 52,
+        "aborted": 52,
+        "late": 0,
+        "detached": 52,
+        "activeViews": 0,
+        "reads": 104,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:08:26.918Z",
+        "usedSize": 6481580,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 53,
+        "blocked": 53,
+        "aborted": 53,
+        "late": 0,
+        "detached": 53,
+        "activeViews": 0,
+        "reads": 106,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:09:56.858Z",
+        "usedSize": 6487556,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 54,
+        "blocked": 54,
+        "aborted": 54,
+        "late": 0,
+        "detached": 54,
+        "activeViews": 0,
+        "reads": 108,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:11:27.371Z",
+        "usedSize": 6494436,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 55,
+        "blocked": 55,
+        "aborted": 55,
+        "late": 0,
+        "detached": 55,
+        "activeViews": 0,
+        "reads": 110,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:13:01.341Z",
+        "usedSize": 6496876,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 56,
+        "blocked": 56,
+        "aborted": 56,
+        "late": 0,
+        "detached": 56,
+        "activeViews": 0,
+        "reads": 112,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:14:26.915Z",
+        "usedSize": 6499164,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 57,
+        "blocked": 57,
+        "aborted": 57,
+        "late": 0,
+        "detached": 57,
+        "activeViews": 0,
+        "reads": 114,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:15:56.826Z",
+        "usedSize": 6498796,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 58,
+        "blocked": 58,
+        "aborted": 58,
+        "late": 0,
+        "detached": 58,
+        "activeViews": 0,
+        "reads": 116,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:17:27.055Z",
+        "usedSize": 6502832,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 59,
+        "blocked": 59,
+        "aborted": 59,
+        "late": 0,
+        "detached": 59,
+        "activeViews": 0,
+        "reads": 118,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:18:56.835Z",
+        "usedSize": 6501676,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 60,
+        "blocked": 60,
+        "aborted": 60,
+        "late": 0,
+        "detached": 60,
+        "activeViews": 0,
+        "reads": 120,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:20:26.855Z",
+        "usedSize": 6510964,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 61,
+        "blocked": 61,
+        "aborted": 61,
+        "late": 0,
+        "detached": 61,
+        "activeViews": 0,
+        "reads": 122,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:21:56.841Z",
+        "usedSize": 6523344,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 62,
+        "blocked": 62,
+        "aborted": 62,
+        "late": 0,
+        "detached": 62,
+        "activeViews": 0,
+        "reads": 124,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:23:26.941Z",
+        "usedSize": 6521248,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 63,
+        "blocked": 63,
+        "aborted": 63,
+        "late": 0,
+        "detached": 63,
+        "activeViews": 0,
+        "reads": 126,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:24:56.955Z",
+        "usedSize": 6526852,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 64,
+        "blocked": 64,
+        "aborted": 64,
+        "late": 0,
+        "detached": 64,
+        "activeViews": 0,
+        "reads": 128,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:26:26.924Z",
+        "usedSize": 6516012,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 65,
+        "blocked": 65,
+        "aborted": 65,
+        "late": 0,
+        "detached": 65,
+        "activeViews": 0,
+        "reads": 130,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:27:57.452Z",
+        "usedSize": 6527460,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 66,
+        "blocked": 66,
+        "aborted": 66,
+        "late": 0,
+        "detached": 66,
+        "activeViews": 0,
+        "reads": 132,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:29:26.900Z",
+        "usedSize": 6543184,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 67,
+        "blocked": 67,
+        "aborted": 67,
+        "late": 0,
+        "detached": 67,
+        "activeViews": 0,
+        "reads": 134,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:30:56.911Z",
+        "usedSize": 6545128,
+        "documents": 2,
+        "nodes": 2056,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 68,
+        "blocked": 68,
+        "aborted": 68,
+        "late": 0,
+        "detached": 68,
+        "activeViews": 0,
+        "reads": 136,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:32:26.881Z",
+        "usedSize": 6543044,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 69,
+        "blocked": 69,
+        "aborted": 69,
+        "late": 0,
+        "detached": 69,
+        "activeViews": 0,
+        "reads": 138,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:33:56.911Z",
+        "usedSize": 6543400,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 70,
+        "blocked": 70,
+        "aborted": 70,
+        "late": 0,
+        "detached": 70,
+        "activeViews": 0,
+        "reads": 140,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:35:26.932Z",
+        "usedSize": 6557684,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 71,
+        "blocked": 71,
+        "aborted": 71,
+        "late": 0,
+        "detached": 71,
+        "activeViews": 0,
+        "reads": 142,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:36:56.897Z",
+        "usedSize": 6561436,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 72,
+        "blocked": 72,
+        "aborted": 72,
+        "late": 0,
+        "detached": 72,
+        "activeViews": 0,
+        "reads": 144,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:38:26.948Z",
+        "usedSize": 6559624,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 73,
+        "blocked": 73,
+        "aborted": 73,
+        "late": 0,
+        "detached": 73,
+        "activeViews": 0,
+        "reads": 146,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:39:56.900Z",
+        "usedSize": 6563264,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 74,
+        "blocked": 74,
+        "aborted": 74,
+        "late": 0,
+        "detached": 74,
+        "activeViews": 0,
+        "reads": 148,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:41:27.524Z",
+        "usedSize": 6563624,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 75,
+        "blocked": 75,
+        "aborted": 75,
+        "late": 0,
+        "detached": 75,
+        "activeViews": 0,
+        "reads": 150,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:42:57.019Z",
+        "usedSize": 6573024,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 76,
+        "blocked": 76,
+        "aborted": 76,
+        "late": 0,
+        "detached": 76,
+        "activeViews": 0,
+        "reads": 152,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:44:27.062Z",
+        "usedSize": 6575484,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 77,
+        "blocked": 77,
+        "aborted": 77,
+        "late": 0,
+        "detached": 77,
+        "activeViews": 0,
+        "reads": 154,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:45:56.997Z",
+        "usedSize": 6574468,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 78,
+        "blocked": 78,
+        "aborted": 78,
+        "late": 0,
+        "detached": 78,
+        "activeViews": 0,
+        "reads": 156,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:47:26.966Z",
+        "usedSize": 6579020,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 79,
+        "blocked": 79,
+        "aborted": 79,
+        "late": 0,
+        "detached": 79,
+        "activeViews": 0,
+        "reads": 158,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:48:57.035Z",
+        "usedSize": 6579384,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 80,
+        "blocked": 80,
+        "aborted": 80,
+        "late": 0,
+        "detached": 80,
+        "activeViews": 0,
+        "reads": 160,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:50:26.940Z",
+        "usedSize": 6575164,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 81,
+        "blocked": 81,
+        "aborted": 81,
+        "late": 0,
+        "detached": 81,
+        "activeViews": 0,
+        "reads": 162,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:51:56.965Z",
+        "usedSize": 6576308,
+        "documents": 2,
+        "nodes": 2052,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 82,
+        "blocked": 82,
+        "aborted": 82,
+        "late": 0,
+        "detached": 82,
+        "activeViews": 0,
+        "reads": 164,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T10:53:26.981Z",
+        "usedSize": 6575300,
+        "documents": 2,
+        "nodes": 2044,
+        "jsEventListeners": 34,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 83,
+        "blocked": 83,
+        "aborted": 83,
+        "late": 0,
+        "detached": 83,
+        "activeViews": 0,
+        "reads": 166,
+        "documentsLoaded": 1
+      }
+    ],
+    "result": {
+      "utc": "2026-12-27T10:53:26.993Z",
+      "stage": "result",
+      "switches": 400,
+      "extensions": 80,
+      "elapsed": 7200441.753583,
+      "growth": 0.18393993010472776,
+      "full": true
+    },
+    "trend": {
+      "utc": "2026-12-27T10:53:26.987Z",
+      "stage": "trend",
+      "segments": [
+        0.09755596986711534,
+        0.03435020615980511,
+        0.021190566411788403,
+        0.007483462173647926
+      ],
+      "cumulative": 0.18393993010472776
+    }
+  }
+}

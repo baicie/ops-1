@@ -272,6 +272,41 @@
       "outcome": "HTTP_RESPONSE",
       "httpStatus": 503
     },
+    "TargetHistory": {
+      "workspaceId": "00000000-0000-4000-8000-000000000100",
+      "clusterId": "00000000-0000-4000-8000-000000000200",
+      "targetId": "00000000-0000-4000-8000-000000000800",
+      "hours": 1,
+      "from": "2026-12-16T07:00:10.000Z",
+      "asOf": "2026-12-16T08:00:10.000Z",
+      "items": [
+        {
+          "observation": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T08:00:01.000Z",
+            "occurredAt": "2026-12-16T08:00:01.000Z",
+            "durationMs": 121,
+            "httpStatus": 503,
+            "reason": "HTTP_STATUS"
+          },
+          "olderBoundary": "GAP"
+        },
+        {
+          "observation": {
+            "bindingGeneration": 1,
+            "collectorName": "示例采集点",
+            "observedAt": "2026-12-16T07:59:01.000Z",
+            "occurredAt": "2026-12-16T07:59:00.953Z",
+            "durationMs": 46,
+            "httpStatus": 200,
+            "reason": "HTTP_OK"
+          },
+          "olderBoundary": null
+        }
+      ],
+      "nextCursor": null
+    },
     "Error": {
       "code": "REVISION_CONFLICT",
       "message": "Configuration changed",
@@ -436,6 +471,21 @@
         "issuedAt": "2026-12-16T08:00:00.000Z",
         "expiresAt": "2026-12-16T08:00:05.000Z",
         "destination": {"host":"orders.example.invalid","ipv4":"192.0.2.10","port":443,"path":"/health","tls":"VERIFY"}
+      }
+    },
+    {"type":"HistoryCursor","input":"invalid/cursor"},
+    {"type":"HistoryCursor","input":""},
+    {
+      "type": "TargetHistory",
+      "input": {
+        "workspaceId": "00000000-0000-4000-8000-000000000100",
+        "clusterId": "00000000-0000-4000-8000-000000000200",
+        "targetId": "00000000-0000-4000-8000-000000000800",
+        "hours": 48,
+        "from": "2026-12-14T08:00:10.000Z",
+        "asOf": "2026-12-16T08:00:10.000Z",
+        "items": [],
+        "nextCursor": null
       }
     }
   ]

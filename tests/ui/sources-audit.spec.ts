@@ -104,7 +104,7 @@ const extensions = [
     version: '1.0.0',
     activationRevision: 1,
     assetBase: '/assets/acme/acme.zabbix/1.0.0',
-    remoteEntry: 'remoteEntry.js',
+    remoteEntry: 'frontend/remoteEntry.zeus-v1.js',
     contributions: [{ kind: 'route.page.v1', id: 'cfg', path: '/ext/acme/zabbix', surface: 'workspace' }],
   },
 ];
@@ -113,6 +113,7 @@ const SESSION = {
   user: { id: '00000000-0000-4000-8000-000000000001', email: 'operator@opsweave.local', role: 'operator', displayName: 'Operator' },
   csrfToken: 'test-csrf',
   access: { allowedSurfaces: ['admin', 'workspace'], capabilities: ['platform:access', 'workspace:access'] },
+  applications: { applications: [{ applicationId: 'opsweave.ops', permissions: [] }], denied: [] },
 };
 
 /** Fixtures for exactly the routes the page reads, plus the session. */

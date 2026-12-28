@@ -1,0 +1,21 @@
+.studio-node-config, .zeus-preview, .zeus-diff { min-width: 0; overflow-wrap: anywhere; }
+.studio-node-config input, .studio-node-config textarea, .zeus-preview textarea { min-width: 0; max-width: 100%; }
+.studio-node-config [aria-invalid="true"] { outline: 2px solid var(--ow-danger); }
+.studio-node-config input:not([type="checkbox"]) { min-height: var(--ow-control-md); }
+.studio-node-config .advanced pre, .zeus-preview pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--ow-type-label);
+}
+.studio-node-config .port-list li { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.zeus-preview .preview-summary, .zeus-preview .panel-head { flex-wrap: wrap; }
+.zeus-preview .preview-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.zeus-preview :is(.preview-node, .pipeline-node-head) { min-width: 0; overflow-wrap: anywhere; }
+.zeus-diff .diff-field { grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1fr)); }
+.zeus-diff .diff-field code { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .studio-node-config input:not([type="checkbox"]), .studio-node-config .config-checkbox { min-height: var(--ow-control-touch); }
+  .zeus-diff .diff-field { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zeus-diff .diff-field code { grid-column: 1 / -1; }
+}

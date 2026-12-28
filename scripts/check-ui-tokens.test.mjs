@@ -27,8 +27,15 @@ import { test } from 'node:test';
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, 'scripts', 'check-ui-tokens.mjs');
 const BUDGET = join(ROOT, 'docs', 'design', 'ui-visual-v3', 'spec', 'ui-debt.json');
-// The gate reads these four roots and nothing else.
-const COPIED = ['packages/ui/src', 'packages/platform-client/src', 'apps/platform-console/src', 'apps/ops-web/src'];
+// The gate reads these six roots and nothing else.
+const COPIED = [
+  'packages/ui/src',
+  'packages/platform-client/src',
+  'apps/platform-console/src',
+  'apps/ops-web/src',
+  'apps/ops-web/zeus/src',
+  'apps/platform-console/zeus/src',
+];
 
 /** A throwaway tree with the scanned sources and the script itself. */
 function fixture() {
@@ -79,7 +86,7 @@ test('a var() spacing declaration is the good state, not a literal', () => {
 test('an off-scale Tailwind arbitrary value fails the run', () => {
   const dir = fixture();
   const page = join(dir, 'apps', 'ops-web', 'src', 'Probe.tsx');
-  writeFileSync(page, 'export function Probe() { return <div className="mt-[19px]" />; }\n');
+  writeFileSync(page, 'export function Probe() { return <div class="mt-[19px]" />; }\n');
   const result = run(dir, ['--ratchet', BUDGET]);
   assert.equal(result.status, 1, 'mt-[19px] is a raw value no token and no scale step backs');
   assert.match(result.stdout, /Probe\.tsx/);

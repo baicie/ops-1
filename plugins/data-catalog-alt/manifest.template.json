@@ -9,7 +9,7 @@
   },
   "artifactDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "frontend": {
-    "remoteEntry": "frontend/remoteEntry.js",
+    "remoteEntry": "frontend/remoteEntry.zeus-v1.js",
     "remoteEntryDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
     "assetIndex": "frontend/asset-index.json",
     "assetIndexDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",

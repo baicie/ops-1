@@ -8,7 +8,7 @@
 
 | 步骤 | 责任与保护 |
 | --- | --- |
-| 上线前 | H 组 确认 PG 版本、备份、schema 权限、原账本版本与校验和，旧二进制、旧 Web、已知可用插件 digest 能回装。用隔离副本演练 |
+| 上线前 | Codex 确认 PG 版本、备份、schema 权限、原账本版本与校验和，旧二进制、旧 Web、已知可用插件 digest 能回装。用隔离副本演练 |
 | 引导 | 仅 business-ops 且模式 read/collect。复用平台连接配置，用**单独直连**引导，核验 schema owner、CREATE 权限、禁止 PUBLIC 或插件写。由受控迁移身份预建或创建 ops_observe，已有同名且所有权异常要拒绝 |
 | 隔离 | 在专用连接将 search_path 限定到 ops_observe，确认 current_schema 和账本实际 namespace。SQLx `migrate!("./ops-migrations")` 在该连接运行，不能让连接回池。平台公共迁移使用原路径和原账本。业务查询一律全限定表名 |
 | 校验 | 锁定版本 SQLx 0.8.6 的 PG 迁移实现访问未限定的 `_sqlx_migrations`，默认会校验缺失版本。用 PG 集成测试验证独立账本、并发启动、checksum 不符拒绝和旧版启动。禁止篡改旧 SQL、使用 ignore_missing、手工改账或全局改 search_path |

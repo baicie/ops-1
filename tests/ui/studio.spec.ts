@@ -39,8 +39,8 @@ test('studio renders published nodes and inspector selection', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Pipeline Studio', exact: true })).toBeVisible();
   await expect(page.getByTestId('page-header')).toContainText('Host Metrics Pipeline');
   await expect(page.getByLabel('Pipeline canvas')).toBeVisible();
-  await expect(page.locator('.studio-rf-node').first()).toBeVisible();
-  await page.locator('.studio-rf-node').filter({ hasText: 'source' }).first().click();
+  await expect(page.locator('.studio-graph-node').first()).toBeVisible();
+  await page.locator('.studio-graph-node').filter({ hasText: 'source' }).first().click();
   await expect(page.locator('.studio-inspector')).toContainText('http_json');
   await expect(page.getByRole('heading', { name: 'Inspector' })).toBeVisible();
   await page.screenshot({ path: path.join(OUT, 'pipeline-canvas.png') });
@@ -52,14 +52,7 @@ test('draft edit, save, reload, validate and publish creates a revision', async 
   await page.goto(`/pipelines/${PIPELINE}/editor`);
   await page.getByRole('button', { name: 'Create draft' }).click();
   await expect(page.getByRole('status')).toContainText('Draft created');
-  // Select the node the way the page always offers it. The canvas card is React Flow's:
-  // @xyflow/react keeps .react-flow__node at visibility:hidden until its own ResizeObserver has
-  // measured the node, so a click on the card is a click on a measurement result, not on a
-  // control - when that delivery is late (Chromium reports "ResizeObserver loop completed with
-  // undelivered notifications" on this page) the card stays painted-invisible and the click can
-  // never land. The palette rows are plain DOM: the same nodes, the same onSelect, the same
-  // inspector, no measurement pass in between. Canvas clicking keeps its own coverage in
-  // "studio renders published nodes and inspector selection".
+  // Exercise palette selection here. The canvas selection test covers direct card clicks.
   const paletteNode = page.locator('.studio-palette .palette-item').filter({ hasText: 'source' }).first();
   await expect(paletteNode).toBeVisible();
   await paletteNode.click();
@@ -215,8 +208,8 @@ test('draft conflict preserves local edits and offers resolution', async ({ page
   // case failed on 8f52c61 while every named step in it passed. The visibility is therefore stated
   // here, one line per tab, so the same state costs 10s and names the locator. Both tabs state it:
   // the second tab loads the draft URL on its own, so neither tab's canvas is the other's evidence.
-  const nodeCardA = page.locator('.studio-rf-node').filter({ hasText: 'source' }).first();
-  const nodeCardB = pageB.locator('.studio-rf-node').filter({ hasText: 'source' }).first();
+  const nodeCardA = page.locator('.studio-graph-node').filter({ hasText: 'source' }).first();
+  const nodeCardB = pageB.locator('.studio-graph-node').filter({ hasText: 'source' }).first();
   await expect(nodeCardA).toBeVisible();
   await expect(nodeCardB).toBeVisible();
   await nodeCardA.click();

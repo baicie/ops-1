@@ -30,7 +30,7 @@ type Surface = {
 };
 
 // Each title is the <h1> rendered by PageHeader (packages/ui/src/Ui.tsx)
-// from the page modules listed in apps/platform-console/src/App.tsx.
+// from the page modules listed in apps/platform-console/zeus/src/router.tsx.
 const SURFACES: Surface[] = [
   { name: 'Overview', route: '/', title: 'Overview', screenshot: 'overview.png' },
   { name: 'Nodes', route: '/nodes', title: 'Nodes', screenshot: 'nodes.png' },
@@ -86,12 +86,19 @@ test('version endpoint is public and exposes build identity only', async ({ requ
   expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false);
 });
 
+async function openOverviewBadge(page: Page) {
+  const version = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/version');
+  await page.goto('/admin/overview');
+  expect((await version).ok()).toBe(true);
+  await expect(page.getByTestId('overview-observed')).toBeVisible();
+  return page.getByTestId('deployment-version');
+}
+
 test('deployment badge reflects the served build and is absent in production', async ({ page, request }) => {
   const served = await (await request.get('/api/v1/version')).json();
   await login(page);
-  await page.goto('/');
-  const badge = page.locator('[aria-label="Deployment version"]');
-  if (served.environment === 'PRODUCTION') {
+  const badge = await openOverviewBadge(page);
+  if (!['STAGING', 'DEVELOPMENT'].includes(served.environment)) {
     // Production must never advertise its commit from the shell.
     await expect(badge).toHaveCount(0);
     return;
@@ -104,8 +111,15 @@ test('deployment badge reflects the served build and is absent in production', a
   // The badge reads the endpoint instead of hardcoding a build.
   await expect(badge.locator('[data-version-field="environment"] strong')).toHaveText(served.environment);
   await expect(badge.locator('[data-version-field="commit"] strong')).toHaveText(
-    served.commitSha ? served.commitSha.slice(0, 7) : 'UNKNOWN',
+    served.commitSha ? served.commitSha.slice(0, 7) : 'Unknown',
   );
+  await expect(badge.locator('[data-version-field="deployedAt"] time')).toHaveAttribute(
+    'datetime', served.buildTime ?? served.startedAt,
+  );
+  await expect.poll(async () => page.getByTestId('overview-page').evaluate(root => {
+    const status = root.querySelector('[data-version-field="status"] strong')?.textContent;
+    return !!status && status === root.querySelector('[data-health] h2')?.textContent;
+  })).toBe(true);
 });
 
 test('core surfaces render behind a real login and are captured', async ({ baseURL, page }) => {
@@ -140,9 +154,8 @@ test('deployment badge stays inside a 390px viewport', async ({ page, request })
   const served = await (await request.get('/api/v1/version')).json();
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await page.goto('/');
-  const badge = page.locator('[aria-label="Deployment version"]');
-  if (served.environment === 'PRODUCTION') {
+  const badge = await openOverviewBadge(page);
+  if (!['STAGING', 'DEVELOPMENT'].includes(served.environment)) {
     await expect(badge).toHaveCount(0);
   } else {
     await expect(badge).toBeVisible();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeContribution, visibleContributions, type AcceptedContribution, type RejectedContribution } from './extensions';
+import { normalizeContribution, visibleContributions, type AcceptedContribution, type RejectedContribution } from './extension-core';
 
 const PLUGIN = 'com.acme.plugin';
 const ADMIN_PATH = '/admin/ext/com.acme.plugin/reports';

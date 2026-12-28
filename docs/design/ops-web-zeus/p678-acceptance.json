@@ -1,0 +1,2500 @@
+{
+  "candidate": "C9",
+  "baseline": "677ebfba4e490c5d103f874518268edcb3c0c25a",
+  "scope": "isolated-development",
+  "releaseApproval": false,
+  "parentSha256": "468d1cc5dbb0cc601359258460ac921bc9807175a1e7da1117374dc8f8712b1d",
+  "previous": "3d10bd7718d138840424bc7249b888a7c5e196e97a1a9155974bc86228a23610",
+  "platformKernel": "7274cf6f6291eaed49220e9bec220eebe3bb0add06c28c3767de2bc01dd1d454",
+  "kernel": "504c8f3d8a380cf215229cfd896fb3fe61681f9328f840ce4c9569285286bf7d",
+  "nodeSha256": "b654f69d82c139c6072f2d48bf970e97845411e3f0a6d35534769d8988751901",
+  "artifacts": {
+    "at": "2026-12-27T16:16:59.281Z",
+    "baseSha": "677ebfba4e490c5d103f874518268edcb3c0c25a",
+    "frozenLock": "d656239f0c88665c8cb0be866d7a8c2171291691a09612f36755d4210c76e574",
+    "runtime": "f5946ff0b65d718d8d43c0eac7edf4872bffde4eba5f9ad2b870cde903e50df6",
+    "platform": "c0dc063e64216b26ae8e23245d35ee22ec5b8aa493fe08e2312f5f552aa24252",
+    "entries": {
+      "data-catalog": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163",
+      "data-integration": "a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62",
+      "hello-ops": "5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31"
+    },
+    "exactMatch": true
+  },
+  "siteSha256": "c5ba6e3bc89c68b1c0c8907ac39d03f27fe13bee17f4d2eaa1abd83da1205c39",
+  "upgradeSha256": "7991ca726246598d71498d2d5c24af90f42ae7aa7cd207a2c9a9b4a540dbb242",
+  "historySha256": "41571b0e2ee4d96fdc9c212b0dd5851297dbaac6f8caa776c78beada83eee8aa",
+  "unitCount": 1162,
+  "sources": {
+    "product": "3fa5e4ded7dc131cc79f8f3d02c4a74bb392c76b523a255164d54b905f31ab68",
+    "coverage": "3dcdecbd0d888722a62f0d11faf083c227f069556e80159077b49c1ba6c52f45",
+    "acceptance": "3cf347a96c04aa12e347540c1d4ea482fb3f3386cd200a40b856187bd384d53a"
+  },
+  "runs": {
+    "rebuild": {
+      "status": "passed",
+      "at": "2026-12-27T16:16:59.281Z",
+      "sha256": "6e47e8ca20a2564b1e900e3bbf63f511202b7a57ff9c280b5982e81d3d4572be",
+      "observed": "两端整包与独立平台包各复建一次，全部文件一致。三份插件入口逐一比对已签名资产。"
+    },
+    "unit": {
+      "status": "passed",
+      "at": "2026-12-27T16:30:33.428Z",
+      "sha256": "cb270040e5137be187884e9e9ca71dc6d30b35f4d397c06a70fd190130d7e94f",
+      "observed": "七个包类型检查通过，1162 个单元用例通过。"
+    },
+    "browser": {
+      "status": "passed",
+      "at": "2026-12-27T16:28:37.100Z",
+      "sha256": "72a7578998523a1c3d339e1f83e65b1de81714872944e7d4fe767920f3f904fb",
+      "observed": "Chromium 运维 110 项，平台 123 项。独立计数的 18 个历史场景没有重复计入。"
+    },
+    "session": {
+      "status": "passed",
+      "at": "2026-12-27T16:57:52.308Z",
+      "sha256": "7131e17858c57b8d90d4a0bf7c9abfd464304f2acbb6b95f4d5f463f28c38414",
+      "observed": "本机登录、深链、会话撤销、账号切换与恢复。"
+    },
+    "bookmarks": {
+      "status": "passed",
+      "at": "2026-12-27T16:53:40.297Z",
+      "sha256": "11e3596dcc50105d88c9e08a76abc67eb0c3170ec958c346aca08c1cdf3dc1e9",
+      "observed": "逐条打开 19 个旧地址，核对登录前后重定向和刷新，不重放业务写入。"
+    },
+    "actions": {
+      "status": "passed",
+      "at": "2026-12-27T16:53:52.494Z",
+      "sha256": "4d9046939af41e40d8c4c56edaf42c8c274d9537d4f23b75c817925c493afb42",
+      "observed": "隔离账号的创建、停用和恢复，审计、丢失响应与权限拒绝。"
+    },
+    "cluster": {
+      "status": "passed",
+      "at": "2026-12-27T16:57:16.206Z",
+      "sha256": "f436c1df15f418d50d189b55721c6421e3319f2210ba513bb6a8fcef20ac3a5f",
+      "observed": "隔离工作区内的集群详情，拒绝、撤权、恢复及迟到响应。没有启用现场采集。"
+    },
+    "incidents": {
+      "status": "passed",
+      "at": "2026-12-27T16:54:13.584Z",
+      "sha256": "0df930a6cc91f7de46208505b905a51df66ee6c26f6913a0e7b2c6e5172c44eb",
+      "observed": "回环来源的事件调查、关闭和访问控制。未创建外部工单。"
+    },
+    "handover": {
+      "status": "passed",
+      "at": "2026-12-27T16:54:23.840Z",
+      "sha256": "0cbfca8c079d7abda76c6828065ab97fb78ca1f459f247f54f70f5f51c0d90dc",
+      "observed": "移交后原操作者受限，旧修订冲突且未重复发起调查。"
+    },
+    "studio": {
+      "status": "passed",
+      "at": "2026-12-27T16:54:41.376Z",
+      "sha256": "abaf822a312c3b40ef7c1361708a690af5ebf6a1ba4b14afd34c6f6b2c043b0c",
+      "observed": "本地流水线编辑、保存、发布至临时库及修订读回。"
+    },
+    "submit": {
+      "status": "passed",
+      "at": "2026-12-27T16:54:53.803Z",
+      "sha256": "f57f97e68736bf0b2844bb60b0682ced397dc33ada67a0c5d20a637e7607052e",
+      "observed": "提交响应中断后对账，作业仅创建一次。"
+    },
+    "cancel": {
+      "status": "passed",
+      "at": "2026-12-27T16:55:07.042Z",
+      "sha256": "353fb77baa436b38e1379d0bf761a06d1f1022b074fd9eac3d86cabae1e1e402",
+      "observed": "取消响应中断后按作业读回终态。"
+    },
+    "plugins": {
+      "status": "passed",
+      "at": "2026-12-27T16:57:31.742Z",
+      "sha256": "e19c10947593ab547b823079e83fa5f43ae2f709f4c0a3b963237d19a3450de8",
+      "observed": "三份本机开发签包的暂存、拒绝和撤销，未在这一组激活。"
+    },
+    "workspace": {
+      "status": "passed",
+      "at": "2026-12-27T16:55:35.508Z",
+      "sha256": "62828e57ec5426a595593159640061801ecfcc10354ff4497df1da61f7bd7b35",
+      "observed": "两端登录、工作区、权限、菜单、导航和语言。"
+    },
+    "console": {
+      "status": "passed",
+      "at": "2026-12-27T16:56:10.101Z",
+      "sha256": "aa888979000d7af5f3d84e796121d077e2494e908e3c5e2d61ec5c508be86991",
+      "observed": "平台概览、活动、访问限制、会话和退出。"
+    },
+    "runtime-recovery": {
+      "status": "passed",
+      "at": "2026-12-27T16:49:16.787Z",
+      "sha256": "e498b0ddfaff501aba6dbdb4fbf13d2f76ba04038bff532f9e1c6fc5a62442cf",
+      "observed": "拒绝不完整的整包，同版副本复原，没有重放写入。"
+    },
+    "platform-recovery": {
+      "status": "passed",
+      "at": "2026-12-27T16:49:28.484Z",
+      "sha256": "9f1709be4d2478046d97d4e3af92940406e5c13312a279ce5baf367368daa526",
+      "observed": "独立平台副本拒绝损坏产物，恢复后仍为原库。"
+    },
+    "plugin-ui": {
+      "status": "passed",
+      "at": "2026-12-27T16:20:59.845Z",
+      "sha256": "1078a81fb525d5309346cda2f5b76269969a35b7790edbe3b54ef7abf460ab98",
+      "observed": "本机协议适配器和真插件进程，浏览器核验加载、写入、权限与恢复。"
+    },
+    "visual": {
+      "status": "passed",
+      "at": "2026-12-27T16:59:29.320Z",
+      "sha256": "d602b523fcd0b38ea0f0a4c3c367945f426c0d97f34d56d453f03a0809e0d2cb",
+      "observed": "九组各 12 张真实浏览器截图。六组受控数据和三组本地插件，另有单机与本地提交截图。"
+    },
+    "node": {
+      "status": "passed",
+      "at": "2026-12-27T15:30:50.639Z",
+      "sha256": "438a6057381472841b676cb0a4682aeae02e83e383fd5d08c92b0c5639edd1ea",
+      "observed": "C8 平台端，已逐文件核对 C9 同一产物。真 Node 配合隔离空引擎，登记、角色拒绝、失联、同身份恢复和撤销。未调度业务容器。"
+    },
+    "worker": {
+      "status": "passed",
+      "at": "2026-12-27T15:30:50.639Z",
+      "sha256": "3f2e38039f6de0bfbb96d12023eb5e1a37843c2e4e4fb53d7436894355095839",
+      "observed": "C8 平台端，已逐文件核对 C9 同一产物。真 Worker 与本机协议适配器，去重、超时、取消、恢复。重装后 4 条记录仍在。"
+    },
+    "plugin-lifecycle": {
+      "status": "passed",
+      "at": "2026-12-27T15:03:06.947Z",
+      "sha256": "3de6f1a5083257bc0a69aed38605074f1343ff242d4bb445dd208f4952e3e9ee",
+      "observed": "三插件本机开发协议测试，检查升级拒绝、停用、恢复与保留。该组独立于页面版本。"
+    },
+    "history-preview": {
+      "status": "passed",
+      "at": "2026-12-27T16:50:37.584Z",
+      "sha256": "ddd8c2ca7fb8674a7aeeacc708dd31d3d5368a2c3e479eb981b2055e9db64f1c",
+      "observed": "原四条历史样本在私有数据库平移回放，三窗口、跨工作区、撤权和关闭预览。"
+    },
+    "history-database": {
+      "status": "passed",
+      "at": "2026-12-27T15:13:52.880Z",
+      "sha256": "df40f5a5142f260ea49a577a87f5df9afb00274647a195d43ab0e77779e83069",
+      "observed": "Kernel 鉴权读回 100 加 19 条。独立 SQL 执行计划使用 57,600 行，事务结束剩余 0 条。"
+    },
+    "history-browser": {
+      "status": "passed",
+      "at": "2026-12-27T16:28:37.101Z",
+      "sha256": "cb27c193e7adc8ea270d193d5b0d9e19e25f7cb035f61ab13030400d49efad91",
+      "observed": "18 个历史专项场景，覆盖 12 组宽度、主题、语言以及状态与权限变化。"
+    },
+    "local-faults": {
+      "status": "passed",
+      "at": "2026-12-27T16:19:49.731Z",
+      "sha256": "470641ecf8c6a1ee82b2867e9faa690d32a0765a59abf7b7843cbc2c2965d938",
+      "observed": "临时库不可用 35.749 秒，恢复后只调用一次。容量、独立还原与关闭浏览器后采样通过。"
+    },
+    "replay": {
+      "status": "passed",
+      "at": "2026-12-27T16:18:44.986Z",
+      "sha256": "97134532985005d84e3f9c6a70c7674a46b545437b36421317bfdd179e07cd0a",
+      "observed": "原有四条脱敏记录和 12 个模拟场景共 105 个模拟步骤，通过离线对照。"
+    },
+    "lifetime": {
+      "status": "passed",
+      "observed": "20 次采样，100 次节点切换及 20 次插件进出，整段堆中位数变化 7.50%。",
+      "at": "2026-12-27T16:47:05.298Z",
+      "sha256": "7a086a9fcbb1ce12b690d83b6e0014b4e23c5cfece74d734e1333199ed93e418"
+    },
+    "extended": {
+      "status": "passed",
+      "observed": "80 次采样，400 次节点切换及 80 次插件进出，整段堆中位数变化 14.27%。",
+      "at": "2026-12-27T18:16:58.381Z",
+      "sha256": "4bfc037006773c833324eb902b1735b9bc8daacf378a91145048f852ff6a6fc6"
+    },
+    "ops-perf": {
+      "status": "passed",
+      "observed": "C5 同机双轮交错，每轮每侧 3 次预热和 20 次实测。耗时与脚本指标逐轮复算。",
+      "at": "2026-12-28T01:07:59.990Z",
+      "sha256": "990da543295edf9916899afd5a74151120e4bd64cb9e7dd0b7f35ddd8da86b51"
+    },
+    "console-perf": {
+      "status": "passed",
+      "observed": "C5 同机双轮交错，每轮每侧 3 次预热和 20 次实测。耗时与脚本指标逐轮复算。",
+      "at": "2026-12-28T01:04:31.477Z",
+      "sha256": "fe2d5af741f2977ade951c57c0c5951bbb55ea72e4bb441da4f1ee7bf4880bc2"
+    },
+    "history-perf": {
+      "status": "passed",
+      "observed": "C5 同机双轮交错，每轮每侧 3 次预热和 20 次实测。耗时与脚本指标逐轮复算。",
+      "at": "2026-12-28T01:02:20.203Z",
+      "sha256": "bc9faa00b1a4a458c3c31c5db8a8f0fae8e714356209632a174dd6b8d7ee8e99"
+    }
+  },
+  "reviews": [
+    {
+      "area": "ops",
+      "path": "/app/login",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "从匿名深链进入登录页。会话组完成 8 项检查，浏览器收到的入口与独立副本逐字节相同。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/403",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "通过会话受限和工作区授权边界检查。未用受限页面展示代替访问拒绝。"
+    },
+    {
+      "area": "ops",
+      "path": "/app",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "核对登录及工作区入口。两次入口文件比对失败单列，固定同一份构建后通过。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/home",
+      "checks": [
+        "workspace",
+        "runtime-recovery",
+        "browser"
+      ],
+      "observed": "工作区浏览器、受控数据和整包恢复三组均核对该入口。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "在临时工作区用合成来源核对事件与人员移交。没有外部工单。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents/:incidentId",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "对照事件详情和移交后的访问范围，旧修订冲突有独立断言。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "在本机隔离会话核查调查列表和受限状态，合成来源用后已回收。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations/:incidentId",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "详情在事件会话和受控浏览器两组检查。调查没有连接外部服务。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability",
+      "checks": [
+        "browser",
+        "session",
+        "ops-perf",
+        "runtime-recovery",
+        "visual",
+        "unit"
+      ],
+      "observed": "按宽度、主题、语言核对总览。独立检查冷启动、响应至提交、脚本传输与整包恢复。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/clusters/:clusterId?",
+      "checks": [
+        "cluster",
+        "browser",
+        "unit",
+        "history-preview",
+        "history-browser",
+        "history-database",
+        "local-faults"
+      ],
+      "observed": "临时库通过 49 项集群 API 检查，历史另测 18 个浏览器场景、150 页大样本和撤权后延迟返回。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/nodes/:nodeId",
+      "checks": [
+        "session",
+        "browser",
+        "history-perf",
+        "unit",
+        "node"
+      ],
+      "observed": "检查三张节点图表和节点切换。连续按键触发两次原生激活，在途请求只读取一次。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/resources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "工作区实际登录和浏览器边界两组复核，扩展目录按当前授权筛选。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/sources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "来源界面的受限和异常状态已核对。联调只涉及临时来源。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/reports",
+      "checks": [
+        "workspace"
+      ],
+      "observed": "通过双端工作区会话检查。本组留存 68 张截图，未生成外发报告。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/ext/*",
+      "checks": [
+        "browser",
+        "lifetime",
+        "extended"
+      ],
+      "observed": "独立短测进出 20 次，长测 80 次，逐点检查扩展卸载、待决请求与迟到提交。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "运维端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "ops",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "运维端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/login",
+      "checks": [
+        "console",
+        "actions"
+      ],
+      "observed": "平台会话及临时账号操作均通过，账号状态修改有审计记录。"
+    },
+    {
+      "area": "console",
+      "path": "/",
+      "checks": [
+        "browser"
+      ],
+      "observed": "平台端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/403",
+      "checks": [
+        "console"
+      ],
+      "observed": "核对平台受限会话。平台会话共 60 张原始截图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin",
+      "checks": [
+        "browser"
+      ],
+      "observed": "平台端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/overview",
+      "checks": [
+        "console",
+        "browser",
+        "console-perf",
+        "platform-recovery",
+        "visual"
+      ],
+      "observed": "复核平台入口、两轮冷启动与脚本传输。独立平台副本另经损坏后恢复验证。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins",
+      "checks": [
+        "bookmarks",
+        "plugins",
+        "browser"
+      ],
+      "observed": "完成旧地址检查和 3 个临时签包的暂存验证。此组部署和激活次数均为 0。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/install",
+      "checks": [
+        "plugins",
+        "browser"
+      ],
+      "observed": "平台安装界面的成功及拒绝分支与本机签包暂存记录对应。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/:id",
+      "checks": [
+        "bookmarks",
+        "browser",
+        "plugin-lifecycle",
+        "worker"
+      ],
+      "observed": "核对详情入口及插件停用和重装后读回。真实 Worker 组恢复后仍为 4 条记录、2 份回执。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "本机工作流编辑、保存与修订读回检查通过。该组保留 61 张截图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "本机工作流编辑、保存与修订读回检查通过。该组保留 61 张截图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/editor",
+      "checks": [
+        "studio",
+        "browser",
+        "visual"
+      ],
+      "observed": "工作流编辑器有独立的 12 组截图。临时库编辑与修订读回见 studio 会话。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/run",
+      "checks": [
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "提交后主动丢弃响应，通过读回核对作业。提交会话留存 14 张截图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs",
+      "checks": [
+        "studio",
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "对应流水线、提交会话和实际 Worker 结果。拒绝无绑定领取，重复领取不产生第二次写入。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs/:jobId",
+      "checks": [
+        "cancel",
+        "worker",
+        "browser",
+        "unit"
+      ],
+      "observed": "取消、超时各保留 2 条和 1 份回执，恢复后为 4 条和 2 份。取消会话留存 14 张截图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "平台端节点登记、失联和恢复均有实际进程记录。失联时显示状态过期。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes/:id",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "同一身份恢复后代次从 1 变为 2，撤销后心跳返回 403，未发起容器调度。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/governance",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "已核对旧地址跳转、登录后访问与刷新，并独立检查平台路由。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/instances/:id/logs",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "已核对旧地址跳转、登录后访问与刷新，并独立检查平台路由。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/activity",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "核对独立平台会话和浏览器活动页，未接入外部审计系统。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/access",
+      "checks": [
+        "actions",
+        "runtime-recovery",
+        "browser",
+        "visual"
+      ],
+      "observed": "创建 1 次，停用和恢复各 2 次，确认 5 条审计。整包恢复未改变最新账号状态。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "已核对旧地址跳转、登录后访问与刷新，并独立检查平台路由。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings/diagnostics",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "已核对旧地址跳转、登录后访问与刷新，并独立检查平台路由。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ops-center",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "已核对旧地址跳转、登录后访问与刷新，并独立检查平台路由。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ext/*",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "plugin-lifecycle"
+      ],
+      "observed": "三个签包的暂存和浏览器内扩展联调分组验证。生命周期组使用本机开发协议适配器。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/*",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "平台端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "console",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "平台端实际 Chromium 完成入口和路由边界检查，接口数据使用受控夹具。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/install",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/editor",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/run",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs/:jobId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/governance",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/activity",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/access",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings/diagnostics",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ops-center",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/instances/:id/logs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ext/*",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "旧入口通过匿名、登录后打开及刷新检查。19 条地址合计无业务写入，丢失的 2 次响应均已恢复。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-catalog",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "worker",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "入口与签名索引一致。经授权读回 4 条记录，跨工作区为 404，撤权后列表清空。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-integration",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "两次提交生成 2 份回执，第二次 202 后丢弃响应。核对后重放不产生新写入。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/hello",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "签名入口和回显经本机协议适配器验证，真实容器的两次空环境启动另见现场回执。"
+    }
+  ],
+  "sessionDriver": {
+    "prior": [
+      {
+        "at": "2026-12-27T16:51:11.460Z",
+        "exitCode": 1,
+        "passed": 7,
+        "sha256": "07355d2f79778ade60602865f10c6f8dcde3e1269c694ba48147c371db9bd305"
+      },
+      {
+        "at": "2026-12-27T16:53:13.852Z",
+        "exitCode": 1,
+        "passed": 7,
+        "sha256": "4b6cba248a31856f620bd8dedc0b81c4226c85522ce49e8013b987761b2c13b1"
+      }
+    ],
+    "worktreeModified": false,
+    "specSha256": "5aaca0f2e68b599840efe3587055fa9db1c99200a4f13ce03befaddc621abda5",
+    "mirrorSha256": "65c897b831e6e7735aa0c9abb233e8f60c6341d9d1b4f16d23723eaf31b69b60"
+  },
+  "kernelTests": {
+    "binary": "63028d3b706eb33f3c3e1f58d6b4a1b6f05a2a5d7637c4138ca0368f2ed349de",
+    "firstBuild": {
+      "status": "ABORTED_BEFORE_TESTS",
+      "logSha256": "59003feddfbb5d9e670e94f2bce6975ae282bc53db8c37dca615e15794857af3"
+    },
+    "runs": [
+      {
+        "optIn": false,
+        "transport": "private-unix-socket",
+        "postgres": "170010",
+        "sha256": "d7a7c5145921bf154a93c68cb1dd156e9aa8398f9c8f25887814b4b6490ddbb1",
+        "passed": 8,
+        "exit": 0,
+        "removed": true,
+        "at": "2026-12-27T16:23:34Z"
+      },
+      {
+        "optIn": true,
+        "transport": "private-unix-socket",
+        "postgres": "170010",
+        "sha256": "e73a507c552928a2acc7296613c7b975c1614f38a495d7890049f93aa3920dc5",
+        "passed": 8,
+        "exit": 0,
+        "removed": true,
+        "at": "2026-12-27T16:23:39Z"
+      }
+    ]
+  },
+  "diagnostics": {
+    "z4Sha256": "f432d40d25401f0c4b65b0dcd9f1ff181347469ba5239ffe3de35867c25ce796",
+    "z1Sha256": "62e6439eb41e0bf0dcd3afbd35fb0b9edf51b6a1dac2e2ca0c4e7a91f714b39f",
+    "profilesSha256": "80eab91612a497498e0a85df3e66ca000141e8b5a20cc7e77aed64a41e0c3edf",
+    "phaseComparison": "db19f07ceb8c10c29a9d8cd67d31d287e210d1d6810d65ccebc5f2f09e986464",
+    "phasesSha256": "f058759e69b3cf93f88a211dba5c722374607077260a5a99703cb86f2d2c2eb1"
+  },
+  "componentCheck": {
+    "from": "C8",
+    "to": "C9",
+    "platformAndPluginsIdentical": true,
+    "runtimeBrowserSurface": "platform-console",
+    "comparisonSha256": "bce739ae65584e6f5138ec96dcb2fbecad5b3e50d85cf450f5f9d51f372bc348",
+    "beforeSha256": "b8ead993e59d6d7bb9649f44880ccd20aab607833b870d34ef6418fc25458315",
+    "afterSha256": "ee28cea49d565196d41593e18b3a8346cf900fee406797aec614b77e678830c3",
+    "overlapBefore": "5cf3d02daf5e5d9335fb9b6bc6f0ef12f091a59149a20bfcff0c23b7acb0634f",
+    "overlapAfter": "1341985303ff883767b531ad70f69a03599cbb57e6fa4841d302cfac44796460"
+  },
+  "transitions": {
+    "runtime": {
+      "sha256": "da3918b81d8d8caea88f826ce90d903bfb9bccf26f3ce3a474d399a997e1d95c",
+      "at": "2026-12-27T16:48:44.404Z",
+      "exitCode": 0,
+      "terminal": {
+        "at": "2026-12-27T16:48:44.404Z",
+        "elapsedMs": 25029,
+        "event": "passed",
+        "scope": "dual static A-B-A, temporary viewer, private loopback, no OCI",
+        "oldTabs": 4,
+        "businessWrites": 2,
+        "droppedReplies": 1,
+        "automaticResubmissions": 0
+      }
+    },
+    "platform": {
+      "sha256": "9acc625e9f3e89b2b18ae134d456881a0a112874141886ed3d71e674d3d69827",
+      "at": "2026-12-27T16:48:58.996Z",
+      "exitCode": 0,
+      "terminal": {
+        "at": "2026-12-27T16:48:58.996Z",
+        "elapsedMs": 13203,
+        "event": "passed",
+        "scope": "platform-only static A-B-A, private loopback, no OCI",
+        "oldTabs": 2,
+        "temporaryBytes": 46325584
+      }
+    }
+  },
+  "engine": {
+    "scope": "development-read-only",
+    "hostOrdinal": 3,
+    "productionTraffic": false,
+    "releaseApproval": false,
+    "startedAt": "2026-12-27T15:29:36.794Z",
+    "endedAt": "2026-12-27T15:30:52.047Z",
+    "rawSha256": "f479918c65e9bbfa1291c3e2781460e17282004f96b41b4ed157d144d8204fcc",
+    "runtimeSha256": "980f53e1f3ba911d1f8ea9cfd788e1e060e38259c4c8cd12c65b648dc85ddf4f",
+    "scripts": {
+      "start.sh": "99d657995e3e87dbcbe063eafc83071ed7993abc3c94278b9b4c2dc48ba036aa",
+      "entry.sh": "2714f6a02da87e07fd1511b5007f189f5b36ad7266ea4148716a2e1cbb136b82",
+      "inside.py": "23ef8e0e37bf5834a4062808c55282db285a5be3f943a32ddd7e556896442a54",
+      "inspect_engine.py": "20749ff5c17bfd7ba23a50428863934a14eb89b2c84aaabb4529e338b57adb78",
+      "link.py": "b661de386baa8682dcd5d28a396b8a9a4f044fb950b3384b0cb48d429f0f618f",
+      "local.py": "9fb8b8984dd8b33bd77daa6cb68e6291f5bbb804d40df6273bc7a474151ce95f",
+      "run.sh": "b4dac78c7a7169e0bbe2aed2a98fbb0902413b79a14ac9ec0824281f6bba7c01",
+      "post.py": "1ab27ad4cb50816c7980b3a073d095d0ecd1cba4698f14e58d9f239ab08ceda6",
+      "finish.py": "4a5f9b1eb99e9b11e967767ed73b3bfd47450e62fc2795c245a6bbb151cebe85"
+    },
+    "events": [
+      {
+        "event": "fresh",
+        "utc": "2026-12-27T15:29:38.437Z",
+        "rootless": true,
+        "v": "2",
+        "driver": "systemd",
+        "store": "native"
+      },
+      {
+        "event": "private-ready",
+        "utc": "2026-12-27T15:29:38.542Z"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:29:56.301Z",
+        "kind": "ping",
+        "status": 200,
+        "owner": null,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:29:56.323Z",
+        "kind": "version",
+        "status": 200,
+        "owner": null,
+        "sha256": "fe4678db5d4252fca28cfdb2c45828a818128269e021ebe88b5a815bb1ab6708"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:29:56.453Z",
+        "kind": "ping",
+        "status": 200,
+        "owner": null,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:29:56.469Z",
+        "kind": "owned-list",
+        "status": 200,
+        "owner": "a90e6b7beb1d683d7ee7ae3e4c2a26ca5a73e6fb832e488e6d9c00135a302de4",
+        "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:30:07.658Z",
+        "kind": "ping",
+        "status": 200,
+        "owner": null,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:30:07.676Z",
+        "kind": "version",
+        "status": 200,
+        "owner": null,
+        "sha256": "fe4678db5d4252fca28cfdb2c45828a818128269e021ebe88b5a815bb1ab6708"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:30:07.765Z",
+        "kind": "ping",
+        "status": 200,
+        "owner": null,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "event": "read",
+        "utc": "2026-12-27T15:30:07.779Z",
+        "kind": "owned-list",
+        "status": 200,
+        "owner": "a90e6b7beb1d683d7ee7ae3e4c2a26ca5a73e6fb832e488e6d9c00135a302de4",
+        "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+      },
+      {
+        "event": "verified-empty",
+        "utc": "2026-12-27T15:30:50.969Z",
+        "images": 0,
+        "containers": 0
+      },
+      {
+        "event": "prepared",
+        "utc": "2026-12-27T15:30:50.969Z"
+      },
+      {
+        "event": "engine-stopped",
+        "utc": "2026-12-27T15:30:51.985Z",
+        "code": 0
+      }
+    ],
+    "postflight": {
+      "at": "2026-12-27T15:30:52.380Z",
+      "checks": [
+        {
+          "unit": "ow-p6-site-58d7ea7fbde4",
+          "containers": 0,
+          "exitCode": 0
+        }
+      ],
+      "unitsGone": true,
+      "profilesGone": true,
+      "transientPathsGone": true,
+      "scopesGone": true,
+      "defaultEnforced": true
+    },
+    "closed": true,
+    "priorC7Failures": [
+      {
+        "at": "2026-12-27T15:01:59.946Z",
+        "sha256": "406172b816ab657dee34e62910cb273f65c1eb31f828ef5add5a372ca2d9b0aa",
+        "exitCode": 1,
+        "trace": [
+          405,
+          357,
+          151,
+          54,
+          80
+        ]
+      },
+      {
+        "at": "2026-12-27T15:15:21.984Z",
+        "sha256": "10a9278ffccb8f5cdf0f0054839d0558720e763c1e8a3008758e4fa181ec2c74",
+        "exitCode": 1,
+        "trace": [
+          405,
+          357,
+          151,
+          54,
+          80
+        ]
+      },
+      {
+        "at": "2026-12-27T15:19:56.566Z",
+        "sha256": "7cc9d103f6ebea04e0128ccc7dc4781877a290bb9bd5511351681b3c8e79fbcf",
+        "exitCode": 1,
+        "trace": [
+          414,
+          366,
+          158,
+          130,
+          80
+        ]
+      }
+    ]
+  },
+  "localWrites": {
+    "scope": "C9-P7-browser-DEV_ONLY",
+    "command": "bash \"$Q/run.sh\" run",
+    "exitCode": 0,
+    "attempts": 1,
+    "failedAttempts": 0,
+    "driverSha256": "2f95e1cf78c621feaed9cc8bc69019a1cedbe5f4b410f67bef4662b6d1ab1a11",
+    "rawSha256": "085089c2ef55781d00f29b260fa4a57f3756fdf742b6f1a4665a883faf5cd490",
+    "runSha256": "7be69a228db34583b9ab09fe3c91af3dc7c078e98ed19b9fc9e4c7b63d328986",
+    "verifierSha256": "e6123b71e09bbac9f0780bb0dcc3d6c71bb5f041eeedc44de9019487b13317bb",
+    "pngDimensions": [
+      [
+        1440,
+        2507
+      ],
+      [
+        1440,
+        1688
+      ],
+      [
+        1440,
+        1853
+      ],
+      [
+        1440,
+        3267
+      ]
+    ],
+    "events": [
+      {
+        "at": "2026-12-27T16:18:28.120Z",
+        "elapsedMs": 287,
+        "event": "candidate",
+        "bundle": "f5946ff0b65d718d8d43c0eac7edf4872bffde4eba5f9ad2b870cde903e50df6",
+        "platformBundle": "c0dc063e64216b26ae8e23245d35ee22ec5b8aa493fe08e2312f5f552aa24252",
+        "browser": "b537bf0145797e160215fdaf13b8b16f89c81fff0bebefb5a694a2ec6b7f238e",
+        "lock": "d656239f0c88665c8cb0be866d7a8c2171291691a09612f36755d4210c76e574",
+        "opsTree": "bfd50c74c48b4fdaef8889ef3a75a402f558d57ceb62020e1a60593e6451c1bc",
+        "opsHtml": "f89b772863eaa18d527d68bd97d9151cba8e6c10ecee636d26dbdd7897ee1aef",
+        "consoleTree": "34f8d3fe23245230d3d9417e89cd5ba3d059d1f8028f49f17bd6441366d2440c",
+        "consoleHtml": "66058b3cc03791e846f5ca319d93f49500fd5dcf466dda4a9fd0ed4258cd3c2e",
+        "driver": "2f95e1cf78c621feaed9cc8bc69019a1cedbe5f4b410f67bef4662b6d1ab1a11",
+        "kernel": "504c8f3d8a380cf215229cfd896fb3fe61681f9328f840ce4c9569285286bf7d",
+        "opsctl": "71026369f7acdc73ac1630da58af36215a8227070a7f63c7d60caa2b5dbe9458"
+      },
+      {
+        "at": "2026-12-27T16:18:29.835Z",
+        "elapsedMs": 1999,
+        "event": "DEV_ONLY",
+        "signedSet": "db4215921116f21f894a0a1a440f3d970c61274ac39baa3022d22ecbb2ef188b",
+        "releasePin": "sha256:7bb72bfd4c9d0202a0321cd741950a2a8ab5b4d01ad56377b1b71bbbc3ee8ae8",
+        "oci": false,
+        "releaseApproval": false,
+        "adapter": "dev-only-protocol-fixture-no-oci",
+        "localOnly": true,
+        "refusals": 29
+      },
+      {
+        "at": "2026-12-27T16:18:29.907Z",
+        "elapsedMs": 2071,
+        "event": "private-source",
+        "name": "data-catalog",
+        "signedSource": "sha256:21ad6fff1a3f3f259ac543e5cadae9037539767d5ed5c2d10adea65bd2d9a484",
+        "localSource": "sha256:c4deb2e14093ec4be83bac527d5b193d66e61d068df54cf611d4ddae8c0366af",
+        "bindChangeOnly": true,
+        "npmLock": "b03ca74141b7d57de6cbca9359029b50d000fcf43ebf45ef1aef851f65fea8a2",
+        "signedLayer": "sha256:d3aaf8c7401bea3d65292dbea344794da2819df636d9003b139783462660304b"
+      },
+      {
+        "at": "2026-12-27T16:18:29.954Z",
+        "elapsedMs": 2119,
+        "event": "private-source",
+        "name": "data-integration",
+        "signedSource": "sha256:bdf66dbca49603fc006e2f3ab48deacb883ad797cf696a852694facea9f0bab3",
+        "localSource": "sha256:c881833eac0d0482f80f65fda31d7b145474877483ad81e8b92ce0d06e0c1dbf",
+        "bindChangeOnly": true,
+        "npmLock": "65c1b24995a259666508df60575453a2dc4b5caf47a26e49491f2cea2f05fe55",
+        "signedLayer": "sha256:4e57f5d9ebb3625a8e1e462f8338c1a5c4aba415130cb857faefef2639e89506"
+      },
+      {
+        "at": "2026-12-27T16:18:38.994Z",
+        "elapsedMs": 11156,
+        "event": "fresh-kernel",
+        "trust": "sha256:652f43bc0b0bd8adebd79e68b75b1c09cacd3ab872e99f7191627ff3d255af2c",
+        "nodes": 0,
+        "packages": 0
+      },
+      {
+        "at": "2026-12-27T16:18:42.710Z",
+        "elapsedMs": 14872,
+        "event": "active",
+        "name": "data-catalog",
+        "version": "0.0.1",
+        "generation": 1,
+        "resumed": false
+      },
+      {
+        "at": "2026-12-27T16:18:42.718Z",
+        "elapsedMs": 14879,
+        "event": "signed-active",
+        "name": "data-catalog",
+        "signature": "VERIFIED",
+        "zip": "sha256:a0c5d37902a94246f7154359c73d4a91921620a280b1c340005d9368c5515f8d",
+        "artifact": "sha256:1cd27b90684befa60675998cd208bbe5e26b708999f6a652ed0196b219d375f1",
+        "remoteEntry": "sha256:173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163"
+      },
+      {
+        "at": "2026-12-27T16:18:46.851Z",
+        "elapsedMs": 19012,
+        "event": "active",
+        "name": "data-integration",
+        "version": "0.0.1",
+        "generation": 1,
+        "resumed": false
+      },
+      {
+        "at": "2026-12-27T16:18:46.857Z",
+        "elapsedMs": 19018,
+        "event": "signed-active",
+        "name": "data-integration",
+        "signature": "VERIFIED",
+        "zip": "sha256:02ee3602eb31f1274e77ada350c66829ff482a9cd51e79ca6c97f35bcb0a2e89",
+        "artifact": "sha256:7b9866f4c0b4a6023c3445602be7f6f6203faf21f6dbabf7d8b2e5ed5b8ee466",
+        "remoteEntry": "sha256:a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62"
+      },
+      {
+        "at": "2026-12-27T16:18:47.567Z",
+        "elapsedMs": 19728,
+        "event": "restricted",
+        "key": "data-catalog",
+        "scram": true,
+        "invalidPasswordRejected": true,
+        "foreignRead": false,
+        "foreignWrite": false,
+        "platformUsers": false
+      },
+      {
+        "at": "2026-12-27T16:18:48.123Z",
+        "elapsedMs": 20283,
+        "event": "restricted",
+        "key": "data-integration",
+        "scram": true,
+        "invalidPasswordRejected": true,
+        "foreignRead": false,
+        "foreignWrite": false,
+        "platformUsers": false
+      },
+      {
+        "at": "2026-12-27T16:18:53.279Z",
+        "elapsedMs": 25439,
+        "event": "browser",
+        "errors": 0,
+        "blocked": 0,
+        "writes": 3,
+        "scripts": [
+          {
+            "key": "data-catalog",
+            "hash": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163"
+          },
+          {
+            "key": "data-integration",
+            "hash": "a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62"
+          },
+          {
+            "key": "data-catalog",
+            "hash": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163"
+          }
+        ],
+        "shots": [
+          {
+            "name": "before",
+            "sha256": "0fb1281e1a466d85bdcfc18b8ef9b974d617d92d1fcf62c890d6b8763ff076b2"
+          },
+          {
+            "name": "run",
+            "sha256": "6615e1be2384f7fcf7f953322112fd98042370d1064a6fc8568526f48ddf76f4"
+          },
+          {
+            "name": "uncertain",
+            "sha256": "95f1cb36735a7b0dfb20274f3fd69ab1d6c4f8d44582c024e554eea70ff32f1e"
+          },
+          {
+            "name": "after",
+            "sha256": "933d6ea8de39814feacc9ae19d3b7d4d0a75e4ffefdc1eb7dbb2782a494647ca"
+          }
+        ],
+        "readBeforeRetry": true,
+        "before": 0,
+        "after": 4,
+        "lostResponseAfter202": true
+      },
+      {
+        "at": "2026-12-27T16:18:53.391Z",
+        "elapsedMs": 25551,
+        "event": "commits",
+        "sourceGets": 3,
+        "catalogPosts": [
+          201,
+          201
+        ],
+        "runs": 2,
+        "accepted": [
+          2,
+          2
+        ],
+        "records": 4,
+        "receipts": 2,
+        "binding": "sha256:f9cda575903f88ca43f2ee9b303cb47f787f973e18630c7f59e4e3a3483376b3",
+        "payload": "sha256:9942b8800f1304d2381a0c7322149e32f9889c63b8a851a68cda0112e9e29c1f",
+        "crossWorkspace": 404,
+        "workloadContext": true
+      },
+      {
+        "at": "2026-12-27T16:18:53.535Z",
+        "elapsedMs": 25695,
+        "event": "replay",
+        "originalReplayed": 202,
+        "otherSpec": 409,
+        "viewerWrite": 403,
+        "membershipRemoved": 403,
+        "additionalCatalogPosts": 0
+      },
+      {
+        "at": "2026-12-27T16:18:53.543Z",
+        "elapsedMs": 25703,
+        "event": "grant-revoked",
+        "status": 204
+      },
+      {
+        "at": "2026-12-27T16:18:54.132Z",
+        "elapsedMs": 26292,
+        "event": "adapter-closed",
+        "privateWorkersExited": true
+      },
+      {
+        "at": "2026-12-27T16:18:55.088Z",
+        "elapsedMs": 27248,
+        "event": "teardown",
+        "revokedNodes": true,
+        "revokedPublisher": true,
+        "privateDatabase": true
+      },
+      {
+        "at": "2026-12-27T16:18:55.089Z",
+        "elapsedMs": 27249,
+        "event": "closed",
+        "databaseRemoved": true,
+        "kernelExited": true
+      },
+      {
+        "at": "2026-12-27T16:18:55.952Z",
+        "elapsedMs": 28112,
+        "event": "passed",
+        "scope": "DEV_ONLY-P7-C9-browser",
+        "freshOCI": false,
+        "releaseApproval": false
+      }
+    ],
+    "limits": [
+      "local-loopback-only",
+      "protocol-adapter-no-OCI",
+      "verified-source-with-loopback-bind-only",
+      "standalone-platform-bytes-checked-not-separately-launched",
+      "no-release-approval"
+    ]
+  },
+  "c6": {
+    "runtime": "add43bf6eba783de30b722e88cc9315aa729f788a06a38985c8685ac7cce98bf",
+    "scope": "rejected-development-candidate",
+    "preflight": [
+      {
+        "suite": "history-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:45:36.037Z",
+        "sha256": "b9b87578517fcfbea30aded790ea9835705b203d6d01f2f9a930d34862578e83"
+      },
+      {
+        "suite": "console-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:45:43.592Z",
+        "sha256": "5b2ee570b75cb81957156343724e675c6cdda8af4c0dded269b9866ec1265af3"
+      },
+      {
+        "suite": "ops-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:45:50.370Z",
+        "sha256": "85348ea3b81f13a0cfc71a3ff977b76f993b904593c84df59658ba7c60ab3e34"
+      },
+      {
+        "suite": "history-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:46:02.506Z",
+        "sha256": "b478a35241bafd422d55e435921a121d2e7412ce6804d93f54e6960c48da9c1a"
+      },
+      {
+        "suite": "console-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:46:13.544Z",
+        "sha256": "f7ffc03ba638d07fb1185d18036caf01b06f5713430374528d94d8997e4aac0a"
+      },
+      {
+        "suite": "ops-perf",
+        "exit": 1,
+        "at": "2026-12-27T14:46:22.377Z",
+        "sha256": "6f425000d904ec87445c4bd4df611ae376b88ea4ecf42b5d04382dca751298fd"
+      }
+    ],
+    "measurements": {
+      "history-perf": [
+        {
+          "exit": 0,
+          "at": "2026-12-27T14:48:14.714Z",
+          "sha256": "1b7749e85d174ae48bec31949b1ede8cf32734d2e44994b2b0185722d1904705",
+          "p95": {
+            "responseToChartCommitMs": [
+              110.69999999925494,
+              91.39999999850988
+            ]
+          },
+          "failures": []
+        },
+        {
+          "exit": 1,
+          "at": "2026-12-27T14:53:10.971Z",
+          "sha256": "11447caafa7b9ac03279573e5d05b61832f93faa1d83f7278d0d0c2b9ae11c7b",
+          "p95": {
+            "responseToChartCommitMs": [
+              89.30000000074506,
+              125.40000000223517
+            ]
+          },
+          "failures": [
+            "responseToChartCommitMs"
+          ]
+        }
+      ],
+      "console-perf": [
+        {
+          "exit": 0,
+          "at": "2026-12-27T14:49:30.966Z",
+          "sha256": "77b29d0cbdc7c69dcf31204fae070079f9b827d6ef522ad5bc806ebfa325226f",
+          "p95": {
+            "coldStartMs": [
+              288.0999999977648,
+              239.69999999925494
+            ],
+            "jsBytesConsole": [
+              262595,
+              262599
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259535
+            ],
+            "firstOverviewWaitMs": [
+              33.30000000074506,
+              24.399999998509884
+            ],
+            "firstOverviewToReadyMs": [
+              39.399999998509884,
+              41.400000002235174
+            ]
+          },
+          "failures": []
+        },
+        {
+          "exit": 0,
+          "at": "2026-12-27T14:54:24.793Z",
+          "sha256": "2bef06f58bef6f3e5edf0db15a060e5dde14211af64def1ce9d002b524aeac92",
+          "p95": {
+            "coldStartMs": [
+              230.5,
+              247.80000000074506
+            ],
+            "jsBytesConsole": [
+              262595,
+              262599
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259535
+            ],
+            "firstOverviewWaitMs": [
+              26.699999999254942,
+              36
+            ],
+            "firstOverviewToReadyMs": [
+              40.19999999925494,
+              42
+            ]
+          },
+          "failures": []
+        }
+      ],
+      "ops-perf": [
+        {
+          "exit": 0,
+          "at": "2026-12-27T14:52:12.215Z",
+          "sha256": "42afed756ab00ca4f2b5fcc85622fd921a1d31ccda5f305e90176e6c3bd95b6d",
+          "p95": {
+            "coldStartMs": [
+              193.40000000223517,
+              197.5
+            ],
+            "responseToCommitMs": [
+              22,
+              18.9
+            ],
+            "jsBytesFleet": [
+              243295,
+              243368
+            ],
+            "nodeColdStartMs": [
+              218.20000000298023,
+              211.39999999850988
+            ],
+            "jsBytesNode": [
+              243291,
+              243368
+            ]
+          },
+          "failures": []
+        },
+        {
+          "exit": 0,
+          "at": "2026-12-27T14:57:40.627Z",
+          "sha256": "4c000ace226977ad94f45c65470bd5576e340d0ab502130bbb1d602d6fa22280",
+          "p95": {
+            "coldStartMs": [
+              436,
+              389
+            ],
+            "responseToCommitMs": [
+              25.6,
+              25.2
+            ],
+            "jsBytesFleet": [
+              243309,
+              243378
+            ],
+            "nodeColdStartMs": [
+              472.20000000298023,
+              502.30000000074506
+            ],
+            "jsBytesNode": [
+              243317,
+              243394
+            ]
+          },
+          "failures": []
+        }
+      ]
+    },
+    "soaks": [
+      {
+        "mode": "full",
+        "exit": 1,
+        "sha256": "897f919c49aa8a2d11cc8799a6c4115590a28d66715ea14c9095571096f81d45",
+        "stage": "result",
+        "at": "2026-12-27T14:51:11.528Z",
+        "growth": 0.09067776228867674,
+        "logSha256": "325862a07c6c9b64af95961b9b14fed0b507497553b1f3a34f7f325a73cf20e0",
+        "issues": [
+          "ENOSPC"
+        ],
+        "samples": 20
+      },
+      {
+        "mode": "extended",
+        "exit": 1,
+        "sha256": "338277b7d0653090ea3a0ea7eb03111417934f5fe1eefbcd5c7029315dc9fe04",
+        "stage": "result",
+        "at": "2026-12-27T16:21:04.343Z",
+        "growth": 0.1932267309862712,
+        "logSha256": "cb6e40c88c7fb4d8eba8cd0e8734291e10039cfa9b3dd55f6c323b14c69bc8c4",
+        "issues": [
+          "ENOSPC"
+        ],
+        "samples": 80,
+        "cumulative": 0.1932267309862712,
+        "segments": [
+          0.09619396916104672,
+          0.03501172966808297,
+          0.02857034348088905,
+          0.004439285216086386
+        ]
+      },
+      {
+        "mode": "extended",
+        "exit": 1,
+        "sha256": "5a754802d3e260cf6c5284c69978abfe79df632ad46460811baa89ec0b377c90",
+        "stage": "trend",
+        "at": "2026-12-27T16:42:44.373Z",
+        "logSha256": "941e07ae7c45049efd2364259996c63ce9876990651f01d3522c348c7bbb445a",
+        "issues": [
+          "ENOSPC",
+          "HALF_HOUR_LIMIT"
+        ],
+        "samples": 80,
+        "cumulative": 0.19429509087007246,
+        "segments": [
+          0.10216806401270673,
+          0.03814375300481565,
+          0.02407695445566782,
+          0.004974018156578941
+        ]
+      }
+    ]
+  },
+  "c7": {
+    "scope": "rejected-development-candidate",
+    "runtime": "e624a76fddbab9c72d191500079ea6b2debdb26e850394375633539bda326f10",
+    "preflight": 0,
+    "measurements": "NOT_RUN",
+    "full": {
+      "sha256": "96dbe3c061e3c663a4338813638ad2e6dbdc21e0202b5fd1dccb4570f66afee7",
+      "exit": 1,
+      "start": "2026-12-27T14:59:41.979Z",
+      "end": "2026-12-27T15:29:42.535Z",
+      "samples": 20,
+      "expected": 20,
+      "stage": "result",
+      "state": "HEAP_CEILING_FAILED",
+      "segments": [
+        0.13903222930571535
+      ],
+      "logSha256": "f0f6bb0aacda7063f1a1ea8d060ff31634a45d7903f9ebb5a9d88f307d0b4933"
+    },
+    "extended": {
+      "sha256": "3418a4bdb63dae9f2ecd266ce0b0c3e53adf899cb984e73b99af02f7e635bedc",
+      "exit": 1,
+      "start": "2026-12-27T14:59:35.073Z",
+      "end": "2026-12-27T16:26:35.963Z",
+      "samples": 58,
+      "expected": 80,
+      "stage": null,
+      "state": "INCOMPLETE_TIMEOUT",
+      "segments": [
+        0.1424448901438491,
+        0.036695462374922716
+      ],
+      "logSha256": "207066d877c5888493ab913458ff67aca5b29821659c394df84a39d4362d0946"
+    }
+  },
+  "c8": {
+    "candidate": "C8",
+    "scope": "rejected-development-candidate",
+    "artifacts": {
+      "at": "2026-12-27T15:24:29.346Z",
+      "baseSha": "677ebfba4e490c5d103f874518268edcb3c0c25a",
+      "frozenLock": "d656239f0c88665c8cb0be866d7a8c2171291691a09612f36755d4210c76e574",
+      "runtime": "245e3efe3608fd925aaef0f2b8fbebd2cf7df27e0afe98fd21ae8a58c1e97b66",
+      "platform": "c0dc063e64216b26ae8e23245d35ee22ec5b8aa493fe08e2312f5f552aa24252",
+      "entries": {
+        "data-catalog": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163",
+        "data-integration": "a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62",
+        "hello-ops": "5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31"
+      },
+      "exactMatch": true
+    },
+    "statusSha256": "40e203424aefbf307bf868396b0d4203541c9d503b15776a896189f437ed7730",
+    "notRun": {
+      "beforePlatformRecovery": [
+        "cross-platform",
+        "recovery",
+        "slim",
+        "preview"
+      ],
+      "sessions": [
+        "session",
+        "bookmarks",
+        "actions",
+        "incidents",
+        "handover",
+        "studio",
+        "submit",
+        "cancel",
+        "workspace",
+        "console",
+        "cluster",
+        "plugins"
+      ]
+    },
+    "performance": {
+      "scope": "rejected-performance",
+      "pins": {
+        "a": "3d10bd7718d138840424bc7249b888a7c5e196e97a1a9155974bc86228a23610",
+        "b": "245e3efe3608fd925aaef0f2b8fbebd2cf7df27e0afe98fd21ae8a58c1e97b66"
+      },
+      "regressionPassed": false,
+      "measurements": {
+        "ops-perf": [
+          {
+            "at": "2026-12-27T16:05:02.597Z",
+            "sha256": "e76acac1a2f5d076c99f786720439cf8ad83864879a5e6d1db9e95ff38ad432f",
+            "exit": 1,
+            "failures": [
+              "nodeColdStartMs"
+            ],
+            "p95": {
+              "coldStartMs": [
+                310.8999999985099,
+                323.5
+              ],
+              "responseToCommitMs": [
+                22.6,
+                21.1
+              ],
+              "jsBytesFleet": [
+                243292,
+                243497
+              ],
+              "nodeColdStartMs": [
+                221.10000000149012,
+                305
+              ],
+              "jsBytesNode": [
+                243287,
+                243487
+              ]
+            }
+          },
+          {
+            "at": "2026-12-27T16:15:13.731Z",
+            "sha256": "08a1699bda313cc27eb7e700731a0e1f769c418eba7b2a1499ff0028b4c57988",
+            "exit": 1,
+            "failures": [
+              "responseToCommitMs"
+            ],
+            "p95": {
+              "coldStartMs": [
+                1082.699999999255,
+                733.9000000022352
+              ],
+              "responseToCommitMs": [
+                37,
+                52.1
+              ],
+              "jsBytesFleet": [
+                243325,
+                243517
+              ],
+              "nodeColdStartMs": [
+                346.5,
+                283
+              ],
+              "jsBytesNode": [
+                243297,
+                243494
+              ]
+            }
+          }
+        ],
+        "console-perf": [
+          {
+            "at": "2026-12-27T16:02:16.634Z",
+            "sha256": "83001fe98d73f716e0680027a770fdd2c6176112b77c3d1ebfe0d36ebd7e7935",
+            "exit": 0,
+            "failures": [],
+            "p95": {
+              "coldStartMs": [
+                329.80000000074506,
+                294
+              ],
+              "jsBytesConsole": [
+                262605,
+                262698
+              ],
+              "gzipBodyBytes": [
+                259535,
+                259628
+              ],
+              "firstOverviewWaitMs": [
+                28.5,
+                22.199999999254942
+              ],
+              "firstOverviewToReadyMs": [
+                44,
+                39.80000000074506
+              ]
+            }
+          },
+          {
+            "at": "2026-12-27T16:11:15.647Z",
+            "sha256": "04e6e582f461493678fdd90606462b29a3bf5debf195e52b8ef10e56a17a4d15",
+            "exit": 1,
+            "failures": [
+              "coldStartMs"
+            ],
+            "p95": {
+              "coldStartMs": [
+                713.2000000029802,
+                974.3999999985099
+              ],
+              "jsBytesConsole": [
+                262640,
+                262727
+              ],
+              "gzipBodyBytes": [
+                259535,
+                259628
+              ],
+              "firstOverviewWaitMs": [
+                55.30000000074506,
+                95.80000000074506
+              ],
+              "firstOverviewToReadyMs": [
+                116.30000000074506,
+                210.09999999776483
+              ]
+            }
+          }
+        ],
+        "history-perf": [
+          {
+            "at": "2026-12-27T16:00:53.406Z",
+            "sha256": "51aca8a27ed9de7e028f18300380cd488a249db10b06e9eeaaf86da394550333",
+            "exit": 0,
+            "failures": [],
+            "p95": {
+              "responseToChartCommitMs": [
+                110.89999999850988,
+                111.10000000149012
+              ]
+            }
+          },
+          {
+            "at": "2026-12-27T16:09:28.987Z",
+            "sha256": "fffea41becf52578b85c9ce3d92959b50ae3a11eb9992c8f010a33d7d1654f3c",
+            "exit": 0,
+            "failures": [],
+            "p95": {
+              "responseToChartCommitMs": [
+                149.59999999776483,
+                163.70000000298023
+              ]
+            }
+          }
+        ]
+      },
+      "memory": {
+        "full": {
+          "sha256": "ac1954bd2159946ffc77ccdd8ef7d8fcb819a9248dc581e9b28b42d646261580",
+          "logSha256": "4bce475fb34f0411a245ca990189763fe9e96188093e48a23d5bc4002d60d582",
+          "exit": 0,
+          "completed": true,
+          "samples": 20,
+          "segments": [
+            0.09403115599406342
+          ],
+          "growth": 0.09403115599406342,
+          "start": "2026-12-27T15:23:55.507Z",
+          "end": "2026-12-27T15:53:56.178Z"
+        },
+        "extended": {
+          "sha256": "f9e6dd21952a1a4b74690b023eaecdf7e7b56489e206c470deb41e1f3373f2cb",
+          "logSha256": "1653421ff61184486526a6e71e0cde0973486a63f5bffc9852d227b4db2f92df",
+          "exit": 1,
+          "completed": false,
+          "samples": 42,
+          "segments": [
+            0.0972410140058595,
+            0.0342919444164802
+          ],
+          "growth": null,
+          "start": "2026-12-27T15:23:49.791Z",
+          "end": "2026-12-27T16:26:50.584Z"
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "scope": "rejected-performance",
+    "pins": {
+      "a": "3d10bd7718d138840424bc7249b888a7c5e196e97a1a9155974bc86228a23610",
+      "b": "f5946ff0b65d718d8d43c0eac7edf4872bffde4eba5f9ad2b870cde903e50df6"
+    },
+    "regressionPassed": false,
+    "measurements": {
+      "ops-perf": [
+        {
+          "at": "2026-12-27T17:31:30.029Z",
+          "sha256": "9e98681c833aa3f087c5e9adc02ca9d5dc1eb4e6a627f7a6892af4fa680e5096",
+          "exit": 0,
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              164.39999999850988,
+              170.80000000447035
+            ],
+            "responseToCommitMs": [
+              19.6,
+              17.2
+            ],
+            "jsBytesFleet": [
+              243291,
+              243602
+            ],
+            "nodeColdStartMs": [
+              169.89999999850988,
+              172.20000000298023
+            ],
+            "jsBytesNode": [
+              243291,
+              243602
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T17:35:58.354Z",
+          "sha256": "33072d530970cf29cd0761eeaf598a3240781020932e38346952b13a688e6e60",
+          "exit": 1,
+          "failures": [
+            "coldStartMs"
+          ],
+          "p95": {
+            "coldStartMs": [
+              222.29999999701977,
+              271.1000000014901
+            ],
+            "responseToCommitMs": [
+              19.6,
+              21.4
+            ],
+            "jsBytesFleet": [
+              243291,
+              243612
+            ],
+            "nodeColdStartMs": [
+              187.90000000596046,
+              177.10000000149012
+            ],
+            "jsBytesNode": [
+              243291,
+              243602
+            ]
+          }
+        }
+      ],
+      "console-perf": [
+        {
+          "at": "2026-12-27T17:29:05.022Z",
+          "sha256": "126e761083c36436c7cdbb1944ad5aa7fba3dfbbc9c9caf5594e2e383553c7a2",
+          "exit": 0,
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              181,
+              194.5
+            ],
+            "jsBytesConsole": [
+              262599,
+              262692
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259628
+            ],
+            "firstOverviewWaitMs": [
+              18.5,
+              26.600000001490116
+            ],
+            "firstOverviewToReadyMs": [
+              37,
+              41.900000005960464
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T17:33:31.209Z",
+          "sha256": "4a55f49ada8469d8a3824ec4e59e4ee62fa0339906254773fa5285397a3738fd",
+          "exit": 0,
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              224.09999999403954,
+              202.79999999701977
+            ],
+            "jsBytesConsole": [
+              262595,
+              262692
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259628
+            ],
+            "firstOverviewWaitMs": [
+              16.899999998509884,
+              20.399999998509884
+            ],
+            "firstOverviewToReadyMs": [
+              36.399999998509884,
+              34.5
+            ]
+          }
+        }
+      ],
+      "history-perf": [
+        {
+          "at": "2026-12-27T17:27:55.372Z",
+          "sha256": "033af15f014fe565cf4c15f2fd3f7be5249163f81884a43c8c90d5330bea28ff",
+          "exit": 0,
+          "failures": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              87.10000000149012,
+              84.5
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T17:32:20.477Z",
+          "sha256": "1cd33d5fcdcc5f9a01f7ab0b354ff4ed86f8e583abcfcdd42672c2b3c4e98aad",
+          "exit": 0,
+          "failures": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              82.90000000596046,
+              86
+            ]
+          }
+        }
+      ]
+    },
+    "memory": "SEPARATE_LIFETIME_LEDGER"
+  },
+  "isolation": {
+    "scope": "isolated-c9-repeat",
+    "planSha256": "01370fbaf74aa48192545c366bb4d950d92dd9fd6c20bbbe130f0cb86995264e",
+    "loadSha256": "5a69a53d8942ede36d6b0d1f7fa25e168896404c9d8644acc54c1f334dc3af48",
+    "pins": {
+      "a": "3d10bd7718d138840424bc7249b888a7c5e196e97a1a9155974bc86228a23610",
+      "b": "f5946ff0b65d718d8d43c0eac7edf4872bffde4eba5f9ad2b870cde903e50df6"
+    },
+    "soak": {
+      "exit": 0,
+      "ended": "2026-12-27T18:16:59.183Z",
+      "sha256": "9055e170fe435bb13b903c0745d7db208e7c42c6e5bbe2545c5239dd03fe9587"
+    },
+    "runs": [
+      {
+        "round": 1,
+        "suite": "history-perf",
+        "kind": "history-benchmark",
+        "started": "2026-12-28T00:52:43.295Z",
+        "ended": "2026-12-28T00:53:48.423Z",
+        "exit": 0,
+        "sha256": "666bec5de40b7cdc049d2bda7ae01907113d40b5420b90c4f2e32a666bb08cac",
+        "logSha256": "00b104d29af45f3fc057118f3aec78f75ec5e5a5672c00d36f4127aadb2c6e7d",
+        "file": "history-perf-1.json",
+        "log": "history-perf-1.log",
+        "rc": "history-perf-1.rc"
+      },
+      {
+        "round": 1,
+        "suite": "console-perf",
+        "kind": "console-benchmark",
+        "started": "2026-12-28T00:54:48.729Z",
+        "ended": "2026-12-28T00:55:59.636Z",
+        "exit": 0,
+        "sha256": "16f72a86e2b56884f53c276173d8cc87300fb33f478eb7836e7905f4d631b25e",
+        "logSha256": "bc81e9b8a2e47cc5a240d5f1fd5d25b1c7f5233ddc8785aafaa29df96b6a96e9",
+        "file": "console-perf-1.json",
+        "log": "console-perf-1.log",
+        "rc": "console-perf-1.rc"
+      },
+      {
+        "round": 1,
+        "suite": "ops-perf",
+        "kind": "benchmark",
+        "started": "2026-12-28T00:56:59.940Z",
+        "ended": "2026-12-28T00:59:28.863Z",
+        "exit": 0,
+        "sha256": "cee79a76882bbfccc2e0dc93f763a36ba13ee86d4d0f4339311e7d27ba946891",
+        "logSha256": "74490f5a4fb8feb304b0037d9f80b42a2385ed36887fa960c79f6b32e962286a",
+        "file": "ops-perf-1.json",
+        "log": "ops-perf-1.log",
+        "rc": "ops-perf-1.rc"
+      },
+      {
+        "round": 2,
+        "suite": "history-perf",
+        "kind": "history-benchmark",
+        "started": "2026-12-28T01:01:29.166Z",
+        "ended": "2026-12-28T01:02:21.127Z",
+        "exit": 0,
+        "sha256": "78507458e46d07b32ce52bdc6c4f699d743c254e7277238903476705c4c1ace4",
+        "logSha256": "ecd9783a38a15c1c50d7b0b15aa128a0edcffad186d924efb0872ee4f4862299",
+        "file": "history-perf-2.json",
+        "log": "history-perf-2.log",
+        "rc": "history-perf-2.rc"
+      },
+      {
+        "round": 2,
+        "suite": "console-perf",
+        "kind": "console-benchmark",
+        "started": "2026-12-28T01:03:21.430Z",
+        "ended": "2026-12-28T01:04:32.604Z",
+        "exit": 0,
+        "sha256": "91a5b3de40987204d6824adc4c120a2c1df654391b10413a6fb4fed317a4c959",
+        "logSha256": "c12e36eee60203a2c3446b93f475392a56938b1c2c74f7619fe65b3a22f93ac2",
+        "file": "console-perf-2.json",
+        "log": "console-perf-2.log",
+        "rc": "console-perf-2.rc"
+      },
+      {
+        "round": 2,
+        "suite": "ops-perf",
+        "kind": "benchmark",
+        "started": "2026-12-28T01:05:32.909Z",
+        "ended": "2026-12-28T01:08:01.046Z",
+        "exit": 0,
+        "sha256": "bfecd2606c13e6ad9576fa4f152731775ffc090a9100ae729fe97ea1aa4bf35f",
+        "logSha256": "33ca7664fd0f76e604089aecd25072e7646535a97d70ee0181e04babfb57f2aa",
+        "file": "ops-perf-2.json",
+        "log": "ops-perf-2.log",
+        "rc": "ops-perf-2.rc"
+      }
+    ]
+  },
+  "performance": {
+    "scope": "local-development",
+    "pins": {
+      "a": "3d10bd7718d138840424bc7249b888a7c5e196e97a1a9155974bc86228a23610",
+      "b": "f5946ff0b65d718d8d43c0eac7edf4872bffde4eba5f9ad2b870cde903e50df6"
+    },
+    "receiptsSha256": "57ec7a068313b60e29d54a440de84f067aa887e56126dc2f7792daccbb49e5c9",
+    "regressionPassed": true,
+    "heapTargetMet": false,
+    "chartTargetMet": false,
+    "memory": {
+      "idle": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:17:19.555Z",
+        "end": "2026-12-27T16:47:20.086Z",
+        "checkpoints": 20,
+        "switches": 0,
+        "extensions": 0,
+        "first": 4990200,
+        "last": 5079424,
+        "growth": 0.01787984449521063,
+        "maxListeners": 34,
+        "maxNodes": 2059
+      },
+      "node": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:17:19.679Z",
+        "end": "2026-12-27T16:47:20.238Z",
+        "checkpoints": 20,
+        "switches": 100,
+        "extensions": 0,
+        "first": 5310204,
+        "last": 5919072,
+        "growth": 0.11466000176264424,
+        "maxListeners": 34,
+        "maxNodes": 2059
+      },
+      "plugin": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:17:19.230Z",
+        "end": "2026-12-27T16:47:19.766Z",
+        "checkpoints": 20,
+        "switches": 0,
+        "extensions": 20,
+        "first": 5229260,
+        "last": 5478056,
+        "growth": 0.04757766873324343,
+        "maxListeners": 34,
+        "maxNodes": 2067
+      },
+      "mixed": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:17:19.312Z",
+        "end": "2026-12-27T16:47:19.866Z",
+        "checkpoints": 20,
+        "switches": 100,
+        "extensions": 20,
+        "first": 5527912,
+        "last": 6106984,
+        "growth": 0.10475420013922077,
+        "maxListeners": 34,
+        "maxNodes": 2067
+      },
+      "full": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:17:04.707Z",
+        "end": "2026-12-27T16:47:05.298Z",
+        "checkpoints": 20,
+        "switches": 100,
+        "extensions": 20,
+        "first": 5412864,
+        "last": 5818676,
+        "growth": 0.07497177095157026,
+        "maxListeners": 34,
+        "maxNodes": 2093
+      },
+      "extended": {
+        "browser": "156.0.8078.4",
+        "start": "2026-12-27T16:16:57.602Z",
+        "end": "2026-12-27T18:16:58.381Z",
+        "checkpoints": 80,
+        "switches": 400,
+        "extensions": 80,
+        "first": 5410884,
+        "last": 6183176,
+        "growth": 0.14272935808640508,
+        "segments": [
+          0.0751773647337477,
+          0.031094044147817357,
+          0.01048023068379389,
+          0.006271482137277351
+        ],
+        "maxListeners": 34,
+        "maxNodes": 2097
+      }
+    },
+    "measurements": {
+      "ops-perf": [
+        {
+          "at": "2026-12-28T00:59:27.482Z",
+          "sha256": "cee79a76882bbfccc2e0dc93f763a36ba13ee86d4d0f4339311e7d27ba946891",
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              197.10000000149012,
+              195.10000000149012
+            ],
+            "responseToCommitMs": [
+              21,
+              19.9
+            ],
+            "jsBytesFleet": [
+              243291,
+              243602
+            ],
+            "nodeColdStartMs": [
+              173.80000000447035,
+              186.80000000447035
+            ],
+            "jsBytesNode": [
+              243291,
+              243602
+            ]
+          }
+        },
+        {
+          "at": "2026-12-28T01:07:59.990Z",
+          "sha256": "bfecd2606c13e6ad9576fa4f152731775ffc090a9100ae729fe97ea1aa4bf35f",
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              172.89999999850988,
+              184.19999999552965
+            ],
+            "responseToCommitMs": [
+              19.8,
+              17.1
+            ],
+            "jsBytesFleet": [
+              243291,
+              243602
+            ],
+            "nodeColdStartMs": [
+              162.80000000447035,
+              175.09999999403954
+            ],
+            "jsBytesNode": [
+              243291,
+              243602
+            ]
+          }
+        }
+      ],
+      "console-perf": [
+        {
+          "at": "2026-12-28T00:55:58.357Z",
+          "sha256": "16f72a86e2b56884f53c276173d8cc87300fb33f478eb7836e7905f4d631b25e",
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              187.60000000149012,
+              192
+            ],
+            "jsBytesConsole": [
+              262599,
+              262692
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259628
+            ],
+            "firstOverviewWaitMs": [
+              15.399999998509884,
+              23.30000000447035
+            ],
+            "firstOverviewToReadyMs": [
+              34.19999999552965,
+              34.400000005960464
+            ]
+          }
+        },
+        {
+          "at": "2026-12-28T01:04:31.477Z",
+          "sha256": "91a5b3de40987204d6824adc4c120a2c1df654391b10413a6fb4fed317a4c959",
+          "failures": [],
+          "p95": {
+            "coldStartMs": [
+              178.19999999552965,
+              175.39999999850988
+            ],
+            "jsBytesConsole": [
+              262595,
+              262688
+            ],
+            "gzipBodyBytes": [
+              259535,
+              259628
+            ],
+            "firstOverviewWaitMs": [
+              16.399999998509884,
+              17.899999998509884
+            ],
+            "firstOverviewToReadyMs": [
+              35.600000001490116,
+              35.70000000298023
+            ]
+          }
+        }
+      ],
+      "history-perf": [
+        {
+          "at": "2026-12-28T00:53:47.285Z",
+          "sha256": "666bec5de40b7cdc049d2bda7ae01907113d40b5420b90c4f2e32a666bb08cac",
+          "failures": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              139.20000000298023,
+              126.10000000149012
+            ]
+          },
+          "chart": [
+            {
+              "clickToRequestMs": 6.799999997019768,
+              "requestToResponseMs": 20.600000001490116,
+              "clickToCommitMs": 148.5
+            },
+            {
+              "clickToRequestMs": 14.299999997019768,
+              "requestToResponseMs": 11.100000001490116,
+              "clickToCommitMs": 132.70000000298023
+            }
+          ]
+        },
+        {
+          "at": "2026-12-28T01:02:20.203Z",
+          "sha256": "78507458e46d07b32ce52bdc6c4f699d743c254e7277238903476705c4c1ace4",
+          "failures": [],
+          "p95": {
+            "responseToChartCommitMs": [
+              81.39999999850988,
+              84
+            ]
+          },
+          "chart": [
+            {
+              "clickToRequestMs": 4,
+              "requestToResponseMs": 7.800000004470348,
+              "clickToCommitMs": 87
+            },
+            {
+              "clickToRequestMs": 3.899999998509884,
+              "requestToResponseMs": 3,
+              "clickToCommitMs": 89.70000000298023
+            }
+          ]
+        }
+      ]
+    },
+    "history": {
+      "retries": [
+        {
+          "group": "diagnostic-idle",
+          "trial": 1,
+          "exit": 1,
+          "retry": "USE_INSTALLED_VITE_OFFLINE",
+          "issues": [
+            "VITE_RUNNER_ABORTED_BEFORE_BROWSER"
+          ]
+        },
+        {
+          "group": "diagnostic-idle",
+          "trial": 2,
+          "exit": 0,
+          "retry": "REPEAT_FULL_COHORT",
+          "issues": [],
+          "observationOnly": {
+            "browser": "156.0.8078.4",
+            "start": "2026-12-27T14:11:57.877Z",
+            "end": "2026-12-27T14:41:58.493Z",
+            "checkpoints": 20,
+            "switches": 0,
+            "extensions": 0,
+            "first": 4988644,
+            "last": 5076340,
+            "growth": 0.01757912571031328,
+            "maxListeners": 34,
+            "maxNodes": 2059
+          }
+        },
+        {
+          "group": "diagnostic-node",
+          "trial": 1,
+          "exit": 1,
+          "retry": "USE_INSTALLED_VITE_OFFLINE",
+          "issues": [
+            "VITE_RUNNER_ABORTED_BEFORE_BROWSER"
+          ]
+        },
+        {
+          "group": "diagnostic-node",
+          "trial": 2,
+          "exit": 1,
+          "retry": "RESTORE_TEMP_SPACE_SAME_CADENCE",
+          "issues": [
+            "ENOSPC_ON_BROWSER_CLOSE"
+          ],
+          "observationOnly": {
+            "browser": "156.0.8078.4",
+            "start": "2026-12-27T14:11:57.877Z",
+            "end": "2026-12-27T14:41:58.496Z",
+            "checkpoints": 20,
+            "switches": 100,
+            "extensions": 0,
+            "first": 5310216,
+            "last": 5709260,
+            "growth": 0.07514647238455074,
+            "maxListeners": 34,
+            "maxNodes": 2059
+          }
+        },
+        {
+          "group": "diagnostic-plugin",
+          "trial": 1,
+          "exit": 1,
+          "retry": "USE_INSTALLED_VITE_OFFLINE",
+          "issues": [
+            "VITE_RUNNER_ABORTED_BEFORE_BROWSER"
+          ]
+        },
+        {
+          "group": "diagnostic-plugin",
+          "trial": 2,
+          "exit": 1,
+          "retry": "RESTORE_TEMP_SPACE_SAME_CADENCE",
+          "issues": [
+            "ENOSPC_ON_BROWSER_CLOSE"
+          ],
+          "observationOnly": {
+            "browser": "156.0.8078.4",
+            "start": "2026-12-27T14:11:57.890Z",
+            "end": "2026-12-27T14:41:58.492Z",
+            "checkpoints": 20,
+            "switches": 0,
+            "extensions": 20,
+            "first": 5050140,
+            "last": 5449052,
+            "growth": 0.07899028541782993,
+            "maxListeners": 34,
+            "maxNodes": 2067
+          }
+        },
+        {
+          "group": "diagnostic-mixed",
+          "trial": 1,
+          "exit": 1,
+          "retry": "USE_INSTALLED_VITE_OFFLINE",
+          "issues": [
+            "VITE_RUNNER_ABORTED_BEFORE_BROWSER"
+          ]
+        },
+        {
+          "group": "diagnostic-mixed",
+          "trial": 2,
+          "exit": 1,
+          "retry": "RESTORE_TEMP_SPACE_SAME_CADENCE",
+          "issues": [
+            "ENOSPC_ON_BROWSER_CLOSE"
+          ],
+          "observationOnly": {
+            "browser": "156.0.8078.4",
+            "start": "2026-12-27T14:11:58.073Z",
+            "end": "2026-12-27T14:41:58.724Z",
+            "checkpoints": 20,
+            "switches": 100,
+            "extensions": 20,
+            "first": 5348036,
+            "last": 6015640,
+            "growth": 0.12483162043037854,
+            "maxListeners": 34,
+            "maxNodes": 2071
+          }
+        }
+      ]
+    }
+  }
+}

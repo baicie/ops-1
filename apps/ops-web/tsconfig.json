@@ -1,45 +1,31 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "useDefineForClassFields": true,
     "lib": [
       "ES2022",
       "DOM",
       "DOM.Iterable"
     ],
     "module": "ESNext",
-    "skipLibCheck": true,
     "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "jsx": "react-jsx",
+    "jsx": "preserve",
+    "jsxImportSource": "@zeus-js/zeus",
     "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
     "noFallthroughCasesInSwitch": true,
+    "useDefineForClassFields": true,
     "types": [
+      "@zeus-js/zeus/jsx",
       "vite/client"
-    ],
-    "baseUrl": ".",
-    "paths": {
-      "@opsweave/platform-client/i18n": [
-        "../../packages/platform-client/src/i18n/index.tsx"
-      ],
-      "@opsweave/platform-client/*": [
-        "../../packages/platform-client/src/*"
-      ],
-      "@opsweave/platform-client": [
-        "../../packages/platform-client/src/index.ts"
-      ],
-      "@opsweave/ui/*": [
-        "../../packages/ui/src/*"
-      ],
-      "@opsweave/ui": [
-        "../../packages/ui/src/index.ts"
-      ]
-    }
+    ]
   },
   "include": [
     "src",
+    "zeus/src",
+    "zeus/tests",
     "vite.config.ts"
   ]
 }

@@ -1,6 +1,10 @@
 # Cluster observation v1 · 协议与失败语义
 
-候选版，尚未实现。变更依据 [ADR-034](../docs/adr/ADR-034-cluster-resource-boundary.md)、[ADR-035](../docs/adr/ADR-035-http-probe-execution.md)、[ADR-036](../docs/adr/ADR-036-observation-consistency.md)。[Ops OpenAPI](openapi/ops-clusters-v1.yaml) 和 [内部采集 OpenAPI](openapi/http-probe-v1.yaml) 定位请求，[JSON Schema](schema/cluster-observation.v1.schema.json) 定义线格式。跨字段、时序与权限以本文为准。[fixtures](examples/cluster-observation-v1.json) 含虚构 IP、授权和结果，不得用于真实接入。
+隔离试点实施基线，默认关闭，未通过实机验收前不可据此宣称可用。变更依据 [ADR-034](../docs/adr/ADR-034-cluster-resource-boundary.md)、[ADR-035](../docs/adr/ADR-035-http-probe-execution.md)、[ADR-036](../docs/adr/ADR-036-observation-consistency.md)。[Ops OpenAPI](openapi/ops-clusters-v1.yaml) 和 [内部采集 OpenAPI](openapi/http-probe-v1.yaml) 定位请求，[JSON Schema](schema/cluster-observation.v1.schema.json) 定义线格式。跨字段、时序与权限以本文为准。[fixtures](examples/cluster-observation-v1.json) 含虚构 IP、授权和结果，不得用于真实接入。
+
+### 试点兼容边界
+
+初始试点定义四个应用操作和一个内部操作。第 6 节增加仅限隔离环境的第五个应用操作。保留既有业务路由、Runtime v1 与用户授权默认值。停用或回退只停止新的派发，保留独立账本，禁止把旧二进制无法读取的表自动降级。仅对获准目标显式启用。部署方使用独立网络出口策略和 TLS 信任，不能通过接口指定新目的地或传入宿主认证材料。
 
 ## 1. 受控配置
 
@@ -9,6 +13,12 @@
 - 一个 Collector 对应一个固定 Node，允许预登记备选，但当前仅一处采集位置可有启用绑定。插件固定 `opsweave.http-probe`。Profile 指定 collectorId 和确切 Destination。引用必须在同一工作空间闭合。collectorId 对应的 nodeId、profileId 对应的目的地与采集位置均不可改绑，新目的地用新 ID。相同 ID 具有不同含义时报 `POLICY_ID_REUSED`。ID 重复、悬空引用、同一采集点重复目的地、失效工作空间或不存在的 Node 使整份策略拒绝。节点已登记但离线只影响可用性。撤下 profile 令相关绑定失效，不删除历史。恢复同一策略也须等新样本。
 - 仅允许部署批准的 IPv4 字面地址与端口，host 为小写 ASCII DNS 名，仅用于 Host、SNI 与证书核验，插件直接连接指定 IPv4，禁止再次解析、代理、重定向和连接回退。地址按规范十进制四段解析，拒绝前导零及非单播、回环、链路本地、未指定、保留地址、元数据与平台管理地址。私网逐个地址审批并由网络层限定。path 必须以 / 开始，仅允许 Schema 中字符，拒绝双斜线和点段。禁止 query、fragment、userinfo、任意 Header、认证和正文。TLS=VERIFY 仅 HTTPS，校验证书链及主机。TEST_PLAINTEXT 仅隔离 fixture 的 HTTP，Kernel 与插件均需 `OPSWEAVE_ALLOW_INSECURE_SOURCE_ENDPOINTS=1`，禁止生产使用及关闭 HTTPS 校验。
 - 配置文件、请求、响应、票据拒绝重复 JSON 键、未知字段、非法 UUID、非法字符、非法时间。业务实体与尝试 ID 为规范小写 UUID，枚举形式的 pluginId 和 requestId 依各自定义。name 为经 trim 的 1–64 个 Unicode 标量，拒绝控制字符、方向覆盖符、URL 和凭据信息，按原始字符精确比较。别名只使用可公开业务名。时间均为 UTC ISO 8601，结尾 Z，精度毫秒。整数不超过 2^53−1。
+
+### 三服务试点的本机模板
+
+`opsctl cluster template --file <新文件>` 仅在本机生成一次三目标草稿。进入命令时记录 UTC 毫秒时间，离线生成独立的 clusterId 和三个 targetId。文件为 ApplyCluster 的待填结构，expectedRevision=0，三个目标按 ID 排序并启用。所有名称和 profileId 均留空，补齐前 apply 必须以 2 拒绝。命令不读登录态，不联网，不申请授权，不创建服务器资源。
+
+标准输出为一行本机 JSON 回执，字段为 `startedAt`、`clusterId`、`targetIds`（三项，顺序与草稿一致）。回执仅供操作人核对身份和计时，不能作为授权或采集证据。使用受控私有目录；Unix 新文件权限至多 0600。已有文件和符号链接以 2 拒绝，不改原件。创建或写入失败以 1 退出，不输出成功回执。保留未确认文件，禁止自动覆盖和重生成。旧版 CLI 不支持 template，可继续使用原有 apply 和 get-config。线协议、服务端兼容性和配置权限均不变。
 
 ## 2. 管理与查询
 
@@ -19,6 +29,8 @@
 5. 列表和详情同一次响应共享数据库时间 asOf、同一读快照。Cache-Control 为 private, no-store。配置读回只有 ID、名字、开关与版本。普通读无 profileId、地址、nodeId、instanceId、原始错误、证书、票据或响应正文。所有读均不触发网络探测。
 
 ## 3. 内部票据与探测
+
+试点在派发、结算及读取时核对已验证的安装包、单副本的槽位 0、部署代次和非空 `nodeSelector` 与实际 Node 标签的一致性。缺失或不一致时无可用采集路由。旧部署须先在 read 模式核对选择条件并重新部署到获准节点。HTTP 客户端禁用环境代理、自动重试和重定向。
 
 仅 Ops 调度者经已授权 Node 数据代理发送 `POST /internal/http-probe/v1/run`。节点实例和外层 Bearer 由平台选择。插件只接受一个 JSON 字段 ticket，Content-Type 为 application/json，禁止请求参数。部署 Manifest 的公共业务前缀为 `/api/http-probe`，其中不开放探测动作。Runtime、Node proxy 与旧身份格式保持原样。
 
@@ -67,3 +79,25 @@
 内部动作另有 401 PROBE_TICKET_INVALID / PROBE_TICKET_EXPIRED，403 PROBE_SCOPE_DENIED / PROBE_DESTINATION_DENIED，409 PROBE_REPLAY，429 PROBE_BUSY，503 PROBE_NOT_READY。401/403/409 映射 PROBE_REJECTED，429/5xx/Node 传输超时映射 PROBE_UNAVAILABLE，解析、体积及其他协议错误映射 BAD_RESULT。内部拒绝不在该周期再次派发。私有错误体同 Error，只有 429/503 可重试且须新周期新票据。
 
 v1 是闭集，增减必填、改变状态或授权前先评审新契约和兼容窗口。新客户端面对旧服务必须显示功能不可用，旧客户端继续读 Fleet。现有 Automation、Telemetry Event、Incident 和 Evidence 的任何枚举、身份及写路径均不在本次变更内。
+
+## 单目标站内告警
+
+按 [ADR-054](../docs/adr/ADR-054-single-target-health-alert.md)，授权详情使用同一目标当前 bindingGeneration 的 lastHttp。当前 UNHEALTHY / HTTP_STATUS 且状态码为 300–599 时显示一条告警，列出名称、状态码和采样时间。重复读取同一状态不会重复创建告警。后续超时、采集点失联、读失败或快照过期时，同代末次 HTTP 仍为失败则提示尚无法确认恢复，保持未知或过期的状态语义。当前有效 HEALTHY / HTTP_OK 的新样本自动解除。首次健康、无历史、旧代记录及禁用状态不据此创建告警。目标消失、授权被拒或切换工作区时清除视图，不产生恢复结论。本规则只影响页面，既有 JSON、采样频率、鉴权及写路径保持不变。
+
+## 6. 单目标短历史 · 隔离预览
+
+[ADR-056](../docs/adr/ADR-056-cluster-history-preview.md)增加一个受控只读操作。仅开发环境、回环监听、观测 read 或 collect 且 `OPSWEAVE_CLUSTER_HISTORY_PREVIEW=1` 时启用。原集群详情仅在客户端显式带 `x-opsweave-history-preview: 1` 且服务端启用时增加 `historyEnabled: true`。缺头、无效值和功能未启用时省略，保持原闭集格式。旧服务不返回该字段，客户端不自动发新请求。协商和游标不替代授权。
+
+`GET /api/v1/apps/opsweave.ops/workspaces/{workspaceId}/clusters/{clusterId}/targets/{targetId}/history` 仅接受以下可选查询参数，每项至多一次。只读一个已授权目标，按第 2 节重新验证会话、应用、`clusters.read` 和工作区成员关系。无权与失败语义、共享读限额、2 秒读取上限和禁止缓存规则与集群详情相同。
+
+| 参数 | 语义 |
+| --- | --- |
+| hours | 1（默认）、6 或 24，以第一页的数据库时间 `asOf` 为上界 |
+| limit | 每页 1–100 项，默认 100，仅接受规范十进制正整数 |
+| cursor | 首次省略，续页原样携带上次的 `nextCursor` 并沿用相同范围、hours 和 limit。仅 URL 安全字符，最长 128 字符。禁止客户端解析。绑定服务端用户、工作区、集群和目标，自第一页开始有效 5 分钟 |
+
+`TargetHistory` 返回目标身份、`hours`、`from`、`asOf`、`items` 和 `nextCursor`。以 UTC 毫秒精度比较，读取窗口为 `from < observedAt <= asOf`，不以插件时钟或当前指针扩展时间窗。只取 `SETTLED`，目标内按序号从新到旧，翻页窗口固定。空窗返回空数组，末页游标为 null。每项 `observation` 沿用快照字段，包括原绑定代次、采集点别名、接收时间与可空发生时间。不得暴露内部路由、主机标识、请求体、凭据或采集地址。
+
+`olderBoundary` 描述本条与下一条更旧记录之间的断点，包括跨页相邻记录。按优先级，绑定代次变化为 `BINDING_CHANGED`，采集路由变化为 `ROUTE_CHANGED`，序号不相邻或调度时间相差非 30 秒为 `GAP`。相邻正常或窗口内无更旧记录为 null。断点、无采样和未知原因不可推断为正常或故障。超时保留原有原因。历史不修改当前状态或解除告警。
+
+非法查询返回 400 `HISTORY_QUERY_INVALID`。游标无效、跨范围、过期或未读页受清理影响返回 400 `HISTORY_CURSOR_INVALID`，只可重新查询。未启用的历史入口返回 404 `OBSERVATION_DISABLED`。范围错配与目标不存在均为 404 `CLUSTER_NOT_FOUND`。未通过授权不返回观测数据。关闭预览不变更存储、调度或原详情 API。

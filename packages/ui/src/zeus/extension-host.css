@@ -1,0 +1,11 @@
+.zeus-ext-page, .zeus-ext-page > *, .zeus-ext-links, .zeus-ext-menu { min-width: 0; overflow-wrap: anywhere; }
+.zeus-ext-menu { font-size: var(--ow-type-meta); color: var(--ow-text); }
+.zeus-ext-menu summary { padding: 8px; cursor: pointer; }
+.zeus-ext-menu :is(summary, a):focus-visible, .zeus-ext-page :is(a, button):focus-visible {
+  outline: 2px solid var(--ow-focus); outline-offset: 2px;
+}
+.zeus-ext-links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.zeus-ext-links a { display: inline-block; padding-block: 6px; color: var(--ow-accent); font-size: var(--ow-type-meta); }
+.zeus-ext-links [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+.zeus-ext-menu details[open] { padding-inline: 8px; }
+.zeus-ext-page [data-testid="extension-root"]:empty { display: none; }

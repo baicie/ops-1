@@ -57,7 +57,7 @@ test('studio gives the canvas the primary workspace at 1440', async ({ page }) =
   const box = await canvas.boundingBox();
   expect(box && box.width).toBeGreaterThan(700);
   expect(box && box.height).toBeGreaterThan(480);
-  await expect(page.locator('.studio-rf-node').first()).toBeVisible();
+  await expect(page.locator('.studio-graph-node').first()).toBeVisible();
   await noPageOverflow(page);
   await page.screenshot({ path: path.join(OUT, 'redesign-studio.png'), fullPage: true });
 });

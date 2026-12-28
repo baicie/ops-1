@@ -1,0 +1,1183 @@
+{
+  "scope": "development",
+  "baseline": "75cbd7a1e1c634da41d1e4df429cc0bd610111c5",
+  "productSha256": "2ba40bd7d87bf575e30a2a70c745a36b71c3ba6442bffdfb81cfd86c80b168a5",
+  "artifacts": {
+    "at": "2026-12-27T05:04:29Z",
+    "baseSha": "75cbd7a1e1c634da41d1e4df429cc0bd610111c5",
+    "frozenLock": "d656239f0c88665c8cb0be866d7a8c2171291691a09612f36755d4210c76e574",
+    "runtime": "73eaafff61f335e278005cb5dc5a49c9477b6fa140692f091074e0533fbc0ffb",
+    "platform": "5d2bd21f0a28cf544ae265fbc50b6b9d2baa885122f28061370727fe731e6241",
+    "entries": {
+      "data-integration": "a00bf613cc0bda7642b945d10ec76d6ab4b72c7e866b25ac386e3c68e3f65d62",
+      "data-catalog": "173c91a2625812de52d37eb4d5f32c7edbf0fb10e5e58cb835fb056b7c4a0163",
+      "hello-ops": "5e139b0c75fb9cc199c3a0067bd860115c42d83c7e7af9c827d3406fa0a54e31"
+    },
+    "exactMatch": true
+  },
+  "runs": {
+    "rebuild": {
+      "at": "2026-12-27T05:04:29Z",
+      "status": "passed",
+      "observed": "从固定提交离线安装并复建，锁、两个应用、三个插件与两份清单逐字节一致。",
+      "sha256": "5ad97d0defd3b84955493fb4abc53eacdae61f485e391bb9b8363a089ef7c19d"
+    },
+    "unit": {
+      "at": "2026-12-27T05:09:47.260Z",
+      "status": "passed",
+      "observed": "双端、共享客户端、共享 UI 和三个插件分包执行，1,136 项通过，跳过 0 项。",
+      "sha256": "c23119beba3ef88df17d154e98e92de5cdace38ec5ea7fc73aba7c679b8e5248"
+    },
+    "browser": {
+      "at": "2026-12-27T05:01:50.513Z",
+      "status": "passed",
+      "observed": "受控接口下 Chromium 回归，运维 110 项、平台 123 项通过。无跳过、重试或失败。",
+      "sha256": "e23527b52ad90ce90283b67aa722f7c065b6e1690b08f30850886dfae981a324"
+    },
+    "session": {
+      "at": "2026-12-27T04:55:18.744Z",
+      "status": "passed",
+      "observed": "真实会话 8 项。登录、拒绝、撤权与恢复、静态缺件、刷新和换号隔离通过。",
+      "sha256": "e945e004e4916d4e0681fe4503aecdf2eb972aef8fdb11eef8869e4c068e0aae"
+    },
+    "bookmarks": {
+      "at": "2026-12-27T04:53:42.242Z",
+      "status": "passed",
+      "observed": "19 个书签各核验匿名、登录后、刷新三个阶段。共 383 个请求，业务写入 0 次，丢失回复后恢复 2 次。",
+      "sha256": "b60b338d1b74cff4fd522a7bad8c015d5aec8c01b19eb0bbf34acc744c5eaacf"
+    },
+    "actions": {
+      "at": "2026-12-27T04:52:59.008Z",
+      "status": "passed",
+      "observed": "隔离用户创建、停用和恢复，逐条确认 5 条审计，丢失回复 2 次后均无重复写入。",
+      "sha256": "8bf16e72f686cfd412ebd7107f6f12bcd04e27de9cd70ab3ed797aee6ecbc2f6"
+    },
+    "incidents": {
+      "at": "2026-12-27T04:54:18.952Z",
+      "status": "passed",
+      "observed": "使用内置适配器，核实事件、证据、调查、关闭与 4 项越权拒绝及恢复。未调用外部服务。",
+      "sha256": "70308937dcd22c4b7830e90cddba1191eaa7ab854daa954e8c23e79999c4d503"
+    },
+    "handover": {
+      "at": "2026-12-27T04:54:32.805Z",
+      "status": "passed",
+      "observed": "移交后 4 次越权读取被拒，写入返回 404，旧修订返回 409，未额外启动调查。",
+      "sha256": "a52ce72a78849ae8a74041804d75403e03a8fc14fa3804d73e3c6ec5f39c25e9"
+    },
+    "studio": {
+      "at": "2026-12-27T04:53:49.333Z",
+      "status": "passed",
+      "observed": "流程编辑、保存、发布、读回修订 2 及排队取消。目录元数据为测试输入，未读取业务源。",
+      "sha256": "87402b1eb46bb182167e3f131f473c40cf999192165f365e4a6f35cefccc3646"
+    },
+    "submit": {
+      "at": "2026-12-27T04:54:32.074Z",
+      "status": "passed",
+      "observed": "提交后截断响应，按已存在的作业核对，实际只提交一次，完成排队取消。",
+      "sha256": "de3843e9e73cda66709eb9c5ea5ed96cd9289f4afdfa80213a6dac8bb3610a0b"
+    },
+    "cancel": {
+      "at": "2026-12-27T04:54:50.673Z",
+      "status": "passed",
+      "observed": "排队取消响应丢失后核对 CANCELLED，未重复操作。",
+      "sha256": "58a859d3b2e12169c81cfea3176c8b810e4a140da2a28282cd61a76effbbfb7c"
+    },
+    "plugins": {
+      "at": "2026-12-27T04:54:09.489Z",
+      "status": "passed",
+      "observed": "三个隔离签名包的审阅、暂存和撤销。撤权后 3 次上传拒绝，此组无激活。",
+      "sha256": "dc0085795799026992cd1985e60a2cca1e56124867711c3a27675f954a883f85"
+    },
+    "cluster": {
+      "at": "2026-12-27T04:56:38.147Z",
+      "status": "passed",
+      "observed": "真实登录和 49 项接口检查，覆盖失联、范围变化、迟到响应及恢复。未连接采集目标。",
+      "sha256": "0a53a6f08a7d9372cab8863f2624e3b84481934805fb18b8134521e35829c125"
+    },
+    "workspace": {
+      "at": "2026-12-27T04:55:33.848Z",
+      "status": "passed",
+      "observed": "双端跳转、登录态与角色边界、导航和原有未交付提示，68 张视图记录。",
+      "sha256": "45b206dfbcd282ad9e68da902200f42f52f0c34bc45a69e8049fb131fec3fa44"
+    },
+    "console": {
+      "at": "2026-12-27T04:56:55.465Z",
+      "status": "passed",
+      "observed": "控制台会话、访问限制、概览、活动记录、退出及未知地址，60 张视图记录。",
+      "sha256": "fd0d5e1af48a69881a8a6c5002d61daab2120a579cc05d98996598bb4cdf971e"
+    },
+    "console-perf": {
+      "at": "2026-12-27T04:57:04.457Z",
+      "status": "passed",
+      "observed": "平台冷启动 p50 / p95 为 278.9 / 825.8 ms，脚本传输 p95 为 260,303 B。",
+      "sha256": "47f21b19dc5f49b901ad7e4f6b1d7ef181f0691b705d0d3db6737b4c43cc60c4"
+    },
+    "ops-perf": {
+      "at": "2026-12-27T04:59:15.003Z",
+      "status": "passed",
+      "observed": "Fleet 冷启动 p95 为 247.5 ms，节点 223.7 ms。隐藏 12 秒无请求。",
+      "sha256": "a209e3754fc00e02f804f2d807c99813ec69e09dc9362b51f629739824de8964"
+    },
+    "history-perf": {
+      "at": "2026-12-27T04:57:26.409Z",
+      "status": "passed",
+      "observed": "历史窗口由 1 小时切至 6 小时，响应后图表提交 p50 / p95 为 80.65 / 92.2 ms。",
+      "sha256": "da994bd11ddd32e0f0adf8a420de3930e44a0b5451c268000368cfe8b7a9e7e0"
+    },
+    "runtime-recovery": {
+      "at": "2026-12-27T05:18:46.935Z",
+      "status": "passed",
+      "observed": "损坏副本在服务前拒绝，核验整包后恢复。2 个旧页签重新加载，恢复阶段 6773 ms，保留原库、零写入重放。",
+      "sha256": "137bbd082624756597b87a98e0545da1387130b738e7f76cca8769a6a96ec498"
+    },
+    "platform-recovery": {
+      "at": "2026-12-27T05:19:01.482Z",
+      "status": "passed",
+      "observed": "损坏副本在服务前拒绝，核验整包后恢复。1 个旧页签重新加载，恢复阶段 5402 ms，保留原库、零写入重放。",
+      "sha256": "257de2eeaa97b572f5caf30320ce3ed86b73c351bb437c014345a51c5ff9dd81"
+    },
+    "plugin-ui": {
+      "at": "2026-12-27T05:09:34.230Z",
+      "status": "passed",
+      "observed": "真实浏览器经本地网关访问三个插件后端，74 次读取、5 次写入。撤销发布者后全部拒绝，再授权后恢复，零意外请求。",
+      "sha256": "1f6d2ebd708a76f429462f07dc0e2bd128d7d4cc40041e31a1dfc1e0ac2b4f3f"
+    },
+    "visual": {
+      "at": "2026-12-27T05:09:34.230Z",
+      "status": "passed",
+      "observed": "核对同一构建的 48 张宿主原图与新增 36 张插件截图。覆盖三宽度、明暗主题和两种语言。",
+      "sha256": "6060cd6b6d84760362dfaaaa85d4d8dcc5eb26113ab6f6b369ff50ce8822382b"
+    },
+    "node": {
+      "at": "2026-12-27T05:12:40.892Z",
+      "status": "passed",
+      "observed": "真实节点登记、就绪、失联、恢复和撤销。无权签发与撤销、缺少 CSRF 及失效心跳均为 403。",
+      "sha256": "36f5d9c685d40eda44124c90ec53d61948f2894f0e7b600c7eb63e950e0321f8"
+    },
+    "worker": {
+      "at": "2026-12-27T05:12:40.892Z",
+      "status": "passed",
+      "observed": "真实执行器首次写入两条记录，重复执行拒绝。取消后拒绝旧写入，503 及超时未增记录。恢复及卸载重装后核实四条记录、两份回执。",
+      "sha256": "6238febe64a9942b35ca46fd70a3e6703558ad8f6daab8216616b079b6d371df"
+    },
+    "plugin-lifecycle": {
+      "at": "2026-12-27T05:10:48.826Z",
+      "status": "passed",
+      "observed": "三插件启动后读写成功。错误签名升级、依赖冲突被拒，停用后返回 503。重启代次递增，业务数据保持。单独停止示例实例，集成插件仍可读。",
+      "sha256": "a0f4a283027eb40211389afd1f32e78e8461392e0640a9736b22bae8bf57527b"
+    },
+    "lifetime": {
+      "at": "2026-12-27T05:21:15.320Z",
+      "status": "passed",
+      "observed": "30 分钟、100 次切换、20 次扩展进出。首尾五次堆中位数增长 9.51%，无悬挂请求、迟到提交或残留视图。",
+      "sha256": "952028e48f353db70452ca04104b5799ca02a7dc337c2fad0ddd47116ee3f30f"
+    }
+  },
+  "reviews": [
+    {
+      "area": "ops",
+      "path": "/app/login",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "匿名进入登录页，授权前没有业务数据请求。登录后只跳转一次，退出再后退不显示受限数据。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/403",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "缺应用授权时显示拒绝页。撤权会中断后续读取，重新授权后可以重读。"
+    },
+    {
+      "area": "ops",
+      "path": "/app",
+      "checks": [
+        "session",
+        "workspace"
+      ],
+      "observed": "应用入口按身份选择落点，切换账号后清除上一个账号记住的路径。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/home",
+      "checks": [
+        "workspace",
+        "runtime-recovery",
+        "browser"
+      ],
+      "observed": "首页与控制台可以双向整页跳转，旧页签恢复后读回原身份，菜单可折叠。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "创建、领取及释放使用临时事件。交接后原操作员不再看到已经移出范围的事件。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/incidents/:incidentId",
+      "checks": [
+        "incidents",
+        "handover",
+        "browser"
+      ],
+      "observed": "追加证据、审核、关闭记录已核对。交接后原账号写入返回 404，旧版本写入返回 409。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "选择事件并启动调查，查看记录。使用内置调查适配器，未调用外部模型。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/investigations/:incidentId",
+      "checks": [
+        "incidents",
+        "browser"
+      ],
+      "observed": "直达调查详情后可核对引用。失去成员权限时旧数据清除，重新授权后恢复读取。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability",
+      "checks": [
+        "browser",
+        "session",
+        "ops-perf",
+        "runtime-recovery",
+        "visual"
+      ],
+      "observed": "验证空态、筛选、失联和过期。单页签隐藏时轮询暂停，恢复后继续。性能样本使用本机离线节点数据。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/clusters/:clusterId?",
+      "checks": [
+        "cluster",
+        "browser"
+      ],
+      "observed": "真实会话验证集群列表与详情、空间切换、成员撤销和恢复，迟到响应未覆盖新空间。没有对外采集。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/observability/nodes/:nodeId",
+      "checks": [
+        "session",
+        "browser",
+        "history-perf"
+      ],
+      "observed": "登录后深链和刷新保持节点地址。切换节点或历史窗口后旧响应被丢弃，图表切窗另有计时。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/resources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "原有未交付提示与返回导航可用。资源管理业务仍未实现。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/sources",
+      "checks": [
+        "workspace",
+        "browser"
+      ],
+      "observed": "本机登录后可达来源页。受控响应验证配置、权限、凭据拒绝与异常提示，不访问外部监控源。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/reports",
+      "checks": [
+        "workspace"
+      ],
+      "observed": "访问与刷新均保留原有未交付提示。没有将报表功能列为已交付。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/ext/*",
+      "checks": [
+        "browser",
+        "lifetime"
+      ],
+      "observed": "受控扩展按权限挂载，旧入口在下载前被拒绝，资源缺失可显式重试。退出后请求和监听的持续观测独立核对。"
+    },
+    {
+      "area": "ops",
+      "path": "/app/*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "未知运维地址可以返回观测页，未产生写入。"
+    },
+    {
+      "area": "ops",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "错配运维文档显示外层兜底，未接管其他应用的地址。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/login",
+      "checks": [
+        "console",
+        "actions"
+      ],
+      "observed": "管理员和查看者均在隔离站点登录。禁用后登录返回 401，账号恢复不复活旧会话。"
+    },
+    {
+      "area": "console",
+      "path": "/",
+      "checks": [
+        "browser"
+      ],
+      "observed": "受控会话从根地址进入授权表面。无关的书签保留在应用壳外。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/403",
+      "checks": [
+        "console"
+      ],
+      "observed": "检查拒绝提示与键盘重试，拒绝时没有读取受限业务数据。"
+    },
+    {
+      "area": "console",
+      "path": "/admin",
+      "checks": [
+        "browser"
+      ],
+      "observed": "平台索引经权限守卫进入概览，未越过表面授权。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/overview",
+      "checks": [
+        "console",
+        "browser",
+        "console-perf",
+        "platform-recovery",
+        "visual"
+      ],
+      "observed": "读取概览与诊断。预发布环境可见版本信息，生产响应不展示提交号。精简版恢复后只提供平台能力。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins",
+      "checks": [
+        "bookmarks",
+        "plugins",
+        "browser"
+      ],
+      "observed": "核对插件列表、包暂存与撤销。模拟请求失败后保留重试路径。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/install",
+      "checks": [
+        "plugins",
+        "browser"
+      ],
+      "observed": "真实签名包上传、审阅和去重通过，未授权、签名错误与内容损坏时拒绝安装。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/plugins/:id",
+      "checks": [
+        "bookmarks",
+        "browser",
+        "plugin-lifecycle",
+        "worker"
+      ],
+      "observed": "复核版本和标签页，缺少插件时不冒充已激活。升级拒绝与恢复使用独立的签名插件验证记录。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "在临时站点创建流程并从列表进入详情，可返回列表。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId",
+      "checks": [
+        "studio",
+        "browser"
+      ],
+      "observed": "读取已发布修订并进入编辑，发布后读回修订 2。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/editor",
+      "checks": [
+        "studio",
+        "browser",
+        "visual"
+      ],
+      "observed": "节点连线、撤销、键盘与触屏操作和草稿冲突处理通过。流程设计用例的目录元数据来自受控输入。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/pipelines/:pipelineId/run",
+      "checks": [
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "提交回执丢失时通过最近作业核对，无重复提交。独立执行器联调验证真实作业成功。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs",
+      "checks": [
+        "studio",
+        "submit",
+        "worker",
+        "browser"
+      ],
+      "observed": "列表筛选与重新打开作业可用。排队取消和实际执行的终态分别核对。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/jobs/:jobId",
+      "checks": [
+        "cancel",
+        "worker",
+        "browser",
+        "unit"
+      ],
+      "observed": "键盘取消后回包丢失仍读回单一终态，真实执行完成后浏览器读回成功状态。 运行中取消后旧写入被拒，来源超时显示失败，恢复后新任务成功。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "在控制台签发一次性登记信息，检查掩码及权限拒绝。真实节点注册并上报就绪状态。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/nodes/:id",
+      "checks": [
+        "node",
+        "browser"
+      ],
+      "observed": "实际停止心跳后显示失联，重新注册代次递增，再经界面撤销。旧心跳返回 403。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/governance",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "书签按会话授权读取。合成成员与部分失败用例覆盖空间范围和目录准入。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/instances/:id/logs",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "缺失实例拒绝。受控日志流验证游标续读、中断、缺口和离页清理，未读取生产日志。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/activity",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "检查活动记录、筛选、空态和重置，退出后清除身份数据。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/access",
+      "checks": [
+        "actions",
+        "runtime-recovery",
+        "browser",
+        "visual"
+      ],
+      "observed": "临时用户创建、停用与恢复共确认 5 条审计。丢失回包后独立核对，未重复发送。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "登录后读取运行策略，按能力显示设置和导航。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/settings/diagnostics",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "检查诊断深链，响应丢失时标注旧数据并允许手动恢复。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ops-center",
+      "checks": [
+        "bookmarks",
+        "browser"
+      ],
+      "observed": "概览读取中断后显示过期状态，重试后恢复空节点视图。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/ext/*",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "plugin-lifecycle"
+      ],
+      "observed": "验证已授权原生入口加载、脚本内容、撤权和卸载。缺授权或入口冲突时拒绝执行。"
+    },
+    {
+      "area": "console",
+      "path": "/admin/*",
+      "checks": [
+        "console",
+        "browser"
+      ],
+      "observed": "未知控制台地址显示业务兜底与安全返回。"
+    },
+    {
+      "area": "console",
+      "path": "*",
+      "checks": [
+        "browser"
+      ],
+      "observed": "不匹配任何控制台页面时保留外层兜底，未将未知地址重写为平台业务页。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/install",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins/install，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/plugins/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/plugins/:id，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/nodes，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/nodes/:id",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/nodes/:id，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/editor",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId/editor，保留允许的查询参数 draft, node。"
+    },
+    {
+      "area": "legacy",
+      "path": "/pipelines/:pipelineId/run",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/pipelines/:pipelineId/run，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/jobs，保留允许的查询参数 filter。"
+    },
+    {
+      "area": "legacy",
+      "path": "/jobs/:jobId",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/jobs/:jobId，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/governance",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/governance，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/activity",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/activity，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/access",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/access，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/settings，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/settings/diagnostics",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/settings/diagnostics，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ops-center",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/ops-center，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/instances/:id/logs",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/instances/:id/logs，未传递未获准的查询参数。"
+    },
+    {
+      "area": "legacy",
+      "path": "/ext/*",
+      "checks": [
+        "bookmarks"
+      ],
+      "observed": "匿名访问、登录返回与刷新均核对至 /admin/ext/*，保留允许的查询参数 tab。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-catalog",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "worker",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "从原生界面创建数据集并发布修订 2，实际执行器向隔离目录提交记录。 卸载后不再转发，重装后四条记录和两份回执均保留。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/data-integration",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "创建仅回环未验证来源，撤销工作区成员后清空列表，恢复后同页读回。该操作没有探测外部来源。"
+    },
+    {
+      "area": "plugins",
+      "path": "/ext/trusted-team/hello",
+      "checks": [
+        "plugin-ui",
+        "plugins",
+        "browser",
+        "visual",
+        "plugin-lifecycle",
+        "unit"
+      ],
+      "observed": "临时受信发布者提供原生页面。完成身份上下文和回显检查，入口内容与签名包吻合。"
+    }
+  ],
+  "lifetime": {
+    "base": {
+      "utc": "2026-12-27T04:51:14.830Z",
+      "usedSize": 4912604,
+      "documents": 2,
+      "nodes": 1868,
+      "jsEventListeners": 37,
+      "pending": 0,
+      "timers": 0,
+      "intervals": 1,
+      "roots": 0,
+      "mounted": 3,
+      "blocked": 3,
+      "aborted": 3,
+      "late": 0,
+      "detached": 3,
+      "activeViews": 0,
+      "reads": 6,
+      "documentsLoaded": 1
+    },
+    "samples": [
+      {
+        "utc": "2026-12-27T04:52:45.670Z",
+        "usedSize": 5306712,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 4,
+        "blocked": 4,
+        "aborted": 4,
+        "late": 0,
+        "detached": 4,
+        "activeViews": 0,
+        "reads": 8,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T04:54:15.320Z",
+        "usedSize": 5387480,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 5,
+        "blocked": 5,
+        "aborted": 5,
+        "late": 0,
+        "detached": 5,
+        "activeViews": 0,
+        "reads": 10,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T04:55:45.295Z",
+        "usedSize": 5350796,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 6,
+        "blocked": 6,
+        "aborted": 6,
+        "late": 0,
+        "detached": 6,
+        "activeViews": 0,
+        "reads": 12,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T04:57:15.256Z",
+        "usedSize": 5395968,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 7,
+        "blocked": 7,
+        "aborted": 7,
+        "late": 0,
+        "detached": 7,
+        "activeViews": 0,
+        "reads": 14,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T04:58:45.257Z",
+        "usedSize": 5452000,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 8,
+        "blocked": 8,
+        "aborted": 8,
+        "late": 0,
+        "detached": 8,
+        "activeViews": 0,
+        "reads": 16,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:00:15.276Z",
+        "usedSize": 5521892,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 9,
+        "blocked": 9,
+        "aborted": 9,
+        "late": 0,
+        "detached": 9,
+        "activeViews": 0,
+        "reads": 18,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:01:45.357Z",
+        "usedSize": 5577604,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 10,
+        "blocked": 10,
+        "aborted": 10,
+        "late": 0,
+        "detached": 10,
+        "activeViews": 0,
+        "reads": 20,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:03:15.296Z",
+        "usedSize": 5623388,
+        "documents": 2,
+        "nodes": 1865,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 11,
+        "blocked": 11,
+        "aborted": 11,
+        "late": 0,
+        "detached": 11,
+        "activeViews": 0,
+        "reads": 22,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:04:45.247Z",
+        "usedSize": 5683668,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 12,
+        "blocked": 12,
+        "aborted": 12,
+        "late": 0,
+        "detached": 12,
+        "activeViews": 0,
+        "reads": 24,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:06:15.259Z",
+        "usedSize": 5714416,
+        "documents": 2,
+        "nodes": 1865,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 13,
+        "blocked": 13,
+        "aborted": 13,
+        "late": 0,
+        "detached": 13,
+        "activeViews": 0,
+        "reads": 26,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:07:45.291Z",
+        "usedSize": 5728824,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 14,
+        "blocked": 14,
+        "aborted": 14,
+        "late": 0,
+        "detached": 14,
+        "activeViews": 0,
+        "reads": 28,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:09:15.387Z",
+        "usedSize": 5737288,
+        "documents": 2,
+        "nodes": 1861,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 15,
+        "blocked": 15,
+        "aborted": 15,
+        "late": 0,
+        "detached": 15,
+        "activeViews": 0,
+        "reads": 30,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:10:45.488Z",
+        "usedSize": 5749256,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 16,
+        "blocked": 16,
+        "aborted": 16,
+        "late": 0,
+        "detached": 16,
+        "activeViews": 0,
+        "reads": 32,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:12:15.307Z",
+        "usedSize": 5768688,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 17,
+        "blocked": 17,
+        "aborted": 17,
+        "late": 0,
+        "detached": 17,
+        "activeViews": 0,
+        "reads": 34,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:13:45.311Z",
+        "usedSize": 5835288,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 18,
+        "blocked": 18,
+        "aborted": 18,
+        "late": 0,
+        "detached": 18,
+        "activeViews": 0,
+        "reads": 36,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:15:15.305Z",
+        "usedSize": 5845352,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 19,
+        "blocked": 19,
+        "aborted": 19,
+        "late": 0,
+        "detached": 19,
+        "activeViews": 0,
+        "reads": 38,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:16:45.301Z",
+        "usedSize": 5877964,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 20,
+        "blocked": 20,
+        "aborted": 20,
+        "late": 0,
+        "detached": 20,
+        "activeViews": 0,
+        "reads": 40,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:18:15.314Z",
+        "usedSize": 5899908,
+        "documents": 2,
+        "nodes": 1872,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 21,
+        "blocked": 21,
+        "aborted": 21,
+        "late": 0,
+        "detached": 21,
+        "activeViews": 0,
+        "reads": 42,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:19:45.307Z",
+        "usedSize": 5909764,
+        "documents": 2,
+        "nodes": 1868,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 22,
+        "blocked": 22,
+        "aborted": 22,
+        "late": 0,
+        "detached": 22,
+        "activeViews": 0,
+        "reads": 44,
+        "documentsLoaded": 1
+      },
+      {
+        "utc": "2026-12-27T05:21:15.313Z",
+        "usedSize": 5921332,
+        "documents": 2,
+        "nodes": 1861,
+        "jsEventListeners": 37,
+        "pending": 0,
+        "timers": 0,
+        "intervals": 1,
+        "roots": 0,
+        "mounted": 23,
+        "blocked": 23,
+        "aborted": 23,
+        "late": 0,
+        "detached": 23,
+        "activeViews": 0,
+        "reads": 46,
+        "documentsLoaded": 1
+      }
+    ],
+    "result": {
+      "utc": "2026-12-27T05:21:15.320Z",
+      "stage": "result",
+      "switches": 100,
+      "extensions": 20,
+      "elapsed": 1800401.271625,
+      "growth": 0.0951145990333142,
+      "full": true
+    }
+  }
+}

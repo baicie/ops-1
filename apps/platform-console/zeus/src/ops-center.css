@@ -1,0 +1,14 @@
+.ops-center, .ops-center :is(.panel, .attention-copy, .panel-head > div) { min-width: 0; overflow-wrap: anywhere; }
+.ops-center .attention-copy { flex: 1 1 240px; }
+.ops-center .attention-banner, .ops-center .panel-head { flex-wrap: wrap; }
+.ops-center .nd-feedback:empty { display: none; }
+.ops-center a:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: -2px; }
+.ops-center .quick-card::after { content: '→'; margin-inline-start: auto; color: var(--ow-accent); }
+.ops-center .ops-plugin > span:first-child { overflow-wrap: anywhere; }
+.ops-center .ops-node-metric { font-variant-numeric: tabular-nums; }
+.ops-center .ops-node-name { min-width: min(112px, 100%); }
+.ops-center .ops-node { flex-wrap: wrap; row-gap: 4px; }
+@media (max-width: 1024px) {
+  .ops-center :is(.ops-node-name, .ops-plugin > span:first-child) { flex: 1 1 100%; }
+  .ops-center .ops-plugin { flex-wrap: wrap; row-gap: 4px; }
+}

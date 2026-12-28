@@ -1,5 +1,5 @@
 use crate::config::Args;
-use crate::docker::{container_name, ContainerInfo, DockerAdapter, Ownership};
+use crate::docker::{container_name, CacheRejection, ContainerInfo, DockerAdapter, Ownership};
 use crate::logs::{parse_docker_log_line, parse_level, LogBuffer};
 use anyhow::Context;
 use chrono::Utc;
@@ -80,6 +80,9 @@ pub struct InstanceRuntime {
     pub workload: DesiredWorkload,
     pub status: Arc<StdMutex<RuntimeStatus>>,
     pub logs: Arc<LogBuffer>,
+    // One rejection invalidates this attempt, even if a concurrent health
+    // check succeeds. Only the next verified container resets the latch.
+    probe_rejected: watch::Sender<bool>,
 }
 
 impl InstanceRuntime {
@@ -88,11 +91,15 @@ impl InstanceRuntime {
             workload,
             status: Arc::new(StdMutex::new(RuntimeStatus::default())),
             logs: Arc::new(LogBuffer::new()),
+            probe_rejected: watch::channel(false).0,
         }
     }
 
     pub fn set_state(&self, state: RuntimeState, error: Option<String>) {
         if let Ok(mut status) = self.status.lock() {
+            if state == RuntimeState::Ready && *self.probe_rejected.borrow() {
+                return;
+            }
             // A STOPPED INSTANCE HAS NO CONTAINER, AND SAYING SO IS THE POINT.
             //
             // `container_id` is the Kernel's only evidence that a process may exist.
@@ -111,6 +118,19 @@ impl InstanceRuntime {
             status.state = state;
             status.error = error;
             status.observed_at = Utc::now();
+        }
+    }
+
+    fn reject_probe_binding(&self, id: &str) {
+        if let Ok(mut status) = self.status.lock() {
+            if matches!(status.state, RuntimeState::Ready | RuntimeState::Unhealthy)
+                && status.container_id.as_deref() == Some(id)
+            {
+                status.state = RuntimeState::Unhealthy;
+                status.error = Some("CACHE_PROBE_BINDING_UNAVAILABLE".into());
+                status.observed_at = Utc::now();
+                self.probe_rejected.send_replace(true);
+            }
         }
     }
 
@@ -153,6 +173,8 @@ pub struct TaskEntry {
 #[allow(dead_code)]
 pub struct MetricsState {
     previous_cpu: Option<(u64, u64)>,
+    #[cfg(target_os = "linux")]
+    previous_network: Option<crate::network::Sample>,
 }
 
 pub async fn enroll(args: &Args, http: &reqwest::Client) -> anyhow::Result<Identity> {
@@ -1234,7 +1256,7 @@ impl std::fmt::Display for HeartbeatError {
 
 async fn send_heartbeat(shared: &Arc<Shared>) -> Result<u64, HeartbeatError> {
     let identity = shared.identity.read().await.clone();
-    let snapshot = resource_snapshot(&shared.metrics);
+    let snapshot = resource_snapshot(&shared.metrics, shared.args.network_scope == "host");
     let observations = collect_observations(shared).await;
     // Node status is the control-channel/adapter status. Instance readiness is
     // reported separately and must never make an otherwise healthy node
@@ -1498,13 +1520,56 @@ pub async fn reconcile(shared: Arc<Shared>) {
     if shared.quarantined.load(Ordering::SeqCst) {
         return;
     }
-    let desired = shared.desired.read().await.clone();
+    let mut desired = shared.desired.read().await.clone();
+    let direct = shared.docker.direct_ip().is_some();
+    if direct && desired.desired.len() > 1 {
+        // Do not select an arbitrary winner or race to reuse the single IP.
+        tracing::warn!("CACHE_PROBE_AMBIGUOUS_DESIRED");
+        desired.desired.clear();
+    }
     let wanted: HashMap<Uuid, DesiredWorkload> = desired
         .desired
         .into_iter()
+        .filter(|item| !direct || item.action == opsweave_contracts::DesiredAction::Start)
         .map(|workload| (workload.instance_id, workload))
         .collect();
     let mut tasks = shared.tasks.lock().await;
+
+    // The sole private address cannot be reassigned until the old supervisor
+    // has exited AND confirmed removal. Keep its observation visible meanwhile.
+    if direct && !tasks.is_empty() {
+        let runtimes = shared.runtimes.read().await;
+        tasks.retain(|id, task| {
+            let Some(runtime) = runtimes.get(id) else {
+                task.cancel.send_replace(true);
+                return !task.cancel.is_closed();
+            };
+            if !*task.cancel.borrow() && wanted.get(id) == Some(&runtime.workload) {
+                return true;
+            }
+            if !task.cancel.is_closed() {
+                if let Ok(mut status) = runtime.status.lock() {
+                    if matches!(status.state, RuntimeState::Ready | RuntimeState::Starting) {
+                        status.state = RuntimeState::Unhealthy;
+                        status.error = Some("CACHE_PROBE_DRAINING".into());
+                        status.observed_at = Utc::now();
+                    }
+                    task.cancel.send_replace(true);
+                    runtime.probe_rejected.send_replace(true);
+                }
+                return true;
+            }
+            if let Some(id) = runtime.status_copy().container_id {
+                record_unconfirmed(runtime, &id);
+                return true;
+            }
+            runtime.set_state(RuntimeState::Stopped, None);
+            false
+        });
+        if !tasks.is_empty() {
+            return;
+        }
+    }
 
     for workload in wanted.values() {
         let needs_start = match tasks.get(&workload.instance_id) {
@@ -1591,16 +1656,17 @@ async fn supervise(
 ) {
     let workload = runtime.workload.clone();
     let mut restart_attempts = 0_i32;
+    // Keep ownership local to the supervisor. An observation alone is not
+    // authority to delete a container.
+    let mut pinned_id = None;
     loop {
         if *cancel.borrow() {
-            cleanup(&shared, &workload).await;
-            runtime.set_state(RuntimeState::Stopped, None);
+            finish_attempt(&shared, &runtime, &mut pinned_id, true).await;
             return;
         }
-        match run_once(&shared, &runtime, cancel).await {
+        match run_once(&shared, &runtime, cancel, &mut pinned_id).await {
             Ok(RunOutcome::Cancelled) => {
-                cleanup(&shared, &workload).await;
-                runtime.set_state(RuntimeState::Stopped, None);
+                finish_attempt(&shared, &runtime, &mut pinned_id, true).await;
                 return;
             }
             Ok(RunOutcome::Exited(error)) => {
@@ -1610,7 +1676,9 @@ async fn supervise(
                     status.restart_count = restart_attempts;
                 }
                 runtime.set_state(RuntimeState::Unhealthy, Some(error.clone()));
-                cleanup(&shared, &workload).await;
+                if !finish_attempt(&shared, &runtime, &mut pinned_id, false).await {
+                    return;
+                }
                 if exhausted_restart_budget(restart_attempts) {
                     runtime.set_state(RuntimeState::Failed, Some(error));
                     return;
@@ -1618,13 +1686,22 @@ async fn supervise(
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_secs(2)) => {},
                     _ = cancel.changed() => {
-                        cleanup(&shared, &workload).await;
-                        runtime.set_state(RuntimeState::Stopped, None);
+                        finish_attempt(&shared, &runtime, &mut pinned_id, true).await;
                         return;
                     }
                 }
             }
             Err(error) => {
+                if let Some(unconfirmed) =
+                    error.downcast_ref::<crate::docker::UnconfirmedProbeCleanup>()
+                {
+                    record_unconfirmed(&runtime, &unconfirmed.0);
+                    return;
+                }
+                if shared.docker.direct_ip().is_some() && *cancel.borrow() {
+                    finish_attempt(&shared, &runtime, &mut pinned_id, true).await;
+                    return;
+                }
                 tracing::warn!(instance = %workload.instance_id, error = %error, attempt = restart_attempts + 1, "instance supervisor error");
                 restart_attempts += 1;
                 // THE COUNT IS RECORDED ON BOTH PATHS, and it used to be recorded on
@@ -1642,7 +1719,11 @@ async fn supervise(
                     status.restart_count = restart_attempts;
                 }
                 runtime.set_state(RuntimeState::Unhealthy, Some(error.to_string()));
-                cleanup(&shared, &workload).await;
+                if !error.is::<CacheRejection>()
+                    && !finish_attempt(&shared, &runtime, &mut pinned_id, false).await
+                {
+                    return;
+                }
                 if exhausted_restart_budget(restart_attempts) {
                     runtime.set_state(RuntimeState::Failed, Some(error.to_string()));
                     return;
@@ -1650,8 +1731,7 @@ async fn supervise(
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_secs(2)) => {},
                     _ = cancel.changed() => {
-                        cleanup(&shared, &workload).await;
-                        runtime.set_state(RuntimeState::Stopped, None);
+                        finish_attempt(&shared, &runtime, &mut pinned_id, true).await;
                         return;
                     }
                 }
@@ -1665,12 +1745,19 @@ enum RunOutcome {
     Exited(String),
 }
 
-fn workload_token_file(shared: &Arc<Shared>, instance_id: Uuid) -> PathBuf {
+fn workload_token_file(shared: &Arc<Shared>, workload: &DesiredWorkload) -> PathBuf {
+    // Each mount exposes its entire directory. Keep generations as siblings,
+    // never as children of a directory visible to an older container.
+    let directory = if shared.docker.cache_only() {
+        format!("{}-g{}", workload.instance_id, workload.generation)
+    } else {
+        workload.instance_id.to_string()
+    };
     shared
         .args
         .state_dir
         .join("instances")
-        .join(instance_id.to_string())
+        .join(directory)
         .join("capability-tokens.json")
 }
 
@@ -1679,7 +1766,7 @@ fn write_workload_tokens(
     workload: &DesiredWorkload,
     env: &std::collections::BTreeMap<String, String>,
 ) -> anyhow::Result<PathBuf> {
-    let path = workload_token_file(shared, workload.instance_id);
+    let path = workload_token_file(shared, workload);
     let parent = path
         .parent()
         .ok_or_else(|| anyhow::anyhow!("token file has no parent"))?;
@@ -1715,10 +1802,19 @@ fn write_workload_tokens(
         .map_err(Into::into)
 }
 
-async fn workload_token_refresher(shared: Arc<Shared>, runtime: InstanceRuntime) {
+async fn workload_token_refresher(
+    shared: Arc<Shared>,
+    runtime: InstanceRuntime,
+    cancel: watch::Receiver<bool>,
+    container_id: String,
+    host_port: u16,
+) -> anyhow::Result<()> {
     let interval = Duration::from_secs(shared.args.token_refresh_seconds.max(1));
     loop {
         tokio::time::sleep(interval).await;
+        if ensure_instance_active(&shared, &cancel).is_err() {
+            break;
+        }
         if !matches!(
             runtime.status_copy().state,
             RuntimeState::Starting | RuntimeState::Ready | RuntimeState::Unhealthy
@@ -1728,6 +1824,25 @@ async fn workload_token_refresher(shared: Arc<Shared>, runtime: InstanceRuntime)
         let node_id = shared.identity.read().await.node_id;
         match fetch_workload_env(&shared, &runtime.workload, node_id).await {
             Ok(env) => {
+                if shared.docker.network_pinned() {
+                    ensure_instance_active(&shared, &cancel)?;
+                    shared
+                        .docker
+                        .verify_owned_binding(
+                            &container_id,
+                            runtime.workload.backend.container_port,
+                            host_port,
+                        )
+                        .await?;
+                    ensure_current_probe(&shared, &runtime.workload).await?;
+                }
+                if ensure_instance_active(&shared, &cancel).is_err() {
+                    break;
+                }
+                anyhow::ensure!(
+                    !*runtime.probe_rejected.borrow(),
+                    "CACHE_PROBE_BINDING_UNAVAILABLE"
+                );
                 if let Err(error) = write_workload_tokens(&shared, &runtime.workload, &env) {
                     tracing::warn!(instance = %runtime.workload.instance_id, error = %error, "could not refresh workload token file");
                 }
@@ -1737,6 +1852,7 @@ async fn workload_token_refresher(shared: Arc<Shared>, runtime: InstanceRuntime)
             }
         }
     }
+    Ok(())
 }
 
 async fn fetch_workload_env(
@@ -1814,88 +1930,292 @@ pub async fn adoptable(
     }
 }
 
+async fn ensure_current_probe(shared: &Shared, workload: &DesiredWorkload) -> anyhow::Result<()> {
+    if shared.docker.direct_ip().is_some() {
+        let identity = shared.identity.read().await;
+        let desired = shared.desired.read().await;
+        anyhow::ensure!(
+            !shared.quarantined.load(Ordering::SeqCst)
+                && desired.node_id == identity.node_id
+                && desired.node_generation == identity.generation
+                && desired.desired.as_slice() == std::slice::from_ref(workload)
+                && workload.action == opsweave_contracts::DesiredAction::Start,
+            "CACHE_PROBE_STALE"
+        );
+    }
+    Ok(())
+}
+
+/// This is a different authorization boundary from a periodic health check.
+/// Re-read the desired generation and runtime after the Docker inspection.
+pub async fn checked_probe_endpoint(
+    shared: &Shared,
+    instance_id: Uuid,
+    plugin: &str,
+    version: &str,
+) -> anyhow::Result<String> {
+    let ip = shared
+        .docker
+        .direct_ip()
+        .context("CACHE_PROBE_CONFIG_INVALID")?;
+    let runtime = shared
+        .runtimes
+        .read()
+        .await
+        .get(&instance_id)
+        .cloned()
+        .context("CACHE_PROBE_STALE")?;
+    let workload = &runtime.workload;
+    let port = workload.backend.container_port;
+    shared.docker.check_probe_workload(workload, port)?;
+    ensure_current_probe(shared, workload).await?;
+    anyhow::ensure!(
+        workload.instance_id == instance_id
+            && workload.plugin_id == plugin
+            && workload.version == version,
+        "CACHE_PROBE_STALE"
+    );
+    let ready_id = |runtime: &InstanceRuntime| {
+        let status = runtime.status_copy();
+        if status.state == RuntimeState::Ready && status.host_port.is_none() {
+            status.container_id
+        } else {
+            None
+        }
+    };
+    let id = ready_id(&runtime).context("CACHE_PROBE_STALE")?;
+    let node_id = shared.identity.read().await.node_id;
+    // Time out the inspection itself. Timing out the entire handler would
+    // drop the future before it could withdraw the unverified instance.
+    let inspection = tokio::time::timeout(Duration::from_secs(1), async {
+        shared
+            .docker
+            .check_probe_identity(&id, workload, node_id)
+            .await?;
+        shared.docker.verify_owned_binding(&id, port, port).await
+    })
+    .await
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("CACHE_PROBE_BINDING_TIMEOUT")));
+    if let Err(error) = inspection {
+        let runtimes = shared.runtimes.read().await;
+        if let Some(current) = runtimes.get(&instance_id) {
+            if Arc::ptr_eq(&runtime.status, &current.status) && current.workload == *workload {
+                current.reject_probe_binding(&id);
+            }
+        }
+        return Err(error);
+    }
+    ensure_current_probe(shared, workload).await?;
+    let runtimes = shared.runtimes.read().await;
+    let current = runtimes.get(&instance_id).context("CACHE_PROBE_STALE")?;
+    anyhow::ensure!(
+        !shared.quarantined.load(Ordering::SeqCst)
+            && Arc::ptr_eq(&runtime.status, &current.status)
+            && current.workload == *workload
+            && ready_id(current).as_ref() == Some(&id),
+        "CACHE_PROBE_STALE"
+    );
+    Ok(format!("http://{ip}:{port}"))
+}
+
 async fn run_once(
     shared: &Arc<Shared>,
     runtime: &InstanceRuntime,
     cancel: &mut watch::Receiver<bool>,
+    pinned_id: &mut Option<String>,
 ) -> anyhow::Result<RunOutcome> {
-    ensure_node_active(shared).await?;
+    ensure_instance_active(shared, cancel)?;
     let workload = &runtime.workload;
     let node_id = shared.identity.read().await.node_id;
     let name = container_name(node_id, workload.instance_id);
     let image_ref = &workload.backend.image_ref;
     let port = workload.backend.container_port;
 
+    // A running same-name container must pass cache admission too. Reject
+    // before touching it or fetching credentials for a new instance.
+    shared.docker.check_probe_workload(workload, port)?;
+    ensure_current_probe(shared, workload)
+        .await
+        .map_err(|_| CacheRejection::network_mismatch())?;
+    if shared.docker.cache_only() {
+        shared.docker.verify_digest(image_ref).await?;
+        ensure_instance_active(shared, cancel)?;
+    }
     // Pull outside the lifecycle guard so a slow image cannot delay quarantine
     // for up to the full pull timeout. The create/start critical section is
     // still serialized with quarantine and re-checks the flag after the pull.
-    let existing = shared.docker.inspect(&name).await.unwrap_or(None);
-    let existing = adoptable(shared, &name, existing, image_ref, workload.instance_id).await;
-    let (container_id, host_port) = match existing {
+    let inspection = shared.docker.inspect(&name).await;
+    let pinned = shared.docker.network_pinned();
+    let existing = if pinned {
+        // A failed lookup must not fall through to replacing an instance.
+        let found = inspection.map_err(|_| CacheRejection::network_mismatch())?;
+        if let Some(info) = &found {
+            anyhow::ensure!(
+                info.running
+                    && info.image == *image_ref
+                    && matches!(
+                        shared.docker.ownership_of(&info.id).await,
+                        Ok(Ownership::Ours)
+                    ),
+                CacheRejection::network_mismatch()
+            );
+        }
+        found
+    } else {
+        adoptable(
+            shared,
+            &name,
+            inspection.unwrap_or(None),
+            image_ref,
+            workload.instance_id,
+        )
+        .await
+    };
+    let direct = shared.docker.direct_ip().is_some();
+    let (container_id, endpoint_port) = match existing {
         Some(info) => {
             let _lifecycle = shared.lifecycle.lock().await;
-            ensure_node_active(shared).await?;
-            let host_port = info
-                .host_port
-                .ok_or_else(|| anyhow::anyhow!("adopted container has no published port"))?;
+            ensure_instance_active(shared, cancel)?;
+            let binding = if shared.docker.cache_only() {
+                shared
+                    .docker
+                    .check_probe_identity(&info.id, workload, node_id)
+                    .await?;
+                let verified = shared
+                    .docker
+                    .verify_cached_adoption(&info.id, workload.generation, port)
+                    .await?;
+                ensure_instance_active(shared, cancel)?;
+                verified
+            } else {
+                None
+            };
+            let endpoint_port = if direct {
+                anyhow::ensure!(binding.is_none(), CacheRejection::network_mismatch());
+                port
+            } else if pinned {
+                binding.ok_or_else(CacheRejection::network_mismatch)?
+            } else {
+                info.host_port
+                    .ok_or_else(|| anyhow::anyhow!("adopted container has no published port"))?
+            };
             tracing::info!(instance = %workload.instance_id, container = %info.id, "adopting running container");
-            (info.id, host_port)
+            (info.id, endpoint_port)
         }
         None => {
-            shared.docker.pull(image_ref).await?;
+            if !shared.docker.cache_only() {
+                shared.docker.pull(image_ref).await?;
+            }
             let _lifecycle = shared.lifecycle.lock().await;
-            ensure_node_active(shared).await?;
-            shared.docker.verify_digest(image_ref).await?;
-            ensure_node_active(shared).await?;
+            ensure_instance_active(shared, cancel)?;
+            if !shared.docker.cache_only() {
+                shared.docker.verify_digest(image_ref).await?;
+                ensure_instance_active(shared, cancel)?;
+            }
             let extra_env = fetch_workload_env(shared, workload, node_id).await?;
-            let token_file = write_workload_tokens(shared, workload, &extra_env)?;
-            let id = shared
+            let (id, binding) = shared
                 .docker
-                .create_and_start(
+                .create_and_start_guarded(
                     workload,
                     image_ref,
                     port,
                     node_id,
                     &extra_env,
-                    Some(&token_file),
                     &shared.extra_container_labels,
+                    || ensure_instance_active(shared, cancel),
+                    || write_workload_tokens(shared, workload, &extra_env).map(Some),
                 )
                 .await?;
-            let mut host_port = None;
-            for _ in 0..20 {
-                if let Ok(Some(info)) = shared.docker.inspect(&name).await {
-                    if let Some(value) = info.host_port {
-                        host_port = Some(value);
-                        break;
+            let endpoint_port = if direct {
+                anyhow::ensure!(binding.is_none(), "CACHE_NETWORK_MISMATCH");
+                port
+            } else if pinned {
+                binding.ok_or_else(|| anyhow::anyhow!("CACHE_NETWORK_MISMATCH"))?
+            } else {
+                let mut host_port = None;
+                for _ in 0..20 {
+                    if let Ok(Some(info)) = shared.docker.inspect(&name).await {
+                        if let Some(value) = info.host_port {
+                            host_port = Some(value);
+                            break;
+                        }
                     }
+                    tokio::time::sleep(Duration::from_millis(150)).await;
                 }
-                tokio::time::sleep(Duration::from_millis(150)).await;
-            }
-            let host_port =
-                host_port.ok_or_else(|| anyhow::anyhow!("container has no published host port"))?;
+                host_port.ok_or_else(|| anyhow::anyhow!("container has no published host port"))?
+            };
             runtime.logs.rotate();
-            (id, host_port)
+            (id, endpoint_port)
         }
     };
+    if pinned {
+        *pinned_id = Some(container_id.clone());
+        ensure_instance_active(shared, cancel)?;
+    }
+    let mut rejection = runtime.probe_rejected.subscribe();
     {
         if let Ok(mut status) = runtime.status.lock() {
+            if direct {
+                runtime.probe_rejected.send_replace(false);
+                rejection.borrow_and_update();
+            }
             status.container_id = Some(container_id.clone());
-            status.host_port = Some(host_port);
+            status.host_port = (!direct).then_some(endpoint_port);
             status.state = RuntimeState::Starting;
             status.error = None;
             status.observed_at = Utc::now();
         }
     }
-    spawn_log_pump(shared.clone(), runtime.clone(), name.clone());
-    tokio::spawn(workload_token_refresher(shared.clone(), runtime.clone()));
+    let target = if pinned { &container_id } else { &name };
+    spawn_log_pump(shared.clone(), runtime.clone(), target.clone());
+    let refresh = workload_token_refresher(
+        shared.clone(),
+        runtime.clone(),
+        cancel.clone(),
+        container_id.clone(),
+        endpoint_port,
+    );
+    // Drop the refresh future on every exit. A failed binding check during
+    // refresh must take this attempt out of rotation, even between probes.
+    let health = monitor_instance(shared, runtime, cancel, target, endpoint_port);
+    tokio::pin!(health);
+    tokio::select! {
+        biased;
+        _ = rejection.changed(), if direct => anyhow::bail!("CACHE_PROBE_BINDING_UNAVAILABLE"),
+        result = refresh => { result?; health.await }
+        outcome = &mut health => outcome,
+    }
+}
 
-    let base = format!("http://127.0.0.1:{host_port}");
+async fn monitor_instance(
+    shared: &Arc<Shared>,
+    runtime: &InstanceRuntime,
+    cancel: &mut watch::Receiver<bool>,
+    target: &str,
+    endpoint_port: u16,
+) -> anyhow::Result<RunOutcome> {
+    let workload = &runtime.workload;
+    let pinned = shared.docker.network_pinned();
+    let port = workload.backend.container_port;
+    let direct = shared.docker.direct_ip();
+    let address = direct.unwrap_or(std::net::Ipv4Addr::LOCALHOST);
+    let base = format!("http://{address}:{endpoint_port}");
+    let check_direct = || async {
+        if direct.is_some() {
+            shared
+                .docker
+                .verify_owned_binding(target, port, endpoint_port)
+                .await?;
+            ensure_current_probe(shared, workload).await?;
+        }
+        Ok::<_, anyhow::Error>(())
+    };
     let startup_started = Instant::now();
     loop {
         if *cancel.borrow() {
             return Ok(RunOutcome::Cancelled);
         }
-        if !shared.docker.is_running(&name).await {
+        if !shared.docker.is_running(target).await {
             return Ok(RunOutcome::Exited("container exited during startup".into()));
         }
         let path = workload
@@ -1903,6 +2223,8 @@ async fn run_once(
             .startup_path
             .as_deref()
             .unwrap_or(&workload.backend.readiness_path);
+        check_direct().await?;
+        ensure_instance_active(shared, cancel)?;
         if probe(shared, &format!("{base}{path}")).await {
             break;
         }
@@ -1917,6 +2239,8 @@ async fn run_once(
             if *cancel.borrow() {
                 return Ok(RunOutcome::Cancelled);
             }
+            check_direct().await?;
+            ensure_instance_active(shared, cancel)?;
             if probe(
                 shared,
                 &format!("{base}{}", workload.backend.readiness_path),
@@ -1933,9 +2257,19 @@ async fn run_once(
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
     }
+    check_direct().await?;
+    ensure_instance_active(shared, cancel)?;
     verify_runtime_info(shared, &base, workload).await?;
+    if pinned {
+        shared
+            .docker
+            .verify_owned_binding(target, port, endpoint_port)
+            .await?;
+        ensure_current_probe(shared, workload).await?;
+        ensure_instance_active(shared, cancel)?;
+    }
     runtime.set_state(RuntimeState::Ready, None);
-    tracing::info!(instance = %workload.instance_id, port = host_port, "instance READY");
+    tracing::info!(instance = %workload.instance_id, port = endpoint_port, "instance READY");
 
     // TWO PROBES, TWO DIFFERENT QUESTIONS, AND THE SECOND HAD NO PROBER.
     //
@@ -1969,7 +2303,15 @@ async fn run_once(
         if *cancel.borrow() {
             return Ok(RunOutcome::Cancelled);
         }
-        let running = shared.docker.is_running(&name).await;
+        if pinned {
+            shared
+                .docker
+                .verify_owned_binding(target, port, endpoint_port)
+                .await?;
+            ensure_current_probe(shared, workload).await?;
+            ensure_instance_active(shared, cancel)?;
+        }
+        let running = shared.docker.is_running(target).await;
         let alive = running
             && probe(
                 shared,
@@ -1989,6 +2331,10 @@ async fn run_once(
         // Readiness is only asked when the process is alive: an unreachable
         // process has no answer, and asking would double the probe traffic
         // during exactly the outage where it is most expensive.
+        if alive && direct.is_some() {
+            check_direct().await?;
+            ensure_instance_active(shared, cancel)?;
+        }
         let ready_now = alive
             && probe(
                 shared,
@@ -2110,6 +2456,13 @@ async fn verify_runtime_info(
         ));
     }
     let info: RuntimeInfo = response.json().await?;
+    verify_runtime_declaration(&info, workload)
+}
+
+fn verify_runtime_declaration(
+    info: &RuntimeInfo,
+    workload: &DesiredWorkload,
+) -> anyhow::Result<()> {
     if info.plugin_id != workload.plugin_id
         || info.version != workload.version
         || info.runtime_protocol != "http-json-v1"
@@ -2179,10 +2532,14 @@ fn spawn_log_pump(shared: Arc<Shared>, runtime: InstanceRuntime, name: String) {
     });
 }
 
-async fn ensure_node_active(shared: &Arc<Shared>) -> anyhow::Result<()> {
+fn ensure_instance_active(
+    shared: &Arc<Shared>,
+    cancel: &watch::Receiver<bool>,
+) -> anyhow::Result<()> {
     if shared.quarantined.load(Ordering::SeqCst) {
         anyhow::bail!("node is quarantined; refusing to create a workload");
     }
+    anyhow::ensure!(!*cancel.borrow(), "WORKLOAD_CANCELLED");
     Ok(())
 }
 
@@ -2206,9 +2563,59 @@ async fn cleanup_orphans(shared: &Arc<Shared>) {
     }
 }
 
-async fn cleanup(shared: &Arc<Shared>, workload: &DesiredWorkload) {
-    let node_id = shared.identity.read().await.node_id;
-    let name = container_name(node_id, workload.instance_id);
+fn record_unconfirmed(runtime: &InstanceRuntime, id: &str) {
+    if let Ok(mut status) = runtime.status.lock() {
+        status.state = RuntimeState::Failed;
+        status.container_id = Some(id.to_owned());
+        status.error = Some("CONTAINER_CLEANUP_UNCONFIRMED".into());
+        status.observed_at = Utc::now();
+    }
+}
+
+/// A private probe cannot release its address or report STOPPED on a removal
+/// acknowledgement alone. The daemon must confirm absence by the owned ID.
+async fn finish_attempt(
+    shared: &Arc<Shared>,
+    runtime: &InstanceRuntime,
+    pinned_id: &mut Option<String>,
+    stopping: bool,
+) -> bool {
+    if shared.docker.direct_ip().is_some() {
+        if let Some(id) = pinned_id.as_deref() {
+            if !matches!(
+                shared.docker.stop_and_remove_owned(id).await,
+                Ok(Ownership::Ours | Ownership::Absent)
+            ) {
+                record_unconfirmed(runtime, id);
+                return false;
+            }
+            *pinned_id = None;
+            if let Ok(mut status) = runtime.status.lock() {
+                status.container_id = None;
+            }
+        } else if let Some(id) = runtime.status_copy().container_id {
+            // An observation without the supervisor's handle is not proof
+            // of ownership. Preserve it for investigation.
+            record_unconfirmed(runtime, &id);
+            return false;
+        }
+    } else {
+        cleanup(shared, &runtime.workload, pinned_id).await;
+    }
+    if stopping {
+        runtime.set_state(RuntimeState::Stopped, None);
+    }
+    true
+}
+
+async fn cleanup(shared: &Arc<Shared>, workload: &DesiredWorkload, pinned_id: &mut Option<String>) {
+    let name = if shared.docker.network_pinned() {
+        let Some(id) = pinned_id.take() else { return };
+        id
+    } else {
+        let node_id = shared.identity.read().await.node_id;
+        container_name(node_id, workload.instance_id)
+    };
     if let Err(error) = shared.docker.stop_and_remove_owned(&name).await {
         tracing::warn!(container = %name, error = %error, "workload cleanup failed");
     }
@@ -2228,7 +2635,19 @@ async fn probe(shared: &Arc<Shared>, url: &str) -> bool {
 }
 
 #[allow(unused_mut, unused_variables)]
-fn resource_snapshot(metrics: &Arc<StdMutex<MetricsState>>) -> ResourceSnapshot {
+fn resource_snapshot(
+    metrics: &Arc<StdMutex<MetricsState>>,
+    collect_network: bool,
+) -> ResourceSnapshot {
+    let mut network = None::<(u64, u64)>;
+    #[cfg(target_os = "linux")]
+    if collect_network {
+        let current = crate::network::sample();
+        network = metrics
+            .lock()
+            .ok()
+            .and_then(|mut state| crate::network::update(&mut state.previous_network, current));
+    }
     let _ = metrics;
     let mut cpu_utilization = None;
     let mut memory_used_bytes = None;
@@ -2320,6 +2739,8 @@ fn resource_snapshot(metrics: &Arc<StdMutex<MetricsState>>) -> ResourceSnapshot 
         self_memory_limit_bytes: self_memory_limit_bytes(),
         filesystem_used_bytes,
         filesystem_total_bytes,
+        network_rx_bytes_per_second: network.map(|(rx, _)| rx),
+        network_tx_bytes_per_second: network.map(|(_, tx)| tx),
     }
 }
 
@@ -2483,10 +2904,20 @@ processor	: 3
             self_memory_limit_bytes: parse_cgroup_memory_max("536870912"),
             filesystem_used_bytes: None,
             filesystem_total_bytes: None,
+            network_rx_bytes_per_second: None,
+            network_tx_bytes_per_second: None,
         };
         assert_eq!(snapshot.cpu_cores, Some(4));
         assert_eq!(snapshot.self_cpu_limit_cores, Some(1.0));
         let wire = serde_json::to_value(&snapshot).unwrap();
+        assert!(wire.get("networkRxBytesPerSecond").is_none());
+        assert!(wire.get("networkTxBytesPerSecond").is_none());
+        let mut received: ResourceSnapshot = serde_json::from_value(wire.clone()).unwrap();
+        received.network_rx_bytes_per_second = Some(17);
+        received.network_tx_bytes_per_second = Some(0);
+        let with_rates = serde_json::to_value(&received).unwrap();
+        assert_eq!(with_rates["networkRxBytesPerSecond"], json!(17));
+        assert_eq!(with_rates["networkTxBytesPerSecond"], json!(0));
         assert_eq!(wire["cpuCores"], json!(4));
         assert_eq!(wire["selfCpuLimitCores"], json!(1.0));
         assert_eq!(wire["selfMemoryLimitBytes"], json!(536_870_912));
@@ -2501,6 +2932,8 @@ processor	: 3
 
 #[cfg(test)]
 mod tests {
+    mod cache;
+
     use super::{
         cleanup_retry_loop_with, mint_installation_id, try_cleanup_with_timeout, write_atomic,
         Shared,

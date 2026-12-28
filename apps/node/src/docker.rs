@@ -1,4 +1,7 @@
+mod cache;
+use crate::config::ImagePolicy;
 use anyhow::{anyhow, Context};
+pub(crate) use cache::CacheRejection;
 use opsweave_contracts::DesiredWorkload;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -200,10 +203,24 @@ fn validate_env_budget(extra_env: &BTreeMap<String, String>) -> anyhow::Result<(
 /// it and prove nothing.
 pub const INSTALLATION_LABEL: &str = "opsweave.installation-id";
 
+/// Preserve the full creation handle when startup fails and the daemon
+/// cannot confirm removal. Never try to rediscover this container by name.
+#[derive(Debug)]
+pub(crate) struct UnconfirmedProbeCleanup(pub(crate) String);
+
+impl std::fmt::Display for UnconfirmedProbeCleanup {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CONTAINER_CLEANUP_UNCONFIRMED")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DockerAdapter {
     pub binary: String,
     pub host: String,
+    image_policy: ImagePolicy,
+    cache_network_id: Option<String>,
+    private_binding: Option<cache::PrivateBinding>,
     /// This installation's ownership token, or `None` when the caller has not
     /// established one. `None` never means "own everything": every removal path
     /// refuses rather than acting on an unprovable target.
@@ -250,6 +267,9 @@ impl DockerAdapter {
             binary,
             host,
             installation_id: None,
+            image_policy: ImagePolicy::Pull,
+            cache_network_id: None,
+            private_binding: None,
         }
     }
 
@@ -393,11 +413,18 @@ impl DockerAdapter {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.binary);
         command.env("DOCKER_HOST", &self.host);
+        // DOCKER_CONTEXT otherwise takes precedence over the local socket.
+        if self.cache_only() {
+            command.env_remove("DOCKER_CONTEXT");
+        }
         command.kill_on_drop(true);
         command
     }
 
     pub async fn version(&self) -> anyhow::Result<String> {
+        if self.cache_only() {
+            self.check_cache_engine().await?;
+        }
         let output = tokio::time::timeout(
             std::time::Duration::from_secs(10),
             self.command()
@@ -442,6 +469,7 @@ impl DockerAdapter {
     }
 
     pub async fn pull(&self, image_ref: &str) -> anyhow::Result<()> {
+        anyhow::ensure!(!self.cache_only(), "CACHE_PULL_FORBIDDEN");
         self.run_with_timeout(&["pull", image_ref], 300).await?;
         Ok(())
     }
@@ -449,6 +477,9 @@ impl DockerAdapter {
     /// Verify that the local image's content digest matches the digest pinned in
     /// the signed manifest. Tag fallback is never accepted.
     pub async fn verify_digest(&self, image_ref: &str) -> anyhow::Result<()> {
+        if self.cache_only() {
+            return self.verify_cached_image(image_ref).await;
+        }
         let requested = image_ref
             .rsplit_once("@sha256:")
             .map(|(_, digest)| format!("sha256:{digest}"))
@@ -499,7 +530,13 @@ impl DockerAdapter {
         let id = parts.next().unwrap_or_default().to_string();
         let running = parts.next().unwrap_or("false") == "true";
         let image = parts.next().unwrap_or_default().to_string();
-        let host_port = self.port_of(name).await.ok().flatten();
+        // The pinned path reads its port and network from one ID-bound
+        // inspection. A separate lookup by name could race a replacement.
+        let host_port = if self.network_pinned() {
+            None
+        } else {
+            self.port_of(name).await.ok().flatten()
+        };
         Ok(Some(ContainerInfo {
             id,
             running,
@@ -613,29 +650,65 @@ impl DockerAdapter {
         token_file: Option<&Path>,
         extra_labels: &[String],
     ) -> anyhow::Result<String> {
-        // Eight parameters, all of them inputs to a single docker create. The
-        // caller-supplied labels are grouped with env and the token file as
-        // "what this call adds to the container" rather than being a separate
-        // concept; they are kept as distinct parameters because merging them
-        // would need a new type purely to satisfy an arity lint.
         #![allow(clippy::too_many_arguments)]
+        self.create_and_start_guarded(
+            workload,
+            image_ref,
+            container_port,
+            node_id,
+            extra_env,
+            extra_labels,
+            || Ok(()),
+            || Ok(token_file.map(Path::to_path_buf)),
+        )
+        .await
+        .map(|(id, _)| id)
+    }
+
+    /// The supervisor supplies a live cancellation check and defers publishing
+    /// credentials until admission and ownership checks have succeeded.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn create_and_start_guarded(
+        &self,
+        workload: &DesiredWorkload,
+        image_ref: &str,
+        container_port: u16,
+        node_id: uuid::Uuid,
+        extra_env: &BTreeMap<String, String>,
+        extra_labels: &[String],
+        ensure_active: impl Fn() -> anyhow::Result<()>,
+        publish_tokens: impl FnOnce() -> anyhow::Result<Option<std::path::PathBuf>>,
+    ) -> anyhow::Result<(String, Option<u16>)> {
+        ensure_active()?;
+        self.check_probe_workload(workload, container_port)?;
         validate_env_budget(extra_env)?;
+        self.check_network_labels(extra_labels)?;
+        if self.cache_only() {
+            // Recheck at the destructive boundary. This also covers direct
+            // adapter calls and eviction while fetching the workload env.
+            anyhow::ensure!(
+                workload.backend.image_ref == image_ref,
+                "CACHE_REFERENCE_MISMATCH"
+            );
+            self.verify_cached_image(image_ref).await?;
+            ensure_active()?;
+        }
         let name = container_name(node_id, workload.instance_id);
-        // Ownership is decided before anything is removed. `Foreign` is a hard
-        // failure: the installation that owns this name is running, and taking
-        // it over would be exactly the cross-installation collision this guard
-        // exists to prevent.
-        match self.remove_owned_if_present(&name).await? {
-            Ownership::Absent | Ownership::Ours => {}
-            Ownership::Foreign => {
-                anyhow::bail!(
-                    "CONTAINER_OWNERSHIP_CONFLICT: a container named {name} already exists and \
+        if self.network_pinned() {
+            // Never replace an existing instance on this path, even one with
+            // our installation label. It must be adopted or drained first.
+            anyhow::ensure!(
+                matches!(self.inspect(&name).await, Ok(None)),
+                CacheRejection::network_mismatch()
+            );
+        } else if self.remove_owned_if_present(&name).await? == Ownership::Foreign {
+            anyhow::bail!(
+                "CONTAINER_OWNERSHIP_CONFLICT: a container named {name} already exists and \
                      was not created by this installation (no matching {INSTALLATION_LABEL}). \
                      It was left running. Another OpsWeave installation sharing this node id \
                      owns it - give each installation its own node identity, or remove that \
                      container deliberately if it is a leftover."
-                )
-            }
+            )
         }
         let installation_label = self.installation_label();
         if installation_label.is_none() {
@@ -697,8 +770,6 @@ impl DockerAdapter {
             tmpfs.clone(),
             "--restart".to_string(),
             "no".to_string(),
-            "--publish".to_string(),
-            publish.clone(),
             "--env".to_string(),
             env_instance.clone(),
             "--env".to_string(),
@@ -706,6 +777,16 @@ impl DockerAdapter {
             "--env".to_string(),
             env_version.clone(),
         ];
+        if let Some(probe) = &self.private_binding {
+            args.extend([
+                "--ip".to_string(),
+                probe.ip.to_string(),
+                "--security-opt".to_string(),
+                format!("apparmor={}", probe.profile),
+            ]);
+        } else {
+            args.extend(["--publish".to_string(), publish]);
+        }
         for label in extra_labels {
             // Reject a malformed label rather than letting docker create the
             // container with a label nobody can query for later.
@@ -723,7 +804,19 @@ impl DockerAdapter {
             args.push("--env".to_string());
             args.push(format!("{key}={value}"));
         }
-        if let Some(token_file) = token_file {
+        if self.cache_only() {
+            args.push("--label".to_string());
+            args.push(format!("opsweave.cache-generation={}", workload.generation));
+        }
+        if let Some(network) = &self.cache_network_id {
+            // Reconfirm the pin after the ownership check and before the
+            // supervisor publishes any token files.
+            ensure_active()?;
+            self.check_cache_network().await?;
+            args.push(format!("--network={network}"));
+        }
+        ensure_active()?;
+        if let Some(token_file) = publish_tokens()? {
             let token_dir = token_file
                 .parent()
                 .ok_or_else(|| anyhow!("token file has no parent directory"))?;
@@ -733,15 +826,52 @@ impl DockerAdapter {
                 token_dir.display()
             ));
         }
+        // If the image vanished after inspection, fail instead of letting
+        // Docker implicitly fetch a replacement behind the verifier.
+        args.push("--pull=never".to_string());
         args.push(image_ref.to_string());
         let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
         let args = arg_refs;
+        ensure_active()?;
         let id = self.run(&args).await?;
-        self.run(&["start", &name]).await?;
         if id.is_empty() {
             return Err(anyhow!("docker create returned no container id"));
         }
-        Ok(id)
+        if self.network_pinned() {
+            // A full ID is the only safe cleanup handle after create. Never
+            // infer it from the name, including on a timeout or cancellation.
+            anyhow::ensure!(cache::full_id(&id), "CACHE_NETWORK_MISMATCH");
+            let startup = async {
+                ensure_active()?;
+                self.check_probe_identity(&id, workload, node_id).await?;
+                self.verify_owned_network(&id, None).await?;
+                ensure_active()?;
+                self.run(&["start", &id]).await?;
+                ensure_active()?;
+                let host_port = self.verify_owned_network(&id, Some(container_port)).await?;
+                anyhow::ensure!(
+                    host_port.is_some() == self.private_binding.is_none(),
+                    "CACHE_NETWORK_MISMATCH"
+                );
+                ensure_active()?;
+                Ok::<_, anyhow::Error>(host_port)
+            }
+            .await;
+            return match startup {
+                Ok(host_port) => Ok((id, host_port)),
+                Err(reason) => match self.stop_and_remove_owned(&id).await {
+                    Ok(Ownership::Ours | Ownership::Absent) => Err(reason),
+                    _ if self.private_binding.is_some() => {
+                        Err(reason.context(UnconfirmedProbeCleanup(id)))
+                    }
+                    _ => Err(reason.context("CONTAINER_CLEANUP_UNCONFIRMED")),
+                },
+            };
+        }
+        ensure_active()?;
+        self.run(&["start", if self.cache_only() { &id } else { &name }])
+            .await?;
+        Ok((id, None))
     }
 
     /// Every container this *installation* manages on `node_id`.
@@ -808,6 +938,14 @@ impl DockerAdapter {
                 return Ok(Ownership::Foreign);
             }
             Ownership::Ours => {}
+        }
+        if self.network_pinned() && cache::full_id(name) {
+            // Docker can also resolve a string as a name. Do not destroy a
+            // different container if it was named after a now-absent ID.
+            anyhow::ensure!(
+                probe.container_id.as_deref() == Some(name),
+                "CACHE_NETWORK_MISMATCH"
+            );
         }
         // By id, for the same reason as `remove_owned_if_present`: the name can
         // be reassigned between the decision and the stop.
@@ -910,7 +1048,7 @@ pub fn container_name(node_id: uuid::Uuid, instance_id: uuid::Uuid) -> String {
 /// which reads as a product failure and is not. One lock for the whole file costs
 /// a few seconds and makes those timeouts real hang detectors again.
 #[cfg(test)]
-async fn serial_docker_test() -> tokio::sync::MutexGuard<'static, ()> {
+pub(crate) async fn serial_docker_test() -> tokio::sync::MutexGuard<'static, ()> {
     // Async, not std: the guard is held across the awaits inside each test, and
     // a `std::sync::MutexGuard` there is a blocking-across-await bug that
     // clippy correctly refuses.

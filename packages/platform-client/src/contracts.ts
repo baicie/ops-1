@@ -205,6 +205,8 @@ export interface NodeView {
     memoryTotalBytes?: number | null;
     filesystemUsedBytes?: number | null;
     filesystemTotalBytes?: number | null;
+    networkRxBytesPerSecond?: number | null;
+    networkTxBytesPerSecond?: number | null;
   } | null;
   enrolledAt: string;
   revokedAt?: string | null;

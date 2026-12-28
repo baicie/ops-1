@@ -9,8 +9,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 5199,
-      "sha256": "36a25b8f444c648a0e1e97a78e0e547286fdebaf3b5e1822a31217ead653983e"
+      "bytes": 5136,
+      "sha256": "8262bfaa92fb97f225fee7047be5d810697d99957e9f260de86f435cbfc5b802"
     },
     {
       "path": "VERSION.md",
@@ -79,8 +79,8 @@
     },
     {
       "path": "docs/08-incremental-migration.md",
-      "bytes": 4345,
-      "sha256": "d6f592f3fab04afc35f340638f418aa059c4e8f3a3fe4720a10d6c5514ec7e11"
+      "bytes": 4282,
+      "sha256": "edd28191085d615617a32ce9c7c7f01c9609edd1f11135c9aaaf56fedc332ef7"
     },
     {
       "path": "docs/09-interaction-state-matrix.md",
@@ -104,13 +104,13 @@
     },
     {
       "path": "prompts/00-MASTER-MISSION.md",
-      "bytes": 6524,
-      "sha256": "88af4fb90ab1957e85e77a26532f5fe1749469a38dc1b7b319a2a24c03e52ba2"
+      "bytes": 6498,
+      "sha256": "e9afc77d36224dfd326d7c72f8eaebfb94f7479c70b2cc40fb29093e855dd3ea"
     },
     {
       "path": "prompts/01-BASELINE-AUDIT.md",
-      "bytes": 2292,
-      "sha256": "9e1be299648b7e368dab7e15a2ecca138b30a9d5fed598d42b6d14bc4c6088b7"
+      "bytes": 2299,
+      "sha256": "87e58971dbbbe2bbb49c2e1e0d1715077fa57e1a022e2685fb9c6441e3c453f6"
     },
     {
       "path": "prompts/02-DESIGN-SYSTEM.md",

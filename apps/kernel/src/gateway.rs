@@ -346,11 +346,9 @@ async fn empty_route_cause(state: &AppState, plugin_id: &str) -> &'static str {
     }
 }
 
-async fn route_candidates(state: &AppState, plugin_id: &str) -> AppResult<Vec<RouteRow>> {
-    let rows = sqlx::query_as::<_, RouteRow>(
-        r#"
-        SELECT i.id AS instance_id, i.node_id, n.data_endpoint, n.data_token,
-               p.manifest, r.generation, r.plugin_id, r.version
+// Keep public and internal routing on exactly the same trust and readiness
+// predicates. Internal operations additionally pin a specific placement.
+const ROUTABLE: &str = r#"
         FROM kernel.activation_revisions r
         JOIN kernel.plugin_deployments d ON d.id = r.deployment_id
         JOIN kernel.plugin_packages p ON p.package_id = r.package_id
@@ -364,16 +362,78 @@ async fn route_candidates(state: &AppState, plugin_id: &str) -> AppResult<Vec<Ro
           AND i.desired_action = 'START'
           AND n.revoked_at IS NULL
           AND n.status = 'READY'
-          AND n.last_seen_at > now() - ($2 || ' seconds')::interval
+          AND n.last_seen_at > clock_timestamp() - make_interval(secs => $2::bigint::double precision)
           AND n.data_endpoint IS NOT NULL
+"#;
+
+async fn route_candidates(state: &AppState, plugin_id: &str) -> AppResult<Vec<RouteRow>> {
+    let rows = sqlx::query_as::<_, RouteRow>(&format!(
+        r#"
+        SELECT i.id AS instance_id, i.node_id, n.data_endpoint, n.data_token,
+               p.manifest, r.generation, r.plugin_id, r.version
+        {ROUTABLE}
         ORDER BY i.slot
         "#,
-    )
+    ))
     .bind(plugin_id)
     .bind(state.config.node_stale_seconds)
     .fetch_all(&state.db)
     .await?;
     Ok(rows)
+}
+
+#[cfg(feature = "business-ops")]
+#[derive(FromRow)]
+pub(crate) struct PinnedRoute {
+    pub instance_id: Uuid,
+    pub node_id: Uuid,
+    pub node_generation: i64,
+    pub generation: i64,
+    pub version: String,
+    pub data_endpoint: String,
+    pub data_token: String,
+    pub route_key: String,
+    pub valid_until: chrono::DateTime<chrono::Utc>,
+}
+
+#[cfg(feature = "business-ops")]
+pub(crate) async fn pinned_route(
+    db: &mut sqlx::PgConnection,
+    config: &crate::config::Config,
+    plugin: &str,
+    node: Uuid,
+    lock: bool,
+) -> AppResult<Option<PinnedRoute>> {
+    let share = if lock {
+        " FOR SHARE OF r,d,p,tp,i,n"
+    } else {
+        ""
+    };
+    let route = sqlx::query_as::<_, PinnedRoute>(&format!(
+        r#"
+        SELECT i.id AS instance_id,i.node_id,n.generation AS node_generation,
+               r.generation,r.version,n.data_endpoint,n.data_token,
+               concat_ws('/',i.id,n.generation,r.id,r.generation,r.package_id) AS route_key,
+               LEAST(n.last_seen_at + make_interval(secs => $2::bigint::double precision),
+                     clock_timestamp()+interval '5 seconds') AS valid_until
+        {ROUTABLE}
+          AND i.node_id=$3 AND d.plugin_id=$1 AND p.plugin_id=$1
+          AND d.package_id=r.package_id AND p.version=r.version AND n.data_token<>''
+          AND p.status='INSTALLED' AND p.signature_state='VERIFIED'
+          AND d.version=r.version AND d.desired_replicas=1 AND i.slot=0
+          AND i.deployment_generation=d.generation
+          AND jsonb_typeof(d.placement->'nodeSelector')='object'
+          AND (d.placement->'nodeSelector') <> '{{}}'::jsonb
+          AND n.labels @> (d.placement->'nodeSelector')
+        ORDER BY i.slot,i.id LIMIT 1{share}"#
+    ))
+    .bind(plugin)
+    .bind(config.node_stale_seconds)
+    .bind(node)
+    .fetch_optional(db)
+    .await?;
+    Ok(route
+        .filter(|r| crate::nodes::validate_node_data_endpoint(config, &r.data_endpoint).is_ok()))
 }
 
 #[cfg(test)]

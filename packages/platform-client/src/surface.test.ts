@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DENY_ACCESS, canEnterSurface, legacyRedirect, normalizeAccess, readAccess, type AccessInfo } from './surface';
+import { DENY_ACCESS, canEnterSurface, legacyRedirect, normalizeAccess, readAccess, type AccessInfo } from './core/access';
 
 const WORKSPACE_ONLY = { allowedSurfaces: ['workspace'], capabilities: ['workspace:access'] };
 const BOTH = {

@@ -1,0 +1,35 @@
+.pl-page, .pl-page :is(.panel, .panel-head > div, .pipeline-identity, .toolbar-search) { min-width: 0; overflow-wrap: anywhere; }
+.pl-page .nd-feedback:empty { display: none; }
+.pl-page :is(.panel-head, .pagination-row) { flex-wrap: wrap; }
+.pl-page .pl-list { overflow: visible; }
+.pl-page .pl-primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ow-control-md);
+  padding: 0 14px;
+  background: var(--ow-accent);
+  color: var(--ow-accent-text);
+  font-weight: 600;
+  border-radius: var(--ow-radius-control);
+}
+.pl-page :is(a, summary, .pipeline-flow):focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
+.pl-page .pl-digest { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; min-width: 0; }
+.pl-page .pl-digest code { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+.pl-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pl-table :is(th, td) { padding: 12px 14px; text-align: start; font-size: var(--ow-type-meta); }
+.pl-table :is(td, th):first-child { width: 35%; }
+.pl-table td { border-top: 1px solid var(--ow-border); }
+.pl-table .text-link { display: block; white-space: normal; overflow-wrap: anywhere; }
+.pl-table .nd-actions { width: 64px; }
+.pl-table tbody tr:hover { background: var(--ow-surface-2); }
+.pl-page .flow-step strong { white-space: normal; }
+@media (max-width: 768px) {
+  .pl-table, .pl-table tbody { display: block; }
+  .pl-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .pl-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; border-top: 1px solid var(--ow-border); padding: 8px; }
+  .pl-table td { display: block; border: none; padding: 6px; }
+  .pl-table td:first-child { grid-column: 1 / -1; padding-inline-end: 52px; width: auto; }
+  .pl-table .nd-actions { position: absolute; inset-inline-end: 0; top: 4px; }
+  .pl-table td[data-label]::before { content: attr(data-label); display: block; color: var(--ow-text-muted); }
+  .pl-table.job-mini-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

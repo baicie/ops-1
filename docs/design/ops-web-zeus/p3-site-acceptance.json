@@ -1,0 +1,907 @@
+{
+  "c5": "468d1cc5dbb0cc601359258460ac921bc9807175a1e7da1117374dc8f8712b1d",
+  "inputs": {
+    "product": "f61efebb36b1b2db68f72c4e2fa507e5878726014a4e96cdfd1fe5f840e698b2",
+    "source": "4ef22fc32679306b83a84acb7ce093a9fe1da41ea4500ab76eb2f1150d17b660",
+    "files": {
+      "tests/acceptance/p3-single-target.mjs": "06432c4f33174bd77e2a37f7528f473a59b79c1f63d48900a8f4baac7d92d2ab",
+      "tests/acceptance/p3-single-browser.mjs": "0e980344c3949099a8772f9633e5bf6fc869fb6b375bac0c80fc178411c01239",
+      "tests/acceptance/cluster-observation-local.py": "72d6e8157d38b6dfe85e2d50bbae8bbede439667494adf4e2f6b5fa87dbfda3b",
+      "scripts/build-http-probe-plugin.sh": "cb68ad7902d46071948d82894b071eab6585b19a758675fb3c176474c2e20ce4",
+      "plugins/http-probe/manifest.template.json": "a642fe4f7396d117e6dd18175175a9cf2f367183cf00e9dd502be0d66eb9c596",
+      "plugins/http-probe/backend/identity.mjs": "cc916d6c3916b18793a0dd6bda6714f7abfe409f4ecd86b03fd26c289b953580",
+      "plugins/http-probe/backend/probe.mjs": "191af049f20ab07e8befbd575f634a5c323072a3d57e091e7303a6593424fc38",
+      "plugins/http-probe/backend/server.mjs": "caec312a9022ca65f1a67a054e318a2bc8cc7ae78b4ece087f7bcc8672d600a8",
+      "plugins/http-probe/backend/package-lock.json": "d9d278ce3dbfa40882179f85c201d4008de7cd9dd40eb21d4eea7f31e5db3a57",
+      "plugins/http-probe/backend/package.json": "402949560e1d0b88ffc94d9bcee07440ea09ad1aa2747b5634d52a640665acde"
+    }
+  },
+  "releaseApproval": false,
+  "existingBusinessTargeted": false,
+  "receiptSha256": "f9de1472a9e8860005f3cd5e9e6a8c7fecc79fa044501d47b0aac6b0d16d780d",
+  "run": {
+    "unit": "ow-p3-site-7ba84f8009d7",
+    "profile": "opsweave-p3-d480e77c2ac25a50da08c032",
+    "code": "5f0f94fc72075879db760ccaa4a2ef9727b6ea87fa5216474b21898bef2cd8fe",
+    "hostOrdinal": 3,
+    "files": {
+      "start.sh": "b1a73cf4db37bf25268126a40811cd36684ec15f4c51b9cf20bb486bcfe48dd8",
+      "entry.sh": "2714f6a02da87e07fd1511b5007f189f5b36ad7266ea4148716a2e1cbb136b82",
+      "inside.py": "50cbf605f8e50e06b4277ef10d8967d5f23cab61814158521e8266f61f853fc2",
+      "base.py": "d2a649cd8ff73b6b3cfd01c2a8393cf20be90a7a967419e506417bb4c5fac68b",
+      "offline.py": "3eb1c2d8454cda91e4428f46b1d1095f82337a8e7d6844109639e2f0cf229ee4",
+      "policy.py": "c0ba1e211dec8b7f6798dcae0465cbbbe46780167917e8792d49ac594e0476a3",
+      "mux.py": "aead20a1a5f60309093dcc163a66f09453419c4b569caeabd5b834f0a2e09c60",
+      "live.py": "dfd5fee77338012466e3b8a1256c78342f5bd435cd00eb6ab6828f3c7206aa1d",
+      "metadata.json": "318b66052929982ff48ef4b1a00ed34527283ef5bb02721236776f68ea1950f2",
+      "public-ca.pem": "e01c9048ad9d93e9591ef1bb6870861ac81470aed9e1cdf68e7d6e914560298a",
+      "agent": "3e888e5296d1cca63a9699fa23f5c50da6f4b4e0d129253c29ea055cbd92ea4c",
+      "publisher.pub": "45f8b55aefa88ad5447be40d0895f0e3a81518b115142bfca2a6cd2bcf97d344",
+      "http-probe-0.0.1.plugin.zip": "46c4ccbd8d7b6df87ddbfd83dcfe0c7adb2e9abfe1e2d5259a7eaacc36510712",
+      "release.json": "1ee1d85b49beb7793c94738129de0df5953eb8a2a88e6f0263b0ad964498bc74",
+      "publisher.fingerprint": "4ecf21c4cedd43293dca7e6203278fe7c1a5cf32e68153f012cb23a56f8e8e9d",
+      "oci.pub.pem": "f20677dbf11677919736e809d2c83cbd7effd6226d6f3912fd7fb6e44b0f06d4",
+      "release.sig": "2b94122848cc0ccd743f15ec7b416d60301b22c06158e79bc7734b296c399d49",
+      "http-probe/layer.tar": "8a04ccb2672f94e41e7ad9c0cac9284d07f07296c98929443252833f1c21e4e4",
+      "http-probe/config.json": "f5909aacaded349c1affdce4e48ff610802b28836f9eb871a8ecb27c9d568f19",
+      "http-probe/manifest.sig": "f0779eb968e909d6d0ded60e5af12a07fd741897b05b6640c8c934799fa6fb58",
+      "http-probe/manifest.json": "608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5",
+      "p3-target/layer.tar": "0123bc96c1847e768bc270c3b8c6574b58b7e836cac26557e6ca8a53a9b22ff6",
+      "p3-target/config.json": "7689d050183d5e116f8160cae598cfe82368440effbfe5b45df5ccb0a140a102",
+      "p3-target/manifest.sig": "cc6a369a4d07d223b2541218bcda4740b892b90203b9015338689462faf36186",
+      "p3-target/manifest.json": "6f3dcac86ef3d8f73010cca2cf0bdd5ec1d4df4eddd51e9f5c5d6b360654521e",
+      "base/config.json": "dac708fce4b86c09c0e28e4ac7a2edf06c2cc8d09ab1c9fbcdbb737dde1b2ecb",
+      "base/manifest.json": "8da8d52a190dd4d2a25759d3eb8b6a1cc87137e792b8087bfcd747fc3c2cd3d9"
+    }
+  },
+  "signed": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAB7X+uTbWCAO6DB6XpezZ1OQf7enh59zYTgmPQCO+LoI=\n-----END PUBLIC KEY-----\n",
+    "signatures": {
+      "release": "2XHq5zHRJrbys/VNvE4md1196lSrE7XvAUlglMhQeKEezesobkLWMlpj9oEf/jt9eVkndBfV0PTbzNlDcNtfCg==",
+      "http-probe": "X8ZJKGXnhYi3Uc9F9xKlbMc1TBlZX6qnpkUCubfQSoG6Qyti0T2K0uw34pA35ShNZiUBqdhjIq8i73MyFdTvBA==",
+      "p3-target": "a1dvMXrjFb+/uZDw6723rSO7m9hC0MyKjbPcnjEcCtBSsfkpOjGg95Sc5icvUJ6jhp+NjhHejbj9rjEN/paVDg=="
+    },
+    "release": {
+      "base": {
+        "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+        "mediaType": "application/vnd.oci.image.layer.v1.tar",
+        "size": 131061760
+      },
+      "baseManifest": {
+        "digest": "sha256:8da8d52a190dd4d2a25759d3eb8b6a1cc87137e792b8087bfcd747fc3c2cd3d9",
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "size": 402
+      },
+      "buildDigest": "sha256:91e21e7f299616ca5c97be58f0d8defedf45119635b431530025af53651c2538",
+      "caSha256": "e01c9048ad9d93e9591ef1bb6870861ac81470aed9e1cdf68e7d6e914560298a",
+      "createdAt": "2026-12-27T13:44:13.060Z",
+      "files": {
+        "base/config.json": "sha256:dac708fce4b86c09c0e28e4ac7a2edf06c2cc8d09ab1c9fbcdbb737dde1b2ecb",
+        "base/manifest.json": "sha256:8da8d52a190dd4d2a25759d3eb8b6a1cc87137e792b8087bfcd747fc3c2cd3d9",
+        "http-probe-0.0.1.plugin.zip": "sha256:46c4ccbd8d7b6df87ddbfd83dcfe0c7adb2e9abfe1e2d5259a7eaacc36510712",
+        "http-probe/config.json": "sha256:f5909aacaded349c1affdce4e48ff610802b28836f9eb871a8ecb27c9d568f19",
+        "http-probe/layer.tar": "sha256:8a04ccb2672f94e41e7ad9c0cac9284d07f07296c98929443252833f1c21e4e4",
+        "http-probe/manifest.json": "sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5",
+        "http-probe/manifest.sig": "sha256:f0779eb968e909d6d0ded60e5af12a07fd741897b05b6640c8c934799fa6fb58",
+        "oci.pub.pem": "sha256:f20677dbf11677919736e809d2c83cbd7effd6226d6f3912fd7fb6e44b0f06d4",
+        "p3-target/config.json": "sha256:7689d050183d5e116f8160cae598cfe82368440effbfe5b45df5ccb0a140a102",
+        "p3-target/layer.tar": "sha256:0123bc96c1847e768bc270c3b8c6574b58b7e836cac26557e6ca8a53a9b22ff6",
+        "p3-target/manifest.json": "sha256:6f3dcac86ef3d8f73010cca2cf0bdd5ec1d4df4eddd51e9f5c5d6b360654521e",
+        "p3-target/manifest.sig": "sha256:cc6a369a4d07d223b2541218bcda4740b892b90203b9015338689462faf36186",
+        "publisher.fingerprint": "sha256:4ecf21c4cedd43293dca7e6203278fe7c1a5cf32e68153f012cb23a56f8e8e9d",
+        "publisher.pub": "sha256:45f8b55aefa88ad5447be40d0895f0e3a81518b115142bfca2a6cd2bcf97d344"
+      },
+      "images": {
+        "http-probe": {
+          "cmd": [
+            "/usr/local/bin/node",
+            "/app/server.mjs"
+          ],
+          "digest": "sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5",
+          "layer": {
+            "digest": "sha256:8a04ccb2672f94e41e7ad9c0cac9284d07f07296c98929443252833f1c21e4e4",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 30720
+          },
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "ref": "localhost:51479/opsweave/http-probe@sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5",
+          "size": 553
+        },
+        "p3-target": {
+          "cmd": [
+            "/usr/local/bin/node",
+            "/app/target.mjs"
+          ],
+          "digest": "sha256:6f3dcac86ef3d8f73010cca2cf0bdd5ec1d4df4eddd51e9f5c5d6b360654521e",
+          "layer": {
+            "digest": "sha256:0123bc96c1847e768bc270c3b8c6574b58b7e836cac26557e6ca8a53a9b22ff6",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 10240
+          },
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "ref": "localhost:51479/opsweave/p3-target@sha256:6f3dcac86ef3d8f73010cca2cf0bdd5ec1d4df4eddd51e9f5c5d6b360654521e",
+          "size": 553
+        }
+      },
+      "ociPublicKeyDigest": "sha256:f20677dbf11677919736e809d2c83cbd7effd6226d6f3912fd7fb6e44b0f06d4",
+      "pluginZip": "http-probe-0.0.1.plugin.zip",
+      "productionAuthorized": false,
+      "publisher": "trusted-team",
+      "publisherFingerprint": "sha256:f649838c8f21bf0db74b4ce0ae1881f6e3688322c6d2dbb9fc4ed014cd8f3368",
+      "registry": "localhost:51479",
+      "scope": "isolated-development-only",
+      "signatureAlgorithm": "Ed25519"
+    },
+    "manifests": {
+      "http-probe": {
+        "config": {
+          "digest": "sha256:f5909aacaded349c1affdce4e48ff610802b28836f9eb871a8ecb27c9d568f19",
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "size": 918
+        },
+        "layers": [
+          {
+            "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 131061760
+          },
+          {
+            "digest": "sha256:8a04ccb2672f94e41e7ad9c0cac9284d07f07296c98929443252833f1c21e4e4",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 30720
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "schemaVersion": 2
+      },
+      "p3-target": {
+        "config": {
+          "digest": "sha256:7689d050183d5e116f8160cae598cfe82368440effbfe5b45df5ccb0a140a102",
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "size": 520
+        },
+        "layers": [
+          {
+            "digest": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 131061760
+          },
+          {
+            "digest": "sha256:0123bc96c1847e768bc270c3b8c6574b58b7e836cac26557e6ca8a53a9b22ff6",
+            "mediaType": "application/vnd.oci.image.layer.v1.tar",
+            "size": 10240
+          }
+        ],
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "schemaVersion": 2
+      }
+    }
+  },
+  "events": [
+    {
+      "event": "pilot user 1000 1001"
+    },
+    {
+      "event": "newuidmap 0o4755 0"
+    },
+    {
+      "event": "newgidmap 0o4755 0"
+    },
+    {
+      "event": "profile-enforced opsweave-p3-d480e77c2ac25a50da08c032"
+    },
+    {
+      "event": "UPLOAD"
+    },
+    {
+      "event": "externalInterfaces=0"
+    },
+    {
+      "event": "net.ipv4.ip_forward = 1"
+    },
+    {
+      "event": "net.ipv6.conf.all.forwarding = 1"
+    },
+    {
+      "event": "private namespace started"
+    },
+    {
+      "event": "fresh",
+      "utc": "2026-12-27T13:46:21.274Z",
+      "rootless": true,
+      "v": "2",
+      "driver": "systemd",
+      "store": "native"
+    },
+    {
+      "event": "ed25519-verified",
+      "utc": "2026-12-27T13:46:21.862Z",
+      "release": "sha256:1ee1d85b49beb7793c94738129de0df5953eb8a2a88e6f0263b0ad964498bc74",
+      "base": "sha256:10f7b745d5b31f59cd0a3c9bced823a6050e46eefeb98eab2560847d675483be",
+      "zip": "sha256:46c4ccbd8d7b6df87ddbfd83dcfe0c7adb2e9abfe1e2d5259a7eaacc36510712"
+    },
+    {
+      "event": "loading",
+      "utc": "2026-12-27T13:46:22.551Z"
+    },
+    {
+      "event": "load-result",
+      "utc": "2026-12-27T13:46:26.274Z",
+      "value": "Loaded image: localhost:51479/opsweave/http-probe:0.0.1\nLoaded image: localhost:51479/opsweave/p3-target:0.0.1"
+    },
+    {
+      "event": "immutable",
+      "utc": "2026-12-27T13:46:26.303Z",
+      "name": "http-probe",
+      "ref": "localhost:51479/opsweave/http-probe@sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5"
+    },
+    {
+      "event": "immutable",
+      "utc": "2026-12-27T13:46:26.365Z",
+      "name": "p3-target",
+      "ref": "localhost:51479/opsweave/p3-target@sha256:6f3dcac86ef3d8f73010cca2cf0bdd5ec1d4df4eddd51e9f5c5d6b360654521e"
+    },
+    {
+      "event": "isolated",
+      "utc": "2026-12-27T13:46:26.485Z",
+      "interfaces": [
+        "lo",
+        "br-d6796e9f57f0"
+      ],
+      "defaultRoutes": 0,
+      "internal": true,
+      "id": "d6796e9f57f0385032df1dbbab34c697e802f771f569368b609d3e122d6d610e",
+      "bridgeFilter": true
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:46:27.997Z",
+      "role": "preflight-p3-target",
+      "id": "86f042d12b037e380fbcea8694a2a8d6dbeac69b3f2005dfc279375f779aa372",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:46:29.438Z",
+      "role": "preflight-http-probe",
+      "id": "a7385ee128258bcc532cd57e5039ff9137804876e62cdb5b6b3722cedae68bdd",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "egress",
+      "utc": "2026-12-27T13:46:30.730Z",
+      "allowed": "connect",
+      "denied": "timeout",
+      "forwarded": 4,
+      "blocked": 2,
+      "listening": [
+        8443,
+        8444
+      ]
+    },
+    {
+      "event": "await-enrollment",
+      "utc": "2026-12-27T13:46:31.089Z"
+    },
+    {
+      "at": "2026-12-27T13:46:31.539Z",
+      "elapsedMs": 87,
+      "event": "start",
+      "kernel": "504c8f3d8a380cf215229cfd896fb3fe61681f9328f840ce4c9569285286bf7d",
+      "opsctl": "71026369f7acdc73ac1630da58af36215a8227070a7f63c7d60caa2b5dbe9458",
+      "browser": "0e980344c3949099a8772f9633e5bf6fc869fb6b375bac0c80fc178411c01239",
+      "app": "367fad4248d764c0671ba2de8fa8099a44a916c9d43a98fb15a3d082c356347b",
+      "controller": "7b1ea5b3d3ab2b7e54f241b2605e378ebc3c254fb3696a89317bfc5f2bf05b8a",
+      "bundle": "sha256:46c4ccbd8d7b6df87ddbfd83dcfe0c7adb2e9abfe1e2d5259a7eaacc36510712",
+      "publisher": "sha256:f649838c8f21bf0db74b4ce0ae1881f6e3688322c6d2dbb9fc4ed014cd8f3368",
+      "imageDigest": "sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5"
+    },
+    {
+      "at": "2026-12-27T13:46:35.199Z",
+      "elapsedMs": 3745,
+      "event": "database-ready",
+      "transport": "private-unix-socket",
+      "version": "170010"
+    },
+    {
+      "at": "2026-12-27T13:46:35.341Z",
+      "elapsedMs": 3887,
+      "event": "starting",
+      "mode": "off",
+      "invalidPolicy": false
+    },
+    {
+      "at": "2026-12-27T13:46:37.966Z",
+      "elapsedMs": 6512,
+      "event": "ready",
+      "mode": "off"
+    },
+    {
+      "at": "2026-12-27T13:46:43.545Z",
+      "elapsedMs": 12090,
+      "event": "access",
+      "actor": "manager",
+      "action": "grant-manage"
+    },
+    {
+      "at": "2026-12-27T13:46:43.822Z",
+      "elapsedMs": 12368,
+      "event": "access",
+      "actor": "reader",
+      "action": "grant-read"
+    },
+    {
+      "at": "2026-12-27T13:46:43.872Z",
+      "elapsedMs": 12417,
+      "event": "enroll"
+    },
+    {
+      "event": "node-listening",
+      "utc": "2026-12-27T13:46:44.249Z"
+    },
+    {
+      "at": "2026-12-27T13:46:44.367Z",
+      "elapsedMs": 12913,
+      "event": "starting",
+      "mode": "collect",
+      "invalidPolicy": false
+    },
+    {
+      "at": "2026-12-27T13:46:44.580Z",
+      "elapsedMs": 13125,
+      "event": "ready",
+      "mode": "collect"
+    },
+    {
+      "event": "node-diagnostics",
+      "utc": "2026-12-27T13:46:55.681Z",
+      "tags": [],
+      "notices": [],
+      "lines": 5
+    },
+    {
+      "event": "inventory",
+      "utc": "2026-12-27T13:46:55.703Z",
+      "containers": "running"
+    },
+    {
+      "at": "2026-12-27T13:46:57.041Z",
+      "elapsedMs": 25587,
+      "event": "deployed",
+      "nodeId": "f30606fb-226e-464c-82d3-93c3e0cd994e",
+      "nodeGeneration": 1,
+      "deploymentId": "e8ae606c-7ffb-44b4-bc0d-32049a353bec",
+      "deploymentGeneration": 1,
+      "activationId": "c02dfbf7-e35b-4cbb-a374-6c803f81ae19",
+      "revision": 1,
+      "instanceId": "7fc804c2-dd74-4f71-8b86-490598775abf",
+      "containerId": "334e6d6a0b01ca5c100b9f7dd37ae4f3fb3791d4f1e298edfb50c1ad4ed0854e",
+      "imageDigest": "sha256:608e8d3bf32a079edbedd450832d952a68f2cce46fa420960e77cfb0bc284af5",
+      "signatureState": "VERIFIED",
+      "plugin": "opsweave.http-probe",
+      "version": "0.0.1",
+      "replicas": 1,
+      "slot": 0,
+      "targets": 0,
+      "attempts": 0,
+      "policyTargets": 1,
+      "keyReused": true
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:46:57.171Z",
+      "role": "probe",
+      "id": "334e6d6a0b01ca5c100b9f7dd37ae4f3fb3791d4f1e298edfb50c1ad4ed0854e",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "target-boot",
+      "utc": "2026-12-27T13:46:58.407Z",
+      "entries": [
+        {
+          "event": "server-ready",
+          "at": "2026-12-27T13:46:58.260Z"
+        }
+      ],
+      "exit": null
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:46:58.425Z",
+      "role": "target",
+      "id": "3459a42f356b956de6a24b15da08f6cf9e8d393ba2d9dc737dca471610a477e9",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "target-ready",
+      "utc": "2026-12-27T13:46:58.452Z"
+    },
+    {
+      "at": "2026-12-27T13:46:58.796Z",
+      "elapsedMs": 27341,
+      "event": "denied",
+      "anonymous": 401,
+      "ungranted": 403,
+      "readerConfig": 403,
+      "readerPut": 403,
+      "missingCsrf": 403,
+      "targets": 0,
+      "attempts": 0
+    },
+    {
+      "at": "2026-12-27T13:46:58.959Z",
+      "elapsedMs": 27504,
+      "event": "registered",
+      "revision": 1,
+      "replay": "UNCHANGED",
+      "targets": 1
+    },
+    {
+      "at": "2026-12-27T13:47:00.273Z",
+      "elapsedMs": 28819,
+      "event": "settled",
+      "mode": "normal",
+      "seq": 1,
+      "generation": 1,
+      "epoch": 1,
+      "attemptId": "f8801081-c174-499a-8238-f53b79ed5389",
+      "phase": "SETTLED",
+      "reason": "HTTP_OK",
+      "durationMs": 41,
+      "code": 200,
+      "scheduledAt": "2026-12-27T13:46:58.855Z",
+      "claimedAt": "2026-12-27T13:46:59.493Z",
+      "observedAt": "2026-12-27T13:46:59.709Z",
+      "occurredAt": "2026-12-27T13:46:59.767Z",
+      "deadlineAt": "2026-12-27T13:47:05.493Z"
+    },
+    {
+      "at": "2026-12-27T13:47:04.604Z",
+      "elapsedMs": 33149,
+      "event": "ui",
+      "seq": 1,
+      "mode": "normal",
+      "state": "HEALTHY",
+      "alert": null,
+      "startedAt": "2026-12-27T13:47:00.966Z",
+      "visibleAt": "2026-12-27T13:47:03.630Z",
+      "closedAt": "2026-12-27T13:47:04.563Z",
+      "reads": 1,
+      "documents": 1,
+      "chromium": "156.0.8078.4",
+      "asOf": "2026-12-27T13:47:03.462Z",
+      "images": 6,
+      "observedToUiMs": 3921,
+      "occurredToUiMs": 3863,
+      "lastHttpAt": "2026-12-27T13:46:59.767Z",
+      "browserExited": true
+    },
+    {
+      "at": "2026-12-27T13:47:30.135Z",
+      "elapsedMs": 58679,
+      "event": "settled",
+      "mode": "failure",
+      "seq": 2,
+      "generation": 1,
+      "epoch": 1,
+      "attemptId": "b4f44561-f123-4597-bfc3-b18afac7d814",
+      "phase": "SETTLED",
+      "reason": "HTTP_STATUS",
+      "durationMs": 6,
+      "code": 503,
+      "scheduledAt": "2026-12-27T13:47:28.855Z",
+      "claimedAt": "2026-12-27T13:47:29.489Z",
+      "observedAt": "2026-12-27T13:47:29.595Z",
+      "occurredAt": "2026-12-27T13:47:29.657Z",
+      "deadlineAt": "2026-12-27T13:47:35.489Z"
+    },
+    {
+      "at": "2026-12-27T13:47:36.261Z",
+      "elapsedMs": 64805,
+      "event": "ui",
+      "seq": 2,
+      "mode": "failure",
+      "state": "UNHEALTHY",
+      "alert": "active",
+      "startedAt": "2026-12-27T13:47:31.399Z",
+      "visibleAt": "2026-12-27T13:47:35.056Z",
+      "closedAt": "2026-12-27T13:47:36.210Z",
+      "reads": 1,
+      "documents": 1,
+      "chromium": "156.0.8078.4",
+      "asOf": "2026-12-27T13:47:34.926Z",
+      "images": 6,
+      "observedToUiMs": 5461,
+      "occurredToUiMs": 5399,
+      "lastHttpAt": "2026-12-27T13:47:29.657Z",
+      "browserExited": true
+    },
+    {
+      "at": "2026-12-27T13:48:02.765Z",
+      "elapsedMs": 91308,
+      "event": "settled",
+      "mode": "timeout",
+      "seq": 3,
+      "generation": 1,
+      "epoch": 1,
+      "attemptId": "64dad02c-c2da-41ab-be4e-5f932e5b7f0f",
+      "phase": "SETTLED",
+      "reason": "TIMEOUT",
+      "durationMs": 3000,
+      "code": null,
+      "scheduledAt": "2026-12-27T13:47:58.855Z",
+      "claimedAt": "2026-12-27T13:47:59.490Z",
+      "observedAt": "2026-12-27T13:48:02.579Z",
+      "occurredAt": "2026-12-27T13:48:02.642Z",
+      "deadlineAt": "2026-12-27T13:48:05.490Z"
+    },
+    {
+      "at": "2026-12-27T13:48:08.009Z",
+      "elapsedMs": 96552,
+      "event": "ui",
+      "seq": 3,
+      "mode": "timeout",
+      "state": "UNKNOWN",
+      "alert": "unconfirmed",
+      "startedAt": "2026-12-27T13:48:03.746Z",
+      "visibleAt": "2026-12-27T13:48:06.901Z",
+      "closedAt": "2026-12-27T13:48:07.981Z",
+      "reads": 1,
+      "documents": 1,
+      "chromium": "156.0.8078.4",
+      "asOf": "2026-12-27T13:48:06.644Z",
+      "images": 6,
+      "observedToUiMs": 4322,
+      "occurredToUiMs": 4259,
+      "lastHttpAt": "2026-12-27T13:47:29.657Z",
+      "browserExited": true
+    },
+    {
+      "at": "2026-12-27T13:48:30.117Z",
+      "elapsedMs": 118659,
+      "event": "settled",
+      "mode": "recovery",
+      "seq": 4,
+      "generation": 1,
+      "epoch": 1,
+      "attemptId": "62c1b28e-abf8-451c-abfd-37556c15bd6d",
+      "phase": "SETTLED",
+      "reason": "HTTP_OK",
+      "durationMs": 4,
+      "code": 200,
+      "scheduledAt": "2026-12-27T13:48:28.855Z",
+      "claimedAt": "2026-12-27T13:48:29.491Z",
+      "observedAt": "2026-12-27T13:48:29.589Z",
+      "occurredAt": "2026-12-27T13:48:29.654Z",
+      "deadlineAt": "2026-12-27T13:48:35.491Z"
+    },
+    {
+      "at": "2026-12-27T13:48:35.562Z",
+      "elapsedMs": 124104,
+      "event": "ui",
+      "seq": 4,
+      "mode": "recovery",
+      "state": "HEALTHY",
+      "alert": null,
+      "startedAt": "2026-12-27T13:48:31.196Z",
+      "visibleAt": "2026-12-27T13:48:34.157Z",
+      "closedAt": "2026-12-27T13:48:35.503Z",
+      "reads": 1,
+      "documents": 1,
+      "chromium": "156.0.8078.4",
+      "asOf": "2026-12-27T13:48:34.048Z",
+      "images": 6,
+      "observedToUiMs": 4568,
+      "occurredToUiMs": 4503,
+      "lastHttpAt": "2026-12-27T13:48:29.654Z",
+      "browserExited": true
+    },
+    {
+      "at": "2026-12-27T13:48:35.944Z",
+      "elapsedMs": 124486,
+      "event": "disabled",
+      "revision": 2,
+      "schedulerEnabled": false
+    },
+    {
+      "at": "2026-12-27T13:48:36.475Z",
+      "elapsedMs": 125017,
+      "event": "access",
+      "actor": "reader",
+      "action": "revoke"
+    },
+    {
+      "at": "2026-12-27T13:49:01.075Z",
+      "elapsedMs": 149617,
+      "event": "stopped",
+      "attempts": 4,
+      "targets": 1,
+      "settled": 4,
+      "missed": 0,
+      "nextSlotChecked": true,
+      "readerAfterRevoke": 403,
+      "images": 24,
+      "imageManifest": "58d23c7e60eff20b6a5bf2728b550e8661dad2ee4ed4078e168d4a59b749720f",
+      "browserlessClaims": 3,
+      "apiChecks": 50,
+      "clusterCliChecks": 5
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:49:01.176Z",
+      "role": "probe-final",
+      "id": "334e6d6a0b01ca5c100b9f7dd37ae4f3fb3791d4f1e298edfb50c1ad4ed0854e",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "runtime",
+      "utc": "2026-12-27T13:49:01.194Z",
+      "role": "target-final",
+      "id": "3459a42f356b956de6a24b15da08f6cf9e8d393ba2d9dc737dca471610a477e9",
+      "uid": "65532",
+      "cpu": "25000 100000",
+      "memory": "134217728",
+      "pids": "256",
+      "noNewPrivileges": true,
+      "capabilities": 0,
+      "seccomp": 2,
+      "readOnly": true,
+      "profileEnforced": true,
+      "publishedPorts": 0
+    },
+    {
+      "event": "target-trace",
+      "utc": "2026-12-27T13:49:01.215Z",
+      "data": [
+        {
+          "event": "server-ready",
+          "at": "2026-12-27T13:46:58.260Z"
+        },
+        {
+          "event": "hit",
+          "seq": 1,
+          "status": 200,
+          "at": "2026-12-27T13:46:59.764Z"
+        },
+        {
+          "event": "hit",
+          "seq": 2,
+          "status": 503,
+          "at": "2026-12-27T13:47:29.656Z"
+        },
+        {
+          "event": "hit",
+          "seq": 3,
+          "status": null,
+          "at": "2026-12-27T13:47:59.644Z"
+        },
+        {
+          "event": "hit",
+          "seq": 4,
+          "status": 200,
+          "at": "2026-12-27T13:48:29.654Z"
+        }
+      ],
+      "packetDelta": [
+        27,
+        22,
+        0
+      ]
+    },
+    {
+      "event": "hits",
+      "utc": "2026-12-27T13:49:01.215Z",
+      "hits": 4,
+      "modes": [
+        200,
+        503,
+        "timeout",
+        200
+      ]
+    },
+    {
+      "at": "2026-12-27T13:49:01.143Z",
+      "elapsedMs": 149685,
+      "event": "hits-checked",
+      "source": "external-controller",
+      "hits": 4,
+      "modes": [
+        200,
+        503,
+        "timeout",
+        200
+      ]
+    },
+    {
+      "at": "2026-12-27T13:49:05.672Z",
+      "elapsedMs": 154213,
+      "event": "cleanup",
+      "pluginUninstalled": true,
+      "enrollmentClosed": true,
+      "publisherRevoked": true,
+      "managerRevoked": true,
+      "localResourcesRemoved": true,
+      "remoteCleanupVerified": false
+    },
+    {
+      "at": "2026-12-27T13:49:05.672Z",
+      "elapsedMs": 154213,
+      "event": "complete",
+      "localChecks": true,
+      "remoteCleanupPending": true,
+      "release": false
+    },
+    {
+      "event": "node-diagnostics",
+      "utc": "2026-12-27T13:49:07.807Z",
+      "tags": [],
+      "notices": [],
+      "lines": 7
+    },
+    {
+      "event": "node-stopped",
+      "utc": "2026-12-27T13:49:07.807Z",
+      "rc": 0
+    },
+    {
+      "event": "target-exit-trace",
+      "utc": "2026-12-27T13:49:07.826Z",
+      "rows": [
+        {
+          "event": "server-ready",
+          "at": "2026-12-27T13:46:58.260Z"
+        },
+        {
+          "event": "hit",
+          "seq": 1,
+          "status": 200,
+          "at": "2026-12-27T13:46:59.764Z"
+        },
+        {
+          "event": "hit",
+          "seq": 2,
+          "status": 503,
+          "at": "2026-12-27T13:47:29.656Z"
+        },
+        {
+          "event": "hit",
+          "seq": 3,
+          "status": null,
+          "at": "2026-12-27T13:47:59.644Z"
+        },
+        {
+          "event": "hit",
+          "seq": 4,
+          "status": 200,
+          "at": "2026-12-27T13:48:29.654Z"
+        }
+      ]
+    },
+    {
+      "event": "remaining",
+      "utc": "2026-12-27T13:49:08.006Z",
+      "count": 0
+    },
+    {
+      "event": "isolated-clean",
+      "utc": "2026-12-27T13:49:08.140Z",
+      "containers": 0,
+      "networkGone": true
+    },
+    {
+      "event": "prepared",
+      "utc": "2026-12-27T13:49:08.141Z"
+    },
+    {
+      "event": "engine-stopped",
+      "utc": "2026-12-27T13:49:09.159Z",
+      "code": 0
+    },
+    {
+      "event": "profile-clean opsweave-p3-d480e77c2ac25a50da08c032"
+    },
+    {
+      "event": "unit-unloaded"
+    },
+    {
+      "event": "baseline-enforced"
+    }
+  ],
+  "engineNotice": "expected image index descriptor, got application/vnd.oci.image.manifest.v1+json",
+  "exitCode": 0,
+  "post": {
+    "unit": "ow-p3-site-7ba84f8009d7",
+    "at": "2026-12-27T13:49:16Z",
+    "prior": "2026-12-27T13:19:59Z",
+    "before": 17,
+    "after": 17,
+    "sameRunningInventory": true,
+    "sameServices": true,
+    "containerScopesGone": 4,
+    "privatePathsGone": true,
+    "unitGone": true,
+    "profileGone": true,
+    "dockerDefaultEnforced": true
+  },
+  "closed": {
+    "leaf": "4346f00b4d7741d2e64ec0791c67d860cf34fdf4d4b17960cc3588e9e04200c3",
+    "ca": "e01c9048ad9d93e9591ef1bb6870861ac81470aed9e1cdf68e7d6e914560298a",
+    "expires": "2026-12-27T16:44:10Z",
+    "issuedByTestCA": true,
+    "controlClosed": true,
+    "testSigningKeysRemoved": true,
+    "leafKeyRemoved": true,
+    "at": "2026-12-27T13:49:18.457Z"
+  },
+  "images": {
+    "failure-1024-dark.png": "0c4dd84d189985819c731367bac2034c00c7a8da81e371840c969383cb30225a",
+    "failure-1024-light.png": "ae9de65d0ef80bd06cf4fc1825e1e632574228b6c61f2882aa392c06bf661eb7",
+    "failure-1440-dark.png": "7cd863211173b6b193f3ba210cb2a6573d295c07cfc3bc0d51c54de75e45450b",
+    "failure-1440-light.png": "3e9342a3ec63447ee957330a11a206038098e11a981ce3143c00275bed911d24",
+    "failure-390-dark.png": "1632c0bc5d2f22909b75ed965aaef1005ab0ce0395d208842b0b943ab8cde9d8",
+    "failure-390-light.png": "b3fe1c73fe4c58bd5406eba8a258f8cccbe34480a16d51ac61130f21654f5759",
+    "normal-1024-dark.png": "8670ed5b08a5875397957618ceba51c7fb3c9b3f04d354e012ff4a6141cc75c0",
+    "normal-1024-light.png": "d042d396f63452ace5b81038429269c5b4fa4a8487550f2b0e2059a54385a642",
+    "normal-1440-dark.png": "462fd57932eccb4eb967f621e9e0c0f29b619af5bef684358886427ef866501f",
+    "normal-1440-light.png": "e82dd1b91e67f5f9f038ad5923934751de4d91da4b5b2957269c9da41a649f0c",
+    "normal-390-dark.png": "1701d1acbbf268c045f73fe76a80d0851b9aeeadfe13833ff2e8a32e01042926",
+    "normal-390-light.png": "92a6b1b95e1f2f6d45fc163740b62b7bf8053cfe2b1e21851ade7e40b2eedda9",
+    "recovery-1024-dark.png": "c6f9489e9a6711fa3ba1189f532e9e1b6abeffce1d274d6c1d92333268ab6a92",
+    "recovery-1024-light.png": "cbb2e9046f6105e4362a6c886b5d0d9f2f419f99f8a954e0b6ac854e8ae682cc",
+    "recovery-1440-dark.png": "e46fabfc9c9837f6b7d0cabbf1a9458aee870aeecdd35ff5ed82a5d4c0fab7a7",
+    "recovery-1440-light.png": "0b363053ce6da664b6c3ea395bce72b88b6423d9eec6671c901d357e1b778fe6",
+    "recovery-390-dark.png": "a0ad805b0f0c96cb77dfe2829bdfdb884e141872b20f17f421d4f2db69227fc7",
+    "recovery-390-light.png": "4c442ef9804e82af17331674bcce87c2d8bb26bac9e730e3a0d7c0ec27dab0f9",
+    "timeout-1024-dark.png": "94ca5e5de3abfed308613775689f0eea4d652a2a3cd54fb8629b9c4e64b4bbfc",
+    "timeout-1024-light.png": "895fb3bbfde900b33615b8ccce845550c1d4903370c017c4485bddfa344511cc",
+    "timeout-1440-dark.png": "2fd91fbfa18aa10dcd03f2a88b079447dbf5a443f6d9313d1cb751b2bd92ef88",
+    "timeout-1440-light.png": "d7d56c4c1a9b0d4bdfcb8772673a22dfd0c8d8ffa930a2fb47f80b1edc33534c",
+    "timeout-390-dark.png": "29f1221b799fe5e3f2167545dac922eca68e132144122644219c19d9bacd27a8",
+    "timeout-390-light.png": "c7b87156ec4e49252b185bd0a975102323726e35184ce46c3c451a02407abd56"
+  }
+}

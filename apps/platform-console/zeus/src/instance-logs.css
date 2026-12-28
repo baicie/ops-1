@@ -1,0 +1,9 @@
+.console-log, .console-log :is(.page-header-copy, .search-box, .terminal, .log-toolbar) { min-width: 0; overflow-wrap: anywhere; }
+.console-log .terminal { max-height: max(360px, calc(100dvh - 320px)); }
+.console-log .log-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-log .status-indicator::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: var(--ow-radius-pill); background: currentColor; }
+.console-log [data-indicator="ready"] { color: var(--ow-ok-ink); }
+.console-log [data-indicator="error"] { color: var(--ow-danger); }
+.console-log [data-indicator="loading"] { color: var(--ow-text-muted); }
+.console-log .terminal:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
+.console-log .log-channel, .console-log .log-time { color: var(--ow-code-dim); }

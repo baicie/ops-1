@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * These are DOM facts, not component-tree facts: the assertions read `aria-labelledby` and
  * `aria-describedby` off the rendered `role="dialog"` and resolve the ids in the document, so a
- * dangling reference fails here even though React rendered "something".
+ * dangling reference fails here even though the UI rendered "something".
  *
  * The confirm dialog is reached through the real Access page with one fixture user appended to
  * the list response (the same technique as admin-polish); the write itself is never sent.

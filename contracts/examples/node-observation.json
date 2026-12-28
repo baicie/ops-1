@@ -7,7 +7,9 @@
     "sampledAt": "2026-10-21T12:00:00Z",
     "cpuUtilization": 0.31,
     "memoryUsedBytes": 2147483648,
-    "memoryTotalBytes": 8589934592
+    "memoryTotalBytes": 8589934592,
+    "networkRxBytesPerSecond": 4096,
+    "networkTxBytesPerSecond": 0
   },
   "instances": [
     {

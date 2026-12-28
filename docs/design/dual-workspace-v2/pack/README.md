@@ -28,7 +28,7 @@ OpsWeave 是一个可扩展的智能运维平台：
 11. `docs/11-architecture-decisions-and-risks.md`：明确选择/禁止事项。
 12. `docs/12-business-first-vertical-slice.md`：双 Shell 完成后如何开始 Incident 第一条产品链路。
 
-## 可直接让 DSH 执行的提示词
+## 按阶段执行的任务说明
 
 - **总控目标提示词**：`prompts/00-MASTER-MISSION.md`（先交这一份，要求按 Gate 自主连续执行）。
 - **分阶段提示词**：`prompts/01-BASELINE-AUDIT.md` 至 `prompts/12-PRODUCT-HANDOFF.md`。每一份包括目标、受影响代码、强制行为、命令、证据、验收/停止条件。
@@ -42,7 +42,7 @@ OpsWeave-Dual-Workspace-Design-v2/
 ├── docs/01..12-*.md
 ├── contracts/                      # 建议契约草案；不是仓库已存在的 API
 ├── checklists/                    # Gate 与截图/路由矩阵
-├── prompts/00..12-*.md           # 每一步可单独复制执行的 DSH 任务
+├── prompts/00..12-*.md           # 每一步可单独核对的任务
 └── reference/                    # 两份原始设计全文；保留出处与时间
 ```
 
@@ -60,7 +60,7 @@ OpsWeave-Dual-Workspace-Design-v2/
 
 ## 使用方法
 
-1. 将 ZIP 解压并作为附件/本地文件交给 DSH。
-2. 首先发送 `prompts/00-MASTER-MISSION.md`；它会强制代理阅读所有设计与分阶段提示词。
-3. 可在每阶段单独发送对应的 `prompts/NN-*.md`，同时要求 DSH 用**真实远端 HEAD** 和实际 Staging 状态更新任务进展。
+1. 使用本目录的设计材料，由 Codex 负责研发和验证。
+2. 先阅读 `prompts/00-MASTER-MISSION.md`、相关设计与各阶段说明。
+3. 按 `prompts/NN-*.md` 逐阶段执行，依据已核验的候选提交与获准环境的实测状态更新进度。
 4. 一阶段一个可独立审查的 Draft PR / Slice，输出 Commit SHA、CI URL、Staging 版本、功能截图、失败原因；绝不从“页面可渲染”推断“业务可用”。

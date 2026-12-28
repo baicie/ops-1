@@ -2,7 +2,7 @@
 
 [交接目录](README.md) / [字段与状态](../../../contracts/cluster-observation-v1.md) / [验收](05-acceptance.md)
 
-页面为交互设计，全部文字线框是 fixture。本文未修改 React 或创建截图。交互需在开发前评审。
+本页保留最初的文字线框。React 实现、交互状态矩阵、截图检查与实机限制见[界面复核](../../ui/cluster-observation-review.md)和[试点记录](07-pilot-evidence.md)。
 
 ## 用户任务和导航
 

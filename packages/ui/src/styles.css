@@ -96,11 +96,6 @@
   --ow-space-4: 16px;
   --ow-space-6: 24px;
   --ow-space-8: 32px;
-  /* Type ladder: four job tiers plus two named display exceptions (ADR-017 §D5). Label 11 /
-     meta 13 / body 15 / title 26. DS-V1-1b renamed the values-first t-shirt names: `sm` is
-     `meta`, `base` and `lg` are `body`, `xl` is `title`. The title is a clamp whose 26px
-     maximum is the spec's title tier - 390 keeps a measured 20px floor rather than setting a
-     long incident title at 26. */
   --ow-type-label: 11px;
   /* The table-value step. A row needs its value one step above its meta line but one step
      below reading copy, which is exactly 13px; it is a token, not a literal. */
@@ -194,8 +189,6 @@ html[data-theme="dark"] {
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
-/* Radix dialogs lock body scroll while open; the reserved gutter keeps the page from shifting
-   horizontally at that moment. */
 html { scrollbar-gutter: stable; }
 body {
   margin: 0;
@@ -228,11 +221,8 @@ pre { margin: 0; }
 .muted { color: var(--ow-text-muted); }
 .small { font-size: var(--ow-type-meta); }
 .pad { padding: var(--ow-space-4); }
-.text-ok { color: var(--ow-ok); }
 .text-warn { color: var(--ow-warn); }
 .text-danger { color: var(--ow-danger); }
-.skip-link { position: fixed; left: 12px; top: -60px; z-index: 200; background: var(--ow-accent); color: var(--ow-accent-text); padding: 8px 12px; border-radius: var(--ow-radius-control); transition: top var(--ow-motion-fast); }
-.skip-link:focus { top: 12px; }
 :focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; border-radius: var(--ow-radius-control); }
 
 /* Buttons and controls */
@@ -241,9 +231,6 @@ pre { margin: 0; }
 .icon-btn:active { background: var(--ow-surface-3); }
 .icon-btn:focus-visible { outline-offset: 1px; }
 .icon-btn:disabled { opacity: .35; cursor: default; }
-/* Field renders the Radix Label primitive, whose shadcn typography (text-sm / font-semibold /
-   text-muted-foreground / items-center) would otherwise be inherited by the caller's nested
-   controls. These declarations keep the pre-migration inherited body typography authoritative. */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: stretch; font-size: inherit; font-weight: inherit; color: inherit; }
 .field-label { font-size: var(--ow-type-meta); font-weight: 600; color: var(--ow-text-secondary); }
 .field-hint { font-size: var(--ow-type-meta); color: var(--ow-text-muted); }
@@ -258,8 +245,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .form-stack { display: flex; flex-direction: column; gap: var(--ow-space-4); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--ow-space-4); }
 
-/* Tags. The legacy `.status` pill and its tone classes were removed with `Ui.StatusBadge`
-   (zero callers); the canonical renderers are components/app/status.tsx and status-indicator.tsx. */
 /* The caps are presentation, so they live here and the catalog holds prose ("System", not
    "SYSTEM"). It is also what lets the vocabulary gate tell a design tag apart from a wire code. */
 .tag { display: inline-flex; align-items: center; font-size: var(--ow-type-label); font-weight: 700; letter-spacing: .04em; padding: 2px 4px; border: 1px solid var(--ow-border-strong); border-radius: var(--ow-radius-control); color: var(--ow-text-secondary); margin-left: 8px; vertical-align: middle; }
@@ -272,8 +257,6 @@ input::placeholder { color: var(--ow-text-muted); }
   background: var(--ow-surface); border-right: 1px solid var(--ow-border);
   padding: 14px 10px 10px; transition: width var(--ow-motion-normal), transform var(--ow-motion-normal);
 }
-.shell-collapsed .sidebar { width: 64px; }
-.brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ow-text); text-decoration: none; }
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 24px; height: 24px; display: inline-flex; align-items: flex-end; gap: 2px; }
@@ -289,8 +272,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .brand-large .brand-mark span:nth-child(3) { height: 22px; }
 .brand-large .brand-word { font-size: var(--ow-type-title); }
 .sidebar-close { display: none; }
-.workspace-pill { display: flex; align-items: center; gap: 8px; margin: 0 4px; padding: 4px 8px; border: 1px solid var(--ow-border); border-radius: var(--ow-radius-control); background: var(--ow-surface-2); color: var(--ow-text-muted); font-size: var(--ow-type-meta); white-space: nowrap; overflow: hidden; }
-.workspace-dot { width: 6px; height: 6px; border-radius: var(--ow-radius-pill); background: var(--ow-ok); }
 .nav { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding: 4px 0; }
 .nav-section-label { margin: 12px 8px 4px; font-size: var(--ow-type-label); font-weight: 700; letter-spacing: .09em; color: var(--ow-text-muted); }
 .nav-link { display: flex; align-items: center; gap: 8px; padding: 8px 8px; border-radius: var(--ow-radius-control); color: var(--ow-text-secondary); font-weight: 500; text-decoration: none; white-space: nowrap; }
@@ -300,54 +281,26 @@ input::placeholder { color: var(--ow-text-muted); }
 .nav-extensions { display: flex; flex-direction: column; gap: 2px; }
 .nav-extension { padding: 8px 8px 8px 32px; border-radius: var(--ow-radius-control); color: var(--ow-text-secondary); font-size: var(--ow-type-body); }
 .nav-extension:hover { background: var(--ow-surface-2); color: var(--ow-text); text-decoration: none; }
-.shell-collapsed .brand-word, .shell-collapsed .workspace-pill span:last-child, .shell-collapsed .nav-section-label, .shell-collapsed .nav-link span, .shell-collapsed .nav-extension, .shell-collapsed .sidebar-foot .muted { display: none; }
-.shell-collapsed .nav-link { justify-content: center; }
-.shell-collapsed .sidebar-foot { justify-content: center; }
-.sidebar-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--ow-border); padding-top: 8px; }
-.collapse-btn { margin-left: auto; }
-.flip { transform: rotate(180deg); }
-.main-column { margin-left: var(--ow-sidebar); min-width: 0; flex: 1; transition: margin-left var(--ow-motion-normal); }
-.shell-collapsed .main-column { margin-left: 64px; }
 .topbar { height: var(--ow-topbar); display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--ow-border); background: color-mix(in srgb, var(--ow-surface) 86%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 30; }
-.mobile-menu { display: none; }
 .breadcrumbs { display: flex; align-items: center; gap: 8px; color: var(--ow-text-muted); font-size: var(--ow-type-meta); min-width: 0; overflow: hidden; white-space: nowrap; }
 .breadcrumbs a { color: var(--ow-text-secondary); }
 /* A separator is text, so it reads with a text token. It was --ow-border-strong: #cbd2dc on
    #f4f5f7 = 1.4:1, the lowest ratio on 13 of the 15 focus pages (#3a4655 on #0d1015 = 1.98:1 in
    dark). A border token is meant to be seen against a fill, not read on one. */
 .crumb-sep { color: var(--ow-text-secondary); }
-.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .health-pill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ow-type-meta); font-weight: 600; padding: 4px 8px; border-radius: var(--ow-radius-pill); border: 1px solid var(--ow-border); background: var(--ow-surface-2); }
-.health-dot { width: 7px; height: 7px; border-radius: var(--ow-radius-pill); }
-.health-ok .health-dot { background: var(--ow-ok); box-shadow: 0 0 0 3px var(--ow-ok-soft); }
-.health-warn .health-dot { background: var(--ow-warn); box-shadow: 0 0 0 3px var(--ow-warn-soft); }
-.health-danger .health-dot { background: var(--ow-danger); box-shadow: 0 0 0 3px var(--ow-danger-soft); }
-.user-menu-wrap { position: relative; }
-.user-button { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid transparent; border-radius: var(--ow-radius-card); padding: 4px 4px; }
-.user-button:hover { background: var(--ow-surface-2); }
-.avatar { width: 28px; height: 28px; border-radius: var(--ow-radius-pill); display: inline-flex; align-items: center; justify-content: center; background: var(--ow-accent-soft); color: var(--ow-accent); font-weight: 700; font-size: var(--ow-type-meta); }
-.user-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
-.user-copy strong { font-size: var(--ow-type-meta); font-weight: 600; }
-.user-copy small { font-size: var(--ow-type-label); color: var(--ow-text-muted); letter-spacing: .05em; }
-.user-menu { position: absolute; right: 0; top: calc(100% + 6px); width: 230px; background: var(--ow-elevated); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); box-shadow: var(--ow-shadow); padding: 4px; z-index: 50; }
-.user-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 8px; border-bottom: 1px solid var(--ow-border); font-size: var(--ow-type-meta); }
-.user-menu-head span { color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
-.user-menu button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 8px; border: 0; background: transparent; border-radius: var(--ow-radius-control); font-size: var(--ow-type-body); text-align: left; }
-.user-menu button:hover { background: var(--ow-surface-2); }
 .main-content { max-width: min(100%, var(--ow-readable)); margin: 0 auto; padding: 24px 24px 64px; }
-.sidebar-scrim { display: none; }
 
 /* Page primitives */
 .page-stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .page-stack > * { min-width: 0; }
 /* A header is never a shrinking flex item. On a page whose body is a viewport-height workspace
-   (.investigation-page, .studio-page) the column has a declared height, and the default
+   (.investigation-page) the column has a declared height, and the default
    flex-shrink:1 then squeezed the header down to its 80px floor: the title wrapped to two lines
    inside a one-line box and the second line was painted over by the pane below it. Measured at
    1440 on /app/incidents/{id}: 107px of content in a 80px box, with the description outside the
    header's border. flex:none makes the header's height the height its content needs. */
 .page-stack > .page-header { flex: 0 0 auto; }
-.narrow-page { max-width: 980px; }
 /* The header is two tracks that wrap, not a box with a height to hit.
 
    Track 1 is the copy, track 2 the action rail. The copy declares a 360px flex-basis, which is
@@ -396,16 +349,6 @@ input::placeholder { color: var(--ow-text-muted); }
      text-wrap: pretty keeps the last line of a zh-CN sentence from being a single character. */
   .page-description { white-space: normal; text-wrap: pretty; }
 }
-
-/* §2.2: the meta chips ride the description's line instead of opening a third line. A chip row
-   of its own is 8px of margin plus a 21px chip, which is the difference between a 80px header
-   and the 86px one /admin/plugins/{id} measured. */
-.page-header-sub { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.page-header-sub .page-description { margin-top: 0; flex: 1 1 auto; min-width: 0; }
-/* A chip row is the one part of the header that changes without the page changing: a status chip
-   goes OPEN -> CONCLUDED, a revision 3 -> 12. Reserving one chip line and never letting a chip
-   shrink keeps that swap from moving the description's wrap point by a whole line. */
-.page-header-sub .page-header-meta { margin-top: 0; flex: 0 0 auto; min-width: 0; max-width: 100%; row-gap: 4px; }
 /* The meta row wraps (see .page-header-meta above) but that wrap was unreachable: as a flex item
    of .page-header-sub this row carried `flex: none`, so flex-shrink was 0 and its flex-basis
    resolved to its OWN MAX-CONTENT WIDTH - every chip on one line. A wrapping container laid out at
@@ -416,12 +359,6 @@ input::placeholder { color: var(--ow-text-muted); }
    missing was permission to be narrower than its content. Shrinking here lets the row's own wrap
    do the work, so the chips reflow onto more lines instead of leaving the viewport - nothing is
    clipped, and nothing needs an overflow:hidden to hide the symptom. */
-@media (max-width: 768px) {
-  /* The sub-line holds the description and the chips side by side. On a phone they take a line
-     each; the chips then get the full width to wrap within. */
-  .page-header-sub { flex-wrap: wrap; }
-  .page-header-sub .page-header-meta { flex: 1 1 100%; }
-}
 .detail-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .meta-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--ow-text-muted); font-size: var(--ow-type-meta); padding: 4px 8px; border: 1px solid var(--ow-border); border-radius: var(--ow-radius-control); background: var(--ow-surface); }
 .panel { background: var(--ow-surface); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); box-shadow: none; min-width: 0; }
@@ -441,7 +378,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ow-control-md); padding: 12px 16px; border-bottom: 1px solid var(--ow-border); flex-wrap: wrap; }
 .panel-head h2 { font-size: var(--ow-type-body); font-weight: 600; letter-spacing: -.01em; }
 .panel-head p { color: var(--ow-text-muted); font-size: var(--ow-type-meta); margin-top: 4px; }
-.list-block { display: flex; flex-direction: column; gap: var(--ow-space-2); min-width: 0; }
 /* The body of a panel, below its `.panel-head`. Until now the class had NO rule outside
    `.forbidden-page`, so every detail page's body sat flush against the panel border while its
    own head was inset 16px - measured `bodyInsetL: 0` against `headPad: 12px 16px` on
@@ -479,31 +415,18 @@ input::placeholder { color: var(--ow-text-muted); }
 .kv-value { font-size: var(--ow-type-body); color: var(--ow-text); overflow-wrap: anywhere; }
 .kv-value.mono { font-size: var(--ow-type-meta); }
 .progress { display: flex; align-items: center; gap: 12px; padding: 0 16px 16px; }
-.progress-track { height: 5px; flex: 1; border-radius: var(--ow-radius-pill); background: var(--ow-surface-3); overflow: hidden; }
-.progress-fill { height: 100%; background: var(--ow-accent); border-radius: inherit; transition: width var(--ow-motion-normal); }
-.progress-label { font-size: var(--ow-type-meta); color: var(--ow-text-muted); font-variant-numeric: tabular-nums; }
 .callout { display: flex; align-items: flex-start; gap: 8px; margin: 12px 16px; padding: 8px 12px; border: 1px solid var(--ow-border); border-left: 3px solid var(--ow-border-strong); border-radius: var(--ow-radius-card); background: var(--ow-surface-2); color: var(--ow-text-secondary); font-size: var(--ow-type-meta); }
 .callout p { margin: 0; }
 .callout svg { margin-top: 1px; color: var(--ow-text-muted); }
-.callout-ok { border-left-color: var(--ow-ok); background: var(--ow-ok-soft); }
-.callout-ok svg { color: var(--ow-ok); }
-.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-.info-grid .callout { margin: 0; }
 .inline-error { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--ow-danger-soft); border: 1px solid color-mix(in srgb, var(--ow-danger) 35%, transparent); border-radius: var(--ow-radius-control); color: var(--ow-danger); font-size: var(--ow-type-meta); }
-.inline-hint { font-size: var(--ow-type-meta); margin-top: 4px; }
 .topology-notice > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .topology-detail { font-size: var(--ow-type-meta); }
 .topology-detail summary { cursor: pointer; color: var(--ow-text-muted); }
 .topology-detail .server-quote { margin: 4px 0 0; }
 .empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 42px 16px; gap: 8px; }
-.empty-icon { width: 44px; height: 44px; border-radius: var(--ow-radius-pill); display: flex; align-items: center; justify-content: center; background: var(--ow-surface-2); border: 1px solid var(--ow-border); color: var(--ow-text-muted); margin-bottom: 4px; }
 .empty-state h3 { font-size: var(--ow-type-body); }
 .empty-state p { color: var(--ow-text-muted); max-width: 460px; }
-.empty-action { margin-top: 8px; }
-.skeleton-stack { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
-.skeleton { height: 38px; border-radius: var(--ow-radius-control); background: linear-gradient(90deg, var(--ow-surface-2), var(--ow-surface-3), var(--ow-surface-2)); background-size: 200% 100%; animation: shimmer 1.6s infinite linear; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.spinner { width: 16px; height: 16px; border: 2px solid var(--ow-border-strong); border-top-color: var(--ow-accent); border-radius: var(--ow-radius-pill); animation: spin .75s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ow-text-muted); }
 .callout code { background: var(--ow-surface); }
@@ -512,16 +435,9 @@ input::placeholder { color: var(--ow-text-muted); }
 /* The audit ledger asked for 200 rows and drew all of them. The pager is the fix; these are
    its parts, plus a header that stays put while the reader is inside the window. */
 .table-pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--ow-border); }
-.table-pager-summary { color: var(--ow-text-muted); font-size: var(--ow-type-meta); font-variant-numeric: tabular-nums; }
-.table-pager-actions { display: flex; gap: 8px; margin-left: auto; }
 .table-panel thead th { position: sticky; top: 0; z-index: 2; background: var(--ow-surface-3); }
 .table-panel { overflow-x: auto; }
 .row-action { text-align: right; color: var(--ow-text-muted); width: 32px; }
-.entity-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.entity-icon { width: 32px; height: 32px; border-radius: var(--ow-radius-card); background: var(--ow-surface-2); border: 1px solid var(--ow-border); display: inline-flex; align-items: center; justify-content: center; color: var(--ow-text-secondary); flex: none; }
-.entity-icon.system { color: var(--ow-accent); background: var(--ow-accent-soft); border-color: color-mix(in srgb, var(--ow-accent) 22%, transparent); }
-.entity-cell strong { display: block; font-weight: 600; }
-.entity-cell span.mono { display: block; color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
 .table-footnote { display: flex; align-items: flex-start; gap: 8px; color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-box { position: relative; display: flex; align-items: center; min-width: 260px; flex: 1; max-width: 460px; }
@@ -544,10 +460,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .attention-list, .event-list { list-style: none; margin: 0; padding: 4px 0; }
 .attention-item { display: flex; align-items: flex-start; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--ow-border); }
 .attention-item:last-child { border-bottom: 0; }
-.severity-dot { width: 8px; height: 8px; border-radius: var(--ow-radius-pill); margin-top: 4px; flex: none; background: var(--ow-text-muted); }
-.severity-critical .severity-dot { background: var(--ow-danger); }
-.severity-warning .severity-dot { background: var(--ow-warn); }
-.severity-info .severity-dot { background: var(--ow-info); }
 .attention-item-copy { flex: 1; min-width: 0; }
 .attention-item-copy strong { font-weight: 600; }
 .attention-item-copy p { color: var(--ow-text-muted); font-size: var(--ow-type-meta); margin-top: 2px; }
@@ -579,44 +491,14 @@ input::placeholder { color: var(--ow-text-muted); }
 .tabs button { border: 0; background: transparent; padding: 8px 12px; color: var(--ow-text-muted); font-size: var(--ow-type-body); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tabs button:hover { color: var(--ow-text); }
 .tabs button.active { color: var(--ow-accent); border-bottom-color: var(--ow-accent); font-weight: 600; }
-.stack-list { display: flex; flex-direction: column; gap: 12px; }
-.deployment-card { overflow: hidden; }
-.deployment-card.deployment-active { border-color: color-mix(in srgb, var(--ow-ok) 40%, var(--ow-border)); }
-.deployment-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.deployment-title h2 { font-size: var(--ow-type-body); }
-.deployment-kv { padding-top: 4px; }
-.capability-list, .permission-list, .contribution-list { list-style: none; margin: 0; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 0; }
-.capability-list li, .permission-list li, .contribution-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--ow-border); font-size: var(--ow-type-body); }
-.capability-list li:last-child, .permission-list li:last-child, .contribution-list li:last-child { border-bottom: 0; }
-.capability-list li span { margin-left: auto; color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
-.permission-list li svg { color: var(--ow-text-muted); }
-.permission-list li span { margin-left: auto; }
+.contribution-list { list-style: none; margin: 0; padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 0; }
+.contribution-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--ow-border); font-size: var(--ow-type-body); }
+.contribution-list li:last-child { border-bottom: 0; }
 .contribution-list code { margin-left: auto; }
-.sticky-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--ow-warn); background: var(--ow-warn-soft); color: var(--ow-warn); border-radius: var(--ow-radius-card); font-size: var(--ow-type-meta); }
-
-/* Wizard */
-.stepper { display: flex; list-style: none; margin: 0; padding: 0 2px; gap: 0; counter-reset: step; }
-.stepper li { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--ow-text-muted); font-size: var(--ow-type-meta); font-weight: 500; position: relative; }
-.stepper li:not(:last-child)::after { content: ""; flex: 1; height: 1px; background: var(--ow-border); margin: 0 8px; }
-.step-index { width: 24px; height: 24px; border-radius: var(--ow-radius-pill); border: 1px solid var(--ow-border-strong); display: inline-flex; align-items: center; justify-content: center; font-size: var(--ow-type-meta); flex: none; background: var(--ow-surface); }
-.stepper li.active { color: var(--ow-accent); }
-.stepper li.active .step-index { border-color: var(--ow-accent); background: var(--ow-accent); color: var(--ow-accent-text); }
-.stepper li.done { color: var(--ow-ok); }
-.stepper li.done .step-index { border-color: var(--ow-ok); background: var(--ow-ok-soft); color: var(--ow-ok); }
-.wizard-panel { padding-bottom: 4px; }
 .dropzone { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; margin: 16px; padding: 48px 24px; border: 1.5px dashed var(--ow-border-strong); border-radius: var(--ow-radius-card); background: var(--ow-surface-2); cursor: pointer; transition: border-color var(--ow-motion-fast), background var(--ow-motion-fast); }
 .dropzone:hover, .dropzone:focus-visible { border-color: var(--ow-accent); background: var(--ow-accent-soft); }
-.dropzone.has-file { border-style: solid; }
-.dropzone-icon { width: 50px; height: 50px; border-radius: var(--ow-radius-pill); display: flex; align-items: center; justify-content: center; background: var(--ow-surface); border: 1px solid var(--ow-border); color: var(--ow-accent); }
 .dropzone h3 { font-size: var(--ow-type-body); }
 .dropzone p { color: var(--ow-text-muted); font-size: var(--ow-type-meta); max-width: 520px; }
-.spinner-label { display: inline-flex; align-items: center; gap: 8px; color: var(--ow-accent); font-size: var(--ow-type-meta); margin-top: 8px; }
-.wizard-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--ow-border); }
-.readiness-block { display: flex; align-items: center; gap: 24px; padding: 24px 16px 8px; }
-.readiness-number { font-size: var(--ow-type-title); font-weight: 600; letter-spacing: -.04em; line-height: 1; color: var(--ow-text); }
-.readiness-number span { color: var(--ow-text-muted); font-size: var(--ow-type-title); }
-.readiness-copy strong { font-size: var(--ow-type-body); }
-.readiness-copy p { color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
 .instance-mini-list { padding: 0 16px; display: flex; flex-direction: column; }
 .instance-mini { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--ow-border); }
 .instance-mini:last-child { border-bottom: 0; }
@@ -633,7 +515,6 @@ input::placeholder { color: var(--ow-text-muted); }
 /* Connection state and stream gaps use the shared StatusIndicator / NoticeBar vocabulary. */
 .terminal { background: var(--ow-code-bg); color: var(--ow-code-text); border: 1px solid #222b38; border-radius: var(--ow-radius-card); min-height: 420px; max-height: calc(100vh - 300px); overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--ow-type-meta); line-height: 1.65; padding: 8px 0; }
 .terminal .empty-state { color: #8b98aa; }
-.terminal .empty-icon { background: #171e28; border-color: #263243; color: #7d8da2; }
 .log-line { display: grid; grid-template-columns: 88px 54px 58px minmax(0, 1fr); gap: 8px; padding: 1px 12px; }
 .log-line:hover { background: rgba(255,255,255,.035); }
 .log-time { color: #748398; font-variant-numeric: tabular-nums; }
@@ -647,9 +528,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .log-message { white-space: pre-wrap; overflow-wrap: anywhere; color: #d5dfeb; }
 .log-truncated { color: #f0b85c; }
 .log-footer { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
-
-/* Activity expanded */
-.expanded-row td { background: var(--ow-surface-2); padding: 0; }
 .event-detail { padding: 12px 16px; }
 .event-detail pre { background: var(--ow-code-bg); color: var(--ow-code-text); padding: 12px; border-radius: var(--ow-radius-card); overflow: auto; font-size: var(--ow-type-meta); }
 
@@ -703,17 +581,11 @@ input::placeholder { color: var(--ow-text-muted); }
   .ops-node-name, .ops-plugin > span:first-child { flex: 1 1 100%; }
 }
 .ops-readiness { color: var(--ow-text-muted); font-size: var(--ow-type-meta); }
-.resource-stack { padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
 .resource-row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--ow-type-meta); margin-bottom: 4px; }
 .resource-row span { color: var(--ow-text-muted); }
 .bar { height: 5px; background: var(--ow-surface-3); border-radius: var(--ow-radius-pill); overflow: hidden; }
-.bar-fill { height: 100%; background: var(--ow-accent); border-radius: inherit; }
 
 /* Modal and toast */
-/* One overlay frame, two geometries. DialogFrame owns the head/body/foot; the variant owns
-   only where the box sits. Before DS-V1-1b `.modal*` and the sheet's raw utilities were two
-   vocabularies that could not be exchanged. The primitive positions the box; the frame paints
-   it, so no `.modal-backdrop` exists to keep in sync with the Radix overlay. */
 .ow-dialog { background: var(--ow-surface); border: 1px solid var(--ow-border); box-shadow: 0 24px 70px rgba(0,0,0,.35); display: flex; flex-direction: column; overflow: hidden; }
 .ow-dialog--center { width: calc(100% - 40px); max-height: 92vh; border-radius: var(--ow-radius-card); }
 .ow-dialog--small { max-width: 480px; }
@@ -727,14 +599,9 @@ input::placeholder { color: var(--ow-text-muted); }
 .ow-dialog-head .icon-btn:disabled { opacity: .45; cursor: not-allowed; }
 .ow-dialog-body { padding: 16px; overflow-y: auto; min-height: 0; }
 .ow-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--ow-border); }
-.toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 120; display: flex; flex-direction: column; gap: 8px; max-width: 390px; pointer-events: auto; }
 .toast { display: flex; align-items: flex-start; gap: 8px; padding: 12px 12px; background: var(--ow-surface); border: 1px solid var(--ow-border); border-left: 3px solid var(--ow-accent); border-radius: var(--ow-radius-card); box-shadow: var(--ow-shadow); font-size: var(--ow-type-meta); animation: toast-in .18s ease-out; }
 .toast strong { display: block; font-weight: 600; }
 .toast p { color: var(--ow-text-muted); margin-top: 2px; }
-.toast-ok { border-left-color: var(--ow-ok); }
-.toast-ok > svg { color: var(--ow-ok); }
-.toast-danger { border-left-color: var(--ow-danger); }
-.toast-danger > svg { color: var(--ow-danger); }
 .toast .icon-btn { margin-left: auto; width: 24px; height: 24px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
@@ -768,16 +635,10 @@ input::placeholder { color: var(--ow-text-muted); }
   .main-content { padding: 24px 24px 48px; }
   .login-brand { padding: 32px; }
   .summary-grid { grid-template-columns: 1fr; }
-  .info-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 1024px) {
   .sidebar { transform: translateX(-100%); width: 260px; box-shadow: 0 0 0 1px var(--ow-border), 0 24px 60px rgba(0,0,0,.28); }
-  .sidebar-open { transform: translateX(0); }
   .sidebar-close { display: inline-flex; }
-  .shell-collapsed .sidebar { width: 260px; }
-  .main-column, .shell-collapsed .main-column { margin-left: 0; }
-  .mobile-menu { display: inline-flex; }
-  .sidebar-scrim { display: block; position: fixed; inset: 0; background: rgba(10,14,20,.4); z-index: 35; }
   .topbar { padding: 0 16px; gap: 8px; }
   .login-page { grid-template-columns: 1fr; }
   .login-brand { display: none; }
@@ -796,38 +657,28 @@ input::placeholder { color: var(--ow-text-muted); }
   .summary-grid { gap: 12px; }
   .panel-head { padding: 12px 12px; }
   .kv-grid { padding: 4px 12px 8px; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  .expanded-row td { display: block; }
   .attention-banner { align-items: flex-start; flex-wrap: wrap; }
   .attention-banner .ow-btn { width: 100%; }
   .quick-grid { grid-template-columns: 1fr; }
   .quick-card { border-right: 0; border-bottom: 1px solid var(--ow-border); }
   .quick-card:last-child { border-bottom: 0; }
-  .stepper { flex-direction: column; gap: 8px; }
-  .stepper li:not(:last-child)::after { display: none; }
-  .stepper li { font-size: var(--ow-type-meta); }
-  .wizard-actions { flex-direction: column-reverse; }
-  .wizard-actions .ow-btn { width: 100%; }
   .log-line { grid-template-columns: 74px 48px minmax(0, 1fr); }
   .log-channel { display: none; }
   .log-count { margin-left: 0; }
   .terminal { min-height: 360px; max-height: none; }
-  .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
 }
 @media (max-width: 640px) {
   .topbar { height: 52px; }
   .breadcrumbs { font-size: var(--ow-type-label); }
   .health-pill { display: none; }
-  .user-copy { display: none; }
   .health-strip { grid-template-columns: 1fr; }
   .kv-grid { grid-template-columns: 1fr; }
   .panel-head { flex-direction: column; align-items: flex-start; }
   .page-actions .ow-btn { min-width: 0; }
   .page-actions { row-gap: 8px; }
   .detail-meta { gap: 4px; }
-  .stepper { padding: 0; }
   .dropzone { margin: 12px; padding: 32px 16px; }
   .callout { margin: 12px; }
-  .readiness-block { padding: 16px 12px 4px; }
   /* Below this width a centred dialog is a bottom sheet. A side sheet keeps its own edge. */
   .ow-dialog--center { width: calc(100% - 16px); max-height: 94vh; border-radius: var(--ow-radius-card) var(--ow-radius-card) 0 0; top: auto; bottom: 8px; transform: translateX(-50%); }
   .log-toolbar .search-box { min-width: 100%; max-width: none; }
@@ -858,29 +709,23 @@ input::placeholder { color: var(--ow-text-muted); }
    while document.scrollWidth stayed 375 because the overflow is leftwards). Wrapping keeps
    every button on screen. */
 @media (max-width: 768px) { .pagination-row { flex-wrap: wrap; } }
-.studio-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
-.studio-palette, .studio-inspector { position: sticky; top: 78px; max-height: calc(100vh - 110px); overflow: auto; }
-.studio-palette h2, .studio-inspector h2 { margin: 0 0 4px; font-size: var(--ow-type-body); }
-.palette-item { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ow-border); }
-.palette-item span { display: flex; flex-direction: column; min-width: 0; }
-.palette-item strong { font-size: var(--ow-type-meta); }
-.palette-item small { overflow-wrap: anywhere; }
+.studio-inspector { position: sticky; top: 78px; max-height: calc(100vh - 110px); overflow: auto; }
+.studio-inspector h2 { margin: 0 0 4px; font-size: var(--ow-type-body); }
 .studio-canvas { height: 520px; min-height: 460px; position: relative; overflow: auto; background-image: radial-gradient(var(--ow-border) 1px, transparent 1px); background-size: 18px 18px; }
-.studio-note { position: absolute; left: 14px; bottom: 10px; right: 14px; margin: 0; color: var(--ow-text-muted); font-size: var(--ow-type-meta); display: flex; gap: 4px; align-items: center; }
 .studio-inspector details { border-top: 1px solid var(--ow-border); padding: 8px 0; }
 .studio-inspector summary { cursor: pointer; font-size: var(--ow-type-meta); }
 .studio-inspector pre { max-height: 160px; overflow: auto; font-size: var(--ow-type-label); background: var(--ow-surface-2); padding: 8px; border-radius: var(--ow-radius-card); }
-@media (max-width: 1024px) { .studio-shell { grid-template-columns: 180px minmax(0, 1fr); } .studio-inspector { grid-column: 1 / -1; position: static; max-height: none; } }
-@media (max-width: 768px) { .studio-shell { grid-template-columns: 1fr; } .studio-palette, .studio-inspector { position: static; max-height: none; } }
-.studio-rf-wrap { height: 100%; min-height: 460px; width: 100%; }
-.studio-rf-node { min-width: 170px; border: 1px solid var(--ow-accent); border-radius: var(--ow-radius-card); background: var(--ow-surface); padding: 8px 12px; box-shadow: var(--ow-shadow-sm); }
-.studio-rf-node.selected { outline: 2px solid var(--ow-accent); }
-.studio-rf-node-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--ow-type-meta); }
-.studio-rf-node-head span { color: var(--ow-text-muted); font-size: var(--ow-type-label); }
-.studio-rf-node > small { color: var(--ow-text-muted); font-size: var(--ow-type-label); }
-.studio-rf-ports { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.studio-rf-port { position: relative; display: block; font-size: var(--ow-type-label); color: var(--ow-text-muted); padding: 2px 0; }
-.studio-rf-port.output { text-align: right; }
+@media (max-width: 1024px) { .studio-inspector { grid-column: 1 / -1; position: static; max-height: none; } }
+@media (max-width: 768px) { .studio-inspector { position: static; max-height: none; } }
+.studio-graph-wrap { height: 100%; min-height: 460px; width: 100%; }
+.studio-graph-node { min-width: 170px; border: 1px solid var(--ow-accent); border-radius: var(--ow-radius-card); background: var(--ow-surface); padding: 8px 12px; box-shadow: var(--ow-shadow-sm); }
+.studio-graph-node.selected { outline: 2px solid var(--ow-accent); }
+.studio-graph-node-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--ow-type-meta); }
+.studio-graph-node-head span { color: var(--ow-text-muted); font-size: var(--ow-type-label); }
+.studio-graph-node > small { color: var(--ow-text-muted); font-size: var(--ow-type-label); }
+.studio-graph-ports { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.studio-graph-port { position: relative; display: block; font-size: var(--ow-type-label); color: var(--ow-text-muted); padding: 2px 0; }
+.studio-graph-port.output { text-align: right; }
 .studio-error { position: absolute; left: 14px; right: 14px; bottom: 34px; padding: 8px 8px; border: 1px solid var(--ow-danger); border-radius: var(--ow-radius-control); background: var(--ow-surface); color: var(--ow-danger); font-size: var(--ow-type-meta); display: flex; gap: 4px; align-items: center; z-index: 5; }
 .studio-inspector h3 { margin: 12px 0 4px; font-size: var(--ow-type-meta); }
 .port-list, .validation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -889,11 +734,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .validation-list button { width: 100%; text-align: left; border: 1px solid var(--ow-border); background: var(--ow-surface-2); border-radius: var(--ow-radius-control); padding: 8px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
 .validation-list strong { color: var(--ow-danger); font-size: var(--ow-type-label); }
 .validation-list span { font-size: var(--ow-type-label); }
-
-/* Draft editing */
-.studio-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--ow-ok); background: color-mix(in srgb, var(--ow-ok) 10%, var(--ow-surface)); border-radius: var(--ow-radius-card); font-size: var(--ow-type-meta); }
-.studio-banner-error { border-color: var(--ow-danger); background: color-mix(in srgb, var(--ow-danger) 10%, var(--ow-surface)); color: var(--ow-danger); }
-.studio-banner-error .ow-btn { margin-left: auto; }
 /* .studio-drafts / .draft-row are deleted with the button wall they dressed. The draft list is
    one labelled select in a toolbar row now, so it needs no layout of its own: `.toolbar` and
    `.ow-filter-select` already state the row's height, gap and control frame. A rule kept "just
@@ -927,13 +767,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .timeline { list-style: none; margin: 0; padding: 0 16px 8px; display: flex; flex-direction: column; }
 .timeline li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ow-border); align-items: start; }
 .timeline li:last-child { border-bottom: 0; }
-/* OWNERSHIP. .timeline is a CHRONOLOGICAL TRAIL and nothing else: every `li` must start
-   with its .timeline-dot, because the marker is the grid's first 12px column. Three panels
-   (journals, jobs, incident facts) own that component. Anything else that needs a list of
-   records uses .record-list below - G12 F found the investigation panel reusing .timeline
-   for three plain lists, which put each row's real content into the 12px marker column and
-   rendered every statement as a 12px-wide vertical strip. */
-.timeline-dot { width: 9px; height: 9px; margin-top: 5px; border-radius: var(--ow-radius-pill); background: var(--ow-surface); border: 2px solid var(--ow-accent); }
 .timeline li > div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: var(--ow-type-meta); min-width: 0; }
 .timeline li strong { font-size: var(--ow-type-meta); font-weight: 600; }
 /* Timestamps are a column, not a sentence: tabular figures keep the digits on one axis and the
@@ -1057,7 +890,6 @@ input::placeholder { color: var(--ow-text-muted); }
 .studio-conflict { align-items: flex-start; }
 .studio-conflict > div:nth-child(2) { display: flex; flex-direction: column; gap: 4px; }
 .studio-conflict pre { max-height: 90px; overflow: auto; margin: 4px 0 0; font-size: var(--ow-type-label); }
-.conflict-actions { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
 
 /* ============================================================
    OpsWeave 0.0.4 UI redesign — semantic tokens and workspace
@@ -1084,8 +916,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
    whitespace, does the grouping. Columns stay 4 / 2 / 1: a band that can be 3 columns
    cannot be scanned as a band. */
 .pipeline-stats, .job-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-/* Metric tiles are MetricCard: one value vocabulary (.ow-metric-*), one band rule. The
-   legacy .metric-card/.metric-label/.metric-value primitives were deleted in DS-V1-1b. */
 
 /* Execution path summary on Pipeline Detail */
 .pipeline-flow { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 4px 0 4px; }
@@ -1093,9 +923,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .flow-step strong { font-size: var(--ow-type-meta); font-weight: 600; white-space: nowrap; }
 .flow-step small { font-family: var(--ow-font-mono); font-size: var(--ow-type-label); color: var(--ow-text-muted); white-space: nowrap; }
 .flow-index { width: 18px; height: 18px; border-radius: var(--ow-radius-control); background: var(--ow-accent-soft); color: var(--ow-accent); display: inline-flex; align-items: center; justify-content: center; font-size: var(--ow-type-label); font-weight: 700; }
-/* An execution order the topology cannot derive is UNKNOWN, and the token needs more room than
-   the 18px index chip. */
-.flow-index-token { width: auto; height: auto; padding: 0; background: transparent; }
 .flow-arrow { align-self: center; color: var(--ow-text-tertiary); flex: none; }
 
 /* Table/UUID containment */
@@ -1127,65 +954,29 @@ details.panel.advanced > summary { padding: 12px 16px; }
 /* Job detail hierarchy */
 .job-subtitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .job-short-id { font-family: var(--ow-font-mono); font-size: var(--ow-type-meta); color: var(--ow-text-muted); }
-
-/* Studio workspace: full-bleed, canvas-first */
-.main-content:has(.studio-page) { max-width: none; padding: 0; display: flex; flex-direction: column; min-height: calc(100vh - var(--ow-topbar)); }
-.studio-page { padding: 16px 24px 24px; gap: 12px; flex: 1 1 auto; min-height: 0; }
 /* page-template §1.1: this was the third CSS treatment of one component (padding 2px 2px 8px
    plus a rule under it). Studio pages render the same PageHeader as the admin pages now; only
    the page's own padding stays studio-specific. The nine controls are the header's .page-actions
    row - there is no page-specific control row left. */
-/* The canvas fills what the header left, whatever the header's height is.
-   The previous declaration was height: clamp(520px, calc(100vh - 288px), 820px): 288 was a
-   hand-summed "topbar 56 + header 80 + gutters + a 40px toolbar row". Every one of those terms is
-   now variable - the header grows when its rail wraps, and its height depends on the pipeline name
-   - so the sum cannot be written down. A flex column states the relationship instead: the page
-   takes the viewport minus the topbar, the shell takes whatever the header did not use. */
-.studio-shell {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 300px;
-  gap: 10px;
-  align-items: stretch;
-  flex: 1 1 auto;
-  min-height: 420px;
-}
-.studio-palette, .studio-inspector {
+.studio-inspector {
   position: static; max-height: none; height: 100%; overflow: auto;
   padding: 14px !important; gap: 8px;
 }
-.studio-palette h2, .studio-inspector h2 { font-size: var(--ow-type-meta); letter-spacing: .07em; color: var(--ow-text-muted); margin-bottom: 8px; }
-.palette-item { padding: 8px 8px; border-top: 0; border: 1px solid transparent; border-radius: var(--ow-radius-control); cursor: pointer; }
-.palette-item:hover { background: var(--ow-surface-2); border-color: var(--ow-border); }
-.palette-item strong { font-size: var(--ow-type-meta); }
-.palette-item small { font-size: var(--ow-type-label); }
+.studio-inspector h2 { font-size: var(--ow-type-meta); letter-spacing: .07em; color: var(--ow-text-muted); margin-bottom: 8px; }
 .studio-canvas { height: 100%; min-height: 0; border-radius: var(--ow-radius-card); overflow: hidden; position: relative; background-color: var(--ow-canvas-bg); background-image: radial-gradient(var(--ow-border) 1px, transparent 1px); background-size: 20px 20px; }
-/* A node is only visible once @xyflow/react has measured it: the wrapper carries an inline
-   visibility:hidden until then, and that measurement is a ResizeObserver delivery. A floor under
-   the container is still right - the draft flow (?draft=) remounts this subtree and a remount in a
-   collapsed row would measure every node at 0 - but the floor is not the whole answer: a measured
-   box is only one of the ways to arrive at "measured", and until the delivery lands the card is
-   inside a hidden wrapper no matter how big the container is. The card states its own visibility
-   below for exactly that reason. */
-.studio-rf-wrap { height: 100%; min-height: 320px; width: 100%; }
-.studio-note { left: 12px; bottom: 8px; right: 190px; font-size: var(--ow-type-label); pointer-events: none; background: color-mix(in srgb, var(--ow-canvas-bg) 82%, transparent); padding: 4px 4px; border-radius: var(--ow-radius-card); }
+.studio-graph-wrap { height: 100%; min-height: 320px; width: 100%; }
 .studio-error { bottom: 34px; }
 
 /* Workflow node cards */
-.studio-rf-node {
+.studio-graph-node {
   width: 202px; min-width: 202px; padding: 0; border: 1px solid var(--ow-border-strong);
   border-radius: var(--ow-radius-card); background: var(--ow-surface); box-shadow: 0 1px 2px rgba(18,26,40,.05), 0 6px 16px rgba(18,26,40,.035);
   overflow: hidden; transition: border-color var(--ow-motion-fast), box-shadow var(--ow-motion-fast);
 }
-/* The card is a CSS-sized box (.studio-rf-node sets its own width and its content sets the
-   height), so drawing it never depended on the measurement @xyflow/react gates it behind. Leaving
-   that gate on made the card exist, occupy its box, and still be invisible - which is also
-   unclickable, unfocusable and unscreenshottable - for as long as a ResizeObserver delivery was
-   outstanding. Visibility is inherited, so the card says it itself; the wrapper still measures, and
-   the edges still use the measured handle bounds. */
-.react-flow__node > .studio-rf-node { visibility: visible; }
-.studio-rf-node:hover { border-color: var(--ow-text-tertiary); box-shadow: 0 2px 4px rgba(18,26,40,.08), 0 10px 22px rgba(18,26,40,.06); }
-.studio-rf-node.selected { border-color: var(--ow-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ow-accent) 22%, transparent); }
-.studio-rf-node-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px; border-bottom: 1px solid var(--ow-border); }
+.zeus-flow__node > .studio-graph-node { visibility: visible; }
+.studio-graph-node:hover { border-color: var(--ow-text-tertiary); box-shadow: 0 2px 4px rgba(18,26,40,.08), 0 10px 22px rgba(18,26,40,.06); }
+.studio-graph-node.selected { border-color: var(--ow-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ow-accent) 22%, transparent); }
+.studio-graph-node-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px; border-bottom: 1px solid var(--ow-border); }
 .node-type-icon { width: 26px; height: 26px; flex: none; border-radius: var(--ow-radius-control); display: inline-flex; align-items: center; justify-content: center; background: var(--ow-surface-3); color: var(--ow-text-secondary); }
 .node-source .node-type-icon { background: var(--ow-info-soft); color: var(--ow-info); }
 .node-transform .node-type-icon { background: var(--ow-accent-soft); color: var(--ow-accent); }
@@ -1196,20 +987,19 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .node-title small { font-family: var(--ow-font-mono); font-size: var(--ow-type-label); color: var(--ow-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-category { font-size: var(--ow-type-label); letter-spacing: .06em; color: var(--ow-text-tertiary); }
 .node-summary { padding: 8px 12px; margin: 0; font-size: var(--ow-type-label); line-height: 1.35; color: var(--ow-text-muted); min-height: 32px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.studio-rf-ports { padding: 0 0 8px; display: flex; flex-direction: column; gap: 4px; }
-.studio-rf-port { position: relative; display: flex; align-items: center; gap: 4px; min-height: 18px; padding: 0 12px; font-size: var(--ow-type-label); color: var(--ow-text-muted); }
-.studio-rf-port.output { justify-content: flex-end; text-align: right; }
+.studio-graph-ports { padding: 0 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.studio-graph-port { position: relative; display: flex; align-items: center; gap: 4px; min-height: 18px; padding: 0 12px; font-size: var(--ow-type-label); color: var(--ow-text-muted); }
+.studio-graph-port.output { justify-content: flex-end; text-align: right; }
 .port-label { font-family: var(--ow-font-mono); color: var(--ow-text-secondary); }
 .port-type { color: var(--ow-text-tertiary); font-size: var(--ow-type-label); }
-.react-flow__handle { width: 8px; height: 8px; border: 2px solid var(--ow-surface); background: var(--ow-accent); }
-.react-flow__node.selected .react-flow__handle { background: var(--ow-accent); }
-.react-flow__edge-path { stroke: var(--ow-edge); stroke-width: 1.5; }
-.react-flow__edge.selected .react-flow__edge-path, .react-flow__edge:hover .react-flow__edge-path { stroke: var(--ow-accent); stroke-width: 2; }
-.react-flow__edge-textbg { fill: var(--ow-surface); }
-.react-flow__edge-text { fill: var(--ow-text-muted); font-size: var(--ow-type-label); }
-.react-flow__controls { box-shadow: var(--ow-shadow); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); overflow: hidden; }
-.react-flow__controls-button { background: var(--ow-surface); border-bottom-color: var(--ow-border); color: var(--ow-text); }
-.react-flow__attribution { opacity: .45; }
+.zeus-flow__handle { width: 8px; height: 8px; border: 2px solid var(--ow-surface); background: var(--ow-accent); }
+.zeus-flow__node.selected .zeus-flow__handle { background: var(--ow-accent); }
+.zeus-flow__edge-path { stroke: var(--ow-edge); stroke-width: 1.5; }
+.zeus-flow__edge.selected .zeus-flow__edge-path, .zeus-flow__edge:hover .zeus-flow__edge-path { stroke: var(--ow-accent); stroke-width: 2; }
+.zeus-flow__edge-textbg { fill: var(--ow-surface); }
+.zeus-flow__edge-text { fill: var(--ow-text-muted); font-size: var(--ow-type-label); }
+.zeus-flow__controls { box-shadow: var(--ow-shadow); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); overflow: hidden; }
+.zeus-flow__controls-button { background: var(--ow-surface); border-bottom-color: var(--ow-border); color: var(--ow-text); }
 
 /* Inspector */
 .studio-inspector { font-size: var(--ow-type-meta); }
@@ -1229,13 +1019,7 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .preview-node { border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); box-shadow: none; }
 
 /* Responsive workspace */
-@media (max-width: 1280px) {
-  .studio-shell { grid-template-columns: 184px minmax(0, 1fr) 292px; }
-  .studio-page { padding: 12px 16px 24px; }
-}
 @media (max-width: 1024px) {
-  .studio-shell { grid-template-columns: minmax(0, 1fr) 280px; height: auto; min-height: 0; }
-  .studio-palette { display: none; }
   .studio-canvas { height: 540px; }
   /* The pre-rework rule at the top of this file pushes the inspector onto a row of its own
      (grid-column: 1 / -1). This layout keeps it in the second column, so the push has to be
@@ -1243,13 +1027,8 @@ details.panel.advanced > summary { padding: 12px 16px; }
   .studio-inspector { grid-column: auto; max-height: 540px; }
 }
 @media (max-width: 768px) {
-  .main-content:has(.studio-page) { padding: 0; }
-  .studio-page { padding: 12px 8px 24px; }
-  .studio-page .studio-toolbar { width: 100%; }
-  .studio-shell { grid-template-columns: 1fr; }
   .studio-canvas { height: 420px; }
   .studio-inspector { max-height: none; }
-  .studio-note { right: 12px; bottom: 8px; }
 }
 /* Incident KPIs are a band, not a content grid: SummaryGrid's 1-column rule at <=1024 would
    stack four full-width cards on a tablet. Two columns at every width keeps the band readable. */
@@ -1267,33 +1046,13 @@ details.panel.advanced > summary { padding: 12px 16px; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Remove the temporary headless visibility hacks. Explicit workspace sizing and
-   node dimensions now give xyflow a measured viewport. */
-
 /* Studio is a focused workspace: at desktop widths the global nav collapses
    to an icon rail so the canvas keeps the primary visual area. */
-@media (min-width: 1280px) {
-  .shell:has(.studio-page) .sidebar { width: 64px; }
-  .shell:has(.studio-page) .main-column { margin-left: 64px; }
-  .shell:has(.studio-page) .brand-word,
-  .shell:has(.studio-page) .workspace-pill span:last-child,
-  .shell:has(.studio-page) .nav-section-label,
-  .shell:has(.studio-page) .nav-link span,
-  .shell:has(.studio-page) .nav-extension,
-  .shell:has(.studio-page) .sidebar-foot .muted { display: none; }
-  .shell:has(.studio-page) .nav-link { justify-content: center; }
-  .shell:has(.studio-page) .sidebar { padding-left: 8px; padding-right: 8px; }
-  .shell:has(.studio-page) .sidebar-foot { justify-content: center; }
-  .shell:has(.studio-page) .collapse-btn { display: none; }
-}
 
-/* Mobile card tables: the stack utilities in table-kit.tsx own this breakpoint. */
+/* Mobile card tables: the stack utilities in table-kit.ts own this breakpoint. */
 @media (max-width: 640px) {
   .job-mini-table tr { padding: 0 12px; }
 }
-
-/* Structured Draft Conflict diff */
-.conflict-copy { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .conflict-diff { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow: auto; padding: 2px 0; }
 .diff-node { border: 1px solid color-mix(in srgb, var(--ow-danger) 24%, var(--ow-border)); border-radius: var(--ow-radius-card); background: var(--ow-surface); padding: 8px 8px; }
 .diff-node-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1309,51 +1068,9 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .diff-changed { color: var(--ow-warn); border-color: var(--ow-warn); }
 @media (max-width: 640px) { .diff-field { grid-template-columns: 1fr; gap: 4px; } }
 
-/* Mobile Studio node list / canvas switch */
-.mobile-view-toggle { display: none; }
-@media (max-width: 768px) {
-  .mobile-view-toggle { display: flex; gap: 4px; padding: 8px 8px 0; }
-  .mobile-view-toggle button { flex: 1; min-height: var(--ow-control-md); border: 1px solid var(--ow-border); background: var(--ow-surface); border-radius: var(--ow-radius-control); }
-  .mobile-view-toggle button.active { border-color: var(--ow-accent); color: var(--ow-accent); background: var(--ow-accent-soft); }
-  .mobile-node-list { display: flex; flex-direction: column; gap: 8px; padding: 8px; height: 100%; overflow: auto; }
-  .mobile-node-list button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 58px; padding: 8px; text-align: left; border: 1px solid var(--ow-border); background: var(--ow-surface); border-radius: var(--ow-radius-card); }
-  .mobile-node-list button.active { border-color: var(--ow-accent); }
-  .mobile-node-list button > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .mobile-node-list strong { font-size: var(--ow-type-body); }
-  .mobile-node-list small { font-family: var(--ow-font-mono); font-size: var(--ow-type-label); color: var(--ow-text-muted); overflow: hidden; text-overflow: ellipsis; }
-}
-
 /* Mobile toolbar wraps instead of clipping labels; node-list note stays in flow. */
-@media (max-width: 768px) {
-  .studio-page .studio-toolbar { flex-wrap: wrap; }
-  .studio-page .studio-toolbar .ow-btn { flex: 0 0 auto; }
-  .studio-page .studio-note { position: static; margin: 4px 8px 8px; }
-  .studio-page .studio-canvas { height: auto; min-height: 440px; }
-  .studio-page .mobile-node-list { max-height: 430px; }
-}
-
-/* AdminShell V2 (G02) -------------------------------------------------------
-   The shell keeps the pre-G02 class names (.shell/.sidebar/.nav-link/.topbar
-   and friends): twenty un-migrated pages and the studio viewport rules still
-   key off them. Everything below only refines the new navigation, the topbar
-   controls and the command palette, and every value resolves to --ow-* tokens. */
-.admin-sidebar { gap: 8px; padding: 12px 8px 8px; }
-.admin-sidebar .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 0 4px 2px; }
-.admin-sidebar .nav { gap: 1px; padding: 2px 0; }
 .nav-group { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.admin-sidebar .nav-group + .nav-group { margin-top: 8px; }
-.admin-sidebar .nav-section-label { margin: 4px 8px 4px; }
-.admin-sidebar .nav-link { min-height: 32px; }
-.admin-sidebar .nav-link.active { box-shadow: inset 2px 0 0 var(--ow-accent); }
-.admin-sidebar .nav-link:focus-visible { outline-offset: -2px; }
 .nav-link-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-sidebar .sidebar-footer { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 8px; }
-.sidebar-foot-actions { display: flex; align-items: center; gap: 4px; }
-.shell-collapsed .admin-sidebar .sidebar-footer { align-items: center; }
-.shell-collapsed .admin-sidebar .sidebar-foot-actions { justify-content: center; }
-
-/* Topbar: breadcrumb, command trigger, health, language, theme, account. */
-.admin-topbar { gap: 12px; }
 .breadcrumb-list { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; white-space: nowrap; }
 .breadcrumb-item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .breadcrumb-item a, .breadcrumb-item span { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
@@ -1363,15 +1080,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .topbar-command svg { flex: none; }
 .topbar-command-text { white-space: nowrap; }
 .kbd { font-family: inherit; font-size: var(--ow-type-label); line-height: 1; padding: 2px 4px; border: 1px solid var(--ow-border-strong); border-bottom-width: 2px; border-radius: var(--ow-radius-control); background: var(--ow-surface); color: var(--ow-text-secondary); }
-/* Surface switcher: a menu row that is a Link, so switching shells never reloads the page. */
-.user-menu-item { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px 8px; border-radius: var(--ow-radius-control); color: var(--ow-text); }
-.user-menu-item:hover { background: var(--ow-surface-2); text-decoration: none; }
-.user-menu-item svg { flex: none; margin-top: 2px; color: var(--ow-text-muted); }
-.user-menu-item-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.user-menu-item-copy strong { font-size: var(--ow-type-meta); font-weight: 600; }
-.user-menu-item-copy small { font-size: var(--ow-type-label); color: var(--ow-text-muted); }
-.user-menu-surface { align-self: flex-start; font-size: var(--ow-type-label); font-weight: 700; letter-spacing: .05em; color: var(--ow-accent); }
-.user-menu-sep { height: 1px; margin: 4px 4px; background: var(--ow-border); }
 
 /* Command palette (built on the existing dialog/sheet primitives). */
 .ow-command { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -1391,16 +1099,12 @@ details.panel.advanced > summary { padding: 12px 16px; }
   .topbar-command-text { display: none; }
 }
 @media (max-width: 640px) {
-  .admin-topbar { gap: 8px; padding: 0 12px; }
-  .topbar-right { gap: 8px; }
   .topbar-command { padding: 0 8px; }
   .topbar-command .kbd { display: none; }
   /* The switcher keeps the full locale endonym: 104px is the width every other
      breakpoint uses, and the phone topbar has the room for it. */
   .lang-select { width: 104px !important; }
 }
-
-
 
 /* ── G03 · sample pages (docs/04 §4.5, docs/09 §9.1) ─────────────────────────────
    One vocabulary for observational state, shared by Overview, Plugins and Nodes.
@@ -1427,7 +1131,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .status-indicator--forbidden { color: var(--ow-danger); background: transparent; border-color: currentColor; }
 .status-indicator--conflict { color: var(--ow-info); background: var(--ow-info-soft); border-color: transparent; }
 .status-indicator--notConfigured { color: var(--ow-text-muted); background: var(--ow-surface-2); border-color: transparent; }
-.status-indicator-detail { color: var(--ow-text-muted); font-weight: 500; }
 
 /* The reserved tokens: a source that cannot answer prints NO_DATA / UNKNOWN, never 0. */
 .value-token {
@@ -1465,13 +1168,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .module-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .module-card-name { font-size: var(--ow-type-body); font-weight: 600; }
 .module-card-detail { font-size: var(--ow-type-meta); color: var(--ow-text-secondary); overflow-wrap: anywhere; }
-
-
-/* Async boundary panels and the not-current notices. */
-.async-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; background: var(--ow-surface); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); }
-.async-panel h2 { font-size: var(--ow-type-body); }
-.async-panel p { font-size: var(--ow-type-meta); color: var(--ow-text-muted); }
-.async-panel-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--ow-type-meta); color: var(--ow-text-muted); }
 [data-panel-state="forbidden"] { border-color: var(--ow-border-strong); background: var(--ow-surface-2); }
 [data-panel-state="error"] { border-color: var(--ow-danger); }
 .notice-bar { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; min-width: 0; padding: 8px 12px; background: var(--ow-surface-2); border: 1px solid var(--ow-border); border-radius: var(--ow-radius-card); }
@@ -1479,21 +1175,7 @@ details.panel.advanced > summary { padding: 12px 16px; }
    sheet wider. The global .status-indicator is nowrap because it is usually an inline chip. */
 .notice-bar .status-indicator { max-width: 100%; white-space: normal; }
 .notice-bar .status-indicator-label { white-space: normal; overflow-wrap: anywhere; }
-.notice-detail { min-width: 0; font-size: var(--ow-type-meta); color: var(--ow-text-muted); overflow-wrap: anywhere; }
-.notice-action { margin-left: auto; }
 .notice-stale { border-color: var(--ow-warn); background: var(--ow-warn-soft); }
-.notice-partial { border-color: var(--ow-info); background: var(--ow-info-soft); }
-
-/* One chip line, held by the chip itself rather than by the row: .meta-chip's own recipe
-   (2px padding + an 18px line box + 2px border) already resolves to one chip line, and
-   .status-indicator is two pixels shorter, so the row never needed a height of its own - a
-   declared minimum here restated the tallest child and put a control-height literal on a LAYOUT
-   ROW, which R3 reads as a control off its tiers. The property this row actually owes the page is
-   "a chip whose value gets longer does not change how tall the row is", and align-items:center
-   plus the children's own fixed line boxes are what deliver it. Deleting the literal is therefore
-   not a relaxation: nothing on screen moves. If a future child is shorter than a chip and the row
-   must still reserve a chip line, express it as the row's line-height, not as a control height. */
-.page-header-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .ow-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .ow-utilization { font-variant-numeric: tabular-nums; font-weight: 600; }
 .ow-filter-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
@@ -1509,9 +1191,7 @@ details.panel.advanced > summary { padding: 12px 16px; }
   .module-strip { grid-template-columns: 1fr; }
   .metric-grid, .pipeline-stats, .job-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .notice-bar { align-items: flex-start; flex-direction: column; }
-  .notice-action { margin-left: 0; }
 }
-
 
 /* ---------------------------------------------------------------------------
  * G07 - Business Workspace
@@ -1540,7 +1220,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .business-state-copy { flex: 1 1 200px; min-width: 0; }
 .business-state-title { font-size: var(--ow-type-body); font-weight: 600; color: var(--ow-text); }
 .business-state-detail { margin-top: 4px; font-size: var(--ow-type-meta); color: var(--ow-text-muted); overflow-wrap: anywhere; }
-.business-state-action { flex: none; }
 .business-state[data-state="forbidden"] { background: var(--ow-danger-soft); border-color: color-mix(in srgb, var(--ow-danger) 32%, var(--ow-border)); }
 .business-state[data-state="unavailable"], .business-state[data-state="notFound"] { border-style: dashed; }
 
@@ -1633,7 +1312,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
    inherits the chip's ink instead of riding the muted token on top of it. */
 .chip { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ow-control-sm); padding: 0 8px; border: 1px solid transparent; border-radius: var(--ow-radius-control); background: var(--ow-chip-bg); color: var(--ow-chip-text); font-size: var(--ow-type-meta); font-weight: 500; }
 .chip:hover { color: var(--ow-text); }
-.chip-active { background: var(--ow-chip-active-bg); color: var(--ow-chip-active-text); }
 .chip .investigation-tab-count { color: inherit; }
 .investigation-tab-count { margin-left: 4px; font-size: var(--ow-type-label); color: var(--ow-text-muted); font-variant-numeric: tabular-nums; }
 .investigation-tab[aria-selected="true"] .investigation-tab-count { color: var(--ow-text-secondary); }
@@ -1649,7 +1327,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .investigation-rail-item[aria-current="page"] .investigation-rail-facts { color: var(--ow-text-secondary); }
 /* Source and related entity are on the Record panel too; below the wide header they are the
    two chips that push the meta row onto a third line. Owner/lifecycle/severity stay. */
-@media (max-width: 1100px) { .incident-header-extra { display: none; } }
 .investigation-rail-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .investigation-rail-title { flex: 1; font-size: var(--ow-type-meta); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .investigation-rail-facts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--ow-type-label); color: var(--ow-text-muted); }
@@ -1672,7 +1349,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
   .capability-status-code, .capability-status-missing { grid-column: 2; }
 }
 
-
 /* The /403 page is deliberately shell-less, so it cannot borrow the panel or header rules the
    two shells provide. It had no rules of its own and rendered as unstyled text with the action
    buttons overlapping the description. These four rules are the minimum that makes an
@@ -1692,49 +1368,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
 .forbidden-page .panel-pad { padding: 16px 16px; display: grid; gap: 12px; }
 .forbidden-page .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-
-/* ══ V4 console surface: Overview, Plugins, Nodes ═══════════════════════════════════════
- *
- * Three rules drive everything below, and each one is a reaction to a measured defect:
- *
- * 1. WEIGHT FOLLOWS CONTENT. The old console gave the emptiest region the most area: a
- *    460x460 Attention panel holding one sentence sat beside a 460px strip of four cards.
- *    Now every region sizes to what it holds - the activity ledger takes the wide column,
- *    an all-clear attention panel is one 52px row, and the module ledger is a list.
- *
- * 2. COLOUR IS A RANK, NOT A DECORATION. A census of the previous Overview measured 50
- *    elements painted with --ow-ok, 0 with --ow-warn, --ow-danger or --ow-info. When every
- *    row is green, green means nothing. Here the semantic ramp is only spent where a reader
- *    needs to rank: the platform verdict, an attention row, a module that is not healthy.
- *    Accepted audit rows carry no chip at all.
- *
- * 3. CHROME IS QUIETER THAN CONTENT. Navigation, breadcrumb and the deployment block are
- *    one step smaller and one step greyer than the page. They are tools, not content.
- *
- * Nothing here introduces a new colour, a new radius or a new step on the type ladder.
- * ------------------------------------------------------------------------------------- */
-
-/* ── 1. Status header ────────────────────────────────────────────────────────────────
- * The verdict is a line on the page, not a box: 3px tone rule, one sentence, one stamp.
- * The observation time appears exactly once for the whole view (it used to appear five
- * times: once in the band and once under each of the four modules). */
-.health-band {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 2px 12px;
-  padding: 0 0 13px 15px;
-  margin-top: -2px;
-  border-bottom: 0;
-}
-.health-band-state { padding-top: 1px; }
-.health-band-copy h2 { font-size: var(--ow-type-body); font-weight: 600; letter-spacing: -.012em; line-height: 1.3; }
-.health-band-copy p { margin-top: 2px; color: var(--ow-text-secondary); font-size: var(--ow-type-body); max-width: 78ch; overflow-wrap: anywhere; }
-.health-band-side { display: flex; align-items: center; gap: 12px; color: var(--ow-text-muted); font-size: var(--ow-type-label); white-space: nowrap; padding-top: 4px; }
-.health-band-side .text-link { font-size: var(--ow-type-label); }
-/* The verdict chip is the one place a state word is allowed to be loud. */
-.health-band-state .status-indicator { font-size: var(--ow-type-meta); padding: 2px 8px 2px 8px; }
-
 /* ── 2. One metric strip, three pages ────────────────────────────────────────────────
  * Overview, Plugins and Nodes each render "a few numbers, each a way in". V5 shipped two
  * recipes for that one element: .stat-strip glued its cells together with shared hairlines
@@ -1742,7 +1375,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
  * flush against the panel below it while every other gap on the page was 24px. One recipe
  * now, read by both class names: equal cards, one 8px gap, the card radius. */
 .stat-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.stat-strip,
 .ow-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
@@ -1750,7 +1382,6 @@ details.panel.advanced > summary { padding: 12px 16px; }
   border: 0;
   min-width: 0;
 }
-.stat-strip > *,
 .ow-summary-card {
   min-width: 0;
   display: flex;
@@ -1766,23 +1397,15 @@ details.panel.advanced > summary { padding: 12px 16px; }
 /* A summary of three counts is not three 533px columns; the clickable strips on Plugins and
    Nodes cap each cell at its content and start at the left edge. */
 .ow-summary { grid-template-columns: repeat(auto-fit, minmax(176px, max-content)); justify-content: start; }
-.stat-strip .ow-metric-label,
 .ow-summary-label { font-size: var(--ow-type-label); font-weight: 600; letter-spacing: .055em; color: var(--ow-text-muted); }
-.stat-strip .ow-metric-value,
 .ow-summary-value { display: flex; align-items: baseline; gap: 4px; min-height: 0; font-size: min(var(--ow-type-metric), var(--ow-type-title)); font-weight: 600; letter-spacing: -.015em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .ow-summary-card.is-warn .ow-summary-value { color: var(--ow-warn); }
 .ow-summary-card.is-danger .ow-summary-value { color: var(--ow-danger); }
-.stat-strip .ow-metric-detail { font-size: var(--ow-type-label); color: var(--ow-text-muted); min-height: 15px; overflow-wrap: anywhere; }
 /* The counting rule travels as the cell title and accessible name; printing it under every
    digit made the strip three lines tall for three numbers. */
 .ow-summary-definition { display: none; }
-.stat-strip .ow-metric-go { position: static; margin-left: auto; align-self: flex-end; order: 3; }
-.stat-strip .ow-metric-link,
 .ow-summary-card { transition: border-color var(--ow-motion-fast), background var(--ow-motion-fast); }
-.stat-strip .ow-metric-link:hover,
 button.ow-summary-card:hover { background: var(--ow-surface-2); border-color: var(--ow-border-strong); text-decoration: none; }
-.stat-strip .ow-metric-link:hover .ow-metric-value { color: var(--ow-accent); }
-.stat-strip .ow-metric-link:focus-visible,
 button.ow-summary-card:focus-visible { outline-offset: -2px; }
 /* A cell that doubles as a filter marks itself with an accent fill and an accent label - not
    a 2px underline, which read as a stray blue line under the first cell of the Nodes strip. */
@@ -1843,15 +1466,6 @@ a.module-card:focus-visible { outline-offset: -2px; }
 .module-card-detail { font-size: var(--ow-type-label); color: var(--ow-text-muted); overflow-wrap: anywhere; line-height: 1.45; }
 .module-card .status-indicator { padding: 0; border: 0; background: transparent; font-size: var(--ow-type-label); font-weight: 600; gap: 4px; }
 .module-card .status-indicator svg { width: 12px; height: 12px; }
-.module-card-go {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ow-text-tertiary);
-  display: inline-flex;
-}
-a.module-card:hover .module-card-go { color: var(--ow-accent); }
 
 /* ── 5. Activity ledger ──────────────────────────────────────────────────────────────
  * An audit trail reads as a log: fixed time gutter, one title, one muted subject line.
@@ -1921,13 +1535,6 @@ a.module-card:hover .module-card-go { color: var(--ow-accent); }
   color: var(--ow-text-secondary);
   font-size: var(--ow-type-meta);
 }
-.attention-clear-icon {
-  width: 22px; height: 22px; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--ow-radius-pill);
-  background: var(--ow-ok-soft);
-  color: var(--ow-ok);
-}
 .attention-clear strong { font-weight: 600; color: var(--ow-text); }
 .attention-clear span { color: var(--ow-text-muted); }
 
@@ -1941,25 +1548,6 @@ a.module-card:hover .module-card-go { color: var(--ow-accent); }
 .nav-link:hover .icon { color: var(--ow-text-secondary); }
 .nav-section-label { margin: 12px 8px 4px; font-size: var(--ow-type-label); font-weight: 600; letter-spacing: .08em; color: var(--ow-text-tertiary); }
 .nav-extensions .nav-extension { padding-left: 32px; }
-
-/* ── 8. Sidebar footer: deployment identity, on demand ───────────────────────────────
- * Environment, commit, deploy time and readiness are facts an administrator checks
- * occasionally, not a permanent four-row table in the rail. One line states the two that
- * matter at a glance; the rest opens on request and lives in the same place. */
-.sidebar-footer { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--ow-border); padding-top: 8px; }
-.sidebar-meta { display: flex; align-items: center; gap: 4px; width: 100%; padding: 4px 4px; border: 1px solid transparent; border-radius: var(--ow-radius-control); background: transparent; color: var(--ow-text-muted); font-size: var(--ow-type-label); text-align: left; }
-.sidebar-meta:hover { background: var(--ow-surface-2); color: var(--ow-text-secondary); }
-.sidebar-meta:active { background: var(--ow-surface-3); }
-.sidebar-meta:focus-visible { outline-offset: 0; }
-.sidebar-meta-dot { width: 6px; height: 6px; border-radius: var(--ow-radius-pill); flex: none; background: var(--ow-text-tertiary); }
-.sidebar-meta-dot[data-state="READY"] { background: var(--ow-ok); }
-.sidebar-meta-dot[data-state="NOT_READY"] { background: var(--ow-danger); }
-.sidebar-meta-env { font-weight: 600; letter-spacing: .04em; color: var(--ow-text-secondary); }
-.sidebar-meta-sha { font-family: var(--ow-font-mono); }
-.sidebar-meta-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--ow-type-label); }
-.sidebar-meta-row dt { color: var(--ow-text-tertiary); }
-.sidebar-meta-row dd { margin: 0; color: var(--ow-text-secondary); font-family: var(--ow-font-mono); }
-.sidebar-foot-actions { display: flex; justify-content: flex-end; }
 
 /* ── 9. Topbar ───────────────────────────────────────────────────────────────────────
  * The breadcrumb becomes a location trail with a section name, so it reads as navigation
@@ -2014,9 +1602,6 @@ a.module-card:hover .module-card-go { color: var(--ow-accent); }
 html[data-theme="dark"] .lang-select {
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238390a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-.user-button { border-radius: var(--ow-radius-card); transition: background var(--ow-motion-fast); }
-.user-button:active { background: var(--ow-surface-3); }
-.user-button:focus-visible { outline-offset: 2px; }
 
 /* ── 10. Command palette ─────────────────────────────────────────────────────────────
  * A palette is a text field with a list, not a form in a box: the input loses its frame
@@ -2071,8 +1656,6 @@ html[data-theme="dark"] .lang-select {
 .plugins-table tbody tr, .nodes-table tbody tr { transition: background var(--ow-motion-fast); }
 .plugins-table tbody tr:hover, .nodes-table tbody tr:hover { background: var(--ow-surface-2); }
 .plugins-table tbody tr:focus-visible, .nodes-table tbody tr:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: -2px; }
-.plugins-table .entity-cell strong, .nodes-table .entity-cell strong { font-size: var(--ow-type-body); font-weight: 600; }
-.plugins-table .entity-cell span.mono, .nodes-table .entity-cell span.mono { font-size: var(--ow-type-label); }
 .ow-cell-meta { font-size: var(--ow-type-label); color: var(--ow-text-muted); }
 .ow-tnum { font-variant-numeric: tabular-nums; }
 
@@ -2088,23 +1671,17 @@ button.ow-summary-card { font: inherit; color: inherit; cursor: pointer; }
 .state-count-dot[data-indicator="unreachable"], .state-count-dot[data-indicator="error"] { background: var(--ow-danger); }
 .state-count-dot[data-indicator="stopped"], .state-count-dot[data-indicator="unknown"], .state-count-dot[data-indicator="notConfigured"] { background: var(--ow-text-tertiary); }
 
-
 /* ── 12. Responsive ─────────────────────────────────────────────────────────────────── */
 @media (max-width: 1280px) {
   .console-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "aside" "main"; }
 }
 @media (max-width: 1024px) {
-  .stat-strip,
   .ow-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 768px) {
-  .health-band { grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding-left: 12px; }
-  .health-band-side { grid-column: 1 / -1; padding-top: 8px; font-size: var(--ow-type-label); }
-  .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event-row { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
 }
 @media (max-width: 640px) {
-  .stat-strip .ow-metric-detail { white-space: normal; }
   .panel-head { padding: 8px 12px; }
   .ow-command-list { max-height: 60vh; }
 }
@@ -2124,17 +1701,10 @@ button.ow-summary-card { font: inherit; color: inherit; cursor: pointer; }
 .event-ledger > li:last-child { border-bottom: 0; }
 .event-ledger > li.event-day { display: flex; border-bottom: 0; }
 
-
 /* Ledger rows read left to right: name, state, reason. The chevron is the only thing on the
    right edge, so a row with a destination and a row without share one alignment. */
 .module-card-head { justify-content: flex-start; gap: 8px; }
-
-/* A value and its total are one number: "3/3", not "3 / 3". */
-.stat-strip .ow-metric-value { gap: 0; }
 .ow-metric-den { margin-left: 1px; }
-
-/* The all-clear line is one sentence with two parts, not two sentences glued together. */
-.attention-clear-sep { color: var(--ow-text-tertiary); margin: 0 4px; }
 .attention-clear div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
 
 /* A phone header cannot reserve 236px for a text field it cannot fit: the trigger collapses
@@ -2142,7 +1712,6 @@ button.ow-summary-card { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 768px) {
   .topbar-command { min-width: 0; width: 36px; justify-content: center; padding: 0; }
   .topbar-command .kbd, .topbar-command-text { display: none; }
-  .topbar-right { gap: 8px; }
 }
 
 /* ══ V5 · the external design review, item by item ══════════════════════════════════════
@@ -2155,13 +1724,10 @@ button.ow-summary-card { font: inherit; color: inherit; cursor: pointer; }
  * Ready-state text moves to --ow-ok-ink (5.2:1 on its own soft fill, was 3.9:1). The fill
  * token stays where it is so dots and bars keep their tone. */
 .status-indicator--ready { color: var(--ow-ok-ink); }
-.text-ok { color: var(--ow-ok-ink); }
-.attention-clear-icon { color: var(--ow-ok-ink); background: var(--ow-ok-soft); }
 /* 11px captions drawn on the canvas surface: 7.5:1 instead of 4.39:1. */
-.studio-canvas .studio-note,
-.studio-rf-node > small,
-.studio-rf-node-head span,
-.studio-rf-port { color: var(--ow-canvas-text); }
+.studio-graph-node > small,
+.studio-graph-node-head span,
+.studio-graph-port { color: var(--ow-canvas-text); }
 
 /* ── 2. Hover and focus are two different signals ────────────────────────────────────
  * Hover is a wash plus a 2px left rule (--ow-hover is ~7% off white, so the row moves).
@@ -2208,17 +1774,6 @@ button.ow-summary-card:focus-visible,
 .ow-cell-value { font-size: var(--ow-type-meta); line-height: 18px; }
 .ow-cell-meta { font-size: var(--ow-type-label); line-height: 16px; color: var(--ow-text-muted); }
 .ow-cell > .status-indicator { font-size: var(--ow-type-label); line-height: 16px; padding: 0; border: 0; background: transparent; gap: 4px; }
-/* The name cell carries the same two rows as every other cell: 18 for the name, 16 for the id.
-   Without it the entity block grew to 42px and every row in the table was 64px tall. */
-.plugins-table .entity-cell strong, .nodes-table .entity-cell strong { line-height: 18px; }
-.plugins-table .entity-cell span.mono, .nodes-table .entity-cell span.mono { font-size: var(--ow-type-label); line-height: 16px; }
-
-/* ── 4. A modal surface that is actually modal ───────────────────────────────────────
- * The drawer scrim and the dialog overlay both stay inside the palette: rgba(0,0,0,.4) for
- * the drawer, .6 for a centred dialog. Until V5 the page behind a palette stayed fully
- * legible, so the overlay read as decoration. */
-.sidebar-scrim { background: rgba(0, 0, 0, .4); }
-.sidebar-drawer { box-shadow: none; border-right: 1px solid var(--ow-border); }
 .ow-dialog-overlay { background: rgba(0, 0, 0, .6); }
 
 /* A palette is an anchored list, not a centred form: 20vh from the top at desktop width,
@@ -2260,10 +1815,6 @@ button.ow-summary-card:focus-visible,
      control gives back the 20px that turned "Overview" into "Overvi...". */
   .admin-breadcrumb { flex: 1 1 auto; min-width: 0; }
   .admin-breadcrumb .breadcrumb-item span[aria-current='page'] { max-width: 100%; }
-  /* The last crumb is the only location cue on a phone and it was the first thing to give way:
-     it gets the row's spare width before any control on the right does, and it keeps one line
-     so the trail reads as a place rather than as a wrapped sentence. */
-  .admin-topbar .breadcrumbs { flex: 1 1 auto; min-width: 3.5rem; }
   .admin-breadcrumb .breadcrumb-item:last-child { flex: 0 1 auto; min-width: 0; }
   .admin-breadcrumb .breadcrumb-item:last-child a,
   .admin-breadcrumb .breadcrumb-item:last-child span { max-width: none; }
@@ -2293,10 +1844,8 @@ button.ow-summary-card:focus-visible,
      uses .job-subtitle as its description and is not a panel head. */
   .panel-head:has(> .job-subtitle) { flex-wrap: wrap; }
   .panel-head > .job-subtitle { flex: 1 1 100%; }
-  .stat-strip,
   .ow-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* An odd last cell spans the row instead of leaving a bare cell of empty grid. */
-  .stat-strip > *:last-child:nth-child(odd),
   .ow-summary-card:last-child:nth-child(odd) { grid-column: span 2; }
 }
 .ow-filter-shell { position: relative; min-width: 0; max-width: 100%; }
@@ -2342,14 +1891,6 @@ button.ow-summary-card:focus-visible,
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
 }
-/* The scroller is only as good as the box that holds it. On /admin/jobs the markup is
-   `Tabs > FilterScroller > TabsList`, and Radix's `Tabs` root is a plain `<div>` with no
-   width of its own - so it sized to its content (430 against a 375 content box), and the
-   shell's `max-width: 100%` resolved against that inflated parent, which meant the inner
-   `overflow-x: auto` never had anything to scroll: the strip overflowed the page instead
-   of scrolling inside it. A box that can be wider than the row it sits in is not a
-   scroller's ancestor. Stating `min-width: 0` + a bounded width on the root makes the
-   chain real, and `align-self` keeps it from stretching to the row's cross size. */
 .toolbar > [data-orientation] > .ow-filter-shell { max-width: 100%; }
 .toolbar > [data-orientation] { min-width: 0; max-width: 100%; }
 .ow-filter-fade {
@@ -2380,13 +1921,9 @@ button.ow-summary-card:focus-visible,
   line-height: 18px;
 }
 .meta-chip .icon { align-self: center; color: var(--ow-text-muted); }
-.meta-chip-label { font-size: var(--ow-type-label); color: var(--ow-text-muted); white-space: nowrap; }
-.meta-chip-value { font-size: var(--ow-type-meta); font-weight: 600; color: var(--ow-text); min-width: 0; overflow-wrap: anywhere; }
-.meta-chip-value.mono { font-family: var(--ow-font-mono); font-size: var(--ow-type-meta); font-weight: 500; }
 
 /* A hash and its copy control own one line: the hash truncates, the control never wraps. */
 .kv-value { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-.kv-hash { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv-value > .icon-btn { margin-left: auto; flex: none; }
 
 /* ── 7. NEEDS ATTENTION gets a referent ──────────────────────────────────────────────
@@ -2397,31 +1934,7 @@ button.ow-summary-card:focus-visible,
 .attention-item[data-severity='critical'] { border-left-color: var(--ow-danger); }
 .attention-item .status-indicator { font-size: var(--ow-type-label); padding: 0 8px 0 4px; }
 .panel-count { font-variant-numeric: tabular-nums; }
-
-/* ── 8. An empty platform says what to do, not that it is ready ──────────────────────
- * The neutral verdict band and the three-step checklist. No green, no tick, no "ready". */
-.health-band.tone-neutral { border-left: 3px solid var(--ow-border-strong); }
-.health-band.tone-neutral .status-indicator--notConfigured { color: var(--ow-text-secondary); background: var(--ow-surface-2); border: 1px solid var(--ow-border-strong); }
 .setup-block { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
-.setup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.setup-step { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.setup-step-num {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ow-border-strong);
-  border-radius: var(--ow-radius-pill);
-  color: var(--ow-text-secondary);
-  font-size: var(--ow-type-meta);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.setup-step-copy { min-width: 0; }
-.setup-step-copy strong { display: block; font-size: var(--ow-type-body); font-weight: 600; }
-.setup-step-copy p { margin-top: 2px; font-size: var(--ow-type-meta); line-height: 16px; color: var(--ow-text-secondary); }
 .setup-actions { display: flex; }
 .setup-actions .ow-btn { min-height: var(--ow-control-md); }
 
@@ -2475,24 +1988,13 @@ button.ow-summary-card:focus-visible,
 html[lang='zh-CN'] body { line-height: 1.6; }
 html[lang='zh-CN'] .nav-section-label,
 html[lang='zh-CN'] .event-day,
-html[lang='zh-CN'] .ow-summary-label,
-html[lang='zh-CN'] .stat-strip .ow-metric-label,
-html[lang='zh-CN'] .user-copy small,
-html[lang='zh-CN'] .sidebar-meta-env { text-transform: none; letter-spacing: 0; }
+html[lang='zh-CN'] .ow-summary-label { text-transform: none; letter-spacing: 0; }
 html[lang='zh-CN'] .event-title strong,
 html[lang='zh-CN'] .attention-item-copy p,
 html[lang='zh-CN'] .module-card-detail,
 html[lang='zh-CN'] .kv-value,
 html[lang='zh-CN'] .event-subject,
 html[lang='zh-CN'] .ow-cell-meta { line-height: 1.6; }
-
-/* ── 11. The deployment block: labelled facts, no hanging separator ──────────────────
- * "● STAGING · bdb93b0" cost the served-SHA self-proof its readable anchor and left a
- * separator free to hang when the rail wrapped. Labels are back; no interpunct is used. */
-.sidebar-meta-block { min-width: 0; border-top: 1px solid var(--ow-border); padding-top: 8px; position: relative; }
-/* The rows are the block's wide form, and they are also the rail's panel: one element, two
-   layouts, so there is never a second copy of a fact to keep in sync. */
-.sidebar-meta-rows { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
 /* B4: at 64px these rows measured value widths of 0 / 0 / 1 / 0px - four labels with their
    values clipped away, and clipping is not deletion, the text was there and unreadable. So the
    rows are neither hidden nor removed: they become the panel of one 40px control, opened by
@@ -2500,65 +2002,6 @@ html[lang='zh-CN'] .ow-cell-meta { line-height: 1.6; }
    their own. The condition is the SIDEBAR's own width, so the manual collapse and the studio
    canvas' icon rail cannot drift apart - both make 64px, and one rule reads both. */
 .sidebar { container-type: inline-size; }
-.sidebar-meta-rail {
-  display: none;
-  width: 100%;
-  height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ow-radius-control);
-  background: transparent;
-  color: var(--ow-text-secondary);
-}
-.sidebar-meta-rail:hover { background: var(--ow-surface-2); border-color: var(--ow-border); color: var(--ow-text); }
-.sidebar-meta-rail:focus-visible { outline-offset: 0; }
-.sidebar-meta-chevron { transition: transform var(--ow-motion-fast); }
-.sidebar-meta-chevron.is-open { transform: rotate(90deg); }
-/* Two labelled pairs per row, each pair sized by its own content: a single four-column grid
-   let the label column collapse and printed "STAGI..." where the environment belonged. */
-.sidebar-meta-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; font-size: var(--ow-type-label); line-height: 16px; }
-.sidebar-meta-field { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
-.sidebar-meta-key { color: var(--ow-text-muted); white-space: nowrap; }
-.sidebar-meta-field > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-meta-env, .sidebar-meta-sha, .sidebar-meta-time { font-size: var(--ow-type-label); }
-.sidebar-meta-env { font-weight: 600; letter-spacing: .04em; color: var(--ow-text-secondary); }
-.sidebar-meta-sha { font-family: var(--ow-font-mono); font-weight: 600; color: var(--ow-text); }
-.sidebar-meta-time { font-family: var(--ow-font-mono); color: var(--ow-text-secondary); }
-.sidebar-meta-readiness { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ow-text-secondary); }
-.sidebar-meta-dot { width: 6px; height: 6px; border-radius: var(--ow-radius-pill); flex: none; background: var(--ow-text-tertiary); }
-.sidebar-meta-dot[data-state='READY'] { background: var(--ow-ok); }
-.sidebar-meta-dot[data-state='NOT_READY'] { background: var(--ow-danger); }
-@container (max-width: 96px) {
-  .sidebar-meta-block { border-top: 0; padding-top: 0; }
-  .sidebar-meta-rail { display: inline-flex; }
-  /* Beside the rail, not inside it: a 47px column cannot hold a label and a value, and a
-     panel that opens on request is a disclosure - not the mask this brief forbids. */
-  .sidebar-meta-rows {
-    position: absolute;
-    left: calc(100% + 8px);
-    bottom: 0;
-    width: 232px;
-    z-index: 60;
-    padding: 8px;
-    border: 1px solid var(--ow-border-strong);
-    border-radius: var(--ow-radius-card);
-    background: var(--ow-elevated);
-    box-shadow: var(--ow-shadow);
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity var(--ow-motion-fast), transform var(--ow-motion-fast), visibility var(--ow-motion-fast);
-  }
-  .sidebar-meta-block:hover .sidebar-meta-rows,
-  .sidebar-meta-block:focus-within .sidebar-meta-rows,
-  .sidebar-meta-rows[data-open='true'] { visibility: visible; opacity: 1; transform: none; }
-  /* 232px instead of 47px, so the values get the room the rail never had. */
-  .sidebar-meta-row { gap: 12px; }
-  .sidebar-meta-field > strong { overflow: visible; text-overflow: clip; }
-}
 
 /* ── 13. The V5 review, in CSS ────────────────────────────────────────────────────────
  * Four of the six P0 findings are layout facts, so they are fixed here, once, at the end of
@@ -2633,9 +2076,6 @@ html[lang='zh-CN'] .ow-cell-meta { line-height: 1.6; }
 [role='tablist'] { background: var(--ow-chip-bg); border-color: transparent; }
 [role='tab'] { color: var(--ow-chip-text); background: transparent; min-height: var(--ow-control-sm); }
 [role='tab']:hover { color: var(--ow-text); }
-/* Two classes plus an attribute on purpose: the shadcn trigger ships
-   data-[state=active]:bg-card, which ties on specificity and won the paint in V5 (the selected
-   filter chip was a white block in both themes). */
 [role='tablist'] [role='tab'][data-state='active'] {
   background-color: var(--ow-chip-active-bg);
   border-color: transparent;
@@ -2686,14 +2126,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
   .login-brand { justify-content: flex-start; }
 }
 
-/* f) Chrome status words that are not "ready" or "not ready" still need a colour: the pill and
- * the rail dot read the one verdict (lib/platform-status), so both must have a neutral and a
- * danger-muted face. */
-.health-neutral .health-dot { background: var(--ow-text-muted); box-shadow: 0 0 0 3px var(--ow-surface-3); }
-.sidebar-meta-dot[data-state='NOT_CONFIGURED'] { background: var(--ow-text-muted); }
-.sidebar-meta-dot[data-state='ATTENTION'] { background: var(--ow-warn); }
-
-
 /* g) /403 and the error panels: a permission wall is one card at the top of the page, not a
  * card centred in a whole empty screen. The page keeps its header and starts where a reader
  * starts reading. */
@@ -2741,35 +2173,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
 .status-entity:hover { text-decoration: none; box-shadow: 0 0 0 2px var(--ow-accent-soft); }
 .status-entity:focus-visible { outline: 2px solid var(--ow-accent); outline-offset: 1px; }
 
-/* The filter a count applied, stated on the page and removable in one click. */
-.quick-filter-bar,
-.batch-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--ow-border);
-  border-radius: var(--ow-radius-card);
-  background: var(--ow-surface-2);
-  font-size: var(--ow-type-meta);
-  color: var(--ow-text-secondary);
-}
-.quick-filter-bar { border-left: 3px solid var(--ow-accent); }
-.batch-bar { border-left: 3px solid var(--ow-warn); }
-.batch-count { font-weight: 600; color: var(--ow-text); }
-.quick-filter-bar .text-link,
-.batch-bar .text-link { margin-left: auto; }
-
-@media (max-width: 768px) {
-  .quick-filter-bar,
-  .batch-bar { padding: 8px 10px; }
-  .quick-filter-bar .text-link,
-  .batch-bar .text-link { margin-left: 0; }
-}
-
-
 /* ── 5d. /403 is a wall with a door in it ─────────────────────────────────────────────
  * The page was one 265px card floating in a 760px canvas: the verdict was correct and the
  * page still left the reader with nothing to press. The panel now carries the three recovery
@@ -2812,7 +2215,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
 @media (max-width: 768px) {
   .forbidden-steps li { grid-template-columns: 20px minmax(0, 1fr); padding: 9px 10px; }
 }
-
 
 /* ── table-spec §2: one 40px row, one identity line, no phone overflow ─────────────────
  * §2.3: 40px = 1 border + 4+4 padding + 15.6 (13/1.2 value) + 15.4 (11/1.4 qualifier).
@@ -2876,11 +2278,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
      the two fixed rows are a row-alignment device (§2.3), and a card aligns nothing. */
   .ow-table tbody .ow-cell { grid-template-rows: none; }
 }
-
-/* The qualifier line is 15.4px, so a 16px icon box inside it set the identity cell's second line
-   to 16.9 and the row to 40.5. The icon keeps its role at the meta tier. */
-.ow-table tbody td .ow-ident-meta .entity-icon { width: 13px; height: 13px; }
-.ow-table tbody td .ow-ident-meta .entity-icon svg { width: 13px; height: 13px; }
 .ow-table thead th { height: 32px; padding-top: 0; padding-bottom: 0; font-size: var(--ow-type-label); line-height: 1.4; }
 /* One left edge for the panel title, the table note and the first column. */
 .ow-table thead th:first-child, .ow-table tbody td:first-child { padding-left: var(--ow-space-4); }
@@ -2946,7 +2343,7 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
  * documentElement.scrollWidth stayed inside clientWidth, which is why no assertion ever saw it.
  *
  * An identifier is one line. It is truncated with the whole value in the tooltip and on the copy
- * button (LongId in pages/table-kit.tsx), or - for the fields an operator has to read or
+ * button, or - for the fields an operator has to read or
  * transcribe in full - it sits in a bounded horizontal scroller of its own, which is a scroll
  * region inside the card, not the page. Neither element can carry the .mono utility: the blanket
  * rule above matches it, and four characters per line is what that costs.
@@ -2985,9 +2382,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
 .ow-table tbody td .status,
 .ow-table tbody td .status-indicator { padding: 1px 6px; line-height: 1.2; }
 .ow-table tbody td .ow-cell-stack > .status-entity { line-height: 1.2; }
-.ow-ident-meta .entity-cell { display: inline-flex; align-items: center; gap: 4px; }
-.ow-ident-meta .entity-icon { width: 16px; height: 16px; border-radius: var(--ow-radius-control); }
-.ow-ident-meta .entity-icon svg { width: 11px; height: 11px; }
 .ow-table tbody td .tag { padding: 0 4px; line-height: 1.2; }
 
 /* ── §2.3's qualifier line, pinned ───────────────────────────────────────────────────────
@@ -3004,7 +2398,6 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
   align-items: center;
   height: 15.4px;
 }
-.ow-table tbody td .ow-ident-meta .entity-cell { display: inline-flex; align-items: center; }
 @media (max-width: 768px) {
   /* NOT the flattening it looks like: `none` swaps two explicit tracks for two implicit ones and
      each child still sizes its own row - /admin/plugins measures 39px per fact cell either way,
@@ -3214,40 +2607,11 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
   }
 }
 
-/* ── overview: three ready rows are one row ──────────────────────────────────────────
-   Availability printed four rows; three of them said the same word ("Ready") about three modules
-   whose details differ by one noun. The repeated part is the verdict, not the facts, so the rows
-   that share a state become one row that states the verdict once and keeps every module - each
-   still its own link, its own name and its own detail. A module whose state differs keeps a row of
-   its own: "Ready" never stands in for a state it does not cover. */
-.module-row-group { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 10px 16px; }
-.module-group-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.module-group-head .status-indicator { padding: 0; border: 0; background: transparent; font-size: var(--ow-type-label); font-weight: 600; gap: 4px; }
-.module-group-count { color: var(--ow-text-muted); font-size: var(--ow-type-label); }
-.module-group-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0 16px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.module-group-cards > li { min-width: 0; border-left: 1px solid var(--ow-border); padding-left: 12px; }
-.module-group-cards > li:first-child { border-left: 0; padding-left: 0; }
-.module-card-inline { padding: 0; gap: 1px; }
-@media (max-width: 768px) {
-  .module-row-group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .module-group-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .module-group-cards > li { border-left: 0; padding-left: 0; }
-}
-
 /* B3.4 (part 2): a missing value rendered as a bordered token inside a table cell while every
    state beside it rendered as an unbordered pill, so one column spoke two languages: a box
    meant "missing" on /admin/plugins and "not a state at all" on /admin/access's role column.
    In a cell the missing value now reads as inline muted text at the value tier. */
 .ow-table tbody td .value-token--no-data { border: 0; padding: 0; background: transparent; color: var(--ow-text-muted); }
-
-/* B4.2: the history chart had no axis, so 3% and 100% drew the same picture. The scale is
-   printed beside the plot (100 / 50 / 0 %) and the plot carries the same three gridlines, so a
-   flat line near the floor is a reading rather than a rendering. */
-.resource-history-plot { display: flex; align-items: stretch; gap: 8px; padding: 8px 16px 0; }
-.resource-history-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: var(--ow-type-label); color: var(--ow-text-muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 2.75rem; }
-.resource-history-plot > svg { flex: 1 1 auto; min-width: 0; }
-.resource-history-axis-time { display: flex; justify-content: space-between; gap: 16px; padding: 2px 16px 8px 0; font-size: var(--ow-type-label); color: var(--ow-text-muted); font-variant-numeric: tabular-nums; }
-.resource-history-grid line { stroke: var(--ow-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    machine-language-rules M2: uppercase belongs to the language, not to the class.
@@ -3268,12 +2632,11 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
    (a .09em eyebrow and a .04em tag are different labels, not a drift).
    ───────────────────────────────────────────────────────────────────────────── */
 :where(.log-channel, .diff-field em):lang(en) { text-transform: uppercase; }
-:where(.tag, .capability-status-code, .server-source, .sidebar-meta-env):lang(en) { text-transform: uppercase; letter-spacing: .04em; }
-:where(.user-copy small, .user-menu-surface):lang(en) { text-transform: uppercase; letter-spacing: .05em; }
+:where(.tag, .capability-status-code, .server-source):lang(en) { text-transform: uppercase; letter-spacing: .04em; }
 :where(.metric-label, .ow-summary-label):lang(en) { text-transform: uppercase; letter-spacing: .055em; }
 :where(.health-strip-label, .command-label, .node-category, .event-day):lang(en) { text-transform: uppercase; letter-spacing: .06em; }
 :where(.studio-inspector h3):lang(en) { text-transform: uppercase; letter-spacing: .065em; }
-:where(.studio-palette h2, .studio-inspector h2):lang(en) { text-transform: uppercase; letter-spacing: .07em; }
+:where(.studio-inspector h2):lang(en) { text-transform: uppercase; letter-spacing: .07em; }
 :where(.eyebrow):lang(en) { text-transform: uppercase; letter-spacing: .09em; }
 /* .nav-section-label is declared twice (shell + the narrow-viewport override at
    its own breakpoint); both carried uppercase, with .09em and .08em. The label is
@@ -3335,26 +2698,8 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
    This changes nothing above 767 - the rule is scoped to the phone topbar.
    ───────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
-  .topbar-right { flex: none; }
   .topbar .breadcrumbs { flex: 1 1 auto; }
 }
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   Studio: the saved-draft picker (page-template §2.1, table-spec §2.2)
-
-   This region used to be a panel holding one button per draft - 18 of them on
-   the measured route, six to a row, three rows, 130px directly under the page
-   header. A draft list is HISTORY: it belongs at the weight of a filter, not at
-   the weight of the page's primary action, and 18 equal-weight rectangles above
-   the canvas is why the audit could not name a next step on this page.
-
-   One control carries the set now. `.toolbar` gives the row its height and its
-   gap; this rule only stops the label from stretching and caps the select so a
-   long "v12 · saved 3h ago" option cannot push the count off the row.
-   ───────────────────────────────────────────────────────────────────────────── */
-.studio-draft-picker { flex-wrap: wrap; }
-.studio-draft-picker .field-label { flex: none; }
-.studio-draft-picker .ow-filter-select { min-width: 0; max-width: 320px; }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    page-template §2.1 + table-spec §2.6: the execution path reads top-to-bottom
@@ -3458,21 +2803,11 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
    three times in two syntaxes - and 220/380 on Activity, so the one flexible
    child was a different width per page. One declaration, one pair of numbers. */
 .toolbar > .toolbar-search { flex: 1 1 260px; max-width: 460px; min-width: 0; }
-
-/* Activity: the ledger's four narrow filters, folded behind one toggle (page-template 2.4).
-   Measured before this: five selects plus search plus count on one row needed 20px more than
-   the 1024 canvas had, and at 390 the same row wrapped into five control rows (244.8px). The
-   predicates are a tool you reach for, not a band you read past - so the row keeps search and
-   count, and the toggle states how many predicates are on. */
-.activity-filter-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--ow-radius-pill); background: var(--ow-accent); color: var(--ow-accent-text); font-size: var(--ow-type-label); font-variant-numeric: tabular-nums; }
 .activity-filter-panel { margin-top: -12px; }
 /* 390: the search keeps the first line; the toggle and the count share the second. Left to
    `flex-wrap` the count's `margin-left:auto` claimed a line of its own, so a two-control row
    became three rows and the ledger started 44px lower than it had to. */
 @media (max-width: 768px) {
-  .activity-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-  .activity-toolbar > .toolbar-search { grid-column: 1 / -1; max-width: none; }
-  .activity-toolbar > .toolbar-count { margin-left: 0; justify-self: end; text-align: right; }
   .activity-filter-panel { flex-wrap: wrap; }
 }
 
@@ -3496,7 +2831,7 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
    row height (40px), the 32px header band and the 390 two-line card all come from
    the kit rather than from a second implementation here. */
 
-/* The drawer body. A sheet is a dialog at every width (components/app/sheet.tsx),
+/* The drawer body. A sheet is a dialog at every width,
    so this only lays the content out; the overlay, focus trap and Escape handling
    are the dialog primitive's. */
 .ow-source-detail { display: flex; flex-direction: column; gap: var(--ow-space-3); min-width: 0; overflow-y: auto; }
@@ -3759,7 +3094,7 @@ html[lang='zh-CN'] .lang-select { width: auto; max-width: 148px; }
    The two-region grid that used to live here (.ow-incident-workspace / -narrative /
    -record) is gone: the page is a three-pane workspace now, and laying it out with a grid
    rule nothing emits made a stylesheet that could not be tested against its own source.
-   components/app/investigation-layout.tsx owns the layout; see the investigation-workspace
+   The operations workspace owns the layout; see the investigation-workspace
    block above for the grid that renders it.
 
    What survives is the narrative's marker vocabulary, because the timeline is still here and

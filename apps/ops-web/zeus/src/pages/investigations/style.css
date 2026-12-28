@@ -1,0 +1,41 @@
+.investigation-panel { overflow-wrap: anywhere; }
+.investigation-panel :is(.inline-actions,.record-line,.investigation-run-state) { flex-wrap: wrap; }
+.investigation-panel .investigation-limit-grid .field { min-width: 0; }
+.investigation-panel :is(input, select, textarea) {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--ow-control-md);
+  background: var(--ow-surface);
+  color: var(--ow-text);
+  border: 1px solid var(--ow-border-strong);
+  border-radius: var(--ow-radius-control);
+  padding: 8px;
+}
+.investigation-panel textarea { min-height: 96px; resize: vertical; }
+.investigation-panel .investigation-badge, .entity-context .investigation-badge {
+  display: inline-block;
+  font-size: var(--ow-type-label);
+  font-weight: 600;
+  border-radius: var(--ow-radius-pill);
+  padding: 2px 8px;
+  color: var(--ow-text-secondary);
+  background: var(--ow-surface-2);
+}
+.investigation-badge[data-tone="success"] { color: var(--ow-text); background: var(--ow-ok-soft); }
+.investigation-badge[data-tone="warning"] { color: var(--ow-text); background: var(--ow-warn-soft); }
+.investigation-badge[data-tone="destructive"] { color: var(--ow-text); background: var(--ow-danger-soft); }
+.investigation-panel .evidence-body { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 320px; }
+.investigation-panel .investigation-run-row { width: 100%; }
+.investigation-page .investigation-rail-title { overflow-wrap: anywhere; }
+.investigation-page .entity-context { min-width: 0; overflow-wrap: anywhere; }
+
+/* In the narrow rail each field gets its own line, including the status and date. */
+.investigation-page .ow-incident-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.ow-incident-option .investigation-run-state { flex-wrap: wrap; }
+.ow-incident-option .investigation-run-when { white-space: normal; overflow-wrap: anywhere; }

@@ -10,24 +10,26 @@ import { describe, expect, it } from 'vitest';
 // layout. These assertions are the cheap half: they cannot see pixels, but they can see a
 // list claiming to be a trail.
 const here = dirname(fileURLToPath(import.meta.url));
-const panel = readFileSync(join(here, 'investigation-panel.tsx'), 'utf8');
+const panel = ['panel.tsx', 'report.tsx'].map(file =>
+  readFileSync(join(here, '../zeus/src/pages/investigations', file), 'utf8')).join('\n');
 const css = readFileSync(join(here, '..', '..', '..', 'packages', 'ui', 'src', 'styles.css'), 'utf8');
 
 describe('the investigation panel lists records, not a trail', () => {
   it('never dresses a plain list as the timeline component', () => {
-    expect(panel).not.toContain('className="timeline"');
+    expect(panel).not.toContain('class="timeline"');
   });
 
   it('uses the record list for all three of its lists', () => {
     for (const id of ['investigation-history-list', 'investigation-tools', 'investigation-hypotheses']) {
-      expect(panel).toContain('className="record-list" data-testid="' + id + '"');
+      expect(panel).toContain('class="record-list" data-testid="' + id + '"');
     }
   });
 
-  it('keeps .record-list a column with a wrapping meta line, and says .timeline is a trail', () => {
+  it('keeps .record-list a column with a wrapping meta line, and confines the marker column to .timeline', () => {
     expect(css).toMatch(/\.record-list > li \{[^}]*flex-direction: column/);
     expect(css).toMatch(/\.record-list > li > \.record-line \{[^}]*flex-wrap: wrap/);
-    expect(css).toContain('OWNERSHIP. .timeline is a CHRONOLOGICAL TRAIL');
+    expect(css).toMatch(/\.timeline li \{[^}]*grid-template-columns: 12px minmax\(0, 1fr\)/);
+    expect(css).not.toMatch(/\.record-list[^{}]*\{[^}]*grid-template-columns: 12px/);
   });
 
   it('binds the width of anything the panel quotes to the panel', () => {

@@ -1,0 +1,192 @@
+{
+  "transient": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 200, "expect": "CLEAR"}
+    ],
+    "incidents": []
+  },
+  "sustained-recovery-and-recurrence": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"seq": 2, "result": 503, "expect": "DUPLICATE"},
+      {"seq": 2, "result": 200, "expect": "CONFLICT"},
+      {"seq": 3, "result": 502, "expect": "ATTACHED"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "CLAIMED"},
+      {"seq": 4, "result": "TIMEOUT", "expect": "UNCONFIRMED"},
+      {"op": "gap", "expect": "GAP"},
+      {"seq": 5, "result": 200, "expect": "RECOVERED"},
+      {"seq": 6, "result": 200, "expect": "HEALTHY"},
+      {"op": "read", "actor": "a", "incident": 1, "expect": "READ"},
+      {"op": "verdict", "actor": "a", "incident": 1, "expect": "CONCLUDED"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 3, "key": "k1", "expect": "CLOSED"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 3, "key": "k1", "expect": "CLOSE_REPLAY"},
+      {"seq": 2, "result": 503, "expect": "DUPLICATE"},
+      {"seq": 7, "result": 503, "expect": "ALERT"},
+      {"seq": 8, "result": 503, "expect": "OPEN"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": "a", "status": "CLOSED", "revision": 4, "recoveries": [5], "recurrenceOf": null},
+      {"opened": 8, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": 1}
+    ]
+  },
+  "timeout-and-tls": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": "TIMEOUT", "expect": "UNCONFIRMED"},
+      {"seq": 3, "result": 503, "expect": "ALERT"},
+      {"seq": 4, "result": "TLS_ERROR", "expect": "UNCONFIRMED"},
+      {"seq": 5, "result": 503, "expect": "ALERT"},
+      {"seq": 6, "result": 204, "expect": "CLEAR"}
+    ],
+    "incidents": []
+  },
+  "lost-collector": {
+    "steps": [
+      {"op": "gap", "expect": "GAP"},
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"op": "gap", "expect": "GAP"},
+      {"op": "gap", "expect": "GAP"},
+      {"seq": 2, "result": 503, "expect": "ALERT"},
+      {"seq": 3, "result": 503, "expect": "OPEN"},
+      {"op": "gap", "expect": "GAP"},
+      {"op": "gap", "expect": "GAP"},
+      {"seq": 4, "result": 200, "expect": "RECOVERED"}
+    ],
+    "incidents": [
+      {"opened": 3, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [4], "recurrenceOf": null}
+    ]
+  },
+  "delayed-and-expired": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 3, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 200, "expect": "LATE"},
+      {"seq": 4, "result": 503, "expect": "OPEN"},
+      {"seq": 5, "result": 200, "age": 90, "expect": "UNCONFIRMED"},
+      {"seq": 6, "result": 200, "expect": "RECOVERED"}
+    ],
+    "incidents": [
+      {"opened": 4, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [6], "recurrenceOf": null}
+    ]
+  },
+  "switched-binding": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"op": "rebind", "expect": "REBOUND"},
+      {"seq": 3, "result": 200, "expect": "OLD_BINDING"},
+      {"seq": 4, "result": 503, "generation": 2, "expect": "ALERT"},
+      {"seq": 5, "result": 503, "generation": 2, "expect": "OPEN"},
+      {"seq": 6, "result": 200, "expect": "OLD_BINDING"},
+      {"seq": 7, "result": 200, "generation": 2, "expect": "RECOVERED"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": null},
+      {"opened": 5, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [7], "recurrenceOf": null}
+    ]
+  },
+  "switched-route": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"op": "reroute", "expect": "REROUTED"},
+      {"seq": 2, "result": 200, "expect": "OLD_ROUTE"},
+      {"seq": 3, "result": 503, "route": 2, "expect": "ALERT"},
+      {"seq": 4, "result": 503, "route": 2, "expect": "OPEN"},
+      {"op": "reroute", "expect": "REROUTED"},
+      {"seq": 5, "result": 200, "route": 2, "expect": "OLD_ROUTE"},
+      {"seq": 6, "result": 200, "route": 3, "expect": "RECOVERED"}
+    ],
+    "incidents": [
+      {"opened": 4, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [6], "recurrenceOf": null}
+    ]
+  },
+  "relapse-before-close": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"seq": 3, "result": 200, "expect": "RECOVERED"},
+      {"seq": 4, "result": 503, "expect": "ALERT"},
+      {"seq": 5, "result": 503, "expect": "ATTACHED"},
+      {"seq": 6, "result": 200, "expect": "RECOVERED"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [3, 6], "recurrenceOf": null}
+    ]
+  },
+  "scope-isolation": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 1, "result": 503, "workspace": "w2", "expect": "ALERT"},
+      {"seq": 1, "result": 503, "target": "t2", "expect": "ALERT"},
+      {"seq": 1, "result": 503, "rule": "r2", "expect": "ALERT"},
+      {"seq": 2, "result": 503, "workspace": "w2", "expect": "OPEN"},
+      {"seq": 2, "result": 503, "target": "t2", "expect": "OPEN"},
+      {"seq": 2, "result": 503, "rule": "r2", "expect": "OPEN"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"seq": 3, "result": 200, "expect": "RECOVERED"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "NOT_FOUND"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": null},
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": null},
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": null},
+      {"opened": 2, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [3], "recurrenceOf": null}
+    ]
+  },
+  "revocation-and-restoration": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"op": "revoke", "actor": "a", "expect": "REVOKED"},
+      {"op": "read", "actor": "a", "incident": 1, "expect": "NOT_FOUND"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "NOT_FOUND"},
+      {"op": "restore", "actor": "a", "expect": "RESTORED"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "CLAIMED"},
+      {"op": "revoke", "actor": "a", "expect": "REVOKED"},
+      {"op": "read", "actor": "a", "incident": 1, "expect": "NOT_FOUND"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "NOT_FOUND"},
+      {"op": "verdict", "actor": "a", "incident": 1, "expect": "NOT_FOUND"},
+      {"op": "restore", "actor": "a", "expect": "RESTORED"},
+      {"op": "read", "actor": "a", "incident": 1, "expect": "READ"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": "a", "status": "OPEN", "revision": 2, "recoveries": [], "recurrenceOf": null}
+    ]
+  },
+  "claim-and-close-guards": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "expect": "OPEN"},
+      {"op": "claim", "actor": "viewer", "incident": 1, "revision": 1, "expect": "FORBIDDEN"},
+      {"op": "claim", "actor": "guest", "incident": 1, "revision": 1, "expect": "UNAUTHENTICATED"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 2, "expect": "CLAIM_CONFLICT"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "CLAIMED"},
+      {"op": "claim", "actor": "a", "incident": 1, "revision": 1, "expect": "CLAIM_REPLAY"},
+      {"op": "claim", "actor": "b", "incident": 1, "revision": 1, "expect": "CLAIM_TAKEN"},
+      {"op": "read", "actor": "b", "incident": 1, "expect": "NOT_FOUND"},
+      {"seq": 3, "result": 200, "expect": "RECOVERED"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 2, "key": "k1", "expect": "REQUIRES_CONCLUDED"},
+      {"op": "verdict", "actor": "a", "incident": 1, "expect": "CONCLUDED"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 2, "key": "k1", "expect": "VERSION_CONFLICT"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 3, "key": "k1", "expect": "CLOSED"},
+      {"op": "close", "actor": "a", "incident": 1, "revision": 3, "key": "k2", "expect": "ALREADY_CLOSED"}
+    ],
+    "incidents": [
+      {"opened": 2, "owner": "a", "status": "CLOSED", "revision": 4, "recoveries": [3], "recurrenceOf": null}
+    ]
+  },
+  "missed-slot": {
+    "steps": [
+      {"seq": 1, "result": 503, "expect": "ALERT"},
+      {"seq": 2, "result": 503, "slot": 3, "expect": "ALERT"},
+      {"seq": 3, "result": "TIMEOUT", "slot": 4, "expect": "UNCONFIRMED"},
+      {"seq": 4, "result": 503, "slot": 5, "expect": "ALERT"},
+      {"seq": 5, "result": 503, "slot": 6, "expect": "OPEN"}
+    ],
+    "incidents": [
+      {"opened": 5, "owner": null, "status": "OPEN", "revision": 1, "recoveries": [], "recurrenceOf": null}
+    ]
+  }
+}

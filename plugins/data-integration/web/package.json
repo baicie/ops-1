@@ -3,12 +3,21 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "scripts": { "build": "vite build", "typecheck": "tsc --noEmit" },
+  "scripts": {
+    "build": "tsc --noEmit && node ../../check-zeus-plugin.mjs --write",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests --maxWorkers=1",
+    "check:repro": "node ../../check-zeus-plugin.mjs --repro"
+  },
+  "dependencies": {
+    "@zeus-js/zeus": "0.2.0-rc.8"
+  },
   "devDependencies": {
-    "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^5.0.0",
-    "typescript": "^5.9.0",
-    "vite": "^7.1.0"
+    "@zeus-js/vite-plugin": "0.0.6",
+    "@zeus-web/button": "0.2.0-rc.8",
+    "jsdom": "^26.1.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "^5.0.5"
   }
 }

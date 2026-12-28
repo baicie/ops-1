@@ -875,6 +875,12 @@ pub struct ResourceSnapshot {
     pub self_memory_limit_bytes: Option<i64>,
     pub filesystem_used_bytes: Option<i64>,
     pub filesystem_total_bytes: Option<i64>,
+    /// Latest paired Linux host device rates. Omit when unavailable so an
+    /// agent with collection off remains compatible with earlier Kernels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_rx_bytes_per_second: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_tx_bytes_per_second: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -1,8 +1,10 @@
 # OpsWeave 0.0.1 — Platform Foundation
 
-A working implementation of the OpsWeave 1.1.0 architecture baseline: a Rust/Axum Kernel, PostgreSQL control plane, two independently enrolled Node Runtimes, signed full-stack plugin packages, OCI Runtime v1 workloads in Java 21 / Go / TypeScript, a React Web Shell with dynamically loaded remote extensions, and a recovery CLI.
+A working implementation of the OpsWeave 1.1.0 architecture baseline: a Rust/Axum Kernel, PostgreSQL control plane, two independently enrolled Node Runtimes, signed full-stack plugin packages, OCI Runtime v1 workloads in Java 21 / Go / TypeScript, independently built Zeus Native applications with signed extensions, and a recovery CLI.
 
-> **Status:** internal experimental implementation. It is **not** a production HA or multi-tenant product. Real Linux amd64 nodes, Rootless Docker, mTLS, image signature attestations and three physical machines are **NOT_RUN** here. See [Implementation status](docs/IMPLEMENTATION_STATUS.md) and [acceptance evidence](docs/acceptance/EVIDENCE.md).
+> **P3–P5 development.** The [single-host exercise](docs/ui/opsweave-p3-site.md) verified real HTTP probe scheduling, alert recovery and cleanup. The [C5 review](docs/ui/opsweave-p345-c5.md) covers isolated history, offline incident replay and Zeus performance. Collection is off. The [P6–P8 plan](docs/roadmap/opsweave-p678.md) pairs real Node scheduling for three plugins with Zeus memory and chart performance work. Production approval remains separate.
+>
+> **Internal development build.** The [single-host review](docs/ui/opsweave-p012.md) exercised one Linux amd64 Node, disposable OCI services and the Zeus UI. Production HA, multi-tenant release approval, Rootless Docker, mTLS, image signature attestations and the three-host trial remain unverified. See [Implementation status](docs/IMPLEMENTATION_STATUS.md) and [acceptance evidence](docs/acceptance/EVIDENCE.md).
 
 ![Overview in light theme](artifacts/ui/overview-1440-light.png)
 
@@ -17,11 +19,15 @@ A working implementation of the OpsWeave 1.1.0 architecture baseline: a Rust/Axu
 | OCI | Rootless-Docker-reference **Docker CLI adapter** with digest-only pulls, read-only rootfs, cap-drop ALL, no-new-privileges, CPU/memory/PID limits, loopback-only published ports, health probes |
 | Runtime v1 | `info`, live/ready/startup, request-id, language-neutral HTTP/JSON; real Java 21 Spring Boot, Go and Node/TypeScript images |
 | Gateway | activation-revision-aware routes, READY+reachable filtering, API-prefix enforcement, timeout, idempotent GET retry, caller context overwritten server-side |
-| Web Shell | React/TypeScript, responsive 390/1024/1440 light/dark, dynamic UMD remote loading with host React, route/nav contributions, error isolation without Shell rebuild |
+| Web Shell | Zeus Native + Zeus UI, independent /admin and /app builds, responsive 390/1024/1440 light/dark, authenticated native extension mounts and disposal |
 | Ops Center | official system plugin with host-owned node/instance/recovery screens |
 | Diagnostics | Kernel `/livez`, `/readyz`, `/api/v1/diagnostics`, server-rendered `/bootstrap`, `opsctl status/doctor/nodes/plugins` |
 | Logs | bounded Node ring buffer, signed opaque cursors, SSE `log/gap/status/heartbeat`, authorization and filters |
 | Contracts | Manifest v1.1, runtime info, deployment, node observation, log event, asset index + generated bundle checks |
+
+### Web builds
+
+Run `pnpm install --frozen-lockfile`, then `pnpm build:web`. Each application owns its `dist` directory. Run `pnpm --fail-if-no-match --filter './plugins/*/web' run build` for the three native plugin entry files. The host requires the signed `frontend/remoteEntry.zeus-v1.js` entry. Earlier plugin formats must be rebuilt and signed under new versions before rollout. [ADR-051](docs/adr/ADR-051-zeus-only.md) and the [validation record](docs/ui/zeus-only.md) describe the migration and recovery requirements. The [initial development review](docs/ui/zeus-initial.md) covers the first pinned Zeus build. Use `node tests/ci/check-zeus-p012.mjs` to verify the [current development review](docs/ui/opsweave-p012.md). The original verifier is pinned to the first build. Release approval is tracked separately.
 
 ## Quick start (local macOS/Linux reference)
 
@@ -108,12 +114,12 @@ Catalog tables.
 
 `OPSWEAVE_SKIP_IMAGE_BUILD=1 scripts/build-data-plugins.sh` creates contract-only
 bundles with placeholder image refs — useful for schema/package tests, **not**
-deployable. The real OCI Golden Path is `NOT_RUN` until Docker is available.
+deployable. The release OCI Golden Path remains `NOT_RUN`. The isolated three-plugin run used local image IDs, in-memory code and a development protocol adapter.
 
 ## Architecture
 
 ```text
-Browser ── TLS ingress ── React Shell (signed remote extensions)
+Browser ── TLS ingress ── Zeus Native apps (signed remote extensions)
    │                              │ authorized same-origin API
    └───────────────┬──────────────┘
                    ▼
@@ -143,7 +149,7 @@ apps/node/               Rust Node Runtime: enrollment, Docker CLI adapter, prox
 apps/opsctl/             opsctl recovery + bundle/signing CLI
 apps/platform-console/   Platform Console: platform routes only, basename /admin
 apps/ops-web/            Ops Web: workspace routes only, basename /app
-packages/ui/             Shared design system: shadcn primitives, icons, styles
+packages/ui/             Shared Zeus UI components, icons and semantic styles
 packages/platform-client/ Shared HTTP client, contract types, i18n catalogs, access model
 plugins/hello-ops/       TypeScript full-stack plugin (web remote + OCI backend)
 plugins/hello-go/        Go Runtime v1 backend

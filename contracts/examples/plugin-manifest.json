@@ -9,7 +9,7 @@
   },
   "artifactDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "frontend": {
-    "remoteEntry": "frontend/remoteEntry.js",
+    "remoteEntry": "frontend/remoteEntry.zeus-v1.js",
     "contributions": [
       {
         "kind": "route.page.v1",

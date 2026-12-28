@@ -1,0 +1,78 @@
+/* Operations style entry. `packages/ui/src/styles.css` stays the single origin of
+   the --ow-* semantic tokens, the data-theme blocks and the preflight: false
+   Tailwind base. */
+@import '../../../../packages/ui/src/styles.css';
+
+.ow-history-head .ow-window-switch button { white-space: nowrap; }
+.ow-history-head .ow-window-switch button[aria-pressed="true"] { font-weight: 600; box-shadow: inset 0 0 0 1px currentColor; }
+.ow-series-stack > figure { margin: 0; }
+.ow-series-head .ow-series-label { flex: none; font-weight: 600; color: var(--ow-text); }
+.ow-series-head .ow-series-note { text-align: end; }
+.ow-series-time { flex-wrap: wrap; }
+.ow-history-head ~ .stat-note { padding: var(--ow-space-2) var(--ow-space-4) 0; }
+@media (max-width: 767px) {
+  .ow-history-head .ow-window-switch button { min-height: var(--ow-control-touch); }
+  .ow-series-head { flex-direction: column; gap: var(--ow-space-1); }
+  .ow-series-head .ow-series-note { text-align: start; }
+  .ow-series-time { gap: var(--ow-space-1); }
+}
+
+.ops-frame { min-height: 100dvh; --rail-width: 254px; }
+.ops-frame #main { min-width: 0; padding: 24px; }
+.ops-frame:has(.ops-rail) #main { margin-inline-start: var(--rail-width); }
+.ops-skip { position: fixed; z-index: 2; inset: 0 auto auto 8px; background: var(--ow-surface); padding: 12px; }
+.ops-skip:not(:focus) { clip-path: inset(100%); }
+.ops-header, .ops-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ops-header { position: relative; min-height: 60px; padding: 10px 24px; border-bottom: 1px solid var(--ow-border); background: var(--ow-surface); }
+.ops-header .brand { margin-right: 16px; }
+.ops-user { margin-inline-start: auto; overflow-wrap: anywhere; }
+.ops-rail { position: absolute; inset: 100% auto auto 0; width: var(--rail-width); min-height: calc(100dvh - 100%); border-right: 1px solid var(--ow-border); background: var(--ow-surface); }
+.ops-drawer { position: fixed; margin: 0; padding: 16px 0; border: 0; width: min(308px, 90vw); height: 100dvh; max-height: none; background: var(--ow-surface); color: var(--ow-text); }
+.ops-drawer::backdrop { background: color-mix(in srgb, var(--ow-text) 32%, transparent); }
+.ops-drawer > zw-button { margin-inline-start: 16px; }
+.ops-nav { padding: 24px 12px; }
+.ops-nav section + section { border-top: 1px solid var(--ow-border); margin-top: 16px; padding-top: 16px; }
+.ops-nav h2 { margin: 0 12px 6px; color: var(--ow-text-muted); font-size: var(--ow-type-meta); font-weight: 600; }
+.ops-nav a, .ops-nav span { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; font-weight: 500; font-size: var(--ow-type-body); border-radius: var(--ow-radius-control); color: var(--ow-text-secondary); }
+.ops-nav svg { flex-shrink: 0; }
+.ops-nav span { color: var(--ow-text-muted); flex-wrap: wrap; font-weight: 400; }
+.ops-nav small { font-size: var(--ow-type-label); margin-inline-start: auto; }
+.ops-nav a:hover { background: var(--ow-surface-2); text-decoration: none; }
+.ops-nav a[aria-current="page"] { color: var(--ow-accent); font-weight: 600; background: var(--ow-accent-soft); }
+.ops-frame .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ops-frame .task-panel .panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.ops-frame .task-panel .business-state { align-items: center; }
+.ops-frame .kv-grid { margin: 0; }
+.ops-frame .kv-value { margin: 0; }
+.ops-frame .task-link { display: inline-block; padding-block: 6px; }
+.ops-frame .page-stack { max-width: 1520px; margin-inline: auto; }
+.ops-frame .business-card .business-state { padding: 12px; }
+.ops-frame .business-entry-list a { min-height: var(--ow-control-touch); max-width: 100%; }
+.ops-frame .business-entry-list span { min-width: 0; }
+
+@media (max-width: 800px) {
+  .ops-frame #main { padding: 16px; }
+  .ops-header { padding: 10px 16px; }
+  .ops-header .brand { margin-inline-end: auto; }
+  .ops-user { order: 1; flex-basis: 100%; }
+  .ops-actions { width: 100%; justify-content: space-between; gap: 4px; }
+  .ops-frame .task-grid, .ops-frame .business-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .ops-frame .business-card-slot { border-right: 0; border-bottom: 1px solid var(--ow-border); }
+  .ops-frame .business-card-slot:last-child { border-bottom: 0; }
+  .ops-frame .capability-status-list li { grid-template-columns: 18px 1fr auto; }
+  .ops-frame .capability-status-missing { grid-column: 2 / -1; }
+}
+
+dialog label.ow-telemetry-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ow-control-touch);
+}
+dialog label.ow-telemetry-choice input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+}

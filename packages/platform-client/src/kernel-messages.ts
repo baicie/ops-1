@@ -1,4 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
 import { ApiError } from '@opsweave/platform-client';
 
 /**

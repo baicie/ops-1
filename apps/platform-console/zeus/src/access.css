@@ -1,0 +1,48 @@
+.access-page, .access-page .panel, .access-dialog { min-width: 0; overflow-wrap: anywhere; }
+.access-page .nd-feedback:empty { display: none; }
+.access-page .panel-head, .access-page .callout { flex-wrap: wrap; }
+.access-page .panel-head > div { flex: 1 1 230px; }
+.access-page .access-publishers { overflow: visible; }
+.access-page .access-actions { width: 68px; }
+.access-menu { position: relative; }
+.access-menu summary { cursor: pointer; min-height: var(--ow-control-touch); list-style: none; display: grid; place-items: center; }
+.access-menu summary::-webkit-details-marker { display: none; }
+.access-menu .nd-popover { top: auto; bottom: 100%; }
+.access-dialog {
+  padding: 0;
+  margin: auto;
+  width: min(560px, calc(100% - 32px));
+  border: 1px solid var(--ow-border);
+  border-radius: var(--ow-radius-card);
+  background: var(--ow-surface);
+  color: var(--ow-text);
+  box-shadow: var(--ow-shadow);
+}
+.access-dialog::backdrop { background: color-mix(in srgb, var(--ow-text) 45%, transparent); }
+.access-dialog form { display: flex; flex-direction: column; max-height: 90dvh; }
+.access-dialog .ow-dialog-description { padding: 0; }
+.access-dialog fieldset { border: 0; min-width: 0; padding: 0; margin: 16px 0 0; }
+.access-dialog .inline-error { margin-top: 12px; flex-wrap: wrap; }
+.access-dialog input, .access-dialog select { width: 100%; max-width: 100%; min-width: 0; }
+.access-confirm {
+  border: 0;
+  border-radius: var(--ow-radius-control);
+  padding: var(--ow-space-1) var(--ow-space-3);
+  min-height: var(--ow-control-md);
+  background: var(--ow-accent);
+  color: var(--ow-accent-text);
+}
+.access-confirm[data-danger="true"] { background: var(--ow-danger-solid); color: var(--ow-danger-solid-text); }
+.access-confirm:disabled { opacity: .6; cursor: not-allowed; }
+.access-confirm:focus-visible, .access-menu summary:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
+/* A generic ready-state flex column gives the header and body independent widths. */
+@media (min-width: 769px) {
+  .access-page table.nd-table { display: table; table-layout: auto; }
+}
+@media (max-width: 768px) {
+  .access-page .summary-grid, .access-dialog .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .access-page .access-actions { position: absolute; inset: 4px 0 auto auto; }
+  .access-page .access-publishers td:first-child { padding-inline-end: 68px; }
+  .access-menu .nd-popover { bottom: auto; top: 100%; }
+  .access-confirm, .access-dialog .icon-btn { min-height: var(--ow-control-touch); }
+}

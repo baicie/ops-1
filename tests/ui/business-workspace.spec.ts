@@ -5,8 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 //
 // Two rules shape every assertion here:
 //
-//   * A business page may not invent data. There is no incident API, so the honest render is
-//     a section that names its missing interface - never a zero, which reads as "healthy".
+//   * A business page may not invent data. Unavailable sources must be explicit.
 //   * A state must come from an observed answer. EMPTY / PARTIAL / STALE / UNAVAILABLE / 403
 //     / 404 are driven below by real HTTP statuses and real payloads (the extension list and
 //     the kernel version probe are the two business-safe interfaces that exist).
@@ -52,7 +51,7 @@ async function signIn(page: Page) {
 
 /** The host's own rail: the plugin section is a separate group and is not scanned here. */
 function businessRail(page: Page) {
-  return page.getByTestId('workspace-sidebar').locator('.nav-group-business');
+  return page.getByTestId('workspace-sidebar').locator('section').filter({ has: page.locator('a[data-testid^="nav-"]') });
 }
 
 const BUSINESS_DESTINATIONS = ['/app/home', '/app/incidents', '/app/investigations', '/app/observability', '/app/resources', '/app/reports'];
@@ -66,6 +65,7 @@ test('the business rail carries the six business destinations and no control-pla
   await page.goto('/app/home');
   await expect(page.getByTestId('workspace-home')).toBeVisible();
 
+  await expect(businessRail(page).locator('a')).toHaveCount(BUSINESS_DESTINATIONS.length);
   for (const href of BUSINESS_DESTINATIONS) {
     await expect(businessRail(page).locator(`a[href="${href}"]`), href).toBeVisible();
   }
@@ -80,8 +80,8 @@ test('the business rail carries the six business destinations and no control-pla
   // And no admin route is reachable from the rail, even for an administrator.
   await expect(businessRail(page).locator('a[href^="/admin"]')).toHaveCount(0);
   // The console frame is not mounted at all - the two shells never share a document.
-  await expect(page.locator('.admin-shell')).toHaveCount(0);
-  await expect(page.locator('.shell.workspace-shell')).toHaveCount(1);
+  await expect(page.getByTestId('admin-shell')).toHaveCount(0);
+  await expect(page.getByTestId('zeus-shell')).toHaveCount(1);
 });
 
 test('the home task space names what is missing instead of rendering a zero', async ({ page }) => {
@@ -193,7 +193,7 @@ test('the business side keeps 403 and 404 apart from empty data', async ({ page 
   await expect(page.getByTestId('business-plugins')).toHaveAttribute('data-state', 'empty');
 });
 
-test('a half-loaded extension list renders as partial, and lists only what really opens', async ({ page }) => {
+test('a partially rejected extension list shows only the authorized workspace page', async ({ page }) => {
   const PLUGIN = 'opsweave.test-notebook';
   const PAGE_PATH = `/app/ext/${PLUGIN}/board`;
   const payload = [{
@@ -201,14 +201,14 @@ test('a half-loaded extension list renders as partial, and lists only what reall
     publisher: 'trusted-team',
     version: '0.0.1',
     activationRevision: 3,
-    // A remote entry that cannot be fetched: the entry exists, its assets do not.
-    assetBase: '/assets/stub/' + PLUGIN + '/does-not-exist',
-    remoteEntry: 'remoteEntry.js',
+    assetBase: '/assets/trusted-team/' + PLUGIN + '/0.0.1',
+    remoteEntry: 'frontend/remoteEntry.zeus-v1.js',
     contributions: [
       { kind: 'route.page.v2', id: 'notebook-page', surface: 'workspace', path: PAGE_PATH },
       { kind: 'navigation.item.v2', id: 'notebook-nav', surface: 'workspace', path: PAGE_PATH },
+      { kind: 'route.page.v2', id: 'restricted', surface: 'workspace', path: PAGE_PATH + '/restricted' },
     ],
-    rejections: [],
+    rejections: [{ code: 'FORBIDDEN', pluginId: PLUGIN, contributionId: 'restricted', kind: 'route.page.v2', detail: '' }],
   }];
 
   await stubGrant(page, 'admin');
@@ -236,11 +236,11 @@ test('/app/incidents renders the real list and its boundary, never a sample or a
   // be missing. A page that shows real records owes the reader that much.
   const boundary = page.getByTestId('incidents-boundary');
   await expect(boundary).toBeVisible();
-  // The page keeps the six statements behind a disclosure, so the collapsed innerText is only the
+  // The page keeps the statements behind a disclosure, so the collapsed innerText is only the
   // summary. Open it and measure the text a reader can actually read; the old assertion measured
   // the summary and passed only while the panel happened to render expanded.
   await boundary.locator('summary').click();
-  await expect(boundary.locator('details')).toHaveAttribute('open', '');
+  await expect(boundary).toHaveAttribute('open', '');
   await expect(page.getByTestId('incidents-boundary-collectors')).toBeVisible();
   expect((await boundary.innerText()).length).toBeGreaterThan(160);
 
@@ -273,6 +273,7 @@ test('the incident list degrades to one column without scrolling sideways at 390
     await page.setViewportSize({ width, height: 900 });
     for (const path of ['/app/incidents', '/app/home']) {
       await page.goto(path);
+      await expect(page.getByTestId(path === '/app/home' ? 'workspace-home' : 'incidents-page')).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, path + ' must not scroll horizontally at ' + width).toBeLessThanOrEqual(1);
     }
@@ -287,7 +288,7 @@ test('a workspace-only account still meets the 403 wall on a console URL', async
   await page.goto('/admin/nodes');
   await expect(page).toHaveURL(/\/403$/);
   await expect(page.getByTestId('forbidden-panel')).toBeVisible();
-  await expect(page.locator('.admin-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('admin-shell')).toHaveCount(0);
   await expect(page.locator('table')).toHaveCount(0);
   await expect(page.getByTestId('forbidden-to-workspace')).toBeVisible();
 });

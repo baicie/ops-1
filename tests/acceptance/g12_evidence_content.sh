@@ -460,22 +460,41 @@ else
 fi
 kill "$CANARY_PID" 2>/dev/null; wait "$CANARY_PID" 2>/dev/null
 
-# The rendering rule, checked from the tree rather than promised in a comment: nothing in the web
-# application injects HTML. The path is derived from this script so the check works from any cwd.
-#
-# Two G14.2 defects are fixed here, both of which made the assertion say nothing:
-#   * it scanned the pre-G14.2 web directory, deleted in 461d4da, so grep failed on a missing path;
-#   * under `set -euo pipefail`, a grep that matches NOTHING makes the `grep | wc` pipeline exit
-#     1 and kills the script AT THE ASSIGNMENT - the assertion never ran, and the step reported
-#     neither pass nor fail. `|| true` makes "no match" (the good outcome) an ordinary value; a
-#     genuinely unreadable directory is now caught by the existence test below instead.
+# Inspect source roots explicitly. Generated bundles and installed dependencies
+# must not affect X3. A missing, empty or unreadable tree is a failed check.
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-WEB_ROOTS=("$REPO_ROOT/apps/platform-console/src" "$REPO_ROOT/apps/ops-web/src" "$REPO_ROOT/packages")
-for root in "${WEB_ROOTS[@]}"; do
-  [ -d "$root" ] || { bad "X3 scan root is missing: $root"; exit 1; }
-done
-INNER_HTML_USES="$(grep -rn 'dangerouslySetInnerHTML' "${WEB_ROOTS[@]}" | wc -l | tr -d ' ' || true)"
-check 0 "$INNER_HTML_USES" "X3 no component in either application or the shared packages injects HTML (grep dangerouslySetInnerHTML is empty)"
+if python3 - "$REPO_ROOT" <<'PYTHON'
+import os, re, sys
+from pathlib import Path
+
+def unreadable(error):
+    raise error
+
+root = Path(sys.argv[1])
+sinks = re.compile(r"\b(?:dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe)\b|\bdocument\s*\.\s*write(?:ln)?\s*\(")
+hits = []
+for name in (
+    "apps/platform-console/src", "apps/platform-console/zeus/src",
+    "apps/ops-web/src", "apps/ops-web/zeus/src",
+    "packages/ui/src", "packages/platform-client/src",
+    "plugins/hello-ops/web/src", "plugins/data-catalog/web/src", "plugins/data-integration/web/src",
+):
+    sources = [Path(folder) / file for folder, _, files in os.walk(root / name, onerror=unreadable)
+               for file in files if file.endswith((".js", ".jsx", ".ts", ".tsx", ".mjs")) and ".test." not in file]
+    if not sources:
+        sys.exit("X3 missing or empty source tree: " + name)
+    for path in sources:
+        source = path.read_text(encoding="utf-8")
+        for match in sinks.finditer(source):
+            hits.append(f"{path.relative_to(root)}:{source.count(chr(10), 0, match.start()) + 1}: {match.group()}")
+if hits:
+    sys.exit("\n".join(hits))
+PYTHON
+then
+  ok "X3 no raw HTML injection sinks in native applications, shared packages or plugins"
+else
+  bad "X3 raw HTML sink or incomplete source scan"
+fi
 
 # ---------------------------------------------------------------------------
 step 'XSS - untrusted payloads are stored verbatim and served as inert text'

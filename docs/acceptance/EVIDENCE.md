@@ -1,5 +1,7 @@
 # Acceptance evidence — OpsWeave 0.0.1
 
+See the separate [P0–P2 development evidence](../ui/opsweave-p012.md) for the later single-host trial and the current Zeus measurements. The original environment and its results are preserved below.
+
 This report records what was actually executed on the development host. It does **not** claim the production three-host or rootless-Linux gates.
 
 ## Environment

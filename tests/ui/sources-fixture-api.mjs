@@ -11,7 +11,7 @@
  * is a plain `node:http` server with no dependencies that answers exactly the v1 routes the
  * Sources page reads. Vite already proxies `/api` to 127.0.0.1:18181, so the page talks to this
  * the same way it would talk to the kernel: real HTTP, real cookies, real status codes, the
- * real React app. Nothing is stubbed inside the page.
+ * real application. Nothing is stubbed inside the page.
  *
  * Every shape here is copied from the kernel's own serializers:
  *   - `PluginSummary`      apps/kernel/src/plugins.rs
@@ -178,11 +178,8 @@ const server = createServer((req, res) => {
     /**
      * First OBSERVATION answers; every later refresh is refused with a 5xx.
      *
-     * "Later" cannot be "the second request": React StrictMode double-invokes effects in dev,
-     * so the first paint issues two /plugins reads and a `reads > 1` counter is already spent
-     * before the operator can refresh anything. That is exactly why an earlier version of this
-     * fixture measured `rendered=0` - the page was being refused on its FIRST paint, so it
-     * never had a retained observation to age in the first place.
+     * A single refresh can issue several reads. Refuse the next observation only after
+     * the UI has displayed the first one.
      *
      * The boundary is therefore time, not count: reads inside the opening burst all answer,
      * and anything after it is a refresh. A hang is also wrong here (no re-render at all, so

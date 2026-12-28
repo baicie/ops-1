@@ -1,8 +1,69 @@
 # Implementation status — OpsWeave 0.0.1
 
-Updated: 2026-10-22 (Asia/Shanghai)
+Updated 2026-12-28 (UTC)
 
 This file separates three things that must never be conflated: **implemented code**, **tests actually run**, and **design claims**. Entries not executed on real hardware are `NOT_RUN`, even when local simulations pass.
+
+## 2026-12-28 · OPS-P678-VERIFY · isolated development
+
+- **Implementation** · [ADR-060](adr/ADR-060-isolated-plugin-node.md) restricts each opt-in Node to one pinned plugin in a private network. Drain instances before changing that binding. [ADR-061](adr/ADR-061-p3-history-replay.md) defines the redacted four-attempt input for local history and offline incident replay. Zeus changes cover chart templates, extension catalog processing and two refresh buttons. No database migration.
+- **Single-host tests** · The [site report](ui/opsweave-p678-site.md) records two clean Hello deployments and one three-plugin run with real Linux Nodes. Four records and two receipts survived disablement and reinstallation. All 13 temporary units and 51 container scopes were retired. The field browser used C6. Bad upgrades ran locally. C9 repeated writes locally through a development adapter. Two Node tests that would connect to existing containers were excluded.
+- **Zeus tests** · The [C9 review](ui/opsweave-p678-zeus.md) covers 65 entries, 32 evidence groups, 18 additional browser cases and 150 pages of synthetic history. Both isolated rounds passed the relative limits. The earlier concurrent cold-start failure remains recorded. Short-run heap growth was 7.50%. Each half hour stayed below 10% in a separate two-hour run with 14.27% cumulative growth. Chart p95 reached 126.1 and 84.0 ms. Both the 5% and 80 ms targets were missed. Resizing across the panel breakpoint closes history on C5 and C9.
+- **Product** · Isolated development acceptance only. Independent signatures were checked. Docker native trust, concurrent performance and production approval remain open. No multi-host trial, ongoing collection, live ticket creation or outbound notification.
+
+## 2026-12-27 · OPS-P3-ISOLATED-SINGLE
+
+- The [opt-in private probe mode](adr/ADR-059-private-probe-link.md) connects a single HTTP Probe directly on a pinned internal bridge. It checks the live AppArmor profile and ownership, withdraws readiness on failed inspection and keeps the container ID until confirmed removal. Drain before changing the deployment settings. No database migration.
+- The [single-host review](ui/opsweave-p3-site.md) covers a new Linux Node build, the C5 Kernel and Zeus bundle, signed offline OCI inputs, a real HTTPS target, access denial and cleanup. The revised build settled four attempts with four hits and no request after disabling. The longest observation-to-display interval was 5.461 seconds. Local checks include 118 Node tests, 8 CLI checks and 71 receipt tests. Image verification used detached signatures. Docker's native index signature check did not pass for the single-platform manifests.
+- P3 passed for isolated development. P4 remains an isolated prototype and P5 an offline replay. No ongoing collection, production approval, rollout or automatic tickets.
+
+## 2026-12-27 · OPS-P345-SINGLE-C5 · historical review
+
+- Implementation. Optional [internal network pinning](adr/ADR-058-node-cache-network.md) in cache-only mode. Independent Zeus runtime and language chunks per application. Drain before changing the network binding.
+- Tests. The [C5 review](ui/opsweave-p345-c5.md) covers 65 entries, 18 additional scenarios and 32 local records, including one unchanged database record from the preceding review. Six new paired comparisons passed. Half-hour heap growth reached 9.75%, above the 5% improvement target. The two-hour total was 18.47%. Each half-hour segment stayed within 10%.
+- Product. P3 site verification was BLOCKED at C5. No collection, injection, rollout, automatic tickets or release approval. The historical measurements below keep their original outcomes.
+
+## 2026-12-27 · OPS-P345-SINGLE · previous candidate
+
+- [Cache-only admission](adr/ADR-055-node-cache-only.md) for isolated Node deployments, [opt-in loopback history](adr/ADR-056-cluster-history-preview.md), [offline incident evaluation](adr/ADR-057-http-incident-replay.md) and Zeus fleet and history optimizations. No schema or retention extension.
+- The [local review](ui/opsweave-p345.md) covers 65 entries, 18 new history scenarios and 105 offline replay steps. Both Ops and Console exceeded performance limits in some comparisons. The history chart met the relative limit across all three runs.
+- Release remains separate. The designated host did not establish rootless access or a trusted cached probe. The live collection path was NOT_RUN for this candidate. No incident automation, site rollout or release approval.
+
+## 2026-12-27 · OPS-P012-SINGLE
+
+- Implementation. Optional host network rates, HTTP alerts on authorized target snapshots, cached Fleet calculations and stable navigation. Upgrade Kernel before enabling host networking metrics. No database migration.
+- Tests. The [single-host review](ui/opsweave-p012.md) covers three isolated OCI backends using a development protocol adapter, a real Linux Node, a temporary HTTPS target and development regression of the 65 entries. Test containers, network, service and disposable Node were removed.
+- Product. No release sign-off. No deployment to existing services. Production image attestation, rootless isolation, multi-host trials and cross-version rollout remain separate.
+
+## 2026-12-27 · OPS-UI-ZEUS-INITIAL
+
+- Implementation. Baseline `75cbd7a1` keeps the two applications, the canvas, shared packages and three owned plugins on Zeus Native and Zeus UI. Only acceptance tooling and records changed in this review.
+- Development evidence. The [65-entry review](ui/zeus-initial.md) links the local tests, timing distributions, resource checks and recovery of both product variants. Local Kernel, PostgreSQL, Node and Worker checks ran. The plugin deployment fixture exercised the real local JS backends. No external collection.
+- Release status. No product sign-off, promotion or deployment. OCI isolation, signed production artifacts and actual cross-version release rehearsal remain open. The earlier entries describe their original test scope.
+
+## 2026-12-27 · OPS-UI-NATIVE-ONLY
+
+- Implementation. The two canonical application packages build Zeus Native with Zeus UI. All three bundled plugins now expose the native v1 entry. The secondary build paths, renderer adapter and build switch are retired.
+- Validation. [Commands and results](ui/zeus-only.md) distinguish local browser fixtures, an isolated Kernel with a disposable database and static image checks. Earlier build comparisons below are historical.
+- Product status. No release or remote deployment. Actual signed upgrades, recovery with independently approved versions, node and worker execution and product sign-off remain open.
+
+## 2026-12-26 · OPS-UI-ZEUS · Isolated candidates
+
+**Implementation.** [ADR-050](adr/ADR-050-ui-zeus.md) extends the scope to both apps and three first-party extensions. The Ops candidate now shares a Zeus UI button adapter and framework-free client modules. Both candidates share the responsive login brand. Ops includes home, Fleet, node history, clusters and Sources. Console includes login, access recovery, an initial overview, activity and node routes. [Full migration plan](roadmap/opsweave-ui-zeus.md).
+
+**Tests.** [Review and limitations](ui/zeus-migration-review.md) records 24 local Kernel session checks across React → Zeus → React, 10 browser fixture checks on each side of the visual fix, and unit suites. Later isolated checks cover the new workspace and console, including 12 browser combinations per surface, 24 cluster cases, 10 observation cases and 18 source cases. Activity and Sources were also checked with a local Kernel. Admin node checks remain separate.
+
+**Product.** React remains the default. Complete workflow parity, performance, resource cleanup, plugin compatibility, package rollback and retirement remain open. No production deployment.
+
+## 2026-12-26 · OPS-CLUSTER-P1 · Local candidate
+
+**Implementation.** Codex owns the pilot. The optional Ops module adds a separate observation ledger, approved profiles, scoped configuration and reads, 30-second scheduling, signed probe requests and stale-result rejection. The CLI, grant script, HTTP probe and React cluster views are available. Collection defaults to off. See the [runbook](design/cluster-observation-p1/06-pilot-runbook.md).
+
+**Verification.** [Evidence and open items](design/cluster-observation-p1/07-pilot-evidence.md) distinguish the three-service loopback test from two temporary services on authorized hosts. Both used a test data proxy. The isolated PostgreSQL run verified a real 0037 upgrade, refusal by the incompatible binary and recovery using the compatible previous version. The 2026-12-16 design entry below describes the earlier baseline.
+
+**Follow-up tests.** The [local recheck](design/cluster-observation-p1/08-local-recheck.md) records real browser session revocation, lost write responses, Kernel termination, database downtime, delayed results and storage limits. Local activation records and Node heartbeats are fixtures. The cost calculator uses enabled binding intervals and does not certify the environment. The CLI now creates a blank pilot template offline. The automated loopback run from template issuance to three matching current results in Chromium took 12.759 seconds. The on-site timer has not started.
+
+**Product.** Pilot acceptance remains open. The first approved host closed SSH before authentication. A subsequent login to the second host was denied after its ephemeral service had exited. No alternative host was used. A real Linux Node, qualified OCI image, on-site failure and rollback tests, resource measurements, independent replay and review are still required. Production release remains NO_GO.
 
 ## 2026-12-17 · Repository privacy and staging login
 

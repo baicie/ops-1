@@ -1,4 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from './core/messages';
 
 /**
  * The deploy verb, read back the way lib/verify-after-write.ts requires.

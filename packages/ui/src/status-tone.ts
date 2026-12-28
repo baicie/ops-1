@@ -1,32 +1,16 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from '@opsweave/platform-client/core/messages';
+import type { StatusState } from './display-types';
 
-/**
- * The one mapping from a wire status code to what the shell paints.
- *
- * Every renderer reads this table: `StatusPill`/pages paint a shadcn Badge from `tone`, and
- * `StatusIndicator` paints a chip from `state`. Keeping both fields in one row is what stops
- * the same code from being blue in a table and green on a card - the drift the v3 audit found
- * between here and `app/status-indicator.tsx`.
- *
- * The code itself is protocol data and is never translated.
- */
+/** Shared vocabulary for all status indicators. */
 export type StatusTone = 'ok' | 'info' | 'neutral' | 'warn' | 'danger' | 'unknown';
 
 /**
  * Observational state a code resolves to (docs/09 §9.1). Only states a **code** can mean are
  * listed: `stale`/`loading`/`error`/`forbidden`/`conflict`/`noData`/`partial` are component
  * states that never arrive as a wire code and live next to the renderer instead.
+ * The union itself is defined once in `./display-types` (pure, framework-free).
  */
-export type StatusState =
-  | 'ready'
-  | 'running'
-  | 'attention'
-  | 'degraded'
-  | 'stopped'
-  | 'unreachable'
-  | 'error'
-  | 'unknown'
-  | 'notConfigured';
+export type { StatusState };
 
 export type StatusEntry = {
   tone: StatusTone;
@@ -135,7 +119,7 @@ export function glyphForEntry(entry: StatusEntry): string {
   return entry.glyph ?? glyphForTone(entry.tone);
 }
 
-/** shadcn `Badge` variant for a tone. */
+/** Badge variant for a tone. */
 export function badgeVariantForTone(tone: StatusTone): 'success' | 'info' | 'secondary' | 'warning' | 'destructive' {
   if (tone === 'ok') return 'success';
   if (tone === 'info') return 'info';

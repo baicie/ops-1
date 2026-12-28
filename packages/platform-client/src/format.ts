@@ -6,8 +6,10 @@
  * change, so a formatted date follows the same language as the sentence around it.
  */
 let activeLocale: string | undefined;
+const byteFormats: Intl.NumberFormat[] = [];
 
 export function setActiveLocale(locale: string): void {
+  if (activeLocale !== locale) byteFormats.length = 0;
   activeLocale = locale;
 }
 
@@ -45,8 +47,10 @@ export function formatBytes(value?: number | null): string | null {
   let unit = 0;
   while (size >= 1024 && unit < BYTE_UNITS.length - 1) { size /= 1024; unit += 1; }
   const digits = size >= 10 || unit === 0 ? 0 : 1;
-  return Intl.NumberFormat(activeLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-    .format(size) + ' ' + BYTE_UNITS[unit];
+  const formatter = byteFormats[digits] ??= new Intl.NumberFormat(activeLocale, {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  });
+  return formatter.format(size) + ' ' + BYTE_UNITS[unit];
 }
 
 export function shortDigest(value?: string | null, prefix = 14): string {

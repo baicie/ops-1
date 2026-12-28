@@ -1,4 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
+import type { MessageKey } from './core/messages';
 
 /**
  * A write is a request, not a result.

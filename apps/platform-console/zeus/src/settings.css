@@ -1,0 +1,13 @@
+.settings-page, .settings-page .page-stack { min-width: 0; overflow-wrap: anywhere; }
+.settings-page .nd-feedback:empty { display: none; }
+.settings-page dl, .settings-page dd { margin: 0; }
+.settings-page .panel-head, .settings-page .contribution-list li, .settings-page .callout { flex-wrap: wrap; }
+.settings-page .panel-head > div { flex: 1 1 180px; }
+.settings-page .health-strip [data-status="READY"] { color: var(--ow-ok-ink); }
+.settings-page .health-strip [data-status="FAILED"] { color: var(--ow-danger); }
+.settings-page .event-title { flex-wrap: wrap; }
+.settings-page .contribution-list code { white-space: normal; overflow-wrap: anywhere; }
+.settings-page .text-link { display: inline-flex; align-items: center; min-height: var(--ow-control-touch); }
+@media (max-width: 768px) {
+  .settings-page .summary-grid { grid-template-columns: minmax(0, 1fr); }
+}

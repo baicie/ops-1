@@ -1,7 +1,7 @@
 /**
  * Request generations for the auth session.
  *
- * `AuthProvider` (auth.tsx) probes `/api/v1/auth/me` on mount, before anyone has logged in.
+ * The session controller probes `/api/v1/auth/me` on mount, before anyone has logged in.
  * On a slow first paint that probe can answer *after* a successful login, and a bare `401`
  * from it used to clear the freshly established session and bounce the user back to /login.
  * The fix is ordering, not timing: every auth request is stamped with the generation it was
@@ -62,7 +62,7 @@ export function createAuthGeneration(initial: Generation = 0): AuthGeneration {
 
 /**
  * The one clock the app shares: `api.ts` stamps outgoing requests with `ticket()` and tags
- * the 401 it dispatches, `auth.tsx` advances it when the session intent changes and checks
+ * the 401 it dispatches, the session controller advances it when the session intent changes and checks
  * every write against it.
  */
 export const authGeneration = createAuthGeneration();

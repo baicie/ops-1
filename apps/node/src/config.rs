@@ -2,6 +2,13 @@ use clap::Parser;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Local deployment policy, never supplied by an individual workload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ImagePolicy {
+    Pull,
+    CacheOnly,
+}
+
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "opsweave-node",
@@ -50,6 +57,30 @@ pub struct Args {
     pub docker_host: String,
     #[arg(long, env = "OPSWEAVE_DOCKER_BIN", default_value = "docker")]
     pub docker_bin: String,
+    /// Use only an independently verified local cache on an isolated rootless Node.
+    #[arg(
+        long,
+        env = "OPSWEAVE_NODE_IMAGE_POLICY",
+        value_enum,
+        default_value = "pull"
+    )]
+    pub image_policy: ImagePolicy,
+    /// Pin a pre-audited internal bridge by its full Docker ID (cache-only).
+    #[arg(long)]
+    pub cache_network_id: Option<String>,
+    /// Connect directly to one isolated HTTP Probe on the pinned bridge.
+    #[arg(long)]
+    pub cache_probe_ip: Option<std::net::Ipv4Addr>,
+    /// Bind this development node to one approved service (ADR-060).
+    #[arg(long, requires_all = ["cache_service_ip", "cache_service_image", "cache_apparmor_profile"], conflicts_with = "cache_probe_ip")]
+    pub cache_service_id: Option<String>,
+    #[arg(long, requires = "cache_service_id")]
+    pub cache_service_ip: Option<std::net::Ipv4Addr>,
+    #[arg(long, requires = "cache_service_id")]
+    pub cache_service_image: Option<String>,
+    /// The independently loaded, enforcing AppArmor profile for this private instance.
+    #[arg(long)]
+    pub cache_apparmor_profile: Option<String>,
     #[arg(long, env = "OPSWEAVE_NODE_STATE_DIR", default_value = "./data/node-a")]
     pub state_dir: PathBuf,
     #[arg(long, env = "OPSWEAVE_NODE_MAX_INSTANCES", default_value_t = 8)]
@@ -63,6 +94,14 @@ pub struct Args {
     pub lease_seconds: u64,
     #[arg(long, env = "OPSWEAVE_NODE_HEARTBEAT_SECONDS", default_value_t = 5)]
     pub heartbeat_seconds: u64,
+    /// Use host only when the Linux agent shares the host's network namespace.
+    #[arg(
+        long,
+        env = "OPSWEAVE_NODE_NETWORK_SCOPE",
+        value_parser = ["off", "host"],
+        default_value = "off"
+    )]
+    pub network_scope: String,
     #[arg(
         long,
         env = "OPSWEAVE_NODE_TOKEN_REFRESH_SECONDS",
@@ -100,5 +139,19 @@ impl Args {
             "rootless-docker-reference".into(),
             std::env::consts::ARCH.to_string(),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Args;
+    use clap::Parser;
+
+    #[test]
+    fn cache_only_is_an_explicit_closed_option() {
+        for policy in ["pull", "cache-only"] {
+            assert!(Args::try_parse_from(["node", "--image-policy", policy]).is_ok());
+        }
+        assert!(Args::try_parse_from(["node", "--image-policy", "prefer-cache"]).is_err());
     }
 }

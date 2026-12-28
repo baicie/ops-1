@@ -10,9 +10,8 @@ pub struct Config {
     pub database_url: String,
     pub data_dir: PathBuf,
     pub web_dist: PathBuf,
-    /// The Ops Web bundle (G14.2). Optional: an installation that predates the
-    /// split serves the console only, and `/app` falls back to the primary shell
-    /// exactly as it did before.
+    /// Optional Ops Web bundle (G14.2). The platform-only router ignores this
+    /// path. A full build without the split retains its legacy shell fallback.
     pub ops_web_dist: Option<PathBuf>,
     pub public_url: String,
     pub bootstrap_admin_email: Option<String>,

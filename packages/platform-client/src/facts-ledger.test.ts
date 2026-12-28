@@ -27,7 +27,7 @@ interface Row {
   facts: Facts;
 }
 
-/** The page effect, minus React: ask for what the ledger does not have, write what returns. */
+/** The page effect: ask for what the ledger does not have, write what returns. */
 function cycle(
   ledger: FactsLedger<Facts>,
   rows: Row[],

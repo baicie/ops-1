@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { adminMenu } from './support/admin-menu.mjs';
 
 // G04 acceptance: one session, two shells.
 //
@@ -110,10 +111,13 @@ async function signIn(page: Page) {
 }
 
 async function switchSurface(page: Page, target: 'admin' | 'workspace') {
-  await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByTestId('user-menu-trigger')).toHaveAttribute('aria-expanded', 'true');
-  await page.getByTestId(`surface-switch-${target}`).click();
-  await expect(page.locator('.user-menu')).toHaveCount(0);
+  if (target === 'workspace') {
+    await expect(page.getByTestId('admin-shell')).toBeVisible();
+    await adminMenu(page);
+    await page.getByTestId('surface-switch-workspace').click();
+  } else {
+    await page.getByTestId('workspace-to-admin').click();
+  }
 }
 
 // Deliberately not a serial file: every test below stubs its own grant and signs in on a fresh
@@ -134,20 +138,20 @@ test('an admin moves between the console and the workspace on one session', asyn
 
   // Entry: / decides for an admin, and the console chrome is what renders.
   await expect(page).toHaveURL(/\/admin\/overview$/);
-  await expect(page.locator('.admin-sidebar')).toBeVisible();
+  await expect(page.getByTestId('admin-shell')).toBeVisible();
 
   await switchSurface(page, 'workspace');
   await expect(page).toHaveURL(/\/app\/home$/);
   await expect(page.getByTestId('workspace-sidebar')).toBeVisible();
   await expect(page.getByTestId('workspace-home')).toBeVisible();
 
-  // And back - the switcher is bidirectional, still inside the same document session.
+  // And back - the switcher is bidirectional, still inside the same cookie session.
   await switchSurface(page, 'admin');
   await expect(page).toHaveURL(/\/admin\/overview$/);
-  await expect(page.locator('.admin-sidebar')).toBeVisible();
+  await expect(page.getByTestId('admin-shell')).toBeVisible();
 
   // Switching surfaces never re-authenticates, and no login form is on screen at the end.
-  expect(navigations.slice(signedInAt).filter((pathname) => pathname.startsWith('/login'))).toEqual([]);
+  expect(navigations.slice(signedInAt).filter((pathname) => /\/login$/.test(pathname))).toEqual([]);
   await expect(page.getByTestId('login-submit')).toHaveCount(0);
 });
 
@@ -155,24 +159,25 @@ test('a response without access denies the console before any admin content rend
   await stubGrant(page, 'absent');
   await signIn(page);
 
-  // The documented fallback: workspace surface only, so / never routes into the console.
-  await expect(page).toHaveURL(/\/app\/home$/);
-  await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByTestId('surface-switch-admin')).toHaveCount(0);
-  await expect(page.getByTestId('workspace-no-admin')).toBeVisible();
-  await page.keyboard.press('Escape');
+  // An undeclared grant cannot authorize either application. No workspace
+  // recovery link is offered until the server explicitly grants access.
+  await expect(page).toHaveURL(/\/admin\/403$/);
+  await expect(page.getByTestId('forbidden-access-missing')).toBeVisible();
+  await expect(page.getByTestId('forbidden-to-workspace')).toHaveCount(0);
+  await expect(page.getByTestId('admin-shell')).toHaveCount(0);
 
   // A hand-typed admin URL is answered by the guard, not by a rendered-then-redirected page.
   await page.goto('/admin/nodes');
   await expect(page).toHaveURL(/\/403$/);
   await expect(page.getByTestId('forbidden-panel')).toBeVisible();
-  await expect(page.locator('.admin-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('admin-shell')).toHaveCount(0);
   await expect(page.locator('table')).toHaveCount(0);
-  await expect(page.getByTestId('forbidden-to-workspace')).toBeVisible();
+  await expect(page.getByTestId('forbidden-to-workspace')).toHaveCount(0);
   // "No declaration at all" is an operational signal (client/kernel versions out of step),
   // and this page is the only place that says so.
   await expect(page.getByTestId('forbidden-access-missing')).toBeVisible();
-  await expect(page.getByTestId('forbidden-access-missing')).toHaveAttribute('data-access-source', 'missing');
+  await page.getByTestId('forbidden-retry').click();
+  await expect(page.getByTestId('forbidden-retry-result')).toHaveAttribute('data-still-denied', 'true');
 });
 
 test('a declared workspace-only grant is denied without the version-mismatch hint', async ({ page }) => {
@@ -183,9 +188,10 @@ test('a declared workspace-only grant is denied without the version-mismatch hin
   await page.goto('/admin/nodes');
   await expect(page).toHaveURL(/\/403$/);
   await expect(page.getByTestId('forbidden-panel')).toBeVisible();
+  await expect(page.getByTestId('forbidden-to-workspace')).toHaveAttribute('href', '/app/home');
   // Same page, different story: the server did answer, and the answer excludes this user.
   await expect(page.getByTestId('forbidden-access-missing')).toHaveCount(0);
-  await expect(page.locator('.admin-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('admin-shell')).toHaveCount(0);
 });
 
 test('the legacy URLs land on their canonical /admin path and drop unlisted query keys', async ({ page }) => {
@@ -302,12 +308,9 @@ test('a workspace-only account never sees the console entry', async ({ page }) =
   await signIn(page);
   await expect(page).toHaveURL(/\/app\/home$/);
 
-  await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByTestId('current-surface')).toBeVisible();
-  await expect(page.getByTestId('surface-switch-admin')).toHaveCount(0);
-  await expect(page.getByTestId('surface-switch-workspace')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.user-menu')).toHaveCount(0);
+  await expect(page.getByTestId('workspace-no-admin')).toBeVisible();
+  await expect(page.getByTestId('workspace-to-admin')).toHaveCount(0);
+  await expect(page.getByTestId('zeus-shell').locator('a[href^="/admin"]')).toHaveCount(0);
 
   await page.goto('/admin/nodes');
   await expect(page).toHaveURL(/\/403$/);
@@ -322,11 +325,17 @@ test('the switcher is usable at 390px without horizontal overflow', async ({ pag
   await switchSurface(page, 'workspace');
   await expect(page).toHaveURL(/\/app\/home$/);
 
+  await expect(page.getByTestId('workspace-home')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
-  // The workspace rail is a drawer here; the switcher lives in the topbar menu either way.
-  await expect(page.getByTestId('workspace-sidebar')).toHaveAttribute('data-drawer', 'true');
+  await expect(page.getByTestId('workspace-sidebar')).toBeHidden();
+  await page.getByTestId('sidebar-trigger').click();
+  await expect(page.getByRole('dialog').getByTestId('workspace-sidebar')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('workspace-sidebar')).toBeHidden();
+  // The focusable control is inside the Zeus UI button host.
+  await expect(page.locator('[data-testid="sidebar-trigger"]:focus-within')).toHaveCount(1);
   await switchSurface(page, 'admin');
   await expect(page).toHaveURL(/\/admin\/overview$/);
 });

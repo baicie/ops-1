@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * The admin Overview's two-source honesty (apps/platform-console/src/Overview.tsx:71-80,99).
+ * The admin Overview's two-source honesty (apps/platform-console/zeus/src/overview.tsx).
  *
  * The page reads two sources: /api/v1/overview (every visible number) and the admin-only
  * /api/v1/diagnostics (Kernel identity + database). PARTIAL is *not* a degraded verdict about

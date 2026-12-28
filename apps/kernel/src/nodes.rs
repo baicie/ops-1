@@ -438,15 +438,53 @@ pub(crate) fn check_node_generation(reported: i64, kernel: i64) -> crate::error:
     Ok(())
 }
 
+// A partially reported pair cannot represent a sampling interval. Drop just
+// the diagnostic, leaving the authenticated heartbeat and placement inputs intact.
+fn validate_network_rates(sample: &mut opsweave_contracts::ResourceSnapshot) {
+    const LIMIT: u64 = 9_007_199_254_740_991;
+    if !matches!(
+        (
+            sample.network_rx_bytes_per_second,
+            sample.network_tx_bytes_per_second
+        ),
+        (Some(0..=LIMIT), Some(0..=LIMIT))
+    ) {
+        sample.network_rx_bytes_per_second = None;
+        sample.network_tx_bytes_per_second = None;
+    }
+}
+
+#[test]
+fn incomplete_or_unsafe_network_rates_cannot_change_heartbeat_capacity() {
+    let mut sample: opsweave_contracts::ResourceSnapshot =
+        serde_json::from_value(serde_json::json!({
+            "sampledAt": "2026-12-27T00:00:00Z", "cpuCores": 4,
+            "networkRxBytesPerSecond": 0, "networkTxBytesPerSecond": 30
+        }))
+        .unwrap();
+    validate_network_rates(&mut sample);
+    assert_eq!(sample.network_rx_bytes_per_second, Some(0));
+    assert_eq!(sample.network_tx_bytes_per_second, Some(30));
+    for bad_tx in [None, Some(9_007_199_254_740_992)] {
+        sample.network_rx_bytes_per_second = Some(5);
+        sample.network_tx_bytes_per_second = bad_tx;
+        validate_network_rates(&mut sample);
+        assert!(sample.network_rx_bytes_per_second.is_none());
+        assert!(sample.network_tx_bytes_per_second.is_none());
+        assert_eq!(sample.cpu_cores, Some(4));
+    }
+}
+
 pub async fn heartbeat(
     State(state): State<AppState>,
     Path(node_id): Path<Uuid>,
     headers: HeaderMap,
-    Json(payload): Json<NodeHeartbeatRequest>,
+    Json(mut payload): Json<NodeHeartbeatRequest>,
 ) -> AppResult<Json<DesiredNodeState>> {
     let node = authenticate_node(&state, node_id, &headers).await?;
     validate_node_data_endpoint(&state.config, &payload.data_endpoint)?;
     check_node_generation(payload.generation, node.generation)?;
+    validate_network_rates(&mut payload.resource_snapshot);
     let observed_at = payload.observed_at;
     let status = match payload.status {
         NodeStatus::Ready => "READY",

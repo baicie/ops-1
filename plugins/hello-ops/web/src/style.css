@@ -1,0 +1,13 @@
+.ow-hello { display: grid; gap: var(--ow-space-4); min-width: 0; color: var(--ow-text); overflow-wrap: anywhere; }
+.ow-hello h1 { font-size: var(--ow-type-title); margin: 0; }
+.ow-hello h2 { font-size: var(--ow-type-body); margin: 0; }
+.ow-hello p, .ow-hello dt { color: var(--ow-text-secondary); margin: 0; }
+.ow-hello dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--ow-space-3); margin: 0; }
+.ow-hello dt { font-size: var(--ow-type-meta); }
+.ow-hello dd { margin: var(--ow-space-1) 0 0; font-variant-numeric: tabular-nums; }
+.ow-hello section { border-block: 1px solid var(--ow-border); padding-block: var(--ow-space-3); min-width: 0; }
+.ow-hello header { display: flex; align-items: center; gap: var(--ow-space-2); flex-wrap: wrap; }
+.ow-hello header h2 { margin-inline-end: auto; }
+.ow-hello pre { padding: var(--ow-space-3); background: var(--ow-surface-2); white-space: pre-wrap; max-height: 26rem; overflow: auto; }
+.ow-hello [role="alert"] { color: var(--ow-danger); margin-top: var(--ow-space-2); }
+.ow-hello :focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }

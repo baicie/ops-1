@@ -1,6 +1,6 @@
 # U-06 UI/UX 强制规则
 
-- MUST：先有任务流、页面 IA、状态矩阵、线框，再写 React 页面；不要以“更高级/好看”为唯一设计输入。
+- MUST：先有任务流、页面 IA、状态矩阵、线框，再写 Zeus 页面；不要以“更高级/好看”为唯一设计输入。
 - MUST：共享 Design Tokens/组件/导航，插件不覆盖全局 CSS、认证、权限提示；一个页面至多一个主要 CTA。
 - MUST：Loading/Empty/Error/Unknown/Partial/Stale/Forbidden/Conflict 语义完整，真实数据不得 Mock 冒充。
 - MUST：1440/1024/390 × Light/Dark 截图人工审阅，键盘可用、focus visible、主要状态不只靠颜色。
@@ -10,11 +10,15 @@
 
 ## 前端技术栈（MUST）
 
-- 新建页面/组件：**Vite + React + TypeScript + Tailwind CSS + shadcn/ui**。参考开源 `shadcn-admin` 模板的分层与页面骨架，但组件按 shadcn copy-in 模式落到共享包 `packages/ui/src/`（G14.2 起；见 ADR-022），由仓库自己持有；**不**把模板或组件库作为运行时依赖。
+- 前端统一 **Vite + Zeus Native + Zeus UI + TypeScript + Tailwind CSS**。共享控件放在 `packages/ui/src/zeus`，扩展沿用原生挂载协议。
 - 应用边界（G14.2 起）：`apps/platform-console` 与 `apps/ops-web` 是**两个独立构建**，互不 import；共享层只能是 `packages/ui` 与 `packages/platform-client`。新应用不得修改 Platform Console 的静态路由，也不得复制 Kernel。
-- 图标用 `lucide-react`；样式只用 Tailwind 工具类 + 语义化 CSS 变量（token），禁止新增第二套设计令牌或运行时 CSS-in-JS。
-- 禁止并列引入第二套 UI 框架（MUI/AntD/Chakra/Bootstrap）；迁移期间若确需并存，必须有 ADR 与下线日期。
+- 图标用共享 SVG；样式只用 Tailwind 工具类 + 语义化 CSS 变量（token），禁止新增第二套设计令牌或运行时 CSS-in-JS。
+- 禁止并列引入第二套 UI 框架（MUI/AntD/Chakra/Bootstrap）。
 - 迁移策略：**新代码必须用新栈**；存量页面按批次替换，每批同步更新 E2E 选择器与截图，不允许一次性大重写。
+
+## Zeus 迁移范围（MUST）
+
+按 [ADR-051](../adr/ADR-051-zeus-only.md)，平台、运维和自有插件只构建 Zeus。允许锁定的 `@zeus-js/zeus`、`@zeus-js/router`、`@zeus-js/vite-plugin`、`@zeus-web/button`。新增包先审依赖树、许可证、锁和体积。共享客户端核心不依赖框架。两端不互相导入，不放宽类型、令牌、权限、国际化、无障碍与截图要求。仅允许恢复已验收且兼容的 Zeus 整包。
 
 ## 国际化（MUST）
 

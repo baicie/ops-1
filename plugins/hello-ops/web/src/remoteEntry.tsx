@@ -1,188 +1,169 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { createSignal, render, type JSXValue } from '@zeus-js/zeus';
+import type { ButtonElement } from '@zeus-web/button/wc';
+import { messages, type Message } from './messages';
+import style from './style.css?inline';
 
-declare const __PLUGIN_VERSION__: string;
-
-type HostApi = {
-  get(path: string): Promise<any>;
-  post(path: string, body: unknown): Promise<any>;
-};
-
-export type HelloHost = {
+export type HelloHost = Readonly<{
   pluginId: string;
   version: string;
   activationRevision: number;
-  api: HostApi;
-};
+  renderer: 'zeus-v1';
+  locale: keyof typeof messages;
+  signal: AbortSignal;
+  api: {
+    get(path: string): Promise<unknown>;
+    post(path: string, body: unknown): Promise<unknown>;
+  };
+}>;
 
-const css = `
-.ow-hello { display: flex; flex-direction: column; gap: 20px; }
-.ow-hello-hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-.ow-hello-kicker { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ow-text-muted); margin: 0 0 8px; }
-.ow-hello-title { margin: 0; font-size: 24px; line-height: 1.2; color: var(--ow-text); }
-.ow-hello-sub { margin: 8px 0 0; color: var(--ow-text-secondary); max-width: 680px; line-height: 1.55; }
-.ow-hello-badge { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ow-border); border-radius: 999px; padding: 6px 12px; font-size: 12px; color: var(--ow-text-secondary); background: var(--ow-surface-2); white-space: nowrap; }
-.ow-hello-dot { width: 8px; height: 8px; border-radius: 50%; background: #159a72; box-shadow: 0 0 0 3px rgba(21,154,114,.14); }
-.ow-hello-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-.ow-hello-card { border: 1px solid var(--ow-border); border-radius: 10px; background: var(--ow-surface); padding: 16px; min-width: 0; }
-.ow-hello-card-label { font-size: 12px; color: var(--ow-text-muted); margin: 0 0 6px; }
-.ow-hello-card-value { font-size: 14px; color: var(--ow-text); margin: 0; overflow-wrap: anywhere; }
-.ow-hello-card-value.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.ow-hello-panel { border: 1px solid var(--ow-border); border-radius: 10px; background: var(--ow-surface); overflow: hidden; }
-.ow-hello-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--ow-border); flex-wrap: wrap; }
-.ow-hello-panel-title { font-size: 14px; font-weight: 600; margin: 0; color: var(--ow-text); }
-.ow-hello-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.ow-hello-btn { appearance: none; border: 1px solid var(--ow-border); background: var(--ow-surface); color: var(--ow-text); border-radius: 6px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; }
-.ow-hello-btn:hover { background: var(--ow-surface-2); }
-.ow-hello-btn-primary { background: var(--ow-accent); border-color: var(--ow-accent); color: var(--ow-accent-text); }
-.ow-hello-btn:focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 2px; }
-.ow-hello-pre { margin: 0; padding: 16px; background: var(--ow-code-bg); color: var(--ow-code-text); overflow: auto; max-height: 360px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; }
-.ow-hello-state { padding: 18px 16px; color: var(--ow-text-secondary); font-size: 13px; }
-.ow-hello-error { border-color: #d05050; background: color-mix(in srgb, #d05050 8%, var(--ow-surface)); }
-.ow-hello-foot { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ow-text-muted); font-size: 12px; }
-@media (max-width: 640px) { .ow-hello-title { font-size: 20px; } .ow-hello-panel-head { align-items: flex-start; } }
-`;
+const PLUGIN = 'dev.opsweave.hello';
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
-function useStyles() {
-  useEffect(() => {
-    const id = 'ow-hello-styles';
-    if (document.getElementById(id)) return;
-    const element = document.createElement('style');
-    element.id = id;
-    element.textContent = css;
-    document.head.appendChild(element);
-  }, []);
+function readResponse(host: HelloHost, data: unknown, echo?: { greeting: string; sentAt: string }) {
+  if (!object(data) || data.pluginId !== host.pluginId || data.version !== host.version
+    || !text(data.instanceId) || !text(data.requestId) || 'code' in data) return;
+  const info = { pluginId: host.pluginId, version: host.version, instanceId: data.instanceId, requestId: data.requestId };
+  if (echo) {
+    if (!object(data.echoed) || data.echoed.greeting !== echo.greeting || data.echoed.sentAt !== echo.sentAt) return;
+    return { ...info, echoed: echo, deliveredSignedContext: typeof data.deliveredSignedContext === 'boolean' ? data.deliveredSignedContext : undefined,
+      deliveredUnsignedRole: data.deliveredUnsignedRole === null ? null : undefined,
+      note: text(data.note) ? data.note : undefined };
+  }
+  const rt = data.runtime;
+  if (!object(rt) || !text(rt.language)) return;
+  const runtime = { language: rt.language, node: text(rt.node) ? rt.node : undefined,
+    pid: typeof rt.pid === 'number' ? rt.pid : undefined,
+    uptimeSeconds: typeof rt.uptimeSeconds === 'number' ? rt.uptimeSeconds : undefined };
+  return { ...info, runtime, timestamp: text(data.timestamp) ? data.timestamp : undefined,
+    message: text(data.message) ? data.message : undefined };
 }
 
-function formatBytes(value: number | null | undefined) {
-  if (!value || value <= 0) return '—';
-  return `${(value / 1024 / 1024 / 1024).toFixed(1)} GiB`;
+function problem(error: unknown): Message {
+  if (object(error)) {
+    if (error.status === 401 || error.status === 403) return 'hello.denied';
+    if (error.code === 'TIMEOUT') return 'hello.timeout';
+    if (error.code === 'OFFLINE') return 'hello.offline';
+    if (error.code === 'CANCELLED') return 'hello.cancelled';
+  }
+  return 'hello.unavailable';
 }
 
-export function HelloPage({ host }: { host: HelloHost }) {
-  useStyles();
-  const [payload, setPayload] = useState<any>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [echo, setEcho] = useState<any>(null);
-  const [echoBusy, setEchoBusy] = useState(false);
+function Hello(props: { host: HelloHost; active: () => boolean; settings: boolean }): JSXValue {
+  const { host, active, settings } = props;
+  const t = messages[host.locale];
+  const revision = new Intl.NumberFormat(host.locale).format(host.activationRevision);
+  const [busy, setBusy] = createSignal<'read' | 'echo' | null>(null);
+  const [payload, setPayload] = createSignal<ReturnType<typeof readResponse>>(undefined);
+  const [runtime, setRuntime] = createSignal<string | undefined>(undefined);
+  const [error, setError] = createSignal<Message | null>(null);
+  const [uncertain, setUncertain] = createSignal(false);
 
-  async function load() {
-    setLoading(true);
+  async function send(action: 'read' | 'echo') {
+    if (settings || !active() || busy() || (action === 'echo' && !!error())) return;
+    setBusy(action);
+    const previous = payload();
+    const previousRuntime = runtime();
+    setPayload(undefined);
+    setRuntime(undefined);
     setError(null);
+    setUncertain(false);
+    const echo = action === 'echo' ? { greeting: 'hello from the browser', sentAt: new Date().toISOString() } : undefined;
     try {
-      const data = await host.api.get('/api/hello');
-      setPayload(data);
-    } catch (cause: any) {
-      setError(cause?.message || 'The Gateway could not reach a ready instance.');
+      const data = echo ? await host.api.post('/api/hello/echo', echo) : await host.api.get('/api/hello');
+      if (!active()) return;
+      const result = readResponse(host, data, echo);
+      if (!result) {
+        setError('hello.invalid');
+        setUncertain(!!echo);
+        return;
+      }
+      if ('runtime' in result) setRuntime([result.runtime.language, result.runtime.node].filter(Boolean).join(' · '));
+      else if (previous?.instanceId === result.instanceId) setRuntime(previousRuntime);
+      setPayload(result);
+    } catch (cause) {
+      if (!active()) return;
+      const key = problem(cause);
+      setError(key);
+      setUncertain(!!echo && key !== 'hello.denied');
     } finally {
-      setLoading(false);
+      if (active()) setBusy(null);
     }
   }
 
-  async function runEcho() {
-    setEchoBusy(true);
-    try {
-      const data = await host.api.post('/api/hello/echo', {
-        greeting: 'hello from the browser',
-        sentAt: new Date().toISOString(),
-      });
-      setEcho(data);
-    } catch (cause: any) {
-      setEcho({ error: cause?.message || 'echo failed' });
-    } finally {
-      setEchoBusy(false);
-    }
+  // The host owns the WC definition. Release listeners when Zeus drops the ref.
+  function bind(action: 'read' | 'echo') {
+    let current: ButtonElement | undefined;
+    const press = () => void send(action);
+    return (node: HTMLElement | null) => {
+      current?.removeEventListener('press', press);
+      current = node as ButtonElement | undefined;
+      current?.addEventListener('press', press);
+    };
   }
+  if (!settings) void send('read');
 
-  useEffect(() => { void load(); }, []);
-
-  const runtime = payload?.runtime;
-  const runtimeLabel = useMemo(() => {
-    if (!runtime) return '—';
-    return `${runtime.language || 'unknown'}${runtime.node ? ` · ${runtime.node}` : ''}`;
-  }, [runtime]);
-
-  return (
-    <div className="ow-hello">
-      <header className="ow-hello-hero">
-        <div>
-          <p className="ow-hello-kicker">Dynamic remote extension · Hello Ops</p>
-          <h1 className="ow-hello-title">A full-stack plugin, loaded without rebuilding the Shell.</h1>
-          <p className="ow-hello-sub">
-            The navigation item, route and this remote module arrived in a signed manifest.
-            The kernel gateway selected a READY replica and injected the caller context.
-          </p>
-        </div>
-        <div className="ow-hello-badge" aria-label={`activation revision ${host.activationRevision}`}>
-          <span className="ow-hello-dot" />
-          Active revision {host.activationRevision}
-        </div>
+  return <article class="ow-hello" lang={host.locale} data-testid={settings ? 'hello-settings' : 'hello-page'}>
+    <style>{style}</style>
+    <h1>{settings ? t['hello.settings'] : t['hello.title']}</h1>
+    <p>{settings ? t['hello.readOnly'] : t['hello.about']}</p>
+    <dl>
+      <div><dt>{t['hello.plugin']}</dt><dd>{host.pluginId}</dd></div>
+      <div><dt>{t['hello.version']}</dt><dd>{host.version}</dd></div>
+      <div><dt>{t['hello.revision']}</dt><dd>{revision}</dd></div>
+      {!settings ? <>
+        <div><dt>{t['hello.instance']}</dt><dd>{payload()?.instanceId ?? '—'}</dd></div>
+        <div><dt>{t['hello.runtime']}</dt><dd>{runtime() ?? '—'}</dd></div>
+        <div><dt>{t['hello.request']}</dt><dd>{payload()?.requestId ?? '—'}</dd></div>
+      </> : null}
+    </dl>
+    {!settings ? <section aria-busy={busy() ? 'true' : 'false'}>
+      <header>
+        <h2>{t['hello.live']}</h2>
+        <zw-button class="ow-zeus-button" ref={bind('read')} type="button" variant="secondary"
+          data-testid="hello-refresh" disabled={!!busy()}>{t['hello.refresh']}</zw-button>
+        <zw-button class="ow-zeus-button" ref={bind('echo')} type="button" variant="primary"
+          data-testid="hello-echo" disabled={!!busy() || !!error()}>{t['hello.echo']}</zw-button>
       </header>
-
-      <section className="ow-hello-grid" aria-label="Plugin runtime summary">
-        <article className="ow-hello-card">
-          <p className="ow-hello-card-label">Plugin version</p>
-          <p className="ow-hello-card-value">{payload?.version || __PLUGIN_VERSION__}</p>
-        </article>
-        <article className="ow-hello-card">
-          <p className="ow-hello-card-label">Serving instance</p>
-          <p className="ow-hello-card-value mono">{payload?.instanceId || 'awaiting response'}</p>
-        </article>
-        <article className="ow-hello-card">
-          <p className="ow-hello-card-label">Backend runtime</p>
-          <p className="ow-hello-card-value">{runtimeLabel}</p>
-        </article>
-        <article className="ow-hello-card">
-          <p className="ow-hello-card-label">Gateway request</p>
-          <p className="ow-hello-card-value mono">{payload?.requestId || '—'}</p>
-        </article>
-      </section>
-
-      <section className={`ow-hello-panel ${error ? 'ow-hello-error' : ''}`}>
-        <div className="ow-hello-panel-head">
-          <h2 className="ow-hello-panel-title">Live backend response</h2>
-          <div className="ow-hello-actions">
-            <button className="ow-hello-btn" onClick={() => void load()} disabled={loading}>
-              {loading ? 'Loading…' : 'Refresh'}
-            </button>
-            <button className="ow-hello-btn ow-hello-btn-primary" onClick={() => void runEcho()} disabled={echoBusy}>
-              {echoBusy ? 'Calling…' : 'POST echo'}
-            </button>
-          </div>
-        </div>
-        {error ? (
-          <div className="ow-hello-state" role="alert">
-            <strong>Unavailable.</strong> {error} The Gateway never falls back to a mock instance.
-          </div>
-        ) : (
-          <pre className="ow-hello-pre" aria-live="polite">{JSON.stringify(echo || payload || { state: 'loading' }, null, 2)}</pre>
-        )}
-      </section>
-
-      <footer className="ow-hello-foot">
-        <span>Signed remote assets</span>
-        <span>HTTP/JSON Runtime v1</span>
-        <span>Gateway-mediated identity</span>
-        <span>No session token exposed to the remote</span>
-      </footer>
-    </div>
-  );
+      {busy() ? <p role="status">{busy() === 'read' ? t['hello.loading'] : t['hello.calling']}</p> : null}
+      {error() ? <div role="alert">{t[error()!]} {uncertain() ? t['hello.unconfirmed'] : ''}</div> : null}
+      {payload() ? <pre tabindex={0} data-testid="hello-response" aria-live="polite">{JSON.stringify(payload(), null, 2)}</pre> : null}
+    </section> : null}
+    <p>{t['hello.protocol']}</p>
+  </article>;
 }
 
 export function register(host: HelloHost) {
+  if (host.pluginId !== PLUGIN || host.renderer !== 'zeus-v1' || host.signal.aborted
+    || !Object.hasOwn(messages, host.locale)) throw new Error('INVALID_HOST');
+  let mounted = false;
+  function mount(container: HTMLElement, settings: boolean) {
+    if (mounted || host.signal.aborted || container.hasChildNodes()) throw new Error('INVALID_MOUNT');
+    let disposed = false;
+    const active = () => !disposed && !host.signal.aborted;
+    const stop = render(() => <Hello host={host} settings={settings} active={active} />, container);
+    mounted = true;
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      host.signal.removeEventListener('abort', dispose);
+      stop();
+      mounted = false;
+    }
+    host.signal.addEventListener('abort', dispose, { once: true });
+    if (host.signal.aborted) dispose();
+    return dispose;
+  }
   return {
     components: {
-      'hello-page': () => <HelloPage host={host} />,
+      'hello-page': (container: HTMLElement) => mount(container, false),
+      'hello-settings': (container: HTMLElement) => mount(container, true),
     },
-    navigation: {
-      'hello-nav': { label: 'Hello Ops', order: 20 },
-    },
+    navigation: { 'hello-nav': { label: messages[host.locale]['hello.name'], order: 20 } },
   };
 }
 
-// Stable 0.0.1 remote-registration contract. The Shell injects React and
-// ReactDOM as host singletons before loading this script, then reads this map.
-if (typeof window !== 'undefined') {
-  (window as any).__OPSWEAVE_REMOTES__ = (window as any).__OPSWEAVE_REMOTES__ || {};
-  (window as any).__OPSWEAVE_REMOTES__['dev.opsweave.hello'] = { register };
-}
+const remotes = window as Window & { __OPSWEAVE_REMOTES__?: Record<string, unknown> };
+remotes.__OPSWEAVE_REMOTES__ ??= Object.create(null) as Record<string, unknown>;
+if (Object.hasOwn(remotes.__OPSWEAVE_REMOTES__, PLUGIN)) throw new Error('DUPLICATE_PLUGIN');
+remotes.__OPSWEAVE_REMOTES__['dev.opsweave.hello'] = { register };

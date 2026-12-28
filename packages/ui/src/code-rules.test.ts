@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -21,28 +21,18 @@ const REPO_ROOT = join(__dirname, '..', '..', '..');
  * other - either way the gate is wrong, and a wrong gate gets deleted. The list is
  * explicit so adding a root is a visible decision.
  */
-const ADDITIONAL_SOURCE_ROOTS = [
-  join(REPO_ROOT, 'apps', 'platform-console', 'src'),
-  join(REPO_ROOT, 'apps', 'ops-web', 'src'),
-  join(REPO_ROOT, 'packages', 'platform-client', 'src'),
-].filter((dir) => existsSync(dir));
-/** The two applications, repo-relative: where a page module lives after the G14.2 split. */
-const APPLICATION_SOURCE_ROOTS = ['apps/platform-console/src/', 'apps/ops-web/src/'];
+const APPLICATION_SOURCE_ROOTS = [
+  'apps/platform-console/src/', 'apps/platform-console/zeus/src/',
+  'apps/ops-web/src/', 'apps/ops-web/zeus/src/',
+];
+const SOURCE_ROOTS = [
+  SRC,
+  ...APPLICATION_SOURCE_ROOTS.map(path => join(REPO_ROOT, path)),
+  join(REPO_ROOT, 'packages/platform-client/src'),
+];
 
-/**
- * A module at the top level of an application's `src` - the page modules.
- *
- * A5's scope was `pages/`, which excluded the studio deliberately (the studio's own
- * writes are reported in docs/design/ui-visual-v3/code-rules.md, not exempted here).
- * After the split the pages are top-level modules of each application and the studio
- * is `apps/platform-console/src/studio/`, so "no further slash" is what preserves the
- * original scope instead of quietly widening it to the studio.
- */
 function isPageModule(name: string): boolean {
-  return APPLICATION_SOURCE_ROOTS.some((root) => {
-    if (!name.startsWith(root)) return false;
-    return !name.slice(root.length).includes('/');
-  });
+  return APPLICATION_SOURCE_ROOTS.some(root => name.startsWith(root)) && /\.tsx?$/.test(name);
 }
 const css = readFileSync(join(SRC, 'styles.css'), 'utf8');
 const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -81,24 +71,18 @@ function sourceText(): Map<string, string> {
     if (existing !== undefined) throw new Error('sourceText: two files share the key ' + key);
     files.set(key, readFileSync(path, 'utf8'));
   };
-  (function walk(dir: string) {
+  function walk(dir: string) {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
       else if (/\.(tsx?|json)$/.test(name) && !/\.test\.tsx?$/.test(name)) add(path);
     }
-  })(SRC);
-  for (const root of ADDITIONAL_SOURCE_ROOTS) {
-    (function walk(dir: string) {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) walk(path);
-        else if (/\.(tsx?|json)$/.test(name) && !/\.test\.tsx?$/.test(name)) add(path);
-      }
-    })(root);
   }
-  // A gate that scanned nothing is a failure, not a pass (docs/standards/11-refactor-retirement-and-cleanup.md).
-  if (files.size === 0) throw new Error('sourceText: scanned 0 files');
+  for (const root of SOURCE_ROOTS) {
+    const before = files.size;
+    walk(root);
+    if (files.size === before) throw new Error('No shared UI or application source files in ' + repoRelative(root));
+  }
   return files;
 }
 
@@ -106,7 +90,7 @@ function sourceText(): Map<string, string> {
  * Classes a third-party component emits at runtime. They are the only selectors in `styles.css`
  * whose name is not written by this repository.
  */
-const THIRD_PARTY_CLASS = /^(react-flow__|rf__|ProseMirror|cm-)/;
+const THIRD_PARTY_CLASS = /^(ProseMirror|cm-)/;
 
 describe('code rules: no CSS that nothing can render', () => {
   it('every class selector is reachable from a source file', () => {
@@ -177,10 +161,7 @@ describe('code rules: a write is verified by a re-read, not by its own response'
     const oneTimeSecret = /const result = await api\.post<\{ token: string; expiresAt: string \}>/;
     for (const [name, text] of sourceText()) {
       if (/\.test\./.test(name)) continue;
-      // A5 applies to every page of every application (G14.2). Pages used to sit under
-      // one `pages/` directory; after the split they are top-level modules of
-      // apps/platform-console/src and apps/ops-web/src. A directory test would now scan
-      // zero files and pass - the whole rule would disappear, silently.
+      // Check both native pages and the request helpers they call.
       if (!isPageModule(name)) continue;
       const bound = new Map<string, number>();
       text.split('\n').forEach((line, index) => {

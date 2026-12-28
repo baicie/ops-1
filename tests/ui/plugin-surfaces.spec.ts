@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// G06 acceptance: a plugin contribution is scoped to one surface.
-//
-// Every scenario below is built by intercepting `/api/v1/extensions` and the stub remote
-// entries it points at - the application is never modified for a test, and the payload has
-// exactly the shape the server contract defines (`navigation.item.v2` / `route.page.v2`,
-// with `navigation.item.v1` kept in the same response). Selectors are hrefs and
-// data-testids only, never localized copy (docs/standards/06-ui-ux.md).
+import { adminMenu } from './support/admin-menu.mjs';
+import { checkPreview, reviewLogin } from './support/preview.mjs';
 
-const EMAIL = process.env.OPSWEAVE_ADMIN_EMAIL || 'admin@opsweave.local';
-const PASSWORD = process.env.OPSWEAVE_ADMIN_PASSWORD || 'OpsWeave!2026';
+// G06 exercises surface selection with a real login and synthetic grants,
+// contribution metadata and native scripts. No fixture is a signed release.
+test.use({ serviceWorkers: 'block', trace: 'off', video: 'off' });
 
 const ADMIN_GRANT = { allowedSurfaces: ['workspace', 'admin'], capabilities: ['platform:access', 'workspace:access'] };
 const VIEWER_GRANT = { allowedSurfaces: ['workspace'], capabilities: ['workspace:access'] };
@@ -36,15 +32,15 @@ function extension(pluginId: string, contributions: unknown[], rejections: unkno
     publisher: 'trusted-team',
     version: '0.0.1',
     activationRevision: 7,
-    assetBase: `/assets/stub/${pluginId}/0.0.1`,
-    remoteEntry: 'remoteEntry.js',
+    assetBase: `/assets/trusted-team/${pluginId}/0.0.1`,
+    remoteEntry: 'frontend/remoteEntry.zeus-v1.js',
     contributions,
     rejections,
   };
 }
 
 /**
- * What the stubbed server ships. Two of the six entries are deliberately out of contract,
+ * What the stubbed server ships. Several entries are deliberately out of contract,
  * and the viewer test reuses this same body: a server that forgets to filter must still not
  * hand the console to a user without `platform:access`.
  */
@@ -82,23 +78,23 @@ const PAYLOAD = [
 ];
 
 /** A remote entry that registers exactly what the host contract asks a plugin for. */
-function remoteEntry(pluginId: string, pages: Record<string, string>, navigation: Record<string, string>): string {
-  const components = Object.entries(pages)
-    .map(([id, heading]) =>
-      `        ${JSON.stringify(id)}: function () { return window.React.createElement('h1', { 'data-testid': 'plugin-page' }, ${JSON.stringify(heading)}); }`)
-    .join(',\n');
-  return `window.__OPSWEAVE_REMOTES__ = window.__OPSWEAVE_REMOTES__ || {};
-window.__OPSWEAVE_REMOTES__[${JSON.stringify(pluginId)}] = {
-  register: function () {
-    return {
-      navigation: ${JSON.stringify(navigation)},
-      components: {
-${components}
-      },
-    };
-  },
-};
-`;
+function remoteEntry(pluginId: string, pages: Record<string, string>, navigation: Record<string, { label: string }>): string {
+  return `window.__OPSWEAVE_REMOTES__[${JSON.stringify(pluginId)}] = {
+    register(host) {
+      if (host.pluginId !== ${JSON.stringify(pluginId)} || host.renderer !== 'zeus-v1' || host.signal.aborted) {
+        throw Error('INVALID_HOST');
+      }
+      const pages = Object.entries(${JSON.stringify(pages)});
+      const components = Object.fromEntries(pages.map(([id, title]) => [id, container => {
+        const heading = document.createElement('h1');
+        heading.dataset.testid = 'plugin-page';
+        heading.textContent = title;
+        container.appendChild(heading);
+        return () => heading.remove();
+      }]));
+      return { components, navigation: ${JSON.stringify(navigation)} };
+    }
+  };`;
 }
 
 const REMOTE_ENTRIES: Record<string, string> = {
@@ -110,49 +106,41 @@ const REMOTE_ENTRIES: Record<string, string> = {
   [RUDE]: remoteEntry(RUDE, {}, { 'rude-nav': { label: 'Rude item' } }),
 };
 
-type Harness = { pageErrors: string[]; warnings: string[] };
-
-/** Interception only: the session grant, the extension list and its stub remotes. */
-async function harness(page: Page, grant: 'admin' | 'viewer'): Promise<Harness> {
+async function harness(page: Page, grant: 'admin' | 'viewer') {
   const pageErrors: string[] = [];
-  const warnings: string[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
-
+  const scripts: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.name));
   const patchGrant = async (route: import('@playwright/test').Route) => {
     const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
     const body = await response.json();
     body.access = grant === 'admin' ? ADMIN_GRANT : VIEWER_GRANT;
+    body.applications = { applications: [{ applicationId: 'opsweave.ops', permissions: [] }], denied: [] };
     await route.fulfill({ response, json: body });
   };
   await page.route('**/api/v1/auth/me', patchGrant);
-  // The login response carries the grant since the R4 session change; a stub that patches
-  // only /auth/me no longer controls what the session is rendered with.
   await page.route('**/api/v1/auth/login', patchGrant);
-  await page.route('**/api/v1/extensions', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PAYLOAD) });
+  await page.route('**/api/v1/extensions', route => route.fulfill({ json: PAYLOAD }));
+  await page.route('**/assets/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith('/admin/') || path.startsWith('/app/')) return route.continue();
+    const entry = PAYLOAD.find(item => path === item.assetBase + '/' + item.remoteEntry);
+    scripts.push(entry?.pluginId ?? 'unknown');
+    if (!entry || !Object.hasOwn(REMOTE_ENTRIES, entry.pluginId)) return route.abort();
+    return route.fulfill({ contentType: 'application/javascript', body: REMOTE_ENTRIES[entry.pluginId] });
   });
-  await page.route('**/assets/stub/**', async (route) => {
-    const url = route.request().url();
-    const pluginId = Object.keys(REMOTE_ENTRIES).find((id) => url.includes(`/assets/stub/${id}/`));
-    await route.fulfill({ status: 200, contentType: 'application/javascript', body: pluginId ? REMOTE_ENTRIES[pluginId] : '' });
-  });
-  return { pageErrors, warnings };
+  await reviewLogin(page, checkPreview());
+  return { pageErrors, scripts };
 }
 
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.fill('input[type=email]', EMAIL);
-  await page.fill('input[type=password]', PASSWORD);
-  await page.click('[data-testid="login-submit"]');
-  await expect(page).not.toHaveURL(/\/login/);
-}
-
-async function switchSurface(page: Page, target: 'admin' | 'workspace') {
-  await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByTestId('user-menu-trigger')).toHaveAttribute('aria-expanded', 'true');
-  await page.getByTestId(`surface-switch-${target}`).click();
-  await expect(page.locator('.user-menu')).toHaveCount(0);
+const link = (page: Page, path: string) => page.locator(`a[href="${path}"]`);
+const plugin = (page: Page) => page.getByTestId('extension-root').getByTestId('plugin-page');
+async function openExtensions(page: Page, workspace = false) {
+  if (workspace) {
+    const opener = page.getByTestId('sidebar-trigger').locator('button');
+    if (await opener.isVisible()) await opener.click();
+  } else await adminMenu(page);
+  await page.getByTestId('extensions-menu').press('Enter');
 }
 
 test.afterEach(async ({ page }) => {
@@ -165,112 +153,89 @@ test.describe.configure({ mode: 'serial' });
 
 test('an admin contribution reaches the console navigation and its own outlet only', async ({ page }) => {
   const seen = await harness(page, 'admin');
-  await signIn(page);
-
-  // The console rail is mounted (the workspace rail is the only other one, and it is not).
+  await openExtensions(page);
   await expect(page.getByTestId('workspace-sidebar')).toHaveCount(0);
-  await expect(page.locator(`a[href="${CATALOG_PAGE}"]`)).toBeVisible();
-  // The workspace contribution is not mirrored into the console rail.
-  await expect(page.locator(`a[href="${NOTEBOOK_PAGE}"]`)).toHaveCount(0);
-
-  await page.locator(`a[href="${CATALOG_PAGE}"]`).click();
-  await expect(page).toHaveURL((url) => url.pathname === CATALOG_PAGE);
-  await expect(page.getByTestId('plugin-page')).toHaveText('Catalog sheet');
+  await expect(link(page, CATALOG_PAGE)).toBeVisible();
+  await expect(link(page, NOTEBOOK_PAGE)).toHaveCount(0);
+  expect(seen.scripts).toEqual([]);
+  await link(page, CATALOG_PAGE).click();
+  await expect(page).toHaveURL(CATALOG_PAGE);
+  await expect(plugin(page)).toHaveText('Catalog sheet');
+  expect(seen.scripts).toEqual([CATALOG]);
   expect(seen.pageErrors).toEqual([]);
 });
 
 test('a workspace contribution reaches the workspace navigation and the /app/ext outlet', async ({ page }) => {
   const seen = await harness(page, 'admin');
-  await signIn(page);
-  await switchSurface(page, 'workspace');
-
+  await adminMenu(page);
+  await page.getByTestId('surface-switch-workspace').click();
+  await expect(page.getByTestId('workspace-home')).toBeVisible();
+  await openExtensions(page, true);
   const workspaceNav = page.getByTestId('workspace-sidebar');
-  await expect(workspaceNav).toBeVisible();
-  await expect(workspaceNav.locator(`a[href="${NOTEBOOK_PAGE}"]`)).toBeVisible();
-  // The admin contribution is not mirrored into the workspace rail.
-  await expect(page.locator(`a[href="${CATALOG_PAGE}"]`)).toHaveCount(0);
-  await expect(page.getByTestId('extension-nav-catalog-nav')).toHaveCount(0);
-
-  await workspaceNav.locator(`a[href="${NOTEBOOK_PAGE}"]`).click();
-  await expect(page).toHaveURL((url) => url.pathname === NOTEBOOK_PAGE);
-  await expect(page.getByTestId('plugin-page')).toHaveText('Notebook board');
+  const notebook = workspaceNav.locator(`a[href="${NOTEBOOK_PAGE}"]`);
+  await expect(notebook).toBeVisible();
+  await expect(link(page, CATALOG_PAGE)).toHaveCount(0);
+  expect(seen.scripts).toEqual([]);
+  await notebook.click();
+  await expect(page).toHaveURL(NOTEBOOK_PAGE);
+  await expect(plugin(page)).toHaveText('Notebook board');
+  expect(seen.scripts).toEqual([NOTEBOOK]);
   expect(seen.pageErrors).toEqual([]);
 });
 
-test('a signed v1 contribution still loads and keeps the legacy /ext URL working', async ({ page }) => {
+test('v1 contribution metadata and its historical /ext URL work with a native script', async ({ page }) => {
   const seen = await harness(page, 'admin');
-  await signIn(page);
-
-  // v1 keeps its old path shape in the manifest and is still mounted under the /admin guard.
-  await expect(page.locator('.admin-sidebar').locator(`a[href="${LEGACY_PAGE}"]`)).toBeVisible();
+  await openExtensions(page);
+  await expect(link(page, LEGACY_PAGE)).toBeVisible();
+  expect(seen.scripts).toEqual([]);
   await page.goto(LEGACY_CLAIM);
-  await expect(page).toHaveURL((url) => url.pathname === LEGACY_PAGE);
-  await expect(page.getByTestId('plugin-page')).toHaveText('Legacy page');
+  await expect(page).toHaveURL(LEGACY_PAGE);
+  await expect(plugin(page)).toHaveText('Legacy page');
+  expect(seen.scripts).toEqual([LEGACY]);
   expect(seen.pageErrors).toEqual([]);
 });
 
-test('out-of-contract contributions are dropped, logged, and never answer a host path', async ({ page }) => {
+test('out-of-contract contributions never fetch code or claim a host path', async ({ page }) => {
   const seen = await harness(page, 'admin');
-  await signIn(page);
-
-  // (a) Escaping into another plugin's namespace is rejected: the legitimate owner still wins.
   await page.goto(CATALOG_PAGE);
-  await expect(page.getByTestId('plugin-page')).toHaveText('Catalog sheet');
-  await expect(page.getByTestId('extension-rejected')).toHaveCount(0);
-
-  // (b) A contribution claiming the bare /admin root cannot take the console: the host route wins.
+  await expect(plugin(page)).toHaveText('Catalog sheet');
+  await expect(page.getByTestId('extension-denied')).toHaveCount(0);
   await page.goto('/admin');
-  await expect(page).toHaveURL((url) => url.pathname === '/admin/overview');
-  await expect(page.getByTestId('extension-rejected')).toHaveCount(0);
-  // Scoped to the sidebar: /admin/nodes is linked from the nav, from a module card's "open"
-  // action and from a metric, so an unscoped locator matches three elements and strict mode
-  // fails on a page that is behaving correctly.
-  await expect(page.locator('.admin-sidebar a[href="/admin/nodes"]')).toBeVisible();
-
-  // (c) A contribution the server rejected is never mounted, even though it arrived well formed.
-  await expect(page.locator(`a[href="${FLAGGED_PAGE}"]`)).toHaveCount(0);
-  await page.goto(FLAGGED_PAGE);
-  await expect(page.getByTestId('extension-rejected')).toHaveAttribute('data-rejection-code', 'UNEXPECTED_FIELD');
-  await expect(page.getByTestId('plugin-page')).toHaveCount(0);
-
-  // (d) An unknown surface is answered with the reason instead of a blank screen.
-  await switchSurface(page, 'workspace');
-  await page.goto(GHOST_PAGE);
-  await expect(page.getByTestId('extension-rejected')).toHaveAttribute('data-rejection-code', 'surface');
-  await expect(page.getByTestId('plugin-page')).toHaveCount(0);
+  await expect(page).toHaveURL('/admin/overview');
+  await expect(page.getByTestId('overview-page')).toBeVisible();
+  await openExtensions(page);
+  await expect(page.getByTestId('nav-nodes')).toBeVisible();
+  await expect(link(page, CATALOG_PAGE)).toBeVisible();
+  await expect(link(page, FLAGGED_PAGE)).toHaveCount(0);
+  for (const path of [FLAGGED_PAGE, GHOST_PAGE]) {
+    await page.goto(path);
+    await expect(page.getByTestId('extension-denied')).toBeVisible();
+    await expect(page.getByTestId('extension-root')).toBeEmpty();
+    await expect(plugin(page)).toHaveCount(0);
+  }
   await expect(page.getByTestId('workspace-sidebar')).toBeVisible();
-
-  // Dropped, but recorded: the shell logged every rejection instead of throwing.
-  await expect.poll(() => seen.warnings.filter((line) => line.includes('[extensions] contribution rejected')).length)
-    .toBeGreaterThanOrEqual(3);
-  await expect.poll(() => seen.warnings.filter((line) => line.includes('[extensions] server rejected contribution')).length)
-    .toBeGreaterThanOrEqual(2);
+  expect(seen.scripts).toEqual([CATALOG]);
   expect(seen.pageErrors).toEqual([]);
 });
 
 test('a viewer without platform:access never receives an admin contribution', async ({ page }) => {
   const seen = await harness(page, 'viewer');
-  await signIn(page);
-
-  // The grant routes the session into the workspace, not the console.
-  await expect(page).toHaveURL((url) => url.pathname === '/app/home');
-  const workspaceNav = page.getByTestId('workspace-sidebar');
-  await expect(workspaceNav.locator(`a[href="${NOTEBOOK_PAGE}"]`)).toBeVisible();
-
-  // The payload carried the admin contribution; the client dropped it as well.
-  await expect(page.locator(`a[href="${CATALOG_PAGE}"]`)).toHaveCount(0);
-  await expect(page.locator(`a[href="${LEGACY_PAGE}"]`)).toHaveCount(0);
-
-  // Proof it was never even fetched: only the reachable plugin injected a remote entry.
-  await expect(page.locator(`script[data-opsweave-remote*="${NOTEBOOK}"]`)).toHaveCount(1);
-  await expect(page.locator(`script[data-opsweave-remote*="${CATALOG}"]`)).toHaveCount(0);
-
-  // A hand-typed admin URL meets the guard, never the plugin.
-  await page.goto(CATALOG_PAGE);
-  await expect(page).toHaveURL((url) => url.pathname === '/403');
-  await expect(page.getByTestId('forbidden-panel')).toBeVisible();
-  await page.goto(LEGACY_CLAIM);
-  await expect(page).toHaveURL((url) => url.pathname === '/403');
-  await expect(page.locator('.admin-sidebar')).toHaveCount(0);
+  await expect(page).toHaveURL('/app/home');
+  await expect(page.getByTestId('workspace-home')).toBeVisible();
+  await openExtensions(page, true);
+  const notebook = page.getByTestId('workspace-sidebar').locator(`a[href="${NOTEBOOK_PAGE}"]`);
+  await expect(notebook).toBeVisible();
+  await expect(link(page, CATALOG_PAGE)).toHaveCount(0);
+  await expect(link(page, LEGACY_PAGE)).toHaveCount(0);
+  expect(seen.scripts).toEqual([]);
+  await notebook.click();
+  await expect(plugin(page)).toHaveText('Notebook board');
+  for (const path of [CATALOG_PAGE, LEGACY_CLAIM]) {
+    await page.goto(path);
+    await expect(page).toHaveURL('/admin/403');
+    await expect(page.getByTestId('forbidden-panel')).toBeVisible();
+    await expect(page.getByTestId('admin-shell')).toHaveCount(0);
+  }
+  expect(seen.scripts).toEqual([NOTEBOOK]);
   expect(seen.pageErrors).toEqual([]);
 });

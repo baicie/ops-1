@@ -1,4 +1,4 @@
-import type { MessageKey, TranslateParams } from '@opsweave/platform-client/i18n';
+import type { MessageKey, TranslateParams } from './core/messages';
 
 /**
  * A refused placement reaches the Web shell as one English sentence built by
@@ -24,7 +24,7 @@ export const PLACEMENT_REASON_CODES = [
 
 export type PlacementReasonCode = (typeof PLACEMENT_REASON_CODES)[number];
 
-/** The `t` from `useT()`, passed in so this module stays free of React. */
+/** The caller supplies the active translator. */
 export type PlacementTranslate = (key: MessageKey, params?: TranslateParams) => string;
 
 export interface PlacementReason {

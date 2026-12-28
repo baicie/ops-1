@@ -11,6 +11,7 @@ import {
   maxGapFor,
   newestObservation,
   nodeReadings,
+  networkReading,
   ratio,
   resolutionFor,
   rowLoad,
@@ -117,6 +118,33 @@ describe('entityState', () => {
     // heartbeat. It is a reachable node with a health answer of its own.
     expect(entityState(node({ status: 'DEGRADED' }))).toBe('degraded');
     expect(entityState(node({ status: 'DEGRADED', stale: true }))).toBe('stale');
+  });
+});
+
+describe('latest network rates', () => {
+  const sample = { sampledAt: ago(1_000), networkRxBytesPerSecond: 2048, networkTxBytesPerSecond: 0 };
+  const current = node({ resourceSnapshot: sample });
+  it('preserves measured zero and allows a reporting degraded node', () => {
+    expect(networkReading(current, NOW)).toEqual({ kind: 'reading', rx: 2048, tx: 0 });
+    expect(networkReading({ ...current, status: 'DEGRADED' }, NOW).kind).toBe('reading');
+  });
+
+  it('never interprets an older agent, incomplete pair or unsafe rate as zero', () => {
+    expect(networkReading(node(), NOW).kind).toBe('noData');
+    for (const rate of [null, undefined, -1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      for (const key of ['networkRxBytesPerSecond', 'networkTxBytesPerSecond']) {
+        expect(networkReading(node({ resourceSnapshot: { ...sample, [key]: rate } }), NOW).kind).toBe('noData');
+      }
+    }
+  });
+
+  it('withholds old rates after revocation, lost contact or stale sampling', () => {
+    for (const status of ['REVOKED', 'UNKNOWN', 'UNREACHABLE']) {
+      expect(networkReading({ ...current, status }, NOW).kind).toBe('unknown');
+    }
+    expect(networkReading({ ...current, stale: true }, NOW).kind).toBe('unknown');
+    expect(networkReading(current, NOW + SAMPLE_STALE_AFTER_MS).kind).toBe('unknown');
+    expect(networkReading(current, NOW - 2_000).kind).toBe('unknown');
   });
 });
 

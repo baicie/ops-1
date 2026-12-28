@@ -1,5 +1,4 @@
-import type { MessageKey } from '@opsweave/platform-client/i18n';
-import type { StatusTone } from '@opsweave/ui/status-tone';
+import type { MessageKey } from './core/messages';
 
 /**
  * The one answer to "what is this plugin's installation state", for every surface that shows it.
@@ -18,8 +17,7 @@ import type { StatusTone } from '@opsweave/ui/status-tone';
  *   2. When that field is absent or unmapped the result is `noData` plus the name of what is
  *      missing. A guess dressed as a state is worse than an stated gap (docs/09 §9.1).
  *
- * A wire code never leaves this module as copy: callers get a `kind`, and `components/app/status`
- * is the only thing that turns a kind into pixels.
+ * A wire code never leaves this module as copy: views localize the resulting `kind`.
  */
 
 /** Closed vocabulary. A new state is added here and immediately fails to compile everywhere. */
@@ -65,7 +63,7 @@ const KIND_BY_CODE: Record<string, InstallationKind> = {
 };
 
 /** Paint for a kind. Colour is never the only signal - see `GLYPH_BY_KIND`. */
-export const TONE_BY_KIND: Record<InstallationKind, StatusTone> = {
+export const TONE_BY_KIND = {
   active: 'ok',
   installed: 'ok',
   staged: 'warn',
@@ -74,7 +72,7 @@ export const TONE_BY_KIND: Record<InstallationKind, StatusTone> = {
   disabled: 'neutral',
   notInstalled: 'neutral',
   noData: 'unknown',
-};
+} as const satisfies Record<InstallationKind, string>;
 
 /**
  * One glyph per kind, distinct within every pair that shares a tone. `active` and `installed`

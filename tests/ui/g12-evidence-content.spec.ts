@@ -243,7 +243,7 @@ test('the evidence content viewer shows stored bytes as inert text and labels le
   await expect(viewer).toBeVisible();
   // One number for "the page fits": the worst horizontal overshoot of the document, the body and
   // the viewer's own box, against the viewport. Polled, because a resize is a sequence - the media
-  // query turns the panes into tabs, React re-renders a frame or two later, and the grid settles
+  // query turns the panes into tabs, the UI re-renders a frame or two later, and the grid settles
   // after that. Sampling one instant would measure the resize rather than the page; a page that is
   // permanently too wide has no settled state and still fails, so nothing is being relaxed here.
   const overshoot = () => page.evaluate(() => {

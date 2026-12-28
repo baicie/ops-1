@@ -32,6 +32,7 @@ on:
       - 'apps/kernel/src/config.rs'
       - 'apps/kernel/migrations/**'
       - 'apps/ops-web/src/**'
+      - 'apps/ops-web/zeus/src/**'
       - 'contracts/schema/zabbix-source.v1.schema.json'
       - 'contracts/schema/investigation-report.v1.schema.json'
       - 'contracts/openapi/zabbix-source-v1.yaml'

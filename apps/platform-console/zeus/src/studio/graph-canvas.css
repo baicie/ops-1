@@ -1,0 +1,113 @@
+.zeus-canvas {
+  --port-hit: 22px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--ow-canvas-bg);
+  background-image: radial-gradient(var(--ow-border-strong) .9px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--ow-text);
+}
+.zeus-canvas .canvas-help { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.zeus-canvas .zeus-flow__pane, .zeus-canvas .zeus-flow__viewport, .zeus-canvas .zeus-flow__edges { position: absolute; inset: 0; }
+.zeus-canvas .zeus-flow__pane { cursor: grab; }
+.zeus-canvas .zeus-flow__selection {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  border: 1px dashed var(--ow-accent);
+  background: color-mix(in srgb, var(--ow-accent) 10%, transparent);
+}
+.zeus-canvas .zeus-flow__viewport { transform-origin: 0 0; transform: translate(14px, 14px) scale(.9); }
+.zeus-canvas .zeus-flow__edges { overflow: visible; pointer-events: none; }
+.zeus-canvas .zeus-flow__edge { cursor: pointer; pointer-events: auto; }
+.zeus-canvas .zeus-flow__edge-path, .zeus-canvas .zeus-flow__edge-interaction, .zeus-canvas .zeus-flow__connection-path { fill: none; }
+.zeus-canvas .zeus-flow__edge-interaction { stroke: transparent; stroke-width: 18; pointer-events: stroke; }
+.zeus-canvas .zeus-flow__connection-path { stroke: var(--ow-accent); stroke-dasharray: 5 4; stroke-width: 2; pointer-events: none; }
+.zeus-canvas .zeus-flow__edge-textbg { stroke: var(--ow-border); }
+.zeus-canvas .zeus-flow__edge-text { fill: var(--ow-canvas-text); }
+.zeus-canvas .zeus-flow__edge:focus-visible .zeus-flow__edge-path,
+.zeus-canvas .zeus-flow__edge.selected .zeus-flow__edge-path { stroke: var(--ow-accent); stroke-width: 3; }
+.zeus-canvas .zeus-flow__node { position: absolute; top: 0; left: 0; cursor: grab; border-radius: var(--ow-radius-card); }
+.zeus-canvas .zeus-flow__node:focus-within, .zeus-canvas .zeus-flow__node.selected { z-index: 2; }
+.zeus-canvas[data-gesture="pan"] .zeus-flow__pane, .zeus-canvas[data-gesture="drag"] .zeus-flow__node { cursor: grabbing; }
+.zeus-canvas .studio-graph-node { position: relative; overflow: visible; }
+.zeus-canvas .node-summary { overflow-wrap: anywhere; }
+.zeus-canvas .port-label, .zeus-canvas .port-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeus-canvas .studio-graph-port { min-width: 0; }
+.zeus-canvas button.zeus-flow__handle {
+  position: absolute;
+  width: var(--port-hit);
+  height: var(--port-hit);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  color: var(--ow-accent);
+  cursor: crosshair;
+}
+.zeus-canvas button.zeus-flow__handle::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ow-surface);
+  background: currentColor;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.zeus-canvas button.zeus-flow__handle:is(:hover,[aria-pressed="true"])::before,
+.zeus-canvas[data-gesture="wire"] .zeus-flow__handle.target::before { width: 14px; height: 14px; }
+.zeus-canvas .zeus-flow__handle-left { left: -1px; top: 50%; transform: translate(-50%, -50%); }
+.zeus-canvas .zeus-flow__handle-right { right: -1px; top: 50%; transform: translate(50%, -50%); }
+.zeus-canvas .zeus-flow__handle-top { top: -1px; transform: translate(-50%, -50%); }
+.zeus-canvas .zeus-flow__handle-bottom { bottom: -1px; transform: translate(-50%, 50%); }
+.zeus-canvas[data-direction="vertical"] .studio-graph-port { position: static; padding-inline: 8px; flex: 1 1 45%; }
+.zeus-canvas[data-direction="vertical"] .studio-graph-ports { flex-flow: row wrap; }
+.zeus-canvas .zeus-flow__controls {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  z-index: 4;
+  inset: auto 12px 12px auto;
+  background: var(--ow-surface);
+}
+.zeus-canvas .zeus-flow__controls-button {
+  width: var(--ow-control-md);
+  height: var(--ow-control-md);
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.zeus-canvas [data-control="fit"] { border-inline-start: 1px solid var(--ow-border); }
+.zeus-canvas .zeus-flow__controls-button:hover { background: var(--ow-surface-2); }
+.zeus-canvas [data-zoom-label] { min-width: 4em; text-align: center; font: var(--ow-type-meta) var(--ow-font-mono); }
+.zeus-canvas:focus-visible, .zeus-canvas :is(.zeus-flow__node, button):focus-visible { outline: 2px solid var(--ow-focus); outline-offset: 3px; }
+.zeus-canvas:focus-visible, .zeus-canvas .zeus-flow__controls button:focus-visible { outline-offset: -3px; }
+.zeus-canvas .canvas-status:not(:empty) {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  z-index: 3;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  background: var(--ow-surface);
+  border: 1px solid var(--ow-border);
+  border-radius: var(--ow-radius-card);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  font-size: var(--ow-type-meta);
+}
+@media (max-width: 768px) {
+  /* Keep the zoom bar outside the interactive drawing area, even when panning. */
+  .zeus-canvas .zeus-flow__pane { bottom: calc(var(--ow-control-touch) + 24px); overflow: clip; }
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .zeus-canvas { --port-hit: 32px; }
+  .zeus-canvas .zeus-flow__controls-button { width: var(--ow-control-touch); height: var(--ow-control-touch); }
+  .zeus-canvas .studio-graph-port { min-height: 28px; }
+}

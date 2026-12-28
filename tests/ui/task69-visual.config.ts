@@ -41,9 +41,10 @@ export default defineConfig({
     storageState: { cookies: [], origins: [] },
   },
   webServer: {
-    command: `node ${ROOT}/node_modules/vite/bin/vite.js --config ${HERE}/task69-vite.config.mjs --host 127.0.0.1 --port 5199`,
+    cwd: path.join(ROOT, 'apps', 'ops-web'),
+    command: `node "${ROOT}/node_modules/vite/bin/vite.js" --config "${HERE}/task69-vite.config.mjs" --host 127.0.0.1 --port 5199`,
     url: 'http://127.0.0.1:5199/task69-panel.html',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
   projects: [{
