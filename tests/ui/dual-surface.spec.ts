@@ -175,7 +175,8 @@ test('a response without access denies the console before any admin content rend
   // "No declaration at all" is an operational signal (client/kernel versions out of step),
   // and this page is the only place that says so.
   await expect(page.getByTestId('forbidden-access-missing')).toBeVisible();
-  await page.getByTestId('forbidden-retry').click();
+  // The custom element can be visible before its button module finishes loading.
+  await page.getByTestId('forbidden-retry').getByRole('button').click();
   await expect(page.getByTestId('forbidden-retry-result')).toHaveAttribute('data-still-denied', 'true');
 });
 
